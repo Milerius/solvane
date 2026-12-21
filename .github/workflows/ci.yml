@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install mold linker
+        run: sudo apt-get update -y && sudo apt-get install -y mold
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.0"
@@ -41,6 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install mold linker
+        run: sudo apt-get update -y && sudo apt-get install -y mold
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.0"
@@ -62,6 +66,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install mold linker
+        run: sudo apt-get update -y && sudo apt-get install -y mold
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.0"
@@ -79,6 +85,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install mold linker
+        run: sudo apt-get update -y && sudo apt-get install -y mold
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.0"
