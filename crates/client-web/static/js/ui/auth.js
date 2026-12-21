@@ -1,12 +1,12 @@
-import { get, inWorld, node, notice, realmRoster, renderAccount, sessionState, set, tr } from '../state.js?v=30';
-import { acceptSession, api, errorKey, request, savedToken, storeToken } from '../api.js?v=30';
-import { catalog, heroLook, studioWords } from './catalog.js?v=30';
-import { creationStudio, poses, stagePreview } from './studio.js?v=30';
-import { sigil, levelOf, marksOf } from './widgets.js?v=30';
-import { visualGear } from './wearables.js?v=30';
-import { socialAuth } from './social_auth.js?v=30';
-import { preferences } from './windows.js?v=30';
-import { worldSession } from '../session.js?v=30';
+import { get, inWorld, node, notice, realmRoster, renderAccount, sessionState, set, tr } from '../state.js?v=32';
+import { acceptSession, api, errorKey, request, savedToken, storeToken } from '../api.js?v=32';
+import { catalog, heroLook, studioWords } from './catalog.js?v=32';
+import { creationStudio, poses, stagePreview } from './studio.js?v=32';
+import { sigil, levelOf, marksOf } from './widgets.js?v=32';
+import { visualGear } from './wearables.js?v=32';
+import { socialAuth } from './social_auth.js?v=32';
+import { preferences } from './windows.js?v=32';
+import { worldSession } from '../session.js?v=32';
 
 function realmCard(realm,ping,select) {
   const card=node('button','','realm');
@@ -277,7 +277,7 @@ function transitions(showAuth) {
     }
   };
 }
-function frontend(game,loadRig) {
+function frontend(game,loadRig,audio) {
   const directory=realmDirectory();
   const run=transitions(showAuth), preview=stagePreview(game,loadRig);
   const roster=rosterScreen(run,preview,()=>world.enter());
@@ -286,7 +286,7 @@ function frontend(game,loadRig) {
     if(document.body.dataset.screen==='chars') roster.render();
     if(document.body.dataset.screen==='studio') studio.render();
   });
-  const world=worldSession(game,loadRig,settings);
+  const world=worldSession(game,loadRig,settings,audio);
   const front=get('frontend');
   for(const id of ['screen-chars','screen-studio','delete-char-modal','ribbon']) {
     get(id).onkeydown=e=>e.stopPropagation();

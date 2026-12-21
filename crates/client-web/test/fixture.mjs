@@ -7,7 +7,7 @@ import { setImmediate as flush } from 'node:timers/promises';
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const html = read('index.html').replace(/<template id="slot-(\w+)"><\/template>/g, (_, id) => sections[id]);
-const css = [...html.matchAll(/href="\.\/(css\/\w+\.css)\?v=30"/g)].map(([, file]) => read('static/' + file)).join('\n');
+const css = [...html.matchAll(/href="\.\/(css\/\w+\.css)\?v=32"/g)].map(([, file]) => read('static/' + file)).join('\n');
 const labels = new Map([...read('../i18n/locales/en.ftl').matchAll(/^(\w+) = (.*)$/gm)]
   .map(([, key, value]) => [key, value]));
 // Each fixture boots a separate ES module graph. Only the generated WASM
@@ -16,7 +16,7 @@ let fixtureId = 0;
 const staticRoot = new URL('../static/js/', import.meta.url).href;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (specifier.endsWith('/client_web.js?v=30')) {
+    if (specifier.endsWith('/client_web.js?v=32')) {
       const mock = `export const {translate, swatches, class_spell_previews} = globalThis;
         export const starter_equipment = () => new Uint8Array(4), class_spell_name_key = () => '';`;
       return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(mock) + '#' + fixtureId };
@@ -44,8 +44,9 @@ async function loadFrontend(env) {
   Object.assign(globalThis, env);
   fixtureId++;
   const modules = ['state', 'api', 'assets', 'session', 'ui/bestiary', 'ui/hud', 'ui/character', 'ui/combat',
-    'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/cinematics', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
-  const loaded = await Promise.all(modules.map(file => import(staticRoot + file + '.js?v=30')));
+    'ui/order_profile', 'ui/spell_rules', 'ui/spell_grid', 'ui/spell_art', 'ui/spell_rehearsal',
+    'ui/compass', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
+  const loaded = await Promise.all(modules.map(file => import(staticRoot + file + '.js?v=32')));
   return Object.assign({}, ...loaded);
 }
 
@@ -269,7 +270,7 @@ async function fixture(initial = hero, space = 0, items = catalog, spellbook, ov
   Object.assign(state, { token: 'test', account: { active_char_by_realm: {} }, characters: [character], character });
   await flush();
   const startup = calls.slice();
-  Object.assign(app,await import(staticRoot + 'api.js?v=30'));
+  Object.assign(app,await import(staticRoot + 'api.js?v=32'));
   const hud = app.worldHud(game, () => {});
   hud.enter();
   await flush();

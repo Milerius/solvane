@@ -367,8 +367,9 @@ impl Rig {
         turn: f32,
     ) -> Palette {
         let mut frame = self.motion(time, phase, stride, wave);
-        let twist = -0.22 * turn + 0.071 * stride * (phase - 0.57).sin();
-        let trail = 0.14 * stride + 0.022 * (time * 1.72).sin();
+        let twist = -0.22 * turn + 0.117 * stride * stride * (phase - 0.57).sin();
+        let trail = stride * stride * (0.32 + 0.083 * (phase * 2. - 0.74).sin())
+            + 0.022 * (time * 1.72).sin();
         for q in &mut frame.rotations[21..] {
             *q *= Quat::from_rotation_y(0.42 * twist) * Quat::from_rotation_x(0.28 * trail);
         }

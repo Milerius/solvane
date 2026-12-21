@@ -20,7 +20,6 @@ pub use zone_registry::{ZoneDescriptor, ZoneRegistry, all_zones, zone_descriptor
 use bevy_ecs::prelude::*;
 use kernel::{CellCoord, SpellId, Team, UnitId};
 use serde::{Deserialize, Serialize};
-use sim_math::{apply_damage, manhattan_distance, spend_points};
 
 mod board;
 pub use board::TacticalBoard;
@@ -165,65 +164,75 @@ pub struct MatchSnapshot {
     pub units: Vec<CombatUnit>,
 }
 
+fn initial_state(turn_order: Vec<UnitId>) -> MatchState {
+    MatchState {
+        round: 1,
+        revision: 0,
+        turn_order,
+        active_index: 0,
+        winner: None,
+    }
+}
+
 /// Creates a deterministic Bevy `World` pre-populated with a 1v2 starter combat encounter.
 pub fn spawn_starter_world() -> World {
     let mut world = World::new();
     world.insert_resource(TacticalBoard::starter_arena());
-    world.insert_resource(MatchState {
-        round: 1,
-        revision: 0,
-        turn_order: vec![UnitId(1), UnitId(2), UnitId(3)],
-        active_index: 0,
-        winner: None,
-    });
-    world.spawn(CombatUnit {
-        id: UnitId(1),
-        name: "Hero".into(),
-        team: Team::Ally,
-        pos: CellCoord::new(1, 3),
-        hp: 140,
-        max_hp: 140,
-        shield: 10,
-        ap: 6,
-        max_ap: 6,
-        mp: 3,
-        max_mp: 3,
-    });
-    world.spawn(CombatUnit {
-        id: UnitId(2),
-        name: "Golem".into(),
-        team: Team::Enemy,
-        pos: CellCoord::new(5, 2),
-        hp: 90,
-        max_hp: 90,
-        shield: 0,
-        ap: 6,
-        max_ap: 6,
-        mp: 3,
-        max_mp: 3,
-    });
-    world.spawn(CombatUnit {
-        id: UnitId(3),
-        name: "Scout".into(),
-        team: Team::Enemy,
-        pos: CellCoord::new(5, 4),
-        hp: 75,
-        max_hp: 75,
-        shield: 0,
-        ap: 6,
-        max_ap: 6,
-        mp: 3,
-        max_mp: 3,
-    });
+    world.insert_resource(initial_state(vec![UnitId(1), UnitId(2), UnitId(3)]));
+    world.spawn_batch([
+        CombatUnit {
+            id: UnitId(1),
+            name: "Hero".into(),
+            team: Team::Ally,
+            pos: CellCoord::new(1, 3),
+            hp: 140,
+            max_hp: 140,
+            shield: 10,
+            ap: 6,
+            max_ap: 6,
+            mp: 3,
+            max_mp: 3,
+        },
+        CombatUnit {
+            id: UnitId(2),
+            name: "Golem".into(),
+            team: Team::Enemy,
+            pos: CellCoord::new(5, 2),
+            hp: 90,
+            max_hp: 90,
+            shield: 0,
+            ap: 6,
+            max_ap: 6,
+            mp: 3,
+            max_mp: 3,
+        },
+        CombatUnit {
+            id: UnitId(3),
+            name: "Scout".into(),
+            team: Team::Enemy,
+            pos: CellCoord::new(5, 4),
+            hp: 75,
+            max_hp: 75,
+            shield: 0,
+            ap: 6,
+            max_ap: 6,
+            mp: 3,
+            max_mp: 3,
+        },
+    ]);
     world
 }
 
 /// Extracts a deterministic, sorted snapshot from a `World`.
 pub fn snapshot_world(world: &mut World) -> MatchSnapshot {
+    let mut query = world.query::<&CombatUnit>();
+    assemble(world, query.iter(world))
+}
+
+fn assemble<'a>(world: &World, rows: impl Iterator<Item = &'a CombatUnit>) -> MatchSnapshot {
     let board = world.resource::<TacticalBoard>().clone();
     let state = world.resource::<MatchState>().clone();
-    let mut query = world.query::<&CombatUnit>();
-    let mut units: Vec<CombatUnit> = query.iter(world).cloned().collect();
+    let mut units: Vec<_> = rows.cloned().collect();
     units.sort_by_key(|u| u.id);
     MatchSnapshot {
         board,
@@ -232,231 +241,16 @@ pub fn snapshot_world(world: &mut World) -> MatchSnapshot {
     }
 }
 
-/// Applies one deterministic command to the Bevy `World`.
-pub fn apply_command(world: &mut World, cmd: CombatCommand) -> Result<(), CommandError> {
-    let active_unit = {
-        let state = world.resource::<MatchState>();
-        if state.winner.is_some() {
-            return Err(CommandError::MatchFinished);
-        }
-        state
-            .turn_order
-            .get(state.active_index)
-            .copied()
-            .ok_or(CommandError::NotYourTurn)?
-    };
+mod starter;
+pub use starter::{StarterMatch, apply_command, run_enemy_turns};
 
-    let actor = match cmd {
-        CombatCommand::Move { actor, .. }
-        | CombatCommand::Cast { actor, .. }
-        | CombatCommand::EndTurn { actor } => actor,
-    };
-    if actor != active_unit {
-        return Err(CommandError::NotYourTurn);
-    }
-
-    match cmd {
-        CombatCommand::Move { actor, to } => apply_move(world, actor, to)?,
-        CombatCommand::Cast {
-            actor,
-            spell,
-            target,
-        } => apply_cast(world, actor, spell, target)?,
-        CombatCommand::EndTurn { .. } => advance_turn(world),
-    }
-
-    update_winner(world);
-    world.resource_mut::<MatchState>().revision += 1;
-    Ok(())
-}
-
-fn apply_move(world: &mut World, actor: UnitId, to: CellCoord) -> Result<(), CommandError> {
-    let board = world.resource::<TacticalBoard>().clone();
-    if !board.in_bounds(to) || board.is_pillar(to) {
-        return Err(CommandError::InvalidCell);
-    }
-    let mut query = world.query::<&mut CombatUnit>();
-    let occupied = query.iter(world).any(|u| u.hp > 0 && u.pos == to);
-    if occupied {
-        return Err(CommandError::InvalidCell);
-    }
-    for mut unit in query.iter_mut(world) {
-        if unit.id == actor && unit.hp > 0 {
-            let dist = manhattan_distance(unit.pos.x, unit.pos.y, to.x, to.y);
-            let cost = u16::try_from(dist).map_err(|_| CommandError::InsufficientResources)?;
-            let next_mp = spend_points(unit.mp, cost).ok_or(CommandError::InsufficientResources)?;
-            unit.pos = to;
-            unit.mp = next_mp;
-            return Ok(());
+impl CombatCommand {
+    /// The proposed actor, independent of validation and turn order.
+    pub fn actor(self) -> UnitId {
+        match self {
+            Self::Move { actor, .. } | Self::Cast { actor, .. } | Self::EndTurn { actor } => actor,
         }
     }
-    Err(CommandError::NotYourTurn)
-}
-
-fn apply_cast(
-    world: &mut World,
-    actor: UnitId,
-    spell_id: SpellId,
-    target: CellCoord,
-) -> Result<(), CommandError> {
-    let spec = starter_spells()
-        .into_iter()
-        .find(|s| s.id == spell_id)
-        .ok_or(CommandError::UnknownSpell)?;
-    let board = world.resource::<TacticalBoard>().clone();
-    if !board.in_bounds(target) || board.is_pillar(target) {
-        return Err(CommandError::InvalidCell);
-    }
-
-    let (caster_pos, caster_ap) = {
-        let mut q = world.query::<&CombatUnit>();
-        q.iter(world)
-            .find(|u| u.id == actor && u.hp > 0)
-            .map(|u| (u.pos, u.ap))
-            .ok_or(CommandError::NotYourTurn)?
-    };
-    let next_ap =
-        spend_points(caster_ap, spec.ap_cost).ok_or(CommandError::InsufficientResources)?;
-    let dist = manhattan_distance(caster_pos.x, caster_pos.y, target.x, target.y);
-    if dist == 0 || dist > spec.range {
-        return Err(CommandError::OutOfRange);
-    }
-    if !board.has_line_of_sight(caster_pos, target) {
-        return Err(CommandError::BlockedLineOfSight);
-    }
-
-    let mut q = world.query::<&mut CombatUnit>();
-    for mut u in q.iter_mut(world) {
-        if u.id == actor {
-            u.ap = next_ap;
-            u.shield = u.shield.saturating_add(spec.self_shield);
-        } else if u.hp > 0 && u.pos == target {
-            let outcome = apply_damage(u.hp, u.shield, spec.damage);
-            u.hp = outcome.hp_after;
-            u.shield = outcome.shield_after;
-        }
-    }
-    Ok(())
-}
-
-fn advance_turn(world: &mut World) {
-    let alive_ids: Vec<UnitId> = {
-        let mut q = world.query::<&CombatUnit>();
-        q.iter(world).filter(|u| u.hp > 0).map(|u| u.id).collect()
-    };
-    let (next_unit, wrapped) = {
-        let mut state = world.resource_mut::<MatchState>();
-        let len = state.turn_order.len();
-        let mut wrapped = false;
-        let mut idx = state.active_index;
-        for _ in 0..len {
-            idx = (idx + 1) % len;
-            if idx == 0 {
-                wrapped = true;
-            }
-            if let Some(uid) = state.turn_order.get(idx)
-                && alive_ids.contains(uid)
-            {
-                state.active_index = idx;
-                if wrapped {
-                    state.round += 1;
-                }
-                break;
-            }
-        }
-        (state.turn_order.get(state.active_index).copied(), wrapped)
-    };
-    let _ = wrapped;
-    if let Some(uid) = next_unit {
-        let mut q = world.query::<&mut CombatUnit>();
-        for mut u in q.iter_mut(world) {
-            if u.id == uid {
-                u.ap = u.max_ap;
-                u.mp = u.max_mp;
-            }
-        }
-    }
-}
-
-fn update_winner(world: &mut World) {
-    let (ally_alive, enemy_alive) = {
-        let mut q = world.query::<&CombatUnit>();
-        let mut a = false;
-        let mut e = false;
-        for u in q.iter(world) {
-            if u.hp > 0 {
-                match u.team {
-                    Team::Ally => a = true,
-                    Team::Enemy => e = true,
-                }
-            }
-        }
-        (a, e)
-    };
-    let mut state = world.resource_mut::<MatchState>();
-    if !enemy_alive {
-        state.winner = Some(Team::Ally);
-    } else if !ally_alive {
-        state.winner = Some(Team::Enemy);
-    }
-}
-
-/// Runs deterministic enemy AI turns until an Ally unit is active or combat ends.
-pub fn run_enemy_turns(world: &mut World) {
-    for _ in 0..16 {
-        let snap = snapshot_world(world);
-        if snap.state.winner.is_some() {
-            return;
-        }
-        let Some(active_id) = snap.state.turn_order.get(snap.state.active_index).copied() else {
-            return;
-        };
-        let Some(actor) = snap.units.iter().find(|u| u.id == active_id && u.hp > 0) else {
-            return;
-        };
-        if actor.team == Team::Ally {
-            return;
-        }
-        if let Some(target) = snap.units.iter().find(|u| u.team == Team::Ally && u.hp > 0) {
-            let step = next_step_toward(&snap.board, &snap.units, actor.pos, target.pos);
-            if let Some(dest) = step {
-                let _ = apply_command(
-                    world,
-                    CombatCommand::Move {
-                        actor: active_id,
-                        to: dest,
-                    },
-                );
-            }
-            let _ = apply_command(
-                world,
-                CombatCommand::Cast {
-                    actor: active_id,
-                    spell: SpellId(0),
-                    target: target.pos,
-                },
-            );
-        }
-        let _ = apply_command(world, CombatCommand::EndTurn { actor: active_id });
-    }
-}
-
-fn next_step_toward(
-    board: &TacticalBoard,
-    units: &[CombatUnit],
-    from: CellCoord,
-    goal: CellCoord,
-) -> Option<CellCoord> {
-    let candidates = [
-        CellCoord::new(from.x + (goal.x - from.x).signum(), from.y),
-        CellCoord::new(from.x, from.y + (goal.y - from.y).signum()),
-    ];
-    candidates.into_iter().find(|&c| {
-        c != from
-            && board.in_bounds(c)
-            && !board.is_pillar(c)
-            && !units.iter().any(|u| u.hp > 0 && u.pos == c)
-    })
 }
 
 #[cfg(test)]

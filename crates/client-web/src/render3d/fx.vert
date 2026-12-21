@@ -8,17 +8,26 @@ uniform vec2 slope;
 uniform float heights[25];
 uniform float progress;
 uniform highp int mode;
-uniform float time;
+uniform vec3 u_clock; // Seconds, pulse and wind offset.
 uniform vec4 particles[128];
 out vec2 uv;
 out float glow,leaf;
+
+// The camera right and perspective forward axes form an orthonormal frame.
+vec3 billboardUp(){
+    return cross(right,vec3(vp[0].w,vp[1].w,vp[2].w));
+}
+vec2 rotateCard(vec2 q,float a){
+    float c=cos(a),s=sin(a);
+    return mat2(c,s,-s,c)*q;
+}
 
 // particles.w stores the stable slot and normalized lifetime. Only the
 // compacted prefix is drawn. Ripples lie flat and other cards face the eye.
 vec3 ambientMote(){
     vec4 instance=particles[gl_InstanceID];
     float slot=floor(instance.w), age=fract(instance.w);
-    float phase=slot*2.399963+time;
+    float phase=slot*2.399963+u_clock.x;
     vec2 q=uv;
     float tilt=0.,size=.135;
     if(slot<64.){
@@ -42,9 +51,9 @@ vec3 ambientMote(){
     }else if(slot<112.){
         bool halo=slot<100.;
         size=halo?.51:.082;
-        glow=halo?.56+.085*sin(phase*3.2):1.-age;
+        glow=endpoint.z*(halo?.56+.085*sin(phase*3.2):1.-age);
     }else if(slot<120.){
-        float wings=.5+.5*sin(time*(25.+3.*cos(slot))+slot);
+        float wings=.5+.5*sin(u_clock.x*(25.+3.*cos(slot))+slot);
         q.x*=.24+.76*wings;
         tilt=.71*sin(phase*1.7);
         size=.17;
@@ -60,16 +69,23 @@ vec3 ambientMote(){
         leaf=7.;
         float height=.5+.5*q.y;
         float width=(.86+.29*cos(slot*3.4))*(1.12-.43*height);
-        glow=age*(.112+.028*sin(time*.45+slot*3.));
-        vec3 axis=vec3(-.46,.93,.58);
+        glow=age*(.112+.028*sin(u_clock.x*.45+slot*3.));
+        vec3 axis=-normalize(vec3(u_light[0].z,u_light[1].z,u_light[2].z));
+        glow*=(1.-endpoint.z)*(endpoint.x==3.?1.-endpoint.y:1.);
         vec3 eyeRay=vec3(vp[0].w,vp[1].w,vp[2].w);
         vec3 across=cross(eyeRay,axis);
-        across=length(across)>.01?normalize(across):right;
+        float span=dot(across,across);
+        across=span>.0001?across*inversesqrt(span):right;
         vec3 samplePos=instance.xyz+axis*height*9.7+across*q.x*width;
         shaft=(u_light*vec4(samplePos,1.)).xyz*.5+.5;
         rayStep=mat3(u_light)*eyeRay*width*.26;
         return samplePos;
     }else if(slot<133.){
+        if(endpoint.x==3. && endpoint.y>.15){
+            leaf=3.;
+            glow=.8*(1.-age);
+            return instance.xyz+vec3(q.x,.16,q.y)*(.084+.22*age);
+        }
         leaf=8.;
         glow=.45*(1.-age)*(1.-age);
         size=.11+.31*age;
@@ -84,9 +100,8 @@ vec3 ambientMote(){
         glow=sin(age*3.14159);
 
     }
-    vec3 forward=vec3(vp[0].w,vp[1].w,vp[2].w);
-    vec3 up=normalize(cross(right,forward));
-    q=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*q;
+    vec3 up=billboardUp();
+    if(tilt!=0.)q=rotateCard(q,tilt);
     return instance.xyz+size*(right*q.x+up*q.y);
 }
 
@@ -107,8 +122,9 @@ vec3 sprout(float phase){
     vec2 d=ring*width;
     if(mode==8) d.x*=.32;
     d.x+=h*(blade==0.?0.:.21);
-    d=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*d;
-    return vec3(d.x,.02+h*(blade==0.?.49:.33+.05*sin(turn)),d.y);
+    float c=cos(turn),s=sin(turn);
+    d=mat2(c,s,-s,c)*d;
+    return vec3(d.x,.02+h*(blade==0.?.49:.33+.05*s),d.y);
 }
 
 vec3 burst(vec3 p){
@@ -156,6 +172,40 @@ vec3 burst(vec3 p){
     return p;
 }
 
+// Wrap a stationary volume about the current focus. The flight paths
+// stay in world space even when the camera turns through a storm.
+vec3 weather(){
+    float i=float(gl_InstanceID);
+    vec3 hash=fract(sin((i+1.)*vec3(3.13,15.77,27.61))*18657.54);
+    bool fire=i<44.;
+    bool rain=endpoint.x==3. && !fire;
+    float phase=i*2.39+u_clock.x*(.8+hash.z);
+    float age=fract(hash.y+u_clock.x*(rain?1.67:.13));
+    vec2 wind=rain?vec2(2.76,-1.34):vec2(1.6,.32)+u_clock.z;
+    vec2 drift=hash.xz*24.+(fire?.08:1.)*wind*u_clock.x;
+    if(!rain)drift+=vec2(.72*cos(phase),.61*sin(phase));
+    vec2 delta=mod(drift-center.xz+12.,24.)-12.;
+    float edge=1.-smoothstep(8.7,12.,length(delta));
+    float y=fire?1.5+hash.y+.71*cos(phase):7.8-age*8.6;
+    vec3 point=center.xyz+vec3(delta.x,y-1.,delta.y);
+    glow=edge*smoothstep(1.6,3.,(vp*vec4(point,1.)).w);
+    if(fire){
+        leaf=1.;
+        glow*=endpoint.z*(.6+.38*sin(phase*2.1));
+        return point+.136*(right*uv.x+billboardUp()*uv.y);
+    }
+    glow*=endpoint.y*smoothstep(0.,.12,age)*(1.-smoothstep(.77,1.,age));
+    if(rain){
+        vec3 streak=vec3(-.197,1.,.096);
+        return point+right*uv.x*.012+streak*uv.y*(.18+.16*hash.y);
+    }
+    leaf=2.;
+    vec2 q=uv*vec2(.55+.43*sin(phase*2.8),1.);
+    float a=phase+sin(u_clock.x*2.2+i);
+    q=rotateCard(q,a);
+    return point+(.064+.056*hash.x)*(right*q.x+billboardUp()*q.y);
+}
+
 void main(){
     uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
     vec3 p=center.xyz;
@@ -163,8 +213,10 @@ void main(){
     leaf=0.;
     shaft=vec3(0.);
     rayStep=vec3(0.);
-    float phase=time*2.6+center.x+center.z;
-    if(mode==54){
+    float phase=u_clock.x*2.6+center.x+center.z;
+    if(mode==57){
+        p=weather();
+    }else if(mode==54){
         int x=gl_InstanceID%13,z=gl_InstanceID/13%13,face=gl_InstanceID/169;
         if((int(heights[z])&(1<<x))==0){gl_Position=vec4(2.,2.,2.,1.);return;}
         p+=vec3(x,.014,z);
@@ -199,7 +251,7 @@ void main(){
         q*=vec3(.57,lid?.135:.245,.38);
         if(lid){
             float a=center.w*1.23;
-            q.yz=mat2(cos(a),-sin(a),sin(a),cos(a))*(q.yz+vec2(.135,.38))+vec2(.54,-.38);
+            q.yz=rotateCard(q.yz+vec2(.135,.38),-a)+vec2(.54,-.38);
         }else q.y+=.285;
         p+=q;
     }else if(mode==5){
@@ -212,7 +264,7 @@ void main(){
         if(leaf>2.5)p=home.xyz+.15*uv.x*side+.39*uv.y*axis;
         else if(leaf>1.5)p=home.xyz+.98*uv.x*side+.41*uv.y*axis;
         else{
-            vec3 up=normalize(cross(right,vec3(vp[0].w,vp[1].w,vp[2].w)));
+            vec3 up=billboardUp();
             p=home.xyz+.185*((.64+.37*glow)*right*uv.x+up*uv.y);
         }
     }else if(mode==45 || mode==46){
@@ -255,8 +307,8 @@ void main(){
         float size=center.w;
         if(gl_InstanceID>0){
             float seed=float(gl_InstanceID)*1.57;
-            float age=fract(time*.54+seed);
-            float a=seed+time*1.35;
+            float age=fract(u_clock.x*.54+seed);
+            float a=seed+u_clock.x*1.35;
             p+=vec3(.21*cos(a),.56*age-.15,.21*sin(a));
             glow=sin(age*3.14159);
             size=.052;

@@ -10,12 +10,14 @@ const COMBAT: usize = 32;
 // camera. A tall particle in front of the board can still obscure a tile.
 struct Board {
     vp: Mat4,
+    extent: Vec2,
     low: Vec2,
     high: Vec2,
 }
 
 impl Board {
     fn new(vp: Mat4, center: Vec3, heights: [f32; 2]) -> Self {
+        let extent = Vec2::new(vp.row(0).truncate().length(), vp.row(1).truncate().length());
         let mut low = Vec2::splat(f32::INFINITY);
         let mut high = -low;
         for x in [-6.5, 6.5] {
@@ -25,6 +27,7 @@ impl Board {
                     if p.w <= 0. {
                         return Self {
                             vp,
+                            extent,
                             low: -Vec2::ONE,
                             high: Vec2::ONE,
                         };
@@ -35,7 +38,12 @@ impl Board {
                 }
             }
         }
-        Self { vp, low, high }
+        Self {
+            vp,
+            extent,
+            low,
+            high,
+        }
     }
 
     fn clear(&self, pos: Vec3, radius: f32) -> bool {
@@ -44,24 +52,30 @@ impl Board {
             return false;
         }
         let ndc = p.truncate().truncate() / p.w;
-        let extent = Vec2::new(
-            self.vp.row(0).truncate().length(),
-            self.vp.row(1).truncate().length(),
-        );
-        let pad = (extent + ndc.abs()) * (radius / (p.w - radius));
+        let pad = (self.extent + ndc.abs()) * (radius / (p.w - radius));
         (ndc + pad).cmplt(self.low).any() || (ndc - pad).cmpgt(self.high).any()
     }
 }
 
 pub struct Pool {
     pub(super) crowns: Vec<Vec3>,
+    // Stable slot coordinates, independent of the compacted GPU prefix.
+    sine: [f32; CAPACITY],
+    cosine: [f32; CAPACITY],
     cards: [[f32; 4]; CAPACITY],
     count: usize,
 }
 
 impl Default for Pool {
     fn default() -> Self {
+        let mut sine = [0.; CAPACITY];
+        let mut cosine = [0.; CAPACITY];
+        for ((s, c), slot) in sine.iter_mut().zip(&mut cosine).zip(0_u16..) {
+            (*s, *c) = (f32::from(slot) * 2.399_963).sin_cos();
+        }
         Self {
+            sine,
+            cosine,
             crowns: vec![],
             cards: [[0.; 4]; CAPACITY],
             count: 0,
@@ -145,13 +159,16 @@ impl Pool {
             self.reactions(s, t);
         }
         // Interleave the six families for the smaller combat budget.
-        for i in 0..40_u16 {
+        'slots: for i in 0..40_u16 {
             for (start, count) in [(0, 40), (40, 24), (64, 24), (88, 24), (112, 8), (120, 8)] {
-                if i >= count || self.count == cap {
+                if self.count == cap {
+                    break 'slots;
+                }
+                if i >= count {
                     continue;
                 }
                 let slot = i + start;
-                let Some((pos, age, radius)) = particle(s, t, slot) else {
+                let Some((pos, age, radius)) = self.particle(s, t, slot) else {
                     continue;
                 };
                 if let Some(board) = &board
@@ -197,17 +214,20 @@ fn fixture(s: &State, i: usize) -> Option<Vec3> {
         .flat_map(|(_, lamps)| lamps.iter());
     lamps.cycle().nth(i).copied().map(position)
 }
-fn lamp_particle(s: &State, i: usize, seed: f32, phase: f32, t: f32) -> Option<(Vec3, f32, f32)> {
+fn lamp_particle(
+    s: &State,
+    i: usize,
+    seed: f32,
+    sine: f32,
+    phase: f32,
+    t: f32,
+) -> Option<(Vec3, f32, f32)> {
     let lamp = || fixture(s, i);
     if i < 12 {
         return Some((lamp()?, 0., 0.75));
     }
     let age = (seed + 0.55 * t).fract();
-    let drift = Vec3::new(
-        0.27 * seed.sin() + age * 0.23,
-        age * 1.43,
-        0.22 * phase.cos(),
-    );
+    let drift = Vec3::new(0.27 * sine + age * 0.23, age * 1.43, 0.22 * phase.cos());
     let fire = if crypt(s) {
         lamp()
     } else {
@@ -217,77 +237,80 @@ fn lamp_particle(s: &State, i: usize, seed: f32, phase: f32, t: f32) -> Option<(
 }
 
 // CPU bounds include the corners of each rotating sprite in fx.vert.
-fn particle(s: &State, t: f32, slot: u16) -> Option<(Vec3, f32, f32)> {
-    let preset = &s.zone.view;
-    let seed = f32::from(slot) * 2.399_963;
-    let center = s.hero.local.pos;
-    let phase = seed + t * (0.32 + 0.11 * seed.cos());
-    let index = usize::from(slot);
-    if crate::zone_view::interior(s.zone.space) && !(88..112).contains(&slot) {
-        return None;
-    }
-    match slot {
-        0..64 => {
-            let age = (seed + t * (0.115 + 0.024 * seed.cos())).fract();
-            let height = if slot < 40 {
-                1.4 + 0.89 * phase.sin() + 0.46 * seed.sin()
-            } else {
-                4.6 * (1. - age) + 0.1 * (phase * 3.).sin()
-            };
-            // Wrap in world space, never attaching the motes to camera motion.
-            let span = if s.combat.battle.is_some() { 26. } else { 13. };
-            let wrap = |x: f32| (x + span * 0.5).rem_euclid(span) - span * 0.5;
-            let x = wrap(13.1 * seed.cos() + phase.cos() + 0.26 * t - center.x);
-            let z = wrap(19.2 * seed.sin() + phase.sin() + 0.13 * t - center.z);
-            Some((center + Vec3::new(x, height, z), age, 0.22))
+impl Pool {
+    fn particle(&self, s: &State, t: f32, slot: u16) -> Option<(Vec3, f32, f32)> {
+        let preset = &s.zone.view;
+        let seed = f32::from(slot) * 2.399_963;
+        let center = s.hero.local.pos;
+        let index = usize::from(slot);
+        let (sin, cos) = (self.sine[index], self.cosine[index]);
+        let phase = seed + t * (0.32 + 0.11 * cos);
+        if crate::zone_view::interior(s.zone.space) && !(88..112).contains(&slot) {
+            return None;
         }
-        64..88 => {
-            let lip = *preset.falls.iter().cycle().nth(index - 64)?;
-            let age = (seed + 0.39 * t).fract();
-            if preset.has_cloud_sea {
-                let drift = Vec3::new(
-                    1.93 * seed.sin() + age * 0.68,
-                    age * 2.07 - 0.18,
-                    1.56 * seed.cos() + 0.38 * phase.sin(),
-                );
-                // Spray at the lip and a second bank rising beside the free fall.
-                let shoulder = if index < 76 {
-                    Vec3::ZERO
-                } else if lip.x < -60. {
-                    Vec3::new(-1.93, -5., 0.)
+        match slot {
+            0..64 => {
+                let age = (seed + t * (0.115 + 0.024 * cos)).fract();
+                let height = if slot < 40 {
+                    1.4 + 0.89 * phase.sin() + 0.46 * sin
                 } else {
-                    Vec3::new(0., -5., 1.93)
+                    4.6 * (1. - age) + 0.1 * (phase * 3.).sin()
                 };
-                return Some((lip + drift + shoulder, age, 1.65));
+                // Wrap in world space, never attaching the motes to camera motion.
+                let span = if s.combat.battle.is_some() { 26. } else { 13. };
+                let wrap = |x: f32| (x + span * 0.5).rem_euclid(span) - span * 0.5;
+                let x = wrap(13.1 * cos + phase.cos() + 0.26 * t - center.x);
+                let z = wrap(19.2 * sin + phase.sin() + 0.13 * t - center.z);
+                Some((center + Vec3::new(x, height, z), age, 0.22))
             }
-            let drift = Vec3::new(
-                0.7 * seed.sin() + age * 0.65,
-                0.27 + age * 0.82,
-                0.51 * seed.cos() + 0.24 * phase.sin(),
-            );
-            Some((lip + drift, age, 1.32))
-        }
-        88..112 => lamp_particle(s, index - 88, seed, phase, t),
-        112..120 if preset.has_cloud_sea => None,
-        112..120 => {
-            let a = 2.2 * phase;
-            let offset = Vec3::new(
-                5. * seed.sin() + a.cos(),
-                1. + 0.3 * (a * 2.6).sin(),
-                4.7 * seed.cos() + 0.83 * (1.7 * a).sin(),
-            );
-            Some((center + offset, 0., 0.26))
-        }
-        _ => {
-            let (pos, left) = s.zone.splashes[index - 120];
-            if left <= 0. || s.ui.reduced_motion {
-                return None;
+            64..88 => {
+                let lip = *preset.falls.iter().cycle().nth(index - 64)?;
+                let age = (seed + 0.39 * t).fract();
+                if preset.has_cloud_sea {
+                    let drift = Vec3::new(
+                        1.93 * sin + age * 0.68,
+                        age * 2.07 - 0.18,
+                        1.56 * cos + 0.38 * phase.sin(),
+                    );
+                    // Spray at the lip and a second bank rising beside the free fall.
+                    let shoulder = if index < 76 {
+                        Vec3::ZERO
+                    } else if lip.x < -60. {
+                        Vec3::new(-1.93, -5., 0.)
+                    } else {
+                        Vec3::new(0., -5., 1.93)
+                    };
+                    return Some((lip + drift + shoulder, age, 1.65));
+                }
+                let drift = Vec3::new(
+                    0.7 * sin + age * 0.65,
+                    0.27 + age * 0.82,
+                    0.51 * cos + 0.24 * phase.sin(),
+                );
+                Some((lip + drift, age, 1.32))
             }
-            Some((
-                crate::zone_view::ripple_anchor(s.zone.space, pos) + Vec3::Y * 0.035,
-                1. - left / 0.62,
-                0.57,
-            ))
+            88..112 => lamp_particle(s, index - 88, seed, sin, phase, t),
+            112..120 if preset.has_cloud_sea => None,
+            112..120 => {
+                let a = 2.2 * phase;
+                let offset = Vec3::new(
+                    5. * sin + a.cos(),
+                    1. + 0.3 * (a * 2.6).sin(),
+                    4.7 * cos + 0.83 * (1.7 * a).sin(),
+                );
+                Some((center + offset, 0., 0.26))
+            }
+            _ => {
+                let (pos, left) = s.zone.splashes[index - 120];
+                if left <= 0. || s.ui.reduced_motion {
+                    return None;
+                }
+                Some((
+                    crate::zone_view::ripple_anchor(s.zone.space, pos) + Vec3::Y * 0.035,
+                    1. - left / 0.62,
+                    0.57,
+                ))
+            }
         }
     }
 }

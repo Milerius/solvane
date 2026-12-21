@@ -1,6 +1,7 @@
-import { loadIslandMeta, storySteps, workshops } from '../api.js?v=30';
-import { bus, fighting, get, inWorld, sessionState } from '../state.js?v=30';
-import { available, harvestStop, humanize } from './island.js?v=30';
+import { blockingDialog } from './atelier_wm.js?v=32';
+import { loadIslandMeta, storySteps, workshops } from '../api.js?v=32';
+import { bus, fighting, get, inWorld, sessionState } from '../state.js?v=32';
+import { available, harvestStop, humanize } from './island.js?v=32';
 
 // The step catalog supplies all interaction stands. Only travel links and patrol
 // objectives have no story step, since the room records their evidence itself.
@@ -11,6 +12,7 @@ const exit=waypoint('Exit the shrine',0,3.818);
 const hatch=waypoint('Valdoria Waystone · Belfry hatch',-1.75,-4.68);
 const cove=waypoint('Board at Aethelwood · sail to Solmere',4.75,-18.75);
 const packs={ring:6,echo_wisp:7,span_patrol_won:1,tide_patrol_won:3,root_patrol_won:4};
+export const objectiveMarker=site=>Object.hasOwn(packs,site)?'monster-'+packs[site]:'npc-'+site;
 const missing=(q,m)=>q.evidence?.find(([key,n])=>(m[key]??0)<n)?.[0];
 
 export function nextSite(q,hero,site) {
@@ -72,7 +74,7 @@ export function questNavigation(game,locate) {
     const ticket=++revision,hero=sessionState.character,space=game.space();
     const current=()=>ticket===revision && inWorld() && hero===sessionState.character && available(q,hero) &&
       !fighting() && !document.body.matches('.fitting,.walking') && get('combat-result').hidden &&
-      game.space()===space && !document.querySelector('dialog[open]:not(.atelier-panel)');
+      game.space()===space && !blockingDialog();
     if(!current()) return;
     let goal;
     try { goal=await destination(game,q,site,hero); }

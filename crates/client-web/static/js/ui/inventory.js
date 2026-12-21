@@ -1,13 +1,13 @@
-import { characteristics } from './characteristics.js?v=30';
-import { icon as symbol, tip } from './atelier_icons.js?v=30';
-import { atlasIcon } from './items.js?v=30';
+import { characteristics } from './characteristics.js?v=32';
+import { icon as symbol, tip } from './atelier_icons.js?v=32';
+import { atlasIcon } from './items.js?v=32';
 import { itemSlot, model, full, worn as loadout, label, fits, conflict, previewChanges, rarity, renderSockets,
-  slotKeys, socketNames, socketName } from './paperdoll.js?v=30';
-import { setBadge, setChanges, describe, panoplyPicker } from './sets.js?v=30';
-import { fighting, get, node, regionLabel, regionNames, sessionState, set, tr } from '../state.js?v=30';
-import { catalog, elements, heroLook, ui, words } from './catalog.js?v=30';
-import { gauge, levelOf, marksOf, pressed, resources, sigil, vitality } from './widgets.js?v=30';
-import { equipmentSets, itemsById, recipes } from '../api.js?v=30';
+  slotKeys, socketNames, socketName } from './paperdoll.js?v=32';
+import { setBadge, setChanges, describe, panoplyPicker } from './sets.js?v=32';
+import { fighting, get, node, regionLabel, regionNames, sessionState, set, tr } from '../state.js?v=32';
+import { catalog, elements, heroLook, ui, words } from './catalog.js?v=32';
+import { gauge, levelOf, marksOf, pressed, resources, sigil, vitality } from './widgets.js?v=32';
+import { equipmentSets, itemsById, recipes } from '../api.js?v=32';
 
 const charmFields=['max_hp','damage_pct','lock','dodge'];
 const statFields=[...charmFields,'solar_pct','tide_pct','gale_pct','root_pct'];
@@ -25,10 +25,15 @@ function heroSheet(hero,allocate,busy) {
   const id=heroLook(hero)[0], order=catalog.get(id);
   const {max_hp:max,ap,mp,lp}=hero.stats;
   const owned=displayCharms(hero).filter(r=>hero.unlocked_charms.includes(r.id));
-  for(const seal of ['hero-crest','sheet-crest','book-crest']) get(seal).replaceChildren(sigil(id));
+  for(const seal of ['hero-crest','sheet-crest']) get(seal).replaceChildren(sigil(id));
   set('hero-level',levelOf(hero));
   set('hero-name',hero.name);
-  get('hero-name').title=hero.name+' · '+tr('hud_character')+' [C]';
+  for(const key of ['hero-title','sheet-title']) {
+    set(key,hero.active_title || '');
+    get(key).hidden=!hero.active_title;
+    get(key).title=hero.active_title || '';
+  }
+  get('hero-name').title=[hero.name,hero.active_title,tr('hud_character')+' [C]'].filter(Boolean).join(' · ');
   set('sheet-name',hero.name);
   set('sheet-order',order.name()+' · '+levelOf(hero));
   if(!fighting()) {

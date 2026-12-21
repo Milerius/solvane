@@ -34,6 +34,7 @@ pub use combat::*;
 pub use gameplay::*;
 pub use interest::{SpatialIndex, snapshot_for_viewer};
 pub use navigation::FreeWorldMap;
+use navigation::PathScratch;
 pub use npcs::{NPC_COUNT, npc_pose};
 pub use transport::{
     SkiffState, prepare_dawn_skiff, restore_position, toggle_shrine_door, toggle_skiff_boarding,
@@ -51,7 +52,7 @@ pub struct FreeWorldClock {
 }
 
 /// Public portion of a character for peer snapshots.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct WorldPeerState {
     /// Session's character identifier.
     pub char_id: CharId,
@@ -79,6 +80,22 @@ pub struct WorldPeerState {
     pub surface: SurfaceKind,
     /// Whether to play a locomotion animation.
     pub moving: bool,
+}
+
+// Keep the destination string's allocation when refreshing a recycled wire row.
+impl Clone for WorldPeerState {
+    fn clone(&self) -> Self {
+        Self {
+            name: self.name.clone(),
+            ..*self
+        }
+    }
+
+    fn clone_from(&mut self, source: &Self) {
+        let mut name = std::mem::take(&mut self.name);
+        name.clone_from(&source.name);
+        *self = Self { name, ..*source };
+    }
 }
 
 /// Creates an empty, headless continent room at tick zero.
@@ -215,18 +232,59 @@ pub fn try_set_player_destination(
     x_mm: i32,
     z_mm: i32,
 ) -> Result<Vec<(i32, i32)>, &'static str> {
-    player_mut(world, id)
-        .ok_or("world_join_first")?
-        .destination(x_mm, z_mm)
+    route(world, id, (x_mm, z_mm), true)
+}
+
+/// Set a committed route without allocating a second copy in millimeters.
+pub fn queue_player_destination(
+    world: &mut World,
+    id: CharId,
+    x_mm: i32,
+    z_mm: i32,
+) -> Result<(), &'static str> {
+    route(world, id, (x_mm, z_mm), false).map(drop)
+}
+
+fn route(
+    world: &mut World,
+    id: CharId,
+    dest: (i32, i32),
+    project: bool,
+) -> Result<Vec<(i32, i32)>, &'static str> {
+    if is_bot_id(id) {
+        return Err("world_join_first");
+    }
+    world
+        .run_system_cached_with(plan_route, (id, dest, project))
+        .map_err(|_| "world_join_first")?
+}
+
+fn plan_route(
+    In((id, dest, project)): In<(CharId, (i32, i32), bool)>,
+    mut actors: Query<
+        (
+            &ActorIdentity,
+            &SpaceMembership,
+            &WorldTransform,
+            &mut Locomotion,
+        ),
+        With<CombatLease>,
+    >,
+    mut paths: Local<PathScratch>,
+) -> Result<Vec<(i32, i32)>, &'static str> {
+    let (_, zone, pose, mut gait) = actors
+        .iter_mut()
+        .find(|(actor, ..)| actor.char_id == id)
+        .ok_or("world_join_first")?;
+    gait.route(zone.space, pose.pos, dest, &mut paths, project)
 }
 
 /// Queue the latest steering vector for the next input phase. Zero cancels movement.
 pub fn set_player_steering(world: &mut World, id: CharId, dir_x: i8, dir_z: i8) {
     if let Some(entity) = human_entity(world, id)
         && let Some(mut gait) = world.get_mut::<Locomotion>(entity)
-        && !gait.aboard_skiff
     {
-        gait.pending_steer = Some((dir_x, dir_z));
+        gait.queue_steering(dir_x, dir_z);
     }
 }
 
@@ -288,29 +346,43 @@ impl Travel<'_> {
         self.advance(dt_ms);
         self.update_region();
     }
+}
 
-    /// Replace steering with a validated route and return the path in millimeters.
-    pub fn destination(&mut self, x_mm: i32, z_mm: i32) -> Result<Vec<(i32, i32)>, &'static str> {
-        if self.gait.aboard_skiff {
+impl Locomotion {
+    /// Stage an input for the next ingest phase. Passengers stay on the skiff.
+    pub fn queue_steering(&mut self, dir_x: i8, dir_z: i8) {
+        if !self.aboard_skiff {
+            self.pending_steer = Some((dir_x, dir_z));
+        }
+    }
+
+    fn route(
+        &mut self,
+        space: SpaceId,
+        pos: WorldPos,
+        (x_mm, z_mm): (i32, i32),
+        paths: &mut PathScratch,
+        project: bool,
+    ) -> Result<Vec<(i32, i32)>, &'static str> {
+        if self.aboard_skiff {
             return Err("skiff_aboard");
         }
-        let space = self.zone.space;
-        let from = FreeWorldMap::world_to_cell(space, self.pose.pos.x_mm, self.pose.pos.z_mm)
-            .ok_or("world_out_of_bounds")?;
+        let from =
+            FreeWorldMap::world_to_cell(space, pos.x_mm, pos.z_mm).ok_or("world_out_of_bounds")?;
         let goal =
             FreeWorldMap::nearest_walkable_cell(space, x_mm, z_mm).ok_or("world_out_of_bounds")?;
-        self.gait.steer(0, 0);
-        self.gait.waypoints = FreeWorldMap::find_path(space, from, goal);
+        self.steer(0, 0);
+        paths.find(space, from, goal, &mut self.waypoints);
+        if !project {
+            return Ok(Vec::new());
+        }
         Ok(self
-            .gait
             .waypoints
             .iter()
             .map(|&(x, z)| FreeWorldMap::cell_center_mm(space, x, z))
             .collect())
     }
-}
 
-impl Locomotion {
     /// Direct steering cancels the current route on foot.
     pub fn steer(&mut self, dir_x: i8, dir_z: i8) {
         self.pending_steer = None;

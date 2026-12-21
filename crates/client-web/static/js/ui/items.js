@@ -1,8 +1,8 @@
-import { get, node, fighting, sessionState } from '../state.js?v=30';
+import { get, node, fighting, sessionState } from '../state.js?v=32';
 
-import { displayCode, tryPiece, visualGear } from './wearables.js?v=30';
-import { turntable } from './turntable.js?v=30';
-import { model } from './paperdoll.js?v=30';
+import { displayCode, tryPiece, visualGear } from './wearables.js?v=32';
+import { turntable } from './turntable.js?v=32';
+import { model } from './paperdoll.js?v=32';
 let atlas, extra;
 export function installItems(meta,additional={}) {
   extra=additional;
@@ -16,10 +16,19 @@ export function atlasIcon(id) {
   const file=cell?'textures/'+cell.atlas:atlas.atlas;
   const icon=node('span','','tile-art cycles');
   icon.setAttribute('aria-hidden','true');
-  icon.style.backgroundImage='url("/assets/'+file+'?v=30")';
+  icon.style.backgroundImage='url("/assets/'+file+'?v=32")';
   icon.style.backgroundSize=w*100+'% '+h*100+'%';
   icon.style.backgroundPosition=col*100/(w-1)+'% '+row*100/(h-1)+'%';
   return icon;
+}
+
+export function rewardTile(id,title) {
+  const tile=node('b','','reward-item'), image=atlasIcon(id);
+  tile.title=title;
+  tile.setAttribute('aria-label',title);
+  if(image) tile.append(image);
+  else tile.textContent=title;
+  return tile;
 }
 
 // True modals can still borrow the scene camera. The floating paperdoll

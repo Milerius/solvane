@@ -1,7 +1,7 @@
 //! Ground the exported root pivots once, then animate only visible plants.
-use super::{Mat4, Rigid, Vec3, actor_visible};
+use super::{Frustum, Mat4, Rigid, Vec3};
+use crate::world_state::ground;
 use crate::zone_view::MAINLAND;
-use crate::{camera::in_frustum, world_state::ground};
 use kernel::RegionId;
 use sim_core::{FreeWorldMap as Map, POND_CENTER, SKIFF_SOLMERE_WATER};
 
@@ -79,50 +79,69 @@ pub(super) fn tree(mesh: usize) -> bool {
     mesh <= Maple as usize
 }
 
-pub(super) struct Plant {
+#[derive(Default)]
+pub(super) struct Plantings {
+    positions: super::super::columns::Positions,
+    scale: Vec<f32>,
+    basis: Vec<Mat4>,
+}
+
+impl Plantings {
+    pub fn iter(&self) -> impl Iterator<Item = Plant<'_>> {
+        self.positions.iter().enumerate().map(|(i, pos)| Plant {
+            pos,
+            species: NATURE_INSTANCES[i].0,
+            scale: self.scale[i],
+            basis: &self.basis[i],
+        })
+    }
+}
+
+pub(super) const COUNT: usize = NATURE_INSTANCES.len();
+
+pub(super) struct Plant<'a> {
     species: Species,
     pub(super) pos: Vec3,
     scale: f32,
-    yaw: f32,
+    basis: &'a Mat4,
 }
 
-pub(super) fn layout() -> Vec<Plant> {
-    NATURE_INSTANCES
-        .iter()
-        .map(|&(species, x, z, size)| {
-            let (x, z) = (i32::from(x), i32::from(z));
-            let scale = f32::from(size) * 0.01;
-            let mut pos = ground(MAINLAND, (x, z));
-            if species == Lily {
-                // The koi pivot is 25 mm below Anim_Pond. Leave half the pad's
-                // 20 mm offset above the water, even at the trough of the bob.
-                let surface = if Map::region_at_mm(x, z) == RegionId::Solmere {
-                    SKIFF_SOLMERE_WATER.y_mm
-                } else {
-                    POND_CENTER.y_mm + 25
-                };
-                pos.y = crate::camera::meters(surface) - 0.01 * scale;
-            }
-            Plant {
-                species,
-                pos,
-                scale,
-                yaw: pos.x * 2.37 + pos.z * 1.73,
-            }
-        })
-        .collect()
+pub(super) fn layout() -> Plantings {
+    let mut positions = super::super::columns::Positions::new(COUNT);
+    let mut scales = Vec::with_capacity(COUNT);
+    let mut basis = Vec::with_capacity(COUNT);
+    for &(species, x, z, size) in NATURE_INSTANCES {
+        let (x, z) = (i32::from(x), i32::from(z));
+        let scale = f32::from(size) * 0.01;
+        let mut pos = ground(MAINLAND, (x, z));
+        if species == Lily {
+            // The koi pivot is 25 mm below Anim_Pond. Leave half the pad's
+            // 20 mm offset above the water, even at the trough of the bob.
+            let surface = if Map::region_at_mm(x, z) == RegionId::Solmere {
+                SKIFF_SOLMERE_WATER.y_mm
+            } else {
+                POND_CENTER.y_mm + 25
+            };
+            pos.y = crate::camera::meters(surface) - 0.01 * scale;
+        }
+        positions.push(pos);
+        scales.push(scale);
+        let yaw = pos.x * 2.37 + pos.z * 1.73;
+        basis.push(Mat4::from_rotation_y(yaw) * Mat4::from_scale(Vec3::splat(scale)));
+    }
+    Plantings {
+        positions,
+        scale: scales,
+        basis,
+    }
 }
 
-impl Plant {
-    pub(super) fn visible(&self, vp: Mat4, time: f32) -> Option<Rigid> {
+impl Plant<'_> {
+    pub(super) fn visible(&self, view: &Frustum, time: f32) -> Option<Rigid> {
         // The small standing sphere alone would pop tall crowns at the edge.
-        if !(actor_visible(vp, self.pos)
+        if !(view.actor(self.pos)
             || matches!(self.species, Oak | Cypress | Maple)
-                && in_frustum(
-                    vp,
-                    self.pos + Vec3::Y * (2.1 * self.scale),
-                    2.8 * self.scale,
-                ))
+                && view.sphere(self.pos + Vec3::Y * (2.1 * self.scale), 2.8 * self.scale))
         {
             return None;
         }
@@ -145,9 +164,9 @@ impl Plant {
             model *= Mat4::from_rotation_z(strength * phase.sin())
                 * Mat4::from_rotation_x(0.55 * strength * (phase * 0.73).cos());
         }
-        model *= Mat4::from_rotation_y(self.yaw) * Mat4::from_scale(Vec3::splat(self.scale));
+        model *= *self.basis;
         Some(Rigid {
-            mesh: self.species as usize,
+            mesh: self.species as u16,
             tint: [1.; 3],
             gait: None,
             model,
@@ -171,12 +190,16 @@ mod tests {
             let region = Map::region_at_mm(x, z);
             let surface = Map::surface_at_mm(MAINLAND, x, z);
             let vp = Camera::new(plant.pos).view_proj(1.);
-            let first = plant.visible(vp, 0.).ok_or("missing plant")?;
-            let next = plant.visible(vp, 0.6).ok_or("missing plant")?;
-            counts[region as usize][first.mesh] += 1;
+            let first = plant
+                .visible(&Frustum::new(vp), 0.)
+                .ok_or("missing plant")?;
+            let next = plant
+                .visible(&Frustum::new(vp), 0.6)
+                .ok_or("missing plant")?;
+            counts[region as usize][usize::from(first.mesh)] += 1;
             assert_eq!(first.model == next.model, species == Boulder);
             let far = Camera::new(plant.pos + Vec3::X * 100.).view_proj(1.);
-            assert!(plant.visible(far, 0.).is_none());
+            assert!(plant.visible(&Frustum::new(far), 0.).is_none());
             if species == Lily {
                 assert_eq!(surface, SurfaceKind::Water);
                 let water = if region == RegionId::Valdoria {

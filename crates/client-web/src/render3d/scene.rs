@@ -91,7 +91,7 @@ pub(crate) fn validate(data: &glb::Scene, index: usize) -> Result<(), &'static s
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Motion {
+enum Motion {
     Static,
     Trees,
     Hall,
@@ -132,7 +132,7 @@ fn binding(name: &str) -> Motion {
 
 // Assign the atlas only to exported ground groups. Within a group material
 // zero is the dry pigment layer. The other primitives are trim and lights.
-fn surface_mode(name: &str) -> i32 {
+fn surface_mode(name: &str, motion: Motion) -> i32 {
     match name {
         "Sanctuary_Ground"
         | "Limestone_Strata"
@@ -167,24 +167,54 @@ fn surface_mode(name: &str) -> i32 {
         "Anim_Canopy" | "Anim_Aethel_Canopy" | "Anim_Solmere_Foliage" | "Env_FoliageStatic" => 10,
         "Sun_Dew_Brook" => 11,
         "Pond_Cascade" | "Southern_Cleft" => 12,
-        _ if binding(name) == Motion::Water => 1,
-        _ => 0,
+        _ => match motion {
+            Motion::Water => 1,
+            Motion::Runes | Motion::Monolith(_) => 2,
+            Motion::Lanterns => 3,
+            Motion::Bay => 5,
+            Motion::Fire => 6,
+            _ => 0,
+        },
     }
 }
 
-pub struct Object {
-    pub index: usize,
-    pub motion: Motion,
+pub(super) mod layer {
+    pub const OPAQUE: u8 = 1;
+    pub const BLEND: u8 = 2;
+    pub const SHADOW: u8 = 4;
+    pub const CROWN: u8 = 8;
+    pub const BAY: u8 = 16;
+}
+
+// The bay and canopy have independent compositing passes. The other
+// three passes share the same zone and combat visibility decision.
+fn layers(motion: Motion, hidden: bool) -> u8 {
+    use layer::{BAY, BLEND, CROWN, OPAQUE, SHADOW};
+    match (motion, hidden) {
+        (Motion::Bay, true) => BAY,
+        (Motion::Bay, false) => BAY | BLEND,
+        (Motion::Canopy, true) => CROWN,
+        (Motion::Canopy, false) => CROWN | SHADOW,
+        (_, true) => 0,
+        (Motion::Water, false) => OPAQUE | SHADOW | BLEND,
+        _ => OPAQUE | SHADOW,
+    }
+}
+
+struct Object {
+    node: u16,
+    motion: Motion,
     space: SpaceId,
     visible: bool,
     room: u8,
-    pub model: Mat4,
-    pub mode: i32,
+    mode: i32,
 }
 
 pub struct Chunk {
     pub nodes: Vec<glb::Node>,
-    pub objects: Vec<Object>,
+    objects: Vec<Object>,
+    models: Vec<Mat4>,
+    masks: Vec<u8>,
     pub cairn: Option<usize>,
     pub meshes: Vec<Vec<Draw>>,
     pub materials: Vec<glb::Material>,
@@ -192,7 +222,7 @@ pub struct Chunk {
 }
 
 impl Object {
-    pub fn hidden(&self, s: &super::State) -> bool {
+    fn hidden(&self, s: &super::State) -> bool {
         if s.hero.preview_monster.is_some() {
             return self.room != 4 || !self.visible;
         }
@@ -222,7 +252,8 @@ impl Chunk {
         }
         // The colored packs still contain old rigid bodies. Upload only live meshes.
         let mut meshes: Vec<Vec<Draw>> = (0..data.meshes.len()).map(|_| vec![]).collect();
-        let mut objects = vec![];
+        let mut objects = Vec::with_capacity(data.nodes.len());
+        let mut models = Vec::with_capacity(data.nodes.len());
         let mut cairn = None;
         for (room, &root) in (1u8..).zip(&data.roots) {
             let parent = &data.nodes[root];
@@ -249,8 +280,9 @@ impl Chunk {
                 } else {
                     parent.transform * node.transform
                 };
+                models.push(model);
                 objects.push(Object {
-                    index: i,
+                    node: u16::try_from(i).map_err(|_| "scene node index")?,
                     motion,
                     space,
                     visible: true,
@@ -259,13 +291,14 @@ impl Chunk {
                         CAST | MAIN_CAST => 4,
                         _ => 0,
                     },
-                    model,
-                    mode: surface_mode(&node.name),
+                    mode: surface_mode(&node.name, motion),
                 });
             }
         }
         Ok(Self {
             nodes: data.nodes,
+            models,
+            masks: vec![0; objects.len()],
             objects,
             cairn,
             meshes,
@@ -274,54 +307,70 @@ impl Chunk {
         })
     }
 
-    pub fn contacts(&self, s: &super::State) -> impl Iterator<Item = Vec3> {
-        self.objects
+    pub fn contacts(&self) -> impl Iterator<Item = Vec3> + '_ {
+        let n = match self.index {
+            CAST => 2,
+            MAIN_CAST => 6,
+            _ => 0,
+        };
+        self.masks
             .iter()
-            .take(if self.index == CAST { 2 } else { 6 })
-            .filter(move |o| matches!(self.index, CAST | MAIN_CAST) && !o.hidden(s))
-            .map(|o| o.model.w_axis.truncate())
+            .zip(&self.models)
+            .take(n)
+            .filter(|(mask, _)| **mask & layer::OPAQUE != 0)
+            .map(|(_, m)| m.w_axis.truncate())
+    }
+
+    pub fn draws(&self, pass: u8) -> impl Iterator<Item = (&glb::Node, Mat4, i32)> {
+        self.masks
+            .iter()
+            .enumerate()
+            .filter(move |(_, mask)| **mask & pass != 0)
+            .map(|(i, _)| {
+                let object = &self.objects[i];
+                (
+                    &self.nodes[usize::from(object.node)],
+                    self.models[i],
+                    object.mode,
+                )
+            })
     }
 
     pub fn animate(&mut self, s: &super::State, t: f32) {
+        self.update(s, t);
+        for (mask, object) in self.masks.iter_mut().zip(&self.objects) {
+            *mask = layers(object.motion, object.hidden(s));
+        }
+    }
+
+    fn update(&mut self, s: &super::State, t: f32) {
         match self.index {
             CAST => return self.cast(s, t),
             MAIN_CAST => return self.mainland_cast(s, t),
             HALL => return self.chamber(s),
             _ => {}
         }
-        for o in &mut self.objects {
-            let m = self.nodes[o.index].transform;
+        for (o, model) in self.objects.iter().zip(&mut self.models) {
             match o.motion {
-                Motion::Static
-                | Motion::Trees
-                | Motion::Hall
-                | Motion::Bridge
-                | Motion::Canopy
-                | Motion::Foliage
-                | Motion::Water => {}
                 Motion::Skiff => {
-                    o.model = Mat4::from_translation(s.zone.skiff.pos)
+                    *model = Mat4::from_translation(s.zone.skiff.pos)
                         * Mat4::from_rotation_y(s.zone.skiff.yaw)
                         * Mat4::from_rotation_x(0.026 * (t * 1.72).sin())
                         * Mat4::from_rotation_z(0.038 * (t * 2.15).sin());
                 }
                 Motion::Koi(second) => {
-                    o.model = koi(
+                    *model = koi(
                         t * 0.53 + f32::from(second) * std::f32::consts::PI,
                         0.32 * f32::from(second),
                     );
                 }
                 Motion::Monolith(second) => {
                     let a = t * 1.16 + f32::from(second) * 2.5;
-                    o.model = m
+                    *model = self.nodes[usize::from(o.node)].transform
                         * Mat4::from_translation(Vec3::Y * 0.115 * a.sin())
                         * Mat4::from_rotation_y(0.27 * (a * 0.48).sin());
-                    o.mode = 2;
                 }
-                Motion::Runes => o.mode = 2,
-                Motion::Lanterns => o.mode = 3,
-                Motion::Bay => o.mode = 5,
-                Motion::Fire => o.mode = 6,
+                _ => {}
             }
         }
     }
@@ -335,21 +384,22 @@ impl Chunk {
             crate::zone_view::ISLE
         };
         // Both models face -Z in the source pack. The wake-up point is south.
-        self.objects[0].mode = 16;
+        self.objects[0].mode = if s.camera.speaker().0 == 4 { 19 } else { 16 };
         if let Some((_, pos, yaw, _)) = s.residents().next() {
+            let (pos, yaw) = s.camera.speaking(4).unwrap_or((pos, yaw));
             self.objects[0].visible = s.hero.preview.is_none()
                 && s.combat.room.is_none()
                 && s.net.online
                 && s.outside_arena(pos, 2.);
-            self.objects[0].model = Mat4::from_translation(pos) * Mat4::from_rotation_y(yaw + PI);
+            self.models[0] = Mat4::from_translation(pos) * Mat4::from_rotation_y(yaw + PI);
         }
         for (i, o) in self.objects[1..].iter_mut().enumerate() {
-            if self.nodes[o.index].name == "Mob_BellArchon_Boss" {
+            if self.nodes[usize::from(o.node)].name == "Mob_BellArchon_Boss" {
                 o.space = crate::zone_view::MAINLAND;
                 o.mode = 7;
                 o.visible = boss.is_some();
                 if let Some(m) = boss {
-                    o.model = m;
+                    self.models[i + 1] = m;
                 }
                 continue;
             }
@@ -357,7 +407,8 @@ impl Chunk {
             o.visible = echo.is_some();
             if let Some(model) = echo {
                 o.mode = 7;
-                o.model = model * self.nodes[o.index].transform * orbit(i, t);
+                self.models[i + 1] =
+                    model * self.nodes[usize::from(o.node)].transform * orbit(i, t);
             }
         }
     }

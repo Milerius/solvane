@@ -2,10 +2,9 @@
 precision highp float;
 precision highp sampler2DShadow;
 in vec3 pos,normal,sunCoord;
-uniform vec3 u_cam_pos, u_emissive, u_lanterns[6];
-uniform float u_time;
+uniform vec3 u_emissive;
+uniform vec4 u_cam_pos,u_sight,u_lanterns[6];
 uniform mat4 u_light;
-uniform vec3 u_target;
 uniform vec2 u_rough_metal;
 uniform vec4 biome,arena;
 uniform vec4 arenaRows[8];
@@ -17,8 +16,8 @@ bool inMask(vec2 delta,int layer){
     return (row&(1<<cell.x))!=0;
 }
 float box(vec2 p){return max(abs(p.x),abs(p.y));}
-vec3 exteriorTint(vec3 rgb){
-    if(arena.w==0. || inMask(pos.xz-arena.xz,0))return rgb;
+vec3 exteriorTint(vec3 rgb,bool insideBoard){
+    if(arena.w==0. || insideBoard)return rgb;
     return rgb*vec3(.39,.49,.59);
 }
 #ifdef HERO
@@ -32,7 +31,8 @@ uniform vec3 u_tone;
 uniform vec4 u_plant_focus;
 #else
 in vec4 pigment;
-uniform vec3 u_focus;
+uniform float u_time;
+uniform vec4 u_focus;
 uniform vec4 u_base_color;
 uniform float u_clearance;
 uniform highp int u_fx_mode;
@@ -42,21 +42,15 @@ uniform mat4 u_vp;
 #endif
 uniform sampler2DShadow u_shadow;
 out vec4 color;
-const vec3 sun=normalize(vec3(-.46,.93,.58));
 const vec3 honey=vec3(1.,.42,.095);
-
-vec3 film(vec3 v){
-    v=clamp(v*(2.51*v+.03)/(v*(2.43*v+.59)+.14),0.,1.);
-    return pow(v,vec3(.454545));
-}
 
 #include "visibility.glsl"
 // Depth and projected radius about the camera-to-hero line.
 vec2 sightLine(vec3 focus){
-    vec3 ray=normalize(u_cam_pos-focus);
+    vec3 ray=u_sight.xyz;
     vec3 rel=pos-focus;
     float depth=dot(rel,ray);
-    float radius=length(rel-ray*depth)/max(.25,1.-depth/length(u_cam_pos-focus));
+    float radius=length(rel-ray*depth)/max(.25,1.-depth*u_sight.w);
     return vec2(depth,radius);
 }
 
@@ -70,15 +64,22 @@ void cutaway(vec2 sight){
 // A bounded inverse-square pool shared by wood, stone, actors and ripples.
 vec3 lampLight(vec3 base,vec3 n,vec3 reflection){
     vec3 lit=vec3(0.);
+    if(climate.w<.5)return lit;
     for(int i=0;i<6;i++) {
-        vec3 path=u_lanterns[i]-pos;
+        vec3 path=u_lanterns[i].xyz-pos;
         float r2=dot(path,path)+.045;
         if(r2>36.)continue;
         vec3 l=path*inversesqrt(r2);
-        float flicker=.98+.025*sin(u_time*3.2+float(i))+.015*sin(u_time*5.1+float(i));
+        float flicker=u_lanterns[i].w;
         float pool=(1.-smoothstep(12.,36.,r2))/(.85+r2);
-        float glint=pow(max(0.,dot(l,reflection)),32.);
-        lit+=honey*flicker*pool*(.038+base*max(0.,dot(n,l))+glint*3.)*(2.25+biome.w);
+        float glint=max(0.,dot(l,reflection));
+        glint*=glint;
+        glint*=glint;
+        glint*=glint;
+        glint*=glint;
+        glint*=glint;
+        lit+=honey*flicker*pool*(.038+base*max(0.,dot(n,l))+glint*3.)*(3.25+biome.w);
+        lit+=honey*(.062*flicker)/(r2+.04);
     }
     return lit;
 }
@@ -100,19 +101,28 @@ vec4 cloudLayer(float dist){
     vec4 bank=texture(cloud_mist,uv);
     vec3 shade=farBank?vec3(.69,.86,.99):vec3(1.,.98,.85);
     float fade=1.-smoothstep(61.,93.,dist);
-    return vec4(mix(bank.rgb,shade,farBank?.31:.12),bank.a*fade*(farBank?.89:.74));
+    return vec4(mix(bank.rgb,shade,farBank?.31:.12)*skyLight,bank.a*fade*(farBank?.89:.74));
 }
 
 vec3 toLinear(vec3 rgb){
-    return mix(rgb/12.92,pow((rgb+.055)/1.055,vec3(2.4)),step(.04045,rgb));
+    // Quartic constrained at the linear knee and at white.
+    vec3 hi=.001174653+rgb*(.023819955+rgb*(.587507589+rgb*(.477364725-.089866921*rgb)));
+    return mix(rgb/12.92,hi,step(.04045,rgb));
 }
 
 // PNG rows run downward. Increasing tangent Y points up the image, toward
 // world -Z on flat ground or +Y along the vertical strata.
-void relief(inout vec3 base,inout vec3 n,inout vec3 daylight,vec3 dx,vec3 dy){
+void relief(inout vec3 base,inout vec3 n,inout vec3 daylight,vec3 dx,vec3 dy,bool insideBoard){
+    if(insideBoard)return;
+    // Cloud shade remains visible on inlay even where the atlas weight is zero.
+    vec2 shadeUV=pos.xz*.052+vec2(.006,-.003)*u_time;
+    float shadow=textureGrad(cloud_mist,shadeUV,dx.xz*.052,dy.xz*.052).a;
+    daylight*=1.-.14*shadow;
     bool cliff=abs(n.y)<.62;
     bool wood=u_fx_mode==9;
     bool meadow=base.g>max(base.r,base.b)+.018;
+    float pigmentWeight=cliff || wood || meadow?1.:smoothstep(.04,.31,base.r);
+    if(pigmentWeight<=.001)return;
     vec2 quadrantOrigin=cliff?vec2(0.,.5):wood?vec2(.5):meadow?vec2(0.):vec2(.5,0.);
     vec3 U=vec3(1.,0.,0.),V=vec3(0.,0.,1.);
     if(cliff){
@@ -125,30 +135,29 @@ void relief(inout vec3 base,inout vec3 n,inout vec3 daylight,vec3 dx,vec3 dy){
     vec2 uv=quadrantOrigin+.01+.48*fract(world_uv);
     vec2 gx=.48*(project*dx),gy=.48*(project*dy);
     vec4 dye=textureGrad(terrain_albedo,uv,gx,gy);
+    float strength=dye.a*pigmentWeight;
+    if(strength<=.001)return;
     vec4 detail=textureGrad(terrain_normal_ao,uv,gx,gy);
-    float board=arena.w>0. && inMask(pos.xz-arena.xz,0)?0.:1.;
-    float pigmentWeight=cliff || wood || meadow?1.:smoothstep(.04,.31,base.r);
-    float amount=board*dye.a*detail.a*pigmentWeight;
+    float amount=strength*detail.a;
+    if(amount<=.001)return;
     vec3 baked=toLinear(dye.rgb);
     // Keep dark inlay and saturated enamel intact on otherwise pale tiles.
     float weight=cliff?.46:wood?.42:meadow?.52:.28;
     base=mix(base,baked,weight*amount);
     base*=mix(1.,detail.b,.74*amount);
+    vec2 xy=2.*detail.rg-1.;
+    if(dot(xy,xy)*amount*amount<=.000001)return;
     vec3 T=normalize(U-n*dot(n,U));
     vec3 B=normalize(-V+n*dot(n,V)+T*dot(T,V));
-    vec2 xy=2.*detail.rg-1.;
     vec3 mapped=T*xy.x+B*xy.y+n*sqrt(max(0.,1.-dot(xy,xy)));
     n=normalize(mix(n,mapped,.68*amount));
-    vec2 shadeUV=pos.xz*.052+vec2(.006,-.003)*u_time;
-    float shadow=textureGrad(cloud_mist,shadeUV,dx.xz*.052,dy.xz*.052).a;
-    daylight*=1.-.14*shadow*board;
 }
 
-float sunlitSurface(inout vec3 daylight,vec3 albedo,vec3 n){
+float sunlitSurface(inout vec3 daylight,vec3 albedo,vec3 n,bool insideBoard){
     float grass=smoothstep(.018,.13,albedo.g-max(albedo.r,albedo.b));
     float amber=biome.z*smoothstep(.07,.31,.52*albedo.r-albedo.b);
     float facing=smoothstep(.55,.78,n.y);
-    if(arena.w>0. && inMask(pos.xz-arena.xz,0))facing=0.;
+    if(insideBoard || facing<=.001)return max(grass,amber);
     vec3 sunlit=mix(vec3(.77,.83,.92),vec3(1.09,1.06,1.01),canopy(pos.xz));
     daylight*=mix(vec3(1.),sunlit,facing);
     return max(grass,amber);
@@ -163,6 +172,7 @@ void swell(inout vec3 dx,inout vec3 dz,vec2 flow,mat2 heading,vec2 band,float L,
     float along=dot(flow,band);
     // Filter the actual projected wavelength, including compression in a bend.
     float fade=1.-smoothstep(.18*L,.50*L,fwidth(along));
+    if(fade==0.)return;
     float phase=k*along-sqrt(9.81*k)*u_time;
     vec2 d=heading*band;
     vec2 h=-d*sin(phase);
@@ -171,7 +181,7 @@ void swell(inout vec3 dx,inout vec3 dz,vec2 flow,mat2 heading,vec2 band,float L,
     dz+=dp*d.y;
 }
 
-vec3 ripples(){
+vec3 ripples(vec2 bend){
     vec2 d=vec2(-.8,.6);
     vec2 flow=vec2(dot(pos.xz,d),dot(pos.xz,vec2(-d.y,d.x)));
     bool river=u_fx_mode==11;
@@ -182,9 +192,8 @@ vec3 ripples(){
         vec2 mill=pos.xz+vec2(56.16,3.);
         float turn=smoothstep(-7.,-1.,q.x);
         float race=(1.-smoothstep(1.9,3.,abs(mill.x)))*smoothstep(0.,3.,mill.y);
-        float center=.85*sin(.41*(pos.x+51.))+.44*sin(.87*(pos.x+51.));
-        vec2 west=vec2(-q.x,-q.y-center);
-        vec2 south=vec2(q.y,-q.x+.92*sin(.44*pos.z));
+        vec2 west=vec2(-q.x,-q.y-bend.x);
+        vec2 south=vec2(q.y,-q.x+bend.y);
         flow=mix(mix(west,south,turn),vec2(21.16-mill.y,mill.x-1.),race);
         d=normalize(vec2(-1.+turn+race,turn-race));
     }
@@ -206,20 +215,20 @@ vec4 cascade(vec3 up,vec3 daylight,vec3 mist,float dist,float pixel,float lit){
     float y=flight-u_time;
     float braid=x+.038*sin(8.*x+5.*flight)+.022*sin(7.*y+4.*x);
     float ribbon=sin(14.*braid)+.52*cos(27.*braid+1.6*flight);
-    float strand=cos(67.*braid+sin(28.*y))*(1.-smoothstep(.012,.05,pixel));
+    float strand=pixel>=.05?0.:cos(67.*braid+sin(28.*y))*(1.-smoothstep(.012,.05,pixel));
     float air=textureLod(cloud_mist,vec2(.68*x,1.42*y),max(0.,log2(pixel*400.))).a;
     float foam=smoothstep(-.95,1.41,ribbon+.45*strand+.8*air+.23*sin(44.*y+x));
     foam=mix(foam,1.,.34*(1.-smoothstep(.0,.52,drop))+.23*smoothstep(3.,11.,drop));
     vec3 white=mix(vec3(.029,.17,.18),vec3(1.56,1.75,1.77),foam);
     float haze=1.-exp(-.027*max(0.,dist-16.)-.062*max(0.,-pos.y));
-    return vec4(mix(film(white*(.65+.35*lit*daylight)),mist,haze),.61+.39*foam);
+    return vec4(mix(film(white*(.65*skyLight+.35*lit*daylight)),mist,haze),.61+.39*foam);
 }
 
-float foamMask(float depth,vec2 slope,float pixel){
+float foamMask(float depth,vec2 slope,float pixel,vec2 bend){
     float edge=depth;
     float pool=0.;
     if(u_fx_mode==11){
-        edge=min(edge,max(0.,bank(pos.xz)+.12));
+        edge=pos.z>26.?0.:min(edge,max(0.,bank(pos.xz,bend)+.12));
         pool=1.-smoothstep(.18,1.78,distance(pos.xz,vec2(-56.16,-3.)));
     }else if(u_fx_mode==1){
         float plunge=min(distance(pos.yz,vec2(1.25,-3.27)),distance(pos.yz,vec2(-.19,-2.24)));
@@ -272,7 +281,7 @@ vec3 gravel(vec3 bed,vec2 p,float pixel,float lit){
 // The resolved bed has already passed through film(). Undo both the
 // transfer curve and the rational shoulder before blending radiance.
 vec3 radiance(vec3 rgb){
-    vec3 y=min(vec3(.992),pow(rgb,vec3(2.2)));
+    vec3 y=min(vec3(.992),linear22(rgb));
     vec3 a=2.51-2.43*y,b=.03-.59*y;
     return (sqrt(b*b+.56*a*y)-b)/ (2.*a);
 }
@@ -280,24 +289,44 @@ vec3 radiance(vec3 rgb){
 vec3 reflection(vec3 R,vec3 daylight){
     vec3 sky=mix(vec3(1.23,.86,.46),vec3(.12,.33,.61),smoothstep(.0,.83,R.y));
     sky+=.42*textureLod(cloud_mist,R.xz*.58+u_time*.003,2.).a;
-    sky+=daylight*pow(max(0.,dot(R,sun)),12.);
+    sky*=skyLight;
+    float spot=fourth(max(0.,dot(R,sun)));
+    sky+=daylight*spot*spot*spot;
     vec4 probe=u_vp*vec4(pos+R*2.35,1.);
     if(probe.w>0.){
         vec2 st=.5+.5*probe.xy/probe.w;
+        float edge=box(st-.5);
+        if(edge>=.5)return sky;
         vec4 shore=textureLod(u_bed,st,0.);
-        float weight=smoothstep(.04,.31,-thickness(shore))*(1.-smoothstep(.42,.50,box(st-.5)));
-        sky=mix(sky,radiance(shore.rgb),weight);
+        float weight=smoothstep(.04,.31,-thickness(shore))*(1.-smoothstep(.42,.50,edge));
+        if(weight>0.)sky=mix(sky,radiance(shore.rgb),weight);
     }
     return sky;
 }
 
-vec4 waterSurface(vec3 v,vec3 daylight,vec3 mistTint,float dist){
+// Each impact grows at a fixed point in the world. Filter the thin rim
+// and retire it before a fragment covers the whole drop.
+float dropRings(float pixel){
+    if(rain==0. || pixel>=.074)return 0.;
+    vec2 p=pos.xz*1.6;
+    float seed=fract(dot(sin(floor(p)),vec2(43.71,78.47)));
+    float age=fract(u_time*(1.2+seed)+101.*seed);
+    vec2 q=fract(p)-.5+.15*sin(seed*vec2(42.,18.));
+    float d=length(q)-age*.34;
+    float rim=1.-smoothstep(.002,.016+pixel,abs(d));
+    return rain*rim*(1.-age)*(1.-smoothstep(.015,.074,pixel));
+}
+
+vec4 waterSurface(vec3 v,vec3 daylight,float dist,bool insideBoard){
     vec3 up=normalize(normal);
     if(dot(up,v)<0.)up=-up;
     float pixel=length(fwidth(pos));
     float light=visibility(up);
-    vec3 n=ripples();
-    if(abs(up.y)<.65 || u_fx_mode==12)
+    // Only the cascade-only draw is uniform enough to skip the ripple derivatives.
+    if(u_fx_mode==12)return cascade(up,daylight,mistTint,dist,pixel,light);
+    vec2 bends=u_fx_mode==11?channel(pos.xz):vec2(0.);
+    vec3 n=ripples(bends);
+    if(abs(up.y)<.65)
         return cascade(up,daylight,mistTint,dist,pixel,light);
     vec4 bed=texelFetch(u_bed,ivec2(gl_FragCoord.xy),0);
     float depth=max(.0,thickness(bed));
@@ -305,42 +334,57 @@ vec4 waterSurface(vec3 v,vec3 daylight,vec3 mistTint,float dist){
     // Project the bent ray endpoint with the camera's actual perspective.
     // In the resolved height field, a dry bank is in front of this entry.
     float vertical=max(.32,-ray.y);
-    vec4 hit=u_vp*vec4(pos+ray*(min(depth,.95)/vertical),1.);
-    vec4 bent=refractedBed(.5+.5*hit.xy/max(.001,hit.w),bed);
     float bend=smoothstep(.02,.13,depth);
+    vec4 bent=bed;
+    if(bend>0.){
+        vec4 hit=u_vp*vec4(pos+ray*(min(depth,.95)/vertical),1.);
+        bent=refractedBed(.5+.5*hit.xy/max(.001,hit.w),bed);
+    }
     float metres=max(.0,mix(depth,thickness(bent),bend));
     float path=metres/vertical;
     vec3 bottom=radiance(mix(bed.rgb,bent.rgb,bend));
     vec2 point=pos.xz+ray.xz*path;
-    bottom=mix(bottom,gravel(bottom,point,pixel,light),1.-smoothstep(.30,.48,metres));
+    if(metres<.48 && pixel<.072)bottom=mix(bottom,gravel(bottom,point,pixel,light),1.-smoothstep(.30,.48,metres));
     vec3 transmission=exp(-vec3(3.55,1.56,1.74)*path*mix(.30,1.,smoothstep(.18,.62,metres)));
     vec3 body=mix(vec3(0.022,0.21,0.20),vec3(0.010,0.070,0.135),smoothstep(1.25,1.55,metres));
-    vec3 through=mix(body*(.67+.33*light),bottom,transmission);
-    float fresnel=.02+.98*pow(1.-clamp(dot(n,v),0.,1.),5.);
+    vec3 through=mix(body*skyLight*(.67+.33*light),bottom,transmission);
+    float grazing=1.-clamp(dot(n,v),0.,1.);
+    float fresnel=.02+.98*fourth(grazing)*grazing;
     vec3 R=reflect(-v,n);
     R.y=abs(R.y)+0.002;
     R=normalize(R);
     float NdotH=clamp(dot(n,normalize(sun+v)),0.,1.);
-    float glitter=pow(NdotH,160.0)*1.4+pow(NdotH,900.0)*6.0;
+    float glitter=0.;
+    if(NdotH>.86){
+        float p4=fourth(NdotH),p16=fourth(p4),p32=p16*p16;
+        float p128=fourth(p32),p256=p128*p128;
+        glitter=p32*p128*1.4+p256*p256*p256*p128*p4*6.;
+    }
     vec3 rgb=mix(through,reflection(R,daylight),fresnel)+daylight*(light*glitter);
     rgb+=lampLight(vec3(.07,.13,.11),n,R);
-    rgb=mix(rgb,vec3(1.42,1.59,1.55)*(.65+.35*light),foamMask(depth,n.xz,pixel));
-    rgb=mix(film(rgb),mistTint,smoothstep(19.,69.,dist));
-    return vec4(exteriorTint(rgb),1.);
+    rgb=mix(rgb,skyLight*vec3(1.42,1.59,1.55)*(.65+.35*light),foamMask(depth,n.xz,pixel,bends));
+    if(rain>0.)rgb+=vec3(.29,.44,.53)*dropRings(pixel);
+    rgb=mix(film(rgb),mistTint,smoothstep(19.,69.,dist*(1.+hazeDensity)));
+    return vec4(exteriorTint(rgb,insideBoard),1.);
 }
 
 vec3 emission(){
     float pulse=1.;
     if(u_fx_mode==2)pulse=1.45+.35*sin(u_time*1.8+pos.y*.66);
-    if(u_fx_mode==3)pulse=1.55+.08*sin(u_time*3.2+pos.x);
+    // The island's warm window panes and street glass share one emissive
+    // material. Keep forge, rune and crypt materials independently lit.
+    bool glass=all(lessThan(abs(u_emissive-vec3(1.,.44,.07)),vec3(.002)));
+    if(u_fx_mode==3 || (glass && u_fx_mode==0 && (pos.x<0. || pos.z>20.)))
+        pulse=.09+climate.w*(2.06+.08*sin(u_time*3.2+pos.x));
     if(u_fx_mode==6)pulse=2.0+.28*sin(u_time*6.5+pos.y*5.);
     return u_emissive*pulse;
 }
 
 vec4 sceneryBase(){
     // Open a feathered window through scenery between camera and avatar.
-    vec2 sight=sightLine(u_focus);
     vec4 base=pigment*u_base_color;
+    if(u_clearance<=0. && (u_fx_mode==7 || u_fx_mode>=16))return base;
+    vec2 sight=sightLine(u_focus.xyz);
     if(u_clearance>0. && sight.x>.5)
         base.a=mix(1.,smoothstep(.58,5.,sight.y),u_clearance);
     else if(u_fx_mode!=7 && u_fx_mode<16)cutaway(sight);
@@ -354,8 +398,7 @@ vec3 dyedAlbedo(out vec4 mask){
     return texture(u_albedo_tex,uv).rgb*tint*u_tone;
 }
 
-vec3 mappedNormal(){
-    vec3 N=normalize(normal);
+vec3 mappedNormal(vec3 N){
     vec3 T=normalize(v_tangent.xyz-N*dot(N,v_tangent.xyz));
     vec3 B=cross(N,T)*v_tangent.w;
     vec3 relief=texture(u_normal_tex,uv).xyz;
@@ -363,8 +406,8 @@ vec3 mappedNormal(){
     return gl_FrontFacing?n:-n;
 }
 
-float satinBand(vec3 v, float hair, float light){
-    float hTan=dot(normalize(v_tangent.xyz),normalize(v+sun));
+float satinBand(vec3 halfDir, float hair, float light){
+    float hTan=dot(normalize(v_tangent.xyz),halfDir);
     return hair*light*(1.-smoothstep(.10,.20,abs(hTan)));
 }
 
@@ -378,7 +421,7 @@ vec3 celLight(vec3 sky, vec3 daylight, float x){
 
 vec3 inkAndGlow(vec3 lit, vec3 base, vec3 v, float metal,vec3 silhouette){
     // Use the unperturbed silhouette so normal-map relief never breaks the ink.
-    float g=abs(dot(normalize(silhouette),v));
+    float g=abs(dot(silhouette,v));
     float fw=max(fwidth(g),.002);
     float ink=1.-smoothstep(.14-fw,.22+fw,g);
     if(metal>.3) ink*=.7;
@@ -386,49 +429,54 @@ vec3 inkAndGlow(vec3 lit, vec3 base, vec3 v, float metal,vec3 silhouette){
     return mix(lit,vec3(.015,.014,.045),ink*.72)+u_emissive*(base+.35);
 }
 
-vec3 specular(vec3 lit,vec3 base,vec3 n,vec3 v,float metal,float rough,float light,float ndl){
-    float nh=max(dot(n,normalize(v+sun)),0.);
-    float a2=pow(max(rough,.21),4.);
+vec3 specular(vec3 lit,vec3 base,vec3 n,vec3 halfDir,float metal,float rough,float light,float ndl){
+    float nh=max(dot(n,halfDir),0.);
+    float a2=fourth(max(rough,.21));
     float d=nh*nh*(a2-1.)+1.;
     vec3 f0=mix(vec3(.036),base.rgb,metal);
     lit+=light*ndl*f0*min(6.,a2/(3.14159*d*d));
     return lit;
 }
 
-vec4 finishLight(vec3 lit,float alpha,vec3 n,float light,float dist,vec3 mistTint){
+vec4 finishLight(vec3 lit,float alpha,vec3 n,float light,float dist,bool insideBoard){
     vec3 rgb=film(lit*.9);
     // Very fine sunlit grain breaks up the broad paving and turf facets.
     float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     rgb+=(grain-.5)*.018;
     rgb=mix(rgb,vec3(.85,.95,1.),.045*max(0.,n.y)*(1.-light));
-    float beyond=max(0.,dist-distance(u_cam_pos,u_target)-1.8);
-    float valley=1.-smoothstep(-6.,2.,pos.y);
-    float mist=(1.-exp(-.023*beyond))*(.75+.25*valley);
-    mist+=.36*smoothstep(2.,14.,-pos.y)*(1.-mist);
-    if(arena.w>0. && inMask(pos.xz-arena.xz,0))mist=0.;
+    if(!insideBoard){
+        float beyond=max(0.,dist-u_cam_pos.w-1.8);
+        float valley=1.-smoothstep(-6.,2.,pos.y);
+        float mist=(1.-exp(-(.023+.068*hazeDensity)*beyond))*(.75+.25*valley);
+        mist+=.36*smoothstep(2.,14.,-pos.y)*(1.-mist);
+        rgb=mix(rgb,mistTint,mist);
+    }
 #ifndef HERO
     if(u_clearance<=0.)
 #endif
         alpha=clamp(.6-pos.y*.1,0.,1.);
-    return vec4(exteriorTint(mix(rgb,mistTint,mist)),alpha);
+    return vec4(exteriorTint(rgb,insideBoard),alpha);
 }
 
 void main(){
-    vec3 view=u_cam_pos-pos;
+    vec3 view=u_cam_pos.xyz-pos;
     float dist=length(view);
-    vec3 v=view/dist;
-    vec3 mistTint=mat4x3(vec3(.94,.92,.78),vec3(.68,.87,1.),vec3(1.,.81,.61),vec3(.17,.18,.33))*biome;
-    vec3 daylight=mat4x3(vec3(1.38,.93,.54),vec3(1.29,1.,.72),vec3(1.45,.81,.41),vec3(.39,.36,.53))*biome;
-#ifdef HERO
-    vec4 mask;
-    vec4 base=vec4(dyedAlbedo(mask),1.);
-    vec3 n=mappedNormal();
-#else
+#ifndef HERO
     if(u_fx_mode==13 || u_fx_mode==14){
         color=cloudLayer(dist);
         color.rgb=mix(color.rgb,mistTint,.36*smoothstep(21.,74.,dist));
         return;
     }
+#endif
+    vec3 v=view/dist;
+    bool insideBoard=arena.w>0. && inMask(pos.xz-arena.xz,0);
+    vec3 daylight=dayLight;
+#ifdef HERO
+    vec4 mask;
+    vec4 base=vec4(dyedAlbedo(mask),1.);
+    vec3 geom=normalize(normal);
+    vec3 n=mappedNormal(geom);
+#else
     // After Solmere arrives leave the 10 x 17 tide pool transparent down
     // to the submerged colonnade, as in the authored bay mesh.
     if(u_fx_mode==4 && u_has_tide && abs(pos.x-24.)<5. && abs(pos.z-2.)<8.5)discard;
@@ -436,11 +484,11 @@ void main(){
     // Opaque lily pads and spray share the animated pond mesh.
     bool water=(u_fx_mode==1 || u_fx_mode==5 || u_fx_mode==11 || u_fx_mode==12) && u_base_color.a<.99;
     if(water || u_fx_mode==4 || u_fx_mode==5 || u_fx_mode==12){
-        color=waterSurface(v,daylight,mistTint,dist);
+        color=waterSurface(v,daylight,dist,insideBoard);
         return;
     }
     bool terrain=u_fx_mode==8 || u_fx_mode==9;
-    bool actor=u_fx_mode==7 || u_fx_mode==16;
+    bool actor=u_fx_mode==7 || u_fx_mode==16 || u_fx_mode>=19;
     bool exterior=(u_fx_mode==0 || terrain || u_fx_mode==10) && biome.w<.5 && !any(greaterThan(u_emissive,vec3(0.)));
     // Take derivatives before the scenery cutaway can discard fragments.
     vec3 dx=dFdx(pos),dy=dFdy(pos);
@@ -456,11 +504,11 @@ void main(){
            (box(pos.xz-arena.xz)>6.4 || pos.y>arena.y+2.25))discard;
     }
     vec4 base=sceneryBase();
-    vec3 n=normalize(normal);
-    if(!gl_FrontFacing)n=-n;
+    vec3 geom=normalize(normal);
+    vec3 n=gl_FrontFacing?geom:-geom;
     float foliage=0.;
-    if(exterior)foliage=sunlitSurface(daylight,base.rgb,n);
-    if(terrain && exterior)relief(base.rgb,n,daylight,dx,dy);
+    if(exterior)foliage=sunlitSurface(daylight,base.rgb,n,insideBoard);
+    if(terrain && exterior)relief(base.rgb,n,daylight,dx,dy,insideBoard);
     float wet=0.;
     if(exterior && u_fx_mode!=9 && pos.x< -28. && pos.z<26. && abs(pos.y-4.61)<.54){
         wet=(1.-smoothstep(.07,.53,abs(pos.y-4.61)))*(1.-smoothstep(.16,1.1,abs(bank(pos.xz))));
@@ -471,14 +519,16 @@ void main(){
     }
 #endif
     float ndl=max(dot(n,sun),0.);
-    float light=visibility(normalize(normal)*(gl_FrontFacing?1.:-1.));
+    float light=visibility(gl_FrontFacing?geom:-geom);
     float metal=u_rough_metal.y;
     float rough=u_rough_metal.x;
 #ifndef HERO
-    rough=mix(rough,.26,wet);
+    float glaze=exterior?rain*smoothstep(.57,.96,n.y)*(1.-.88*foliage):0.;
+    base.rgb*=1.-glaze*.31;
+    rough=mix(rough,.22,max(wet,glaze));
 #endif
     vec3 sky=mix(vec3(.31,.185,.115),vec3(.29,.46,.71),n.y*.5+.5);
-    sky=mix(sky,vec3(.13,.16,.32),biome.w);
+    sky=mix(sky,vec3(.13,.16,.32),biome.w)*skyLight;
 #ifdef HERO
     vec3 lit=base.rgb*celLight(sky,daylight,ndl*light)*(1.-metal*.42);
 #else
@@ -489,31 +539,41 @@ void main(){
     vec3 diffuse=actor?celLight(sky,daylight,ndl*light):sky+light*ndl*daylight;
     vec3 lit=base.rgb*diffuse*(1.-metal*.42);
 #endif
-    lit=specular(lit,base.rgb,n,v,metal,rough,light,ndl);
-    float rim=pow(1.-clamp(dot(n,v),0.,1.),4.);
+    vec3 halfDir=normalize(v+sun);
+    lit=specular(lit,base.rgb,n,halfDir,metal,rough,light,ndl);
+    float rim=fourth(1.-clamp(dot(n,v),0.,1.));
     float back=smoothstep(-.4,.74,dot(-v,sun));
     lit+=daylight*light*rim*(.06+.27*back)*(.35+.65*ndl);
 #ifdef HERO
     lit+=vec3(1.,.62,.16)*rim*light*(.05+.28*ndl);
-    lit+=.22*satinBand(v,mask.g,light)*daylight;
+    lit+=.22*satinBand(halfDir,mask.g,light)*daylight;
 #else
-    if(!actor)lit+=vec3(1.,.86,.57)*rim*(.03+.16*light)*(1.2-rough);
+    if(glaze>0.){
+        vec3 R=reflect(-v,n);
+        float a=max(0.,dot(R,sun));
+        float a3=a*a*a,a12=fourth(a3);
+        float pixel=max(length(dx),length(dy));
+        lit+=glaze*(skyLight*vec3(.35,.52,.79)*(.045+.39*rim)
+            +daylight*light*fourth(a12)*a3*a3
+            +vec3(.21,.31,.4)*dropRings(pixel));
+    }
+    if(!actor)lit+=skyLight*vec3(1.,.86,.57)*rim*(.03+.16*light)*(1.2-rough);
     lit+=foliage*rim*light*vec3(.22,.13,.025)*(.5+.5*ndl);
 #endif
     lit+=lampLight(base.rgb,n,reflect(-v,n)*max(.0,1.-rough*.62));
 #ifdef HERO
     lit+=base.rgb*vec3(.15,.095,.055)*(.4+.6*max(dot(n,v),0.))*(1.-metal*.65);
-    lit=inkAndGlow(lit,base.rgb,v,metal,geoNorm)+u_flash*vec3(3.2,1.3,.52);
+    lit=inkAndGlow(lit,base.rgb,v,metal,normalize(geoNorm))+u_flash*vec3(3.2,1.3,.52);
     if(u_plant_focus.w>0.)cutaway(sightLine(u_plant_focus.xyz));
 #else
     if(actor){
         lit+=vec3(1.,.62,.16)*rim*light*(.05+.28*ndl);
         lit+=base.rgb*vec3(.15,.095,.055)*(.4+.6*max(dot(n,v),0.))*(1.-metal*.65);
-        lit=inkAndGlow(lit,base.rgb,v,metal,normal);
+        lit=inkAndGlow(lit,base.rgb,v,metal,geom);
     }else lit+=emission();
-    if(u_fx_mode==18)lit+=vec3(.18,1.18,.92)*(1.12+.35*sin(4.*u_time)+rim);
+    if(u_fx_mode==18)lit+=vec3(.18,1.18,.92)*(u_focus.w+rim);
 #endif
-    color=finishLight(lit,base.a,n,light,dist,mistTint);
+    color=finishLight(lit,base.a,n,light,dist,insideBoard);
 #ifdef HERO
     // The isolated turntable uses coverage alpha instead of water depth.
     if(u_plant_focus.w<0.)color.a=1.;

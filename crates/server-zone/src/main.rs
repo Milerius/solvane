@@ -7,6 +7,7 @@ mod auth_http;
 mod content_reload;
 mod delivery;
 mod delta;
+mod http_cache;
 mod limits;
 mod luau_host;
 mod quests;
@@ -25,11 +26,10 @@ use std::sync::{
 use axum::{
     Json, Router,
     extract::{
-        Request, State,
+        State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
-    http::{HeaderValue, header},
-    middleware::{self, Next},
+    middleware,
     response::Response,
     routing::get,
 };
@@ -37,7 +37,6 @@ use proto::{PROTOCOL_VERSION, ServerEnvelope, decode_client, encode_server};
 use room::{Event, Mailbox};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::mpsc};
-use tower_http::services::ServeDir;
 
 fn main() -> std::io::Result<()> {
     if std::env::args_os()
@@ -105,16 +104,9 @@ fn router(auth: Arc<auth_http::Auth>, world: world_room::Mailbox) -> Router {
         )
         .with_state((room::spawn(), auth.clone()))
         .merge(auth_http::routes(auth.clone(), world))
-        .fallback_service(ServeDir::new("dist"))
+        .fallback_service(http_cache::assets("dist"))
         .layer(middleware::from_fn_with_state(auth, limits::admit))
-        .layer(middleware::from_fn(no_store))
-}
-
-async fn no_store(req: Request, next: Next) -> Response {
-    let mut res = next.run(req).await;
-    res.headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    res
+        .layer(middleware::from_fn(http_cache::policy))
 }
 
 async fn health(State(accounts): State<accounts::Accounts>) -> Json<Value> {

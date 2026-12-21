@@ -4,7 +4,8 @@ use super::{BattleUnitSnapshot, ClassSpell, Facing, SpellEffect};
 use super::{CellKind, Layout};
 use crate::TacticalBoard;
 use kernel::{CellCoord as Cell, SpaceId, WorldPos};
-use std::collections::VecDeque;
+mod search;
+use search::Floor;
 
 #[cfg(test)]
 pub(super) const CENTER: Cell = Cell::new(4, 4);
@@ -191,50 +192,6 @@ impl Arena {
     pub fn can_step(&self, _from: Cell, to: Cell) -> bool {
         self.walkable(to)
     }
-
-    /// Shortest route excluding the starting tile, with stable cardinal tie breaks.
-    pub fn path(
-        &self,
-        start: Cell,
-        occupied: &[Cell],
-        goal: impl Fn(Cell) -> bool,
-    ) -> Option<Vec<Cell>> {
-        let mut map = BattlePreview::empty();
-        let end = self.search(&mut map, start, occupied, u8::MAX, goal)?;
-        Some(map.path(end))
-    }
-
-    fn search(
-        &self,
-        map: &mut BattlePreview,
-        start: Cell,
-        occupied: &[Cell],
-        limit: u8,
-        goal: impl Fn(Cell) -> bool,
-    ) -> Option<Cell> {
-        let mut queue = VecDeque::from([(start, limit)]);
-        while let Some((cur, remaining)) = queue.pop_front() {
-            if goal(cur) {
-                return Some(cur);
-            }
-            if remaining == 0 {
-                continue;
-            }
-            for step in STEPS {
-                let next = offset(cur, step);
-                if next != start
-                    && map.predecessor(next).is_none()
-                    && !occupied.contains(&next)
-                    && self.can_step(cur, next)
-                {
-                    map.marks[index(next)] = TileMark::MoveReachable;
-                    map.parents[index(next)] = Some(cur);
-                    queue.push_back((next, remaining - 1));
-                }
-            }
-        }
-        None
-    }
 }
 
 pub(super) fn cells() -> impl Iterator<Item = Cell> {
@@ -265,18 +222,20 @@ pub(super) fn tackle_cost(mover: BattleUnitSnapshot, units: &[BattleUnitSnapshot
 
 /// Shortest cardinal steps, excluding the origin. An unreachable goal gives no steps.
 pub fn find_battle_path(
-    origin: WorldPos,
+    _origin: WorldPos,
     mask: [u16; 13],
     units: &[BattleUnitSnapshot],
     from: Cell,
     to: Cell,
 ) -> Vec<Cell> {
-    let arena = Arena::from_mask(origin, mask, units);
-    if !arena.walkable(from) || !arena.walkable(to) {
-        return vec![];
+    let floor = Floor(mask);
+    if !floor.contains(from) || !floor.contains(to) {
+        return Vec::new();
     }
-    let occupied: Vec<_> = units.iter().filter(|u| u.hp > 0).map(|u| u.pos).collect();
-    arena.path(from, &occupied, |p| p == to).unwrap_or_default()
+    floor
+        .exclude(units)
+        .route(from, |p| p == to)
+        .map_or_else(Vec::new, |p| p.to_vec())
 }
 
 /// Tile visibility and action legality are distinct for single-target spells.
@@ -300,6 +259,7 @@ pub struct BattlePreview {
     /// AP and MP lost once, in addition to the steps of any legal movement.
     pub tackle: (u8, u8),
     parents: [Option<Cell>; 169],
+    depth: [u8; 169],
     marks: [TileMark; 169],
 }
 
@@ -308,6 +268,7 @@ impl BattlePreview {
         Self {
             tackle: (0, 0),
             parents: [None; 169],
+            depth: [0; 169],
             marks: [TileMark::None; 169],
         }
     }
@@ -392,12 +353,12 @@ impl BattlePreview {
         hero: BattleUnitSnapshot,
     ) -> Self {
         let mut result = Self::empty();
-        let occupied: Vec<_> = units.iter().filter(|u| u.hp > 0).map(|u| u.pos).collect();
         result.tackle = tackle_cost(hero, units);
-        let mp_lost = result.tackle.1;
-        arena.search(&mut result, hero.pos, &occupied, hero.mp - mp_lost, |_| {
-            false
-        });
+        let budget = hero.mp - result.tackle.1;
+        arena
+            .floor()
+            .exclude(units)
+            .search(&mut result, hero.pos, budget, |_| false);
         result
     }
 
@@ -411,17 +372,8 @@ impl BattlePreview {
     }
 
     /// Movement steps in travel order, one per MP, without the starting tile.
-    pub fn path(&self, mut p: Cell) -> Vec<Cell> {
-        let mut path = vec![];
-        while self.mark(p) == TileMark::MoveReachable {
-            path.push(p);
-            let Some(prev) = self.predecessor(p) else {
-                break;
-            };
-            p = prev;
-        }
-        path.reverse();
-        path
+    pub fn path(&self, p: Cell) -> Vec<Cell> {
+        self.trace(p).to_vec()
     }
 
     /// The preceding move tile or the caster's tile for a legal spell target.

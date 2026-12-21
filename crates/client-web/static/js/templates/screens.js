@@ -1,4 +1,4 @@
-import { drawers, linked, methods } from './social.js?v=30';
+import { drawers, linked, methods } from './social.js?v=32';
 
 export default String.raw`
 <main id="frontend" inert>
@@ -226,6 +226,7 @@ ${drawers}
  </section>
  <div class="notice" role="status" id="system-note"></div>
  <button id="resume" class="primary" data-key="menu_resume" autofocus></button>
+ <button id="replay-arrival" hidden>Replay Arrival</button>
  <button id="char-switch" data-key="menu_switch_character"></button>
  <button id="realm-switch" data-key="realm_switch"></button>
  <button id="dev-toggle" data-key="menu_dev_tools" aria-pressed="false"></button>

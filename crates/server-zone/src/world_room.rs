@@ -1,6 +1,7 @@
 //! One actor per field copy or dungeon. Only that actor may mutate its ECS.
 
 mod actions;
+mod broadcast;
 mod cluster;
 mod combat;
 mod driver;
@@ -104,6 +105,7 @@ struct Session {
     epoch: u64,
     lease: Option<server_db::ShardLease>,
     visibility: crate::aoi::Visibility,
+    spare: broadcast::Rows,
     last_seq: u64,
     owner: Option<AccountId>,
     character: Option<CharId>,
@@ -116,6 +118,7 @@ struct Session {
 
 struct FreeWorldActor {
     world: World,
+    batch: broadcast::Batch,
     routing: cluster::Routing,
     sessions: BTreeMap<SocketId, Session>,
     accounts: Accounts,
@@ -186,6 +189,7 @@ impl FreeWorldActor {
         Self {
             timer,
             routing: cluster::Routing::default(),
+            batch: broadcast::Batch::default(),
             disconnected: BTreeMap::new(),
             checkpoints: persistence::Checkpoints::default(),
             walks: BTreeMap::new(),
@@ -267,6 +271,7 @@ impl FreeWorldActor {
                 epoch: 0,
                 lease: None,
                 visibility: crate::aoi::Visibility::default(),
+                spare: broadcast::Rows::default(),
                 last_seq: 0,
                 owner,
                 character: None,
@@ -387,103 +392,6 @@ impl FreeWorldActor {
             self.hooks.pins.remove(battle);
         }
         ended
-    }
-
-    fn tick(&mut self, pending: Option<CharId>) {
-        self.evict_stalled();
-        let start = Instant::now();
-        self.synchronize_clock();
-        self.steer_datagrams();
-        step_free_world(&mut self.world, TICK_MS);
-        let tick = self.world.resource::<FreeWorldClock>().tick;
-        let skiff = self.world.resource::<SkiffState>().into();
-        self.publish_clock(tick);
-        let ended = self.finish_encounters(tick);
-        self.cosmetics(tick);
-        let players = tick_peers(&self.world);
-        let total_online = u16::try_from(players.len()).unwrap_or(u16::MAX);
-        self.checkpoints
-            .track_positions(&self.sessions, players, tick);
-        let combat = self.world.resource::<CombatRoom>();
-        self.routing.publish(players, combat);
-        let neighbors = self.routing.neighbors();
-        let index = visibility::Views::new(players, &self.sessions, combat).adjacent(&neighbors);
-        let mobs = combat.mobs();
-        let active = self.world.resource::<EmoteLedger>().active_emotes(tick);
-        let active: BTreeMap<_, _> = active.into_iter().map(|e| (e.char_id, e)).collect();
-        self.private_emotes.retain(|id| active.contains_key(id));
-        let mut frames = Vec::with_capacity(self.sessions.len());
-        for (&socket, session) in &mut self.sessions {
-            let Some(id) = session.character else {
-                continue;
-            };
-            // The partner's reconnect lease may have expired this tick.
-            if session
-                .battle_id
-                .is_some_and(|battle| ended.contains(&battle))
-            {
-                session.battle_id = None;
-                frames.push((socket, Reply::BattleUpdate(None)));
-            }
-            // A close has no sequence acknowledgement. Only the snapshot
-            // must wait for the pending write, or the one-shot close is lost.
-            if pending == Some(id) {
-                continue;
-            }
-            let mut players = index.view(id, &mut session.visibility);
-            if players
-                .first()
-                .is_some_and(|p| self.routing.crossing(socket, p))
-            {
-                continue;
-            }
-            Self::private_peers(combat, &self.walks, id, &mut players);
-            let ledger = self.world.resource::<HarvestLedger>();
-            let Some(space) = players.first().map(|p| p.space) else {
-                continue;
-            };
-            let snapshot = Reply::Snapshot {
-                total_online,
-                server_tick_us: 0,
-                mobs: if combat.battle(id).is_some_and(|b| b.dungeon().run != 0) {
-                    vec![]
-                } else if space == SpaceId::Exterior {
-                    mobs.clone()
-                } else {
-                    self.world.resource::<CombatRoom>().mobs_for(id, space)
-                },
-                satchel: ledger.satchel(id),
-                harvest_ready_mask: ledger.ready_mask_in(id, tick, space),
-                emotes: players
-                    .iter()
-                    .filter(|p| p.char_id == id || !self.private_emotes.contains(&p.char_id))
-                    .filter_map(|p| active.get(&p.char_id).copied())
-                    .collect(),
-                last_seq: session.last_seq,
-                tick,
-                skiff,
-                players,
-            };
-            frames.push((socket, snapshot));
-        }
-        self.broadcast_snapshots(start, frames);
-    }
-
-    fn broadcast_snapshots(&mut self, start: Instant, frames: Vec<(SocketId, Reply)>) {
-        // Include all interest queries in the same measurement for every viewer.
-        self.server_tick_us = u16::try_from(start.elapsed().as_micros()).unwrap_or(u16::MAX);
-        self.routing.record_tick(self.server_tick_us);
-        for (socket, mut frame) in frames {
-            if let Reply::Snapshot { server_tick_us, .. } = &mut frame {
-                *server_tick_us = self.server_tick_us;
-            }
-            // A stalled socket must neither block a tick nor leave an orphaned player.
-            if let Some(session) = self.sessions.get(&socket)
-                && session.out.try_send(frame).is_err()
-            {
-                self.leave(socket);
-            }
-        }
     }
 }
 

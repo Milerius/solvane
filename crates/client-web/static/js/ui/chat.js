@@ -1,7 +1,7 @@
-import { get, node, regionNames, sessionState, set, tr } from '../state.js?v=30';
-import { pressed } from './widgets.js?v=30';
-import { ui, words } from './catalog.js?v=30';
-import { closeMap } from './windows.js?v=30';
+import { get, node, regionNames, sessionState, set, tr } from '../state.js?v=32';
+import { pressed } from './widgets.js?v=32';
+import { ui, words } from './catalog.js?v=32';
+import { closeMap } from './windows.js?v=32';
 
 function chatRows(log,rows,events,force) {
   const scrollTop=log.scrollTop;

@@ -1,6 +1,7 @@
 //! Private per-encounter entropy is committed with the first placement. Each
 //! saved hero and table row has its own stable draw, even across a seat reorder.
 
+use crate::sql::CachedSql;
 use crate::{BattleKey, BattleWrite, DbReactor, DbResult, SOURCES};
 use auth::{
     StoreError,
@@ -61,11 +62,11 @@ impl DbReactor {
             let plan = serde_json::to_string(&Plan { terms, seed })?;
             let BattleKey { room_id, battle_id } = battle.key;
             battle.save(db)?;
-            db.execute(
+            db.execute_cached(
                 "INSERT INTO battle_drop_plans(room_id,battle_id,plan) VALUES(?,?,?)",
                 params![room_id, battle_id.0, plan],
             )?;
-            db.execute(
+            db.execute_cached(
                 "UPDATE active_battles SET plan_digest=? WHERE room_id=? AND battle_id=?",
                 params![sha256(plan.as_bytes()), room_id, battle_id.0],
             )?;
@@ -116,7 +117,7 @@ impl Commitment {
 
 impl Plan {
     pub(super) fn encounter(db: &Connection, key: BattleKey) -> DbResult<Option<Self>> {
-        db.query_row(
+        db.row_cached(
                 "SELECT plan_digest,plan FROM active_battles
                  LEFT JOIN battle_drop_plans USING(room_id,battle_id) WHERE room_id=? AND battle_id=?",
                 params![key.room_id, key.battle_id.0],
@@ -128,11 +129,11 @@ impl Plan {
     pub(super) fn attach(&self, db: &Connection, run: u64, mob: u8) -> DbResult<()> {
         self.check_mob(mob)?;
         let plan = serde_json::to_string(self)?;
-        db.execute(
+        db.execute_cached(
             "INSERT INTO dungeon_drop_plans(run_id,plan) VALUES(?,?)",
             params![run, plan],
         )?;
-        db.execute(
+        db.execute_cached(
             "UPDATE dungeon_runs SET plan_digest=? WHERE run_id=?",
             params![sha256(plan.as_bytes()), run],
         )?;
@@ -140,7 +141,7 @@ impl Plan {
     }
 
     pub(super) fn dungeon(db: &Connection, run: u64) -> DbResult<Option<Self>> {
-        db.query_row(
+        db.row_cached(
             "SELECT plan_digest,plan FROM dungeon_runs
                  LEFT JOIN dungeon_drop_plans USING(run_id) WHERE run_id=?",
             [run],

@@ -1,4 +1,5 @@
 //! Completion evidence is produced only by trusted room and writer commands.
+use crate::sql::CachedSql;
 use crate::{DbReactor, DbResult, gameplay::edit, repository::character};
 use auth::{Character, CharacterSummary, StoreError};
 use kernel::{AccountId, CharId};
@@ -193,9 +194,10 @@ pub(super) fn evaluate(db: &Connection, h: &Character) -> DbResult<()> {
 }
 
 fn active_title(db: &Connection, id: CharId) -> DbResult<Option<String>> {
-    Ok(db
-        .prepare_cached("SELECT active_title FROM characters WHERE char_id=?")?
-        .query_row([id.0], |row| row.get(0))?)
+    Ok(db.column_cached(
+        "SELECT active_title FROM characters WHERE char_id=?",
+        [id.0],
+    )?)
 }
 
 impl DbReactor {
@@ -272,19 +274,36 @@ impl DbReactor {
         id: CharId,
         key: String,
     ) -> Result<(CharacterSummary, bool), StoreError> {
-        self.write(move|db|{
-            let reward=ACHIEVEMENTS.iter().find(|a|a.id==key).ok_or(StoreError::InvalidTransaction)?;
-            let h=character(db,owner,id,false)?;
-            evaluate(db,&h)?;
-            let paid=db.execute("UPDATE character_achievements SET claimed=1 WHERE char_id=? AND achievement_id=? AND claimed=0",params![id.0,key])?;
-            if paid==0{
-                let exists:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM character_achievements WHERE char_id=? AND achievement_id=?)",params![id.0,key],|r|r.get(0))?;
-                if !exists{return Err(StoreError::InvalidTransaction.into());}
-                return Ok((crate::builds::project(db,&h)?.sheet,false));
+        self.write(move |db| {
+            let reward = ACHIEVEMENTS
+                .iter()
+                .find(|a| a.id == key)
+                .ok_or(StoreError::InvalidTransaction)?;
+            let h = character(db, owner, id, false)?;
+            evaluate(db, &h)?;
+            let args = params![id.0, key];
+            let paid = db.execute_cached(
+                "UPDATE character_achievements SET claimed=1
+                 WHERE char_id=? AND achievement_id=? AND claimed=0",
+                args,
+            )?;
+            if paid == 0 {
+                if !db
+                    .prepare_cached(
+                        "SELECT 1 FROM character_achievements WHERE char_id=? AND achievement_id=?",
+                    )?
+                    .exists(args)?
+                {
+                    return Err(StoreError::InvalidTransaction.into());
+                }
+                return Ok((crate::builds::project(db, &h)?.sheet, false));
             }
-            let sheet=edit(db,owner,id,|hero|hero.award_quest_reward(reward.xp,reward.sunmarks))?;
-            Ok((sheet,true))
-        }).await
+            let sheet = edit(db, owner, id, |hero| {
+                hero.award_quest_reward(reward.xp, reward.sunmarks)
+            })?;
+            Ok((sheet, true))
+        })
+        .await
     }
 }
 

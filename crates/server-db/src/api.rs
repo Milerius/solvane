@@ -1,5 +1,6 @@
 //! Account, realm and roster operations.
 
+use crate::sql::CachedSql;
 use crate::{
     DbReactor, identities,
     repository::{account, edit_roster},
@@ -160,7 +161,7 @@ impl DbReactor {
         })
         .await?;
         self.identity_write(move |db| {
-            let rows = db.execute(
+            let rows = db.execute_cached(
                 "UPDATE accounts SET password_hash=? WHERE account_id=? AND session_epoch=?",
                 rusqlite::params![replacement, owner.0, epoch.cast_signed()],
             )?;

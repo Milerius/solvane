@@ -6,16 +6,29 @@ fn nine_bilinear_taps_have_unit_gain_and_centered_support() -> Result<(), &'stat
     let source = lighting()?;
     assert!(source.contains("for(int i=0;i<9;i++)"));
     assert!(source.contains("textureSize(u_shadow,0)") && source.contains("lit/16."));
-    let mut total = 0;
-    let mut moment = [0, 0];
-    for i in 0_i32..9 {
-        let (x, y) = (i % 3 - 1, i / 3 - 1);
-        let weight = (2 - x.abs()) * (2 - y.abs());
-        total += weight;
-        moment[0] += weight * x;
-        moment[1] += weight * y;
+    let table = source
+        .split_once("vec3[9](")
+        .ok_or("missing tent filter")?
+        .1;
+    let taps = table.split_once(");").ok_or("missing taps")?.0;
+    let mut sum = bevy_math::Vec3::ZERO;
+    let mut count = 0_i16;
+    for tap in taps.split("vec3(").skip(1) {
+        let values = tap.split_once(')').ok_or("missing tap")?.0;
+        let mut coords = values
+            .split(',')
+            .filter_map(|v| v.trim().parse::<f32>().ok());
+        let [dx, dy, w] = std::array::from_fn(|_| coords.next().unwrap_or(f32::NAN));
+        let x = f32::from(count % 3 - 1);
+        let y = f32::from(count / 3 - 1);
+        assert!((dx - (1.38 * x - 0.52 * y)).abs() < 1e-6);
+        assert!((dy - (0.52 * x + 1.38 * y)).abs() < 1e-6);
+        assert!((w - (2. - x.abs()) * (2. - y.abs())).abs() < 1e-6);
+        sum += bevy_math::Vec3::new(dx * w, dy * w, w);
+        count += 1;
     }
-    assert_eq!((total, moment), (16, [0; 2]));
+    assert_eq!(count, 9);
+    assert!((sum - bevy_math::Vec3::Z * 16.).length() < 1e-5);
     Ok(())
 }
 
@@ -30,10 +43,11 @@ fn offline_shader_pairs_compile_and_link() -> Result<(), Box<dyn std::error::Err
     let vertex = world()?;
     let foliage = plant()?;
     let sky = sky()?;
+    let sky_vertex = sky_vertex()?;
     let programs = [
         (foliage.as_str(), plants.as_str()),
         (foliage.as_str(), LEAF_DEPTH),
-        (SKY_VERTEX, &sky),
+        (&sky_vertex, &sky),
         (&vertex, DEPTH),
         (&vertex, &light),
         (&hero, DEPTH),
@@ -89,22 +103,24 @@ fn check_uniforms(vert: &str, frag: &str, reflection: &str, light: &str, actor: 
     // Missing active uniforms fail renderer construction at startup.
     for name in [
         "u_hero_pos",
-        "u_hero_speed",
         "u_gait",
         "u_guide",
         "u_bed",
         "u_lanterns",
         "u_shadow",
-        "u_target",
+        "u_sight",
         "keeper",
         "leaves",
         "bark",
         "u_tone",
+        "climate",
+        "skyView",
     ] {
         let declared = match name {
+            "climate" => frag != DEPTH && frag != LEAF_DEPTH && frag.contains("climate"),
             "u_bed" => frag == light,
             "u_tone" => frag == actor,
-            "u_target" => frag == light || frag == actor,
+            "u_sight" => frag == light || frag == actor,
             _ => vert.contains(name) || frag.contains(name),
         };
         if declared {

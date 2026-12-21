@@ -5,16 +5,11 @@ mod history;
 mod spells;
 mod watcher;
 
+use crate::http_cache::Cached;
 use crate::luau_host::{ABI, Host, Scripts, Sources};
 use arc_swap::ArcSwap;
 use auth::crypto::{base64url_encode, sha256};
-use axum::{
-    Json,
-    body::Bytes,
-    extract::State,
-    http::{StatusCode, header},
-    response::IntoResponse,
-};
+use axum::{Json, body::Bytes, extract::State, http::StatusCode, response::IntoResponse};
 use bestiary::{Drops, Monsters};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -34,9 +29,9 @@ pub(super) struct ContentSnapshot {
     pub rules: BattleRules,
     pub rates: server_db::DropRates,
     pub scripts: Arc<Scripts>,
-    book: Bytes,
-    guide: Bytes,
-    catalog: Bytes,
+    book: Cached,
+    guide: Cached,
+    catalog: Cached,
     canonical: Bytes,
     source: [u8; 32],
 }
@@ -59,10 +54,10 @@ async fn worker<T>(task: tokio::task::JoinHandle<Result<T>>) -> Result<T> {
     task.await.map_err(|_| WORKER_FAILED)?
 }
 
-fn encode(mut value: Value, rules: &BattleRules) -> Result<Bytes> {
+fn encode(mut value: Value, rules: &BattleRules) -> Result<Cached> {
     value["content_version"] = json!(rules.version());
     value["content_id"] = json!(base64url_encode(&rules.digest()));
-    json_bytes(&value)
+    json_bytes(&value).map(Cached::json)
 }
 
 fn fingerprint(files: &[String; 3]) -> [u8; 32] {
@@ -143,24 +138,15 @@ impl ContentSnapshot {
     }
 
     pub fn spells(&self) -> impl IntoResponse + use<> {
-        (
-            [(header::CONTENT_TYPE, "application/json")],
-            self.book.clone(),
-        )
+        self.book.clone()
     }
 
     pub fn encyclopedia(&self) -> impl IntoResponse + use<> {
-        (
-            [(header::CONTENT_TYPE, "application/json")],
-            self.guide.clone(),
-        )
+        self.guide.clone()
     }
 
     pub fn catalog(&self) -> impl IntoResponse + use<> {
-        (
-            [(header::CONTENT_TYPE, "application/json")],
-            self.catalog.clone(),
-        )
+        self.catalog.clone()
     }
 }
 

@@ -1,4 +1,6 @@
-//! Bind the renderer to the same shader revision as the publisher.
+//! Keep the shared packer in xtask's watched tree so the fast publisher
+//! rebuilds on format changes. Cargo also watches it for the client checksum.
+#[path = "../../tooling/xtask/src/shader_bundle.rs"]
 mod shader_bundle;
 use std::{
     env, fs, io,
@@ -6,7 +8,11 @@ use std::{
 };
 
 fn main() -> io::Result<()> {
-    for path in ["src/render3d", "shader_bundle.rs", "build.rs"] {
+    for path in [
+        "src/render3d",
+        "../../tooling/xtask/src/shader_bundle.rs",
+        "build.rs",
+    ] {
         println!("cargo:rerun-if-changed={path}");
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").ok_or(io::ErrorKind::NotFound)?);

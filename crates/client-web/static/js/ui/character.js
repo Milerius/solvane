@@ -1,12 +1,12 @@
-import { itemSlot, worn, conflict, equipFields } from './paperdoll.js?v=30';
-import { requestId } from '../api.js?v=30';
-import { paintChest } from './dungeon.js?v=30';
-import { setBadge } from './sets.js?v=30';
-import { fighting, get, inWorld, node, notice, regionLabel, regionNames, sessionState, set, tr } from '../state.js?v=30';
-import { bonuses, charmIcon, gearOf, itemIcon, pieceName, prices, slotKeys, socketName } from './inventory.js?v=30';
-import { dungeonAccess, errorKey, itemsById, loadCatalog, rememberHero, request } from '../api.js?v=30';
-import { gauge } from './widgets.js?v=30';
-import { ui, words } from './catalog.js?v=30';
+import { itemSlot, worn, conflict, equipFields } from './paperdoll.js?v=32';
+import { requestId } from '../api.js?v=32';
+import { paintChest } from './dungeon.js?v=32';
+import { setBadge } from './sets.js?v=32';
+import { fighting, get, inWorld, node, notice, regionLabel, regionNames, sessionState, set, tr } from '../state.js?v=32';
+import { bonuses, charmIcon, gearOf, itemIcon, pieceName, prices, slotKeys, socketName } from './inventory.js?v=32';
+import { dungeonAccess, errorKey, itemsById, loadCatalog, rememberHero, request } from '../api.js?v=32';
+import { gauge } from './widgets.js?v=32';
+import { ui, words } from './catalog.js?v=32';
 
 // Serialize reads with writes so a delayed harvest refresh cannot roll back a later edit.
 function characterRequests(game,render,record) {

@@ -2,13 +2,9 @@
 
 use std::collections::HashMap;
 
-use bevy_ecs::world::World;
 use kernel::UnitId;
 use proto::{ClientEnvelope, ClientIntent, PROTOCOL_VERSION, ServerEnvelope};
-use sim_core::{
-    CombatCommand, CombatUnit, CommandError, apply_command, run_enemy_turns, snapshot_world,
-    spawn_starter_world,
-};
+use sim_core::{CombatCommand, CommandError, StarterMatch};
 use tokio::sync::mpsc;
 
 const HERO: UnitId = UnitId(1);
@@ -28,18 +24,16 @@ struct Session {
 }
 
 struct Room {
-    world: World,
+    arena: StarterMatch,
     sessions: HashMap<u64, Session>,
-    hero_name: String,
 }
 
 pub(super) fn spawn() -> Mailbox {
     let (tx, mut rx) = mpsc::channel(128);
     tokio::spawn(async move {
         let mut room = Room {
-            world: spawn_starter_world(),
+            arena: StarterMatch::default(),
             sessions: HashMap::new(),
-            hero_name: String::new(),
         };
         while let Some(event) = rx.recv().await {
             match event {
@@ -97,8 +91,7 @@ impl Room {
                 reason: "join_first".into(),
             },
             ClientIntent::Reset => {
-                self.world = spawn_starter_world();
-                self.name_hero();
+                self.arena.reset();
                 return self.broadcast("arena_reset");
             }
             ClientIntent::Command(command) => match self.apply(command) {
@@ -119,8 +112,7 @@ impl Room {
     fn join(&mut self, id: u64, name: &str) -> ServerEnvelope {
         // The starter arena has one allied unit. Later arrivals share its live state.
         if !self.sessions.values().any(|s| s.joined) {
-            name.clone_into(&mut self.hero_name);
-            self.name_hero();
+            self.arena.set_name(HERO, name);
         }
         if let Some(session) = self.sessions.get_mut(&id) {
             session.joined = true;
@@ -128,55 +120,49 @@ impl Room {
         ServerEnvelope::Welcome {
             version: PROTOCOL_VERSION,
             unit_id: HERO,
-            snapshot: snapshot_world(&mut self.world),
-        }
-    }
-
-    fn name_hero(&mut self) {
-        for mut unit in self
-            .world
-            .query::<&mut CombatUnit>()
-            .iter_mut(&mut self.world)
-        {
-            if unit.id == HERO {
-                unit.name.clone_from(&self.hero_name);
-            }
+            snapshot: self.arena.snapshot(),
         }
     }
 
     fn apply(&mut self, command: CombatCommand) -> Result<&'static str, CommandError> {
-        let actor = match command {
-            CombatCommand::Move { actor, .. }
-            | CombatCommand::Cast { actor, .. }
-            | CombatCommand::EndTurn { actor } => actor,
-        };
-        if actor != HERO {
+        if command.actor() != HERO {
             return Err(CommandError::NotYourTurn);
         }
-        apply_command(&mut self.world, command)?;
+        self.arena.apply(command)?;
         Ok(match command {
             CombatCommand::Move { .. } => "moved",
             CombatCommand::Cast { .. } => "cast",
             CombatCommand::EndTurn { .. } => {
-                run_enemy_turns(&mut self.world);
+                self.arena.run_enemy_turns();
                 "combat_your_turn"
             }
         })
     }
 
     fn broadcast(&mut self, note: &str) {
-        let snapshot = snapshot_world(&mut self.world);
+        let mut snapshot = Some(self.arena.snapshot());
+        let mut remaining = self.sessions.values().filter(|s| s.joined).count();
         // A full outbox disconnects the slow reader instead of blocking the simulation.
         self.sessions.retain(|_, session| {
-            !session.joined
-                || session
+            if !session.joined {
+                return true;
+            }
+            remaining -= 1;
+            let frame = if remaining == 0 {
+                snapshot.take()
+            } else {
+                snapshot.clone()
+            };
+            frame.is_some_and(|snapshot| {
+                session
                     .out
                     .try_send(ServerEnvelope::StateUpdate {
                         last_seq: session.last_seq,
-                        snapshot: snapshot.clone(),
+                        snapshot,
                         note: note.into(),
                     })
                     .is_ok()
+            })
         });
     }
 }

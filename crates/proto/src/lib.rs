@@ -129,10 +129,16 @@ fn decode<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, WireError> {
     Ok(frame)
 }
 
+// Start with a typical envelope. Larger valid names and snapshots still grow
+// normally, without imposing a new wire limit.
+fn encode(frame: &impl Serialize, capacity: usize) -> Result<Vec<u8>, WireError> {
+    postcard::to_extend(frame, Vec::with_capacity(capacity)).map_err(WireError::Codec)
+}
+
 /// Validate and serialize a client request.
 pub fn encode_client(frame: &ClientEnvelope) -> Result<Vec<u8>, WireError> {
     check_version(frame.version)?;
-    postcard::to_allocvec(frame).map_err(WireError::Codec)
+    encode(frame, 24)
 }
 
 /// Deserialize exactly one compatible client request.
@@ -145,7 +151,12 @@ pub fn decode_client(bytes: &[u8]) -> Result<ClientEnvelope, WireError> {
 /// Serialize a server reply, checking the version on Welcome.
 pub fn encode_server(frame: &ServerEnvelope) -> Result<Vec<u8>, WireError> {
     check_server(frame)?;
-    postcard::to_allocvec(frame).map_err(WireError::Codec)
+    let capacity = match frame {
+        ServerEnvelope::Pong { .. } => 12,
+        ServerEnvelope::Rejected { .. } => 32,
+        ServerEnvelope::Welcome { .. } | ServerEnvelope::StateUpdate { .. } => 128,
+    };
+    encode(frame, capacity)
 }
 
 /// Deserialize exactly one server reply and validate the handshake.
@@ -178,7 +189,12 @@ mod tests {
                 seq: 900,
                 intent,
             };
-            assert_eq!(decode_client(&encode_client(&request)?)?, request);
+            let bytes = encode_client(&request)?;
+            assert_eq!(
+                bytes,
+                postcard::to_allocvec(&request).map_err(WireError::Codec)?
+            );
+            assert_eq!(decode_client(&bytes)?, request);
         }
         Ok(())
     }
@@ -203,7 +219,12 @@ mod tests {
             },
             ServerEnvelope::Pong { client_ms: 123 },
         ] {
-            assert_eq!(decode_server(&encode_server(&reply)?)?, reply);
+            let bytes = encode_server(&reply)?;
+            assert_eq!(
+                bytes,
+                postcard::to_allocvec(&reply).map_err(WireError::Codec)?
+            );
+            assert_eq!(decode_server(&bytes)?, reply);
         }
         Ok(())
     }

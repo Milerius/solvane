@@ -1,4 +1,4 @@
-import { get, node, tr } from '../state.js?v=30';
+import { attr, get, node, prop, text, tr, visible } from '../state.js?v=32';
 
 const copy={
   en:{
@@ -69,32 +69,45 @@ const copy={
 };
 export const tacticalCopy=()=>copy[get('language').value] ?? copy.en;
 
-export function compass(game,facing,visible,pending) {
+let compassGame;
+export function compass(game,facing,enabled,pending) {
   const dial=get('facing-compass'), labels=tacticalCopy();
-  dial.hidden=!visible;
+  visible(dial,enabled);
   const cost='0 '+tr('combat_ap');
-  dial.setAttribute('aria-label',labels.facing+' · '+cost);
-  dial.replaceChildren(...labels.direction.map((name,i)=>{
-    const button=node('button',name[0]);
-    button.title=labels.facing+' · '+name+' · '+cost;
-    button.setAttribute('aria-label',button.title);
-    button.setAttribute('aria-pressed',String(i===facing));
-    button.disabled=!visible || !!pending;
-    button.onclick=()=>game.face_direction(i);
-    return button;
-  }),node('small',cost));
+  attr(dial,'aria-label',labels.facing+' · '+cost);
+  if(compassGame!==game || !dial.firstElementChild) {
+    dial.replaceChildren(...labels.direction.map((_,i)=>{
+      const button=node('button','');
+      button.onclick=()=>game.face_direction(i);
+      return button;
+    }),node('small',''));
+    compassGame=game;
+  }
+  labels.direction.forEach((name,i)=>{
+    const button=dial.children[i];
+    text(button,name[0]);
+    prop(button,'title',labels.facing+' · '+name+' · '+cost);
+    attr(button,'aria-label',button.title);
+    attr(button,'aria-pressed',i===facing);
+    prop(button,'disabled',!enabled || !!pending);
+  });
+  text(dial.lastElementChild,cost);
 }
 
 export function challenge(id,status,terminal) {
   const {goals,reward,state}=tacticalCopy();
-  for(const [key,visible] of [['challenge',!terminal],['result-challenge',terminal]]) {
+  for(const [key,show] of [['challenge',!terminal],['result-challenge',terminal]]) {
     const pill=get(key);
-    pill.hidden=!visible || !goals[id];
+    visible(pill,show && goals[id]);
     if(pill.hidden) continue;
     const [name,condition]=goals[id];
-    pill.dataset.status=['active','completed','failed'][status];
-    pill.replaceChildren(node('strong',['◆ ','✓ ','× '][status]+name),node('span',condition),
-      node('b',reward),node('small',state[status]));
+    prop(pill.dataset,'status',['active','completed','failed'][status]);
+    if(!pill.firstElementChild) pill.replaceChildren(...['strong','span','b','small'].map(tag=>node(tag,'')));
+    const [heading,detail,bonus,progress]=pill.children;
+    text(heading,['◆ ','✓ ','× '][status]+name);
+    text(detail,condition);
+    text(bonus,reward);
+    text(progress,state[status]);
   }
 }
 

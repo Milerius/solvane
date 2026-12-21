@@ -1,17 +1,11 @@
 //! Stabilize the light projection on whole shadow texels as the orbit target moves.
-use super::{Chunk, Gl, JsResult, Mat4, Program, State, Uniform, Vec3, matrix, shaders};
+use super::{Chunk, Gl, GlStateCache, JsResult, Mat4, State, Vec3, program::WorldPass, shaders};
 use web_sys::WebGlFramebuffer;
 const SIZE: i32 = 2048;
 
 pub struct Shadow {
     fb: WebGlFramebuffer,
-    program: Program,
-    vp: Uniform,
-    model: Uniform,
-    mode: Uniform,
-    keeper: Uniform,
-    time: Uniform,
-    wind: super::Wind,
+    pass: WorldPass,
 }
 
 impl Shadow {
@@ -47,23 +41,14 @@ impl Shadow {
             return Err("incomplete shadow map".into());
         }
 
-        let program = Program::new(gl, &shaders::world()?, shaders::DEPTH)?;
+        let pass = WorldPass::new(gl, shaders::DEPTH)?;
         gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
-        Ok(Self {
-            fb,
-            vp: program.uniform(gl, "u_vp")?,
-            model: program.uniform(gl, "u_model")?,
-            mode: program.uniform(gl, "u_fx_mode")?,
-            keeper: program.uniform(gl, "keeper")?,
-            time: program.uniform(gl, "u_time")?,
-            wind: super::Wind::new(gl, &program)?,
-            program,
-        })
+        Ok(Self { fb, pass })
     }
 
     pub fn render(
         &self,
-        gl: &Gl,
+        gl: &GlStateCache,
         chunks: &[Chunk],
         s: &State,
         heroes: &super::hero::Heroes,
@@ -71,17 +56,19 @@ impl Shadow {
         plants: Option<&super::botanical::Plants>,
     ) -> Mat4 {
         let inside = crate::zone_view::interior(s.zone.space);
-        // Leave a two-meter border for filtering beyond the 22 m caster cutoff.
+        // A 13 by 13 board needs 9.2 m through its diagonal plus the guard band.
         let radius = if inside {
             7.
         } else if s.combat.battle.is_some() || s.hero.preview.is_some() {
-            13.
+            11.
+        } else if s.camera.close_up() {
+            5.
         } else {
-            24.
+            15.
         };
         let target = s.camera.target;
         let mut view = glam::camera::rh::view::look_at_mat4(
-            target + Vec3::new(-0.46, 0.93, 0.58) * 20.,
+            target + super::environment::sun_axis(super::environment::climate(s)[0]) * 22.,
             target,
             Vec3::Y,
         );
@@ -92,24 +79,16 @@ impl Shadow {
             -radius, radius, -radius, radius, 0.1, 50.,
         ) * view;
         gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&self.fb));
-        gl.use_program(Some(&self.program.0));
         gl.viewport(0, 0, SIZE, SIZE);
         gl.clear(Gl::DEPTH_BUFFER_BIT);
-        matrix(gl, &self.vp, light);
-        gl.uniform1f(Some(&self.time), time);
-        let (phase, weight, look) = s.resident_motion(0);
-        gl.uniform3f(Some(&self.keeper), phase, weight, look);
-        self.wind.set(gl, super::Wind::sample(s));
+        self.pass.begin(gl, s, time, light);
         for c in chunks {
-            for o in &c.objects {
-                if o.hidden(s) || o.motion == super::Motion::Bay {
-                    continue;
-                }
-                if let Some(mesh) = c.nodes[o.index].mesh {
-                    matrix(gl, &self.model, o.model);
+            for (node, model, mode) in c.draws(super::layer::SHADOW) {
+                if let Some(mesh) = node.mesh {
+                    self.pass.model.set(gl, model);
                     for draw in &c.meshes[mesh] {
                         if !c.materials[draw.material].blend {
-                            gl.uniform1i(Some(&self.mode), draw.mode(o.mode));
+                            self.pass.mode.set(gl, draw.mode(mode));
                             draw.submit(gl);
                         }
                     }
@@ -118,7 +97,7 @@ impl Shadow {
         }
         heroes.depth(gl, light);
         if let Some(p) = plants {
-            p.draw(gl, s, time, light, None);
+            p.draw(gl, time, light, None);
         }
         gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
         light

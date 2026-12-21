@@ -6,9 +6,8 @@ use bevy_ecs::world::World;
 use kernel::{AccountId, CharId};
 use proto::{WorldClientEnvelope, WorldClientIntent as Intent, WorldServerEnvelope as Reply};
 use sim_core::{
-    CombatRoom, HarvestLedger, harvest_node, set_player_class, set_player_run_mode,
-    set_player_steering, toggle_shrine_door, trigger_emote, try_set_player_destination,
-    warp_waystone,
+    CombatRoom, HarvestLedger, harvest_node, queue_player_destination, set_player_class,
+    set_player_run_mode, set_player_steering, toggle_shrine_door, trigger_emote, warp_waystone,
 };
 
 impl FreeWorldActor {
@@ -283,7 +282,7 @@ impl FreeWorldActor {
 fn apply_action(world: &mut World, id: CharId, action: &Intent) -> Result<(), &'static str> {
     match *action {
         Intent::MoveTo { x_mm, z_mm } => {
-            try_set_player_destination(world, id, x_mm, z_mm)?;
+            queue_player_destination(world, id, x_mm, z_mm)?;
         }
         Intent::Steer { dir_x, dir_z } => set_player_steering(world, id, dir_x, dir_z),
         Intent::SwitchClass(class) if class.playable() => set_player_class(world, id, class),

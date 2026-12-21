@@ -124,6 +124,9 @@ pub(super) struct Auth {
     sessions: keys::Keys,
     privy: Option<jwks::Privy>,
     google: Option<Google>,
+    providers: crate::http_cache::JsonCache,
+    directory: realms::Directory,
+    progress: [workshop::Progress; 32],
 }
 
 fn migration_source(path: &std::path::Path, explicit: Option<PathBuf>) -> Option<PathBuf> {
@@ -196,6 +199,9 @@ impl Auth {
             sessions,
             privy,
             google,
+            providers: crate::http_cache::JsonCache::new(),
+            directory: realms::Directory::new(),
+            progress: [const { workshop::Progress::new() }; 32],
         }
     }
 
@@ -293,7 +299,7 @@ pub(super) fn routes(auth: Arc<Auth>, world: Mailbox) -> Router {
         .route("/api/locales/{file}", get(discovery::locale))
         .route(
             "/api/zone-meta/dawnbreak/collision",
-            get(|| async { sim_core::dawnbreak_map::COLLISION }),
+            get(discovery::collision),
         )
         .route("/api/spells", get(spells::catalog))
         .route(
@@ -320,17 +326,14 @@ pub(super) fn routes(auth: Arc<Auth>, world: Mailbox) -> Router {
         .route("/api/character/craft", post(craft))
         .route("/api/character/select", post(select_character))
         .route("/api/character/delete", post(delete_character))
-        .route("/api/recipes", get(|| async { Json(auth::CRAFT_RECIPES) }))
+        .route("/api/recipes", get(workshop::recipes))
         .route(
             "/api/craft",
             post(workshop::order).with_state((auth.clone(), world.clone())),
         )
         .route("/api/lore", get(lore::lore))
         .route("/api/zone-meta/dawnbreak", get(discovery::dawnbreak))
-        .route(
-            "/api/quests",
-            get(|| async { Json(crate::quests::catalog()) }),
-        )
+        .route("/api/quests", get(discovery::quests))
         .route(
             "/api/quests/complete",
             post(complete_quest).with_state((auth.clone(), world.clone())),

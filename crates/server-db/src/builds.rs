@@ -1,4 +1,5 @@
 //! One writer owns both hand changes, deck initialization and derived combat totals.
+use crate::sql::CachedSql;
 use crate::{
     DbReactor, DbResult, GEAR, Item, PANOPLIES, dungeon::require_idle, repository::character,
 };
@@ -87,7 +88,7 @@ pub(super) fn migrate(db: &Connection) -> DbResult<()> {
 }
 
 fn store(db: &Connection, id: CharId, deck: Deck) -> DbResult<()> {
-    db.execute(
+    db.execute_cached(
         "INSERT INTO character_decks VALUES(?,?,?) ON CONFLICT(char_id) DO UPDATE SET
         slots_json=excluded.slots_json,passive_id=excluded.passive_id",
         params![id.0, serde_json::to_string(&deck.slots)?, deck.passive_id],
@@ -97,10 +98,10 @@ fn store(db: &Connection, id: CharId, deck: Deck) -> DbResult<()> {
 fn deck(db: &Connection, h: &Character) -> DbResult<Deck> {
     let class = ClassId(h.appearance.to_bytes()[0]);
     let row = db
-        .query_row(
+        .row_cached(
             "SELECT slots_json,passive_id FROM character_decks WHERE char_id=?",
             [h.id.0],
-            |r| Ok((r.get::<_, String>(0)?, r.get(1)?)),
+            crate::sql::pair::<String, _>,
         )
         .optional()?;
     let saved = if let Some((json, passive_id)) = row {
@@ -123,24 +124,21 @@ fn deck(db: &Connection, h: &Character) -> DbResult<Deck> {
 
 fn slots(db: &Connection, id: CharId) -> DbResult<Slots> {
     let mut slots = [None; 12];
-    let mut q =
-        db.prepare_cached("SELECT slot,item_id FROM character_equipment WHERE char_id=?")?;
-    let mut rows = q.query([id.0])?;
-    while let Some(row) = rows.next()? {
-        let i: usize = row.get(0)?;
-        *slots.get_mut(i).ok_or(INVALID)? = Some(item(&row.get::<_, String>(1)?)?.id);
-    }
+    crate::repository::equipment(db, id, |i, gear| {
+        *slots.get_mut(i).ok_or(INVALID)? = Some(gear.ok_or(INVALID)?.id);
+        Ok(())
+    })?;
     Ok(slots)
 }
 pub(super) fn sync(db: &Connection, h: &Character, old: Option<&Character>) -> DbResult<()> {
     let id = h.id;
     if old.is_none() {
-        db.execute(
+        db.execute_cached(
             "INSERT INTO character_builds(char_id,refunded) VALUES(?,0)",
             [id.0],
         )?;
         if !h.inventory.contains_key("weapon_practice_mallet") {
-            db.execute("INSERT INTO equipment_legacy_access SELECT char_id,item_id FROM character_inventory WHERE char_id=?",[id.0])?;
+            db.execute_cached("INSERT INTO equipment_legacy_access SELECT char_id,item_id FROM character_inventory WHERE char_id=?",[id.0])?;
         }
     }
     if old.is_none_or(|o| {
@@ -217,13 +215,11 @@ fn validate(db: &Connection, h: &Character, gear: Slots) -> DbResult<()> {
 }
 fn save(db: &Connection, h: &Character, gear: Slots) -> DbResult<()> {
     validate(db, h, gear)?;
-    db.execute("DELETE FROM character_equipment WHERE char_id=?", [h.id.0])?;
+    db.execute_cached("DELETE FROM character_equipment WHERE char_id=?", [h.id.0])?;
+    let mut insert = db.prepare_cached("INSERT INTO character_equipment VALUES(?,?,?)")?;
     for (i, id) in gear.into_iter().enumerate() {
         if let Some(key) = id {
-            db.execute(
-                "INSERT INTO character_equipment VALUES(?,?,?)",
-                params![h.id.0, i, key],
-            )?;
+            insert.execute(params![h.id.0, i, key])?;
         }
     }
     Ok(())
@@ -309,7 +305,7 @@ fn project_slots(db: &Connection, h: &Character, slots: Slots) -> DbResult<Build
     {
         *v = v.saturating_add(extra + grants.mastery).min(150);
     }
-    let (version, invested, active_title) = db.query_row(
+    let (version, invested, active_title) = db.row_cached(
         "SELECT version,initiative,active_title FROM characters JOIN character_builds USING(char_id) WHERE char_id=?",
         [h.id.0], |r| Ok((r.get(0)?, r.get::<_,u16>(1)?, r.get(2)?)),
     )?;
@@ -380,7 +376,7 @@ impl DbReactor {
                 return project(db, &h);
             }
             store(db, id, next)?;
-            db.execute(
+            db.execute_cached(
                 "UPDATE characters SET version=version+1 WHERE char_id=?",
                 [id.0],
             )?;
@@ -407,7 +403,7 @@ impl DbReactor {
             let a=&mut h.allocated_stats;
             if n==0 || n>a.unspent_points{return Err(StoreError::InsufficientStatPoints.into())}
             if stat=="initiative"{
-                if db.execute("UPDATE character_builds SET initiative=initiative+? WHERE char_id=? AND initiative+?<=20",params![n,id.0,n])?!=1{
+                if db.execute_cached("UPDATE character_builds SET initiative=initiative+? WHERE char_id=? AND initiative+?<=20",params![n,id.0,n])?!=1{
                     return Err(StoreError::InvalidStatKind.into());
                 }
                 a.unspent_points-=n;

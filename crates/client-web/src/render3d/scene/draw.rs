@@ -1,4 +1,5 @@
 use super::{Gl, JsResult, glb};
+use crate::render3d::GlStateCache;
 use web_sys::WebGlVertexArrayObject;
 pub struct Draw {
     pub(in crate::render3d) vao: WebGlVertexArrayObject,
@@ -66,8 +67,8 @@ impl Draw {
         })
     }
 
-    pub fn submit_uncovered(&self, gl: &Gl, hidden: &[(i32, i32)]) {
-        gl.bind_vertex_array(Some(&self.vao));
+    pub fn submit_uncovered(&self, gl: &GlStateCache, hidden: &[(i32, i32)]) {
+        gl.vao(Some(&self.vao));
         let mut start = 0;
         // Triangle offsets become index counts and byte offsets for u16 indices.
         for &(from, to) in hidden {
@@ -91,8 +92,7 @@ impl Draw {
         }
     }
 
-    pub fn submit(&self, gl: &Gl) {
-        gl.bind_vertex_array(Some(&self.vao));
-        gl.draw_elements_with_i32(Gl::TRIANGLES, self.count, Gl::UNSIGNED_SHORT, 0);
+    pub fn submit(&self, gl: &GlStateCache) {
+        self.submit_uncovered(gl, &[]);
     }
 }

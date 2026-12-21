@@ -107,6 +107,7 @@ pub(super) struct Codec {
     sent: VecDeque<Sent>,
     bindings: Bindings,
     state: Vec<u8>,
+    scratch: Vec<u8>,
     failed: u8,
     force: bool,
     content: (u64, [u8; 32]),
@@ -222,23 +223,29 @@ impl Codec {
         else {
             return Err("missing state");
         };
-        let body = encode(&(
-            self.view,
-            last_seq,
-            total_online,
-            skiff,
-            satchel,
-            harvest_ready_mask,
-            emotes,
-        ))?;
-        if self.state != body {
-            let mut packet = vec![STATE];
-            packet.extend(&body);
-            if packet.len() > 4096 {
+        self.scratch.clear();
+        self.scratch = postcard::to_extend(
+            &(
+                self.view,
+                last_seq,
+                total_online,
+                skiff,
+                satchel,
+                harvest_ready_mask,
+                emotes,
+            ),
+            std::mem::take(&mut self.scratch),
+        )
+        .map_err(|_| "invalid bindings")?;
+        if self.state != self.scratch {
+            if self.scratch.len() >= 4096 {
                 return Err("oversized state");
             }
+            let mut packet = Vec::with_capacity(1 + self.scratch.len());
+            packet.push(STATE);
+            packet.extend_from_slice(&self.scratch);
             batch.reliable.push(packet);
-            self.state = body;
+            std::mem::swap(&mut self.state, &mut self.scratch);
         }
         Ok(())
     }
@@ -254,9 +261,10 @@ fn chunks(tag: u8, view: u32, tick: u32, applied: u32, bytes: &[u8]) -> Result<V
         return Err("invalid baseline size");
     }
     let count = u8::try_from(bytes.len().div_ceil(CHUNK)).map_err(|_| "too many chunks")?;
-    let mut frames = Vec::new();
+    let mut frames = Vec::with_capacity(usize::from(count));
     for (index, data) in (0..count).zip(bytes.chunks(CHUNK)) {
-        let mut out = vec![tag, index, count, 0];
+        let mut out = Vec::with_capacity(16 + data.len());
+        out.extend([tag, index, count, 0]);
         for n in [view, tick, applied] {
             out.extend(n.to_le_bytes());
         }

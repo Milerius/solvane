@@ -182,7 +182,7 @@ test('all 16 Cycles cells and 12 socket previews match the shipped metadata with
   const doll=paperdollFixture(game,hud,get),cells=new Set();
   for(const [id,{atlas_cell:[x,y]}] of Object.entries(meta.items)) {
     const {style}=app.atlasIcon(id);
-    assert.match(style.backgroundImage,/textures\/item_icons_atlas\.png\?v=30/);
+    assert.match(style.backgroundImage,/textures\/item_icons_atlas\.png\?v=32/);
     assert.equal(style.backgroundPosition,x*100/3+'% '+y*100/3+'%');
     cells.add(style.backgroundPosition);
   }

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { server, appId, signed } from './live_zone.mjs';
 import { fixture } from './fixture.mjs';
-import { names } from '../static/js/templates/social.js?v=30';
+import { names } from '../static/js/templates/social.js?v=32';
 
 const timers={setTimeout,clearTimeout};
 const address='0x'+'Fe'.repeat(20);
@@ -19,7 +19,7 @@ function shape(object,fields) {
 function roster(response) {
   shape(response,'account_id username email session_token characters active_char_id preferred_realm active_char_by_realm is_guest identities wallet_address max_characters_per_realm');
   const char=response.characters[0];
-  shape(char,'char_id realm_id appearance_bytes equipment_bytes equipment_items worn version level stats gear_bonus allocated_stats stat_bonuses inventory kamas xp milestones offhand_locked legacy_access');
+  shape(char,'char_id active_title realm_id appearance_bytes equipment_bytes equipment_items worn version level stats gear_bonus allocated_stats stat_bonuses inventory kamas xp milestones offhand_locked legacy_access');
   shape(char.stats,'max_hp ap mp lp initiative lock dodge solar_pct tide_pct gale_pct root_pct damage_pct resist');
   shape(char.allocated_stats,'vitality power unspent_points lock dodge solar tide gale root');
   assert.equal(char.worn.length,12);
@@ -39,7 +39,16 @@ test('real zone, catalog, 12 sockets, stat contract, equipment preview and quest
     shape(item,'id name item_level kind rarity slot slot_id slot_mask stats piece_index');
   }
   const {quests}=await get('quests');
-  for(const q of quests) shape(q,'id npc_name npc_id xp_reward sunmarks_reward title summary space chapter optional prereq dialogue evidence milestone_id');
+  assert.equal(quests.length,22);
+  for(const q of quests) {
+    shape(q,'id npc_name npc_id npc_voice_id cast_node xp_reward sunmarks_reward title summary space chapter optional prereq dialogue evidence milestone_id target_coords reward_items reward_item_count');
+    assert.ok(q.npc_voice_id);
+    for(const beat of q.dialogue) shape(beat,'speaker line');
+    shape(q.target_coords,'space x z district');
+    assert.ok(Number.isFinite(q.target_coords.x) && Number.isFinite(q.target_coords.z));
+    assert.ok(q.reward_items.every(id=>catalog.items.some(i=>i.id===id)));
+    assert.equal(q.reward_item_count,Number(q.reward_items.length>0));
+  }
   const guest=await (await fetch('/api/auth/guest',{method:'POST'})).json();
   const char=roster(guest);
   const post=async(path,body)=>fetch('/api/character/'+path,{method:'POST',
@@ -173,4 +182,173 @@ test('Codex destinations resolve against real steps, stands and side-quest evide
   hud.render();
   assert.match(get('chapter').textContent,/Threads of the Morning/);
   assert.match(get('objectives').textContent,/Threads of the Morning/);
+});
+
+test('live sky reports all four regions and acknowledges every F3 preset in development',async t=>{
+  const fetch=await server(t,'dev');
+  const check=async change=>{
+    const response=change?await fetch('/api/dev/environment',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify(change)}):await fetch('/api/environment');
+    assert.equal(response.status,200);
+    const sky=await response.json();
+    shape(sky,'tick day_phase_permille phase sun_elevation_deg sun_azimuth_deg lanterns_on weather_by_zone override_active');
+    assert.ok(Number.isSafeInteger(sky.tick) && sky.tick>=0);
+    assert.equal(typeof sky.lanterns_on,'boolean');
+    assert.ok(Number.isInteger(sky.day_phase_permille) && sky.day_phase_permille<1000);
+    assert.ok(Number.isFinite(sky.sun_elevation_deg));
+    for(const key of ['dawnbreak','valdoria','solmere','aethelwood']) {
+      const row=sky.weather_by_zone[key];
+      shape(row,'kind intensity_permille');
+      assert.ok(row.intensity_permille>=0 && row.intensity_permille<=1000);
+    }
+    return sky;
+  };
+  assert.equal((await check()).override_active,false);
+  for(const [time,phase,day,lamps] of [['dawn','Dawn',90,true],['noon','Noon',470,false],
+    ['sunset','Sunset',680,false],['night','LanternNight',930,true]]) {
+    const sky=await check({time});
+    assert.deepEqual([sky.phase,sky.day_phase_permille,sky.lanterns_on],[phase,day,lamps]);
+  }
+  for(const [weather,kind] of Object.entries({clear:'SunlitBreeze',petals:'PetalGusts',mist:'MorningMist',rain:'AlpineRain'})) {
+    await check({weather});
+    const sky=await check();
+    assert.ok(Object.values(sky.weather_by_zone).every(row=>row.kind===kind && row.intensity_permille===1000));
+  }
+  assert.equal((await check({reset:true})).override_active,false);
+});
+
+test('live guest claims two paid achievements, equips a title and clears it after a roster re-read',async t=>{
+  const fetch=await server(t);
+  const guest=await (await fetch('/api/auth/guest',{method:'POST'})).json();
+  const hero=roster(guest),character_id=hero.char_id;
+  assert.equal(character_id,1);
+  const log=[],headers={Authorization:'Bearer '+guest.session_token,'Content-Type':'application/json'};
+  const title=name=>fetch('/api/character/title',{method:'POST',headers,body:JSON.stringify({character_id,title:name})});
+  assert.equal((await title('Skyfarer')).status,409);
+  fetch.seedAchievements();
+  const f=await fixture(hero,2,{},undefined,{...timers,fetch:async(url,options)=>{
+    const response=await fetch(url,options);
+    if(url.startsWith('/api/achievements') || url==='/api/character/title') log.push([url,await response.clone().json()]);
+    return response;
+  }});
+  f.state.token=guest.session_token;
+  f.get('char-modal').close();
+  f.get('achievements-modal').showModal();
+  await f.hud.achievements();
+  const ledger=log.at(-1)[1];
+  shape(ledger,'character_id points titles active_title achievements');
+  assert.equal(ledger.achievements.length,23);
+  assert.equal(ledger.achievements.reduce((n,a)=>n+a.points,0),470);
+  for(const a of ledger.achievements) shape(a,'id category name description xp sunmarks title points unlocked_at claimed');
+  await f.get('claim-all').click();
+  assert.equal(f.get('score-current').textContent,'25');
+  const claims=log.filter(([path])=>path==='/api/achievements/claim').map(([,row])=>row);
+  assert.deepEqual(claims.map(c=>c.achievement_id),['skiff','backstab']);
+  for(const receipt of claims) {
+    shape(receipt,'character_id achievement_id claimed newly_claimed character');
+    assert.equal(receipt.character_id,character_id);
+    assert.ok(receipt.claimed && receipt.newly_claimed);
+    shape(receipt.character,'char_id xp level kamas seals appearance_bytes equipment_bytes milestones stats');
+  }
+  const coins=f.state.character.kamas;
+  const duplicate=await (await fetch('/api/achievements/claim',{method:'POST',headers,
+    body:JSON.stringify({character_id,achievement_id:'skiff'})})).json();
+  assert.equal(duplicate.newly_claimed,false);
+  assert.equal(duplicate.character.kamas,coins);
+  for(const name of ['Skyfarer',null]) {
+    const select=f.get('title-choice');
+    select.value=name ?? '';
+    await select.onchange();
+    assert.deepEqual(log.at(-1),['/api/character/title',{character_id,active_title:name}]);
+    const session=await f.app.request('auth/session');
+    assert.equal(roster(session).active_title,name);
+    assert.equal(f.get('hero-title').textContent,name ?? '');
+  }
+});
+
+test('all atlas layers resolve against the published habitats, workshops, actors and quest spaces',async t=>{
+  const fetch=await server(t);
+  const get=async path=>(await fetch('/api/'+path)).json();
+  const [book,island,journal,catalog]=await Promise.all(['encyclopedia','zone-meta/dawnbreak','quests','catalog'].map(get));
+  shape(book,'families monsters packs dungeons zones professions workshop_recipes');
+  for(const rows of [island,book]) {
+    shape(rows,'waystones family_territories workshops');
+    assert.equal(rows.waystones.length,3);
+    for(const s of rows.waystones) shape(s,'region_id attunement_bit');
+    for(const w of rows.workshops) shape(w,'station_id key');
+    for(const r of rows.family_territories) shape(r,'family_id pack_id');
+    for(const p of [...rows.family_territories,...rows.workshops,...rows.waystones]) {
+      shape(p,'space zone_id x z');
+      assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z));
+    }
+  }
+  for(const n of island.npcs) shape(n,'key district stand');
+  for(const n of journal.npcs) shape(n,'key name');
+  for(const m of book.monsters) shape(m,'id kind name family_id is_archmonster');
+  for(const f of book.families) shape(f,'id name');
+  for(const d of book.dungeons) shape(d,'id name level_range');
+  for(const z of book.zones) shape(z,'id name level_range charted_only unlock_quest requires');
+  for(const r of book.workshop_recipes) shape(r,'station_id output minimum_level profession_id');
+  for(const p of book.packs) {
+    shape(p,'id recommended_seats members');
+    p.members.forEach(m=>shape(m,'kind level'));
+  }
+  const {app,state,hud,get:el}=await fixture(undefined,2,catalog,undefined,{...timers,fetch:async endpoint=>
+    Response.json(({'/api/quests':journal,'/api/zone-meta/dawnbreak':island,'/api/catalog':catalog,'/api/encyclopedia':book})[endpoint]??{})});
+  const all=app.buildPoints(island,book,state.character);
+  const layer=name=>all.filter(p=>p.layer===name);
+  assert.equal(layer('npc').length,15);
+  assert.equal(layer('monster').length,new Set(book.family_territories.map(p=>p.pack_id)).size);
+  assert.equal(layer('work').length,10);
+  assert.equal(layer('way').length,3);
+  assert.equal(layer('dungeon').length,2);
+  assert.ok(layer('quest').some(p=>p.quest==='Q0.1'));
+  assert.ok([...layer('dungeon'),...layer('monster')].every(p=>p.portraits.length));
+  assert.ok(all.every(p=>app.project(p.chart,p).every(Number.isFinite)));
+  el('char-modal').close();
+  el('player').setAttribute('transform','translate(197.5 1127.5) rotate(45)');
+  Object.assign(el('chart-stage'),{clientWidth:750,clientHeight:545});
+  hud.atlas.open();
+  hud.atlas.frame(0);
+  await app.loadGuide();
+  await new Promise(resolve=>setImmediate(resolve));
+  hud.atlas.frame(200);
+  assert.match(el('radar-bearing').textContent,/Arrived/);
+  assert.match(el('chart-objective').textContent,/Two Knocks/);
+});
+
+test('live spell grammar and ten-slot deck receipts agree with the Order register and saved roster',async t=>{
+  const fetch=await server(t), {spells}=await import('./kit.mjs');
+  const book=await (await fetch('/api/spells')).json();
+  shape(book,'spells passives empty');
+  assert.equal(book.empty,255);
+  assert.deepEqual(book.spells,spells);
+  assert.equal(book.passives.length,12);
+  for(const p of book.passives) shape(p,'id name summary unlock_level order');
+  const guest=await (await fetch('/api/auth/guest',{method:'POST'})).json();
+  const hero=roster(guest);
+  shape(hero,'deck');
+  shape(hero.deck,'slots passive_id');
+  const f=await fixture(hero,2,undefined,undefined,{...timers,fetch});
+  f.state.token=guest.session_token;
+  f.get('char-modal').close();
+  await f.hud.deck();
+  for(const s of book.spells) {
+    assert.ok(f.app.readProgram(s));
+    assert.ok(f.app.gridCells(s,false,false).target);
+  }
+  assert.equal(f.get('role-radar').querySelectorAll('text').length,5,f.get('deck-note').textContent);
+  assert.equal(f.get('range-grid').children.length,49);
+  assert.deepEqual(f.get('spells').children.map(b=>+b.dataset.spell),hero.deck.slots);
+  await f.get('deck-guardian').click();
+  await f.get('deck-guardian').click();
+  const confirmed=await f.app.request('auth/session');
+  const saved=confirmed.characters[0];
+  assert.equal(f.get('deck-note').textContent,'Deck saved');
+  assert.deepEqual(f.state.character.deck,saved.deck);
+  assert.deepEqual(f.get('spells').children.map(b=>+b.dataset.spell),saved.deck.slots);
+  assert.notDeepEqual(saved.deck.slots,hero.deck.slots);
+  await f.get('deck-undo').click();
+  const restored=await f.app.request('auth/session');
+  assert.deepEqual(restored.characters[0].deck,hero.deck);
 });

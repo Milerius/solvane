@@ -1,14 +1,19 @@
-//! Server interest management. A grid belongs to one field copy or isolated instance.
-//! Distance is evaluated only within the domain's 7 by 7 neighborhood.
+//! Per-tick interest grid. Only selected wire rows need names, gear or appearance.
+#[path = "aoi/bucket.rs"]
 mod bucket;
+#[path = "aoi/hash.rs"]
+pub(super) mod hash;
 use bucket::{Bucket, Query};
+use hash::Index;
 use kernel::{CharId, MatchId, SpaceId, WorldPos};
 use sim_core::WorldPeerState as Peer;
-use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap};
+#[cfg(test)]
+use std::collections::BTreeSet;
+use std::collections::{BinaryHeap, hash_map::Entry};
 
 const CELL: i32 = 16_000;
-const ENTER: u64 = 35_000;
-const LEAVE: u64 = 42_000;
+const ENTER: u32 = 35_000;
+const LEAVE: u32 = 42_000;
 pub(super) const REMOTE: usize = 48;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -24,8 +29,6 @@ pub(super) struct Allies {
     pub battle: Option<MatchId>,
 }
 
-/// Visit the intersection first, then each remaining group. An ID cannot
-/// masquerade as an ally by sharing a prefix with a different formation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Group {
     Both(u64, MatchId),
@@ -34,6 +37,7 @@ enum Group {
 }
 
 impl Allies {
+    // The array index is the two-bit rank: missing party, then missing battle.
     fn groups(self) -> [Option<Group>; 3] {
         [
             self.party.zip(self.battle).map(|(p, b)| Group::Both(p, b)),
@@ -43,152 +47,287 @@ impl Allies {
     }
 }
 
-impl Group {
-    fn priority(self) -> (bool, bool) {
-        match self {
-            Self::Both(..) => (false, false),
-            Self::Party(_) => (false, true),
-            Self::Battle(_) => (true, false),
+#[derive(Default)]
+struct Columns {
+    x_mm: Vec<i32>,
+    z_mm: Vec<i32>,
+    char_ids: Vec<CharId>,
+    parties: Vec<Option<u64>>,
+    battles: Vec<Option<MatchId>>,
+    scopes: Vec<Scope>,
+}
+
+impl Columns {
+    fn clear(&mut self) {
+        self.x_mm.clear();
+        self.z_mm.clear();
+        self.char_ids.clear();
+        self.parties.clear();
+        self.battles.clear();
+        self.scopes.clear();
+    }
+
+    fn push(&mut self, peer: &Peer, scope: Scope, allies: Allies) {
+        self.x_mm.push(peer.pos.x_mm);
+        self.z_mm.push(peer.pos.z_mm);
+        self.char_ids.push(peer.char_id);
+        self.parties.push(allies.party);
+        self.battles.push(allies.battle);
+        self.scopes.push(scope);
+    }
+
+    fn position(&self, row: usize) -> WorldPos {
+        WorldPos {
+            x_mm: self.x_mm[row],
+            y_mm: 0,
+            z_mm: self.z_mm[row],
         }
     }
 }
 
-#[derive(Clone, Copy)]
-struct Candidate<'a> {
-    peer: &'a Peer,
-    scope: Scope,
-    allies: Allies,
+/// All scratch storage except borrowed wire rows can outlive a tick.
+#[derive(Default)]
+pub(super) struct GridStorage {
+    hot: Columns,
+    subjects: Index<CharId, usize>,
+    cells: Index<(Scope, i32, i32), usize>,
+    groups: Index<(Scope, Group), usize>,
+    buckets: Vec<Bucket>,
+    used: usize,
 }
 
 #[derive(Default)]
 pub(super) struct Grid<'a> {
-    subjects: BTreeMap<CharId, Candidate<'a>>,
-    cells: HashMap<(Scope, i32, i32), Bucket<'a>>,
-    groups: HashMap<(Scope, Group), Bucket<'a>>,
+    storage: GridStorage,
+    peers: Vec<&'a Peer>,
 }
 
 #[derive(Default)]
 pub(super) struct Visibility {
     domain: Option<Scope>,
-    peers: BTreeSet<CharId>,
+    peers: Vec<CharId>,
 }
 
 fn cell(pos: WorldPos) -> (i32, i32) {
     (pos.x_mm.div_euclid(CELL), pos.z_mm.div_euclid(CELL))
 }
 
-// Bound both operands before squaring, including at the extremes of i32.
-fn distance(a: WorldPos, b: WorldPos) -> Option<u64> {
-    let x = u64::from(a.x_mm.abs_diff(b.x_mm));
-    let z = u64::from(a.z_mm.abs_diff(b.z_mm));
+// Bound both operands before squaring. 2 * 42_000^2 fits in u32.
+fn distance(a: WorldPos, b: WorldPos) -> Option<u32> {
+    let x = a.x_mm.abs_diff(b.x_mm);
+    let z = a.z_mm.abs_diff(b.z_mm);
     (x <= LEAVE && z <= LEAVE).then(|| x * x + z * z)
 }
 
-type Rank = (bool, bool, u64, CharId);
+type Rank = (u8, u32, CharId);
 
-impl Candidate<'_> {
-    fn rank(self, other: Self, known: &Visibility) -> Option<Rank> {
-        let id = other.peer.char_id;
-        if self.peer.char_id == id {
-            return None;
+pub(super) struct AoiScratch {
+    nearest: BinaryHeap<(Rank, usize)>,
+    cells: Vec<(Rank, usize)>,
+}
+
+impl Default for AoiScratch {
+    fn default() -> Self {
+        Self {
+            nearest: BinaryHeap::with_capacity(REMOTE),
+            cells: Vec::with_capacity(49),
         }
-        let d = distance(self.peer.pos, other.peer.pos)?;
-        if d > LEAVE * LEAVE || (d > ENTER * ENTER && !known.peers.contains(&id)) {
-            return None;
-        }
-        let party = self.allies.party.is_some() && self.allies.party == other.allies.party;
-        let battle = self.allies.battle.is_some() && self.allies.battle == other.allies.battle;
-        Some((!party, !battle, d, id))
     }
 }
 
+fn bucket_slot(used: &mut usize, buckets: &mut Vec<Bucket>) -> usize {
+    let slot = *used;
+    *used += 1;
+    if slot == buckets.len() {
+        buckets.push(Bucket::default());
+    } else {
+        buckets[slot].clear();
+    }
+    slot
+}
+
 impl<'a> Grid<'a> {
-    pub fn insert(&mut self, peer: &'a Peer, scope: Scope, allies: Allies) {
-        let std::collections::btree_map::Entry::Vacant(slot) = self.subjects.entry(peer.char_id)
-        else {
-            // Local authoritative subjects are installed before read-only neighbors.
-            return;
-        };
-        let row = Candidate {
-            peer,
-            scope,
-            allies,
-        };
-        let (x, z) = cell(peer.pos);
-        slot.insert(row);
-        for group in allies.groups().into_iter().flatten() {
-            self.groups.entry((scope, group)).or_default().push(row);
+    pub fn rebuild(mut storage: GridStorage, capacity: usize) -> Self {
+        storage.hot.clear();
+        storage.subjects.clear();
+        storage.subjects.reserve(capacity);
+        storage.groups.clear();
+        storage.cells.clear();
+        storage.used = 0;
+        Self {
+            storage,
+            peers: Vec::with_capacity(capacity),
         }
-        self.cells.entry((scope, x, z)).or_default().push(row);
     }
 
-    pub fn view(&self, id: CharId, known: &mut Visibility) -> Vec<Peer> {
+    pub fn recycle(self) -> GridStorage {
+        self.storage
+    }
+
+    pub fn insert(&mut self, peer: &'a Peer, scope: Scope, allies: Allies) {
+        let s = &mut self.storage;
+        let Entry::Vacant(slot) = s.subjects.entry(peer.char_id) else {
+            // Local authoritative subjects precede read-only neighbors.
+            return;
+        };
+        let row = self.peers.len();
+        slot.insert(row);
+        self.peers.push(peer);
+        s.hot.push(peer, scope, allies);
+        let (x, z) = cell(peer.pos);
+        let cell = *s
+            .cells
+            .entry((scope, x, z))
+            .or_insert_with(|| bucket_slot(&mut s.used, &mut s.buckets));
+        s.buckets[cell].push(row, &s.hot);
+        for group in allies.groups().into_iter().flatten() {
+            let i = *s
+                .groups
+                .entry((scope, group))
+                .or_insert_with(|| bucket_slot(&mut s.used, &mut s.buckets));
+            s.buckets[i].push(row, &s.hot);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn view(&mut self, id: CharId, known: &mut Visibility) -> Vec<Peer> {
         self.select(id, known).0
     }
 
-    fn select(&self, id: CharId, known: &mut Visibility) -> (Vec<Peer>, usize) {
-        let Some(&me) = self.subjects.get(&id) else {
-            *known = Visibility::default();
-            return (Vec::new(), 0);
+    #[cfg(test)]
+    fn select(&mut self, id: CharId, known: &mut Visibility) -> (Vec<Peer>, usize) {
+        let mut out = Vec::new();
+        let inspected = self.view_into(id, known, &mut AoiScratch::default(), &mut out);
+        (out, inspected)
+    }
+
+    pub fn view_into(
+        &mut self,
+        id: CharId,
+        known: &mut Visibility,
+        scratch: &mut AoiScratch,
+        out: &mut Vec<Peer>,
+    ) -> usize {
+        let s = &mut self.storage;
+        let Some(&me) = s.subjects.get(&id) else {
+            known.domain = None;
+            known.peers.clear();
+            out.clear();
+            return 0;
         };
-        if known.domain.replace(me.scope) != Some(me.scope) {
+        let scope = s.hot.scopes[me];
+        if known.domain.replace(scope) != Some(scope) {
             known.peers.clear();
         }
+        let inspected = s.search(me, scope, &known.peers, scratch);
+        // Consume and restore the same backing allocation even on empty views.
+        let mut sorted = std::mem::take(&mut scratch.nearest).into_sorted_vec();
+        known.peers.clear();
+        known.peers.reserve(sorted.len());
+        let rows = std::iter::once(me).chain(sorted.iter().map(|&(rank, row)| {
+            known.peers.push(rank.2);
+            row
+        }));
+        refresh(out, rows.map(|row| self.peers[row]));
+        known.peers.sort_unstable();
+        sorted.clear();
+        scratch.nearest = BinaryHeap::from(sorted);
+        inspected
+    }
+}
+
+// Both the selected view and neighboring shard pages reuse their row strings.
+pub(super) fn refresh<'a>(out: &mut Vec<Peer>, rows: impl Iterator<Item = &'a Peer>) {
+    out.reserve(rows.size_hint().0.saturating_sub(out.len()));
+    let mut count = 0;
+    for row in rows {
+        if let Some(slot) = out.get_mut(count) {
+            slot.clone_from(row);
+        } else {
+            out.push(row.clone());
+        }
+        count += 1;
+    }
+    out.truncate(count);
+}
+
+impl GridStorage {
+    fn search(
+        &mut self,
+        me: usize,
+        scope: Scope,
+        known: &[CharId],
+        scratch: &mut AoiScratch,
+    ) -> usize {
+        let allies = Allies {
+            party: self.hot.parties[me],
+            battle: self.hot.battles[me],
+        };
+        let pos = self.hot.position(me);
         let mut query = Query {
+            hot: &self.hot,
             me,
+            pos,
+            allies,
             known,
-            priority: (true, true),
-            nearest: BinaryHeap::with_capacity(REMOTE),
+            priority: 3,
+            nearest: &mut scratch.nearest,
             inspected: 0,
         };
-        for group in me.allies.groups().into_iter().flatten() {
+        for (priority, group) in (0..).zip(allies.groups()) {
             if query.nearest.len() == REMOTE {
-                break;
+                return query.inspected;
             }
-            if let Some(bucket) = self.groups.get(&(me.scope, group)) {
-                query.priority = group.priority();
-                bucket.visit(&mut query);
+            if let Some(group) = group
+                && let Some(&i) = self.groups.get(&(scope, group))
+            {
+                query.priority = priority;
+                self.buckets[i].visit(&mut query);
             }
         }
         if query.nearest.len() < REMOTE {
-            query.priority = (true, true);
-            self.visit_cells(&mut query);
-        }
-        let Query {
-            nearest, inspected, ..
-        } = query;
-        let mut result = Vec::with_capacity(nearest.len() + 1);
-        result.push(me.peer.clone());
-        known.peers.clear();
-        for (_, _, _, other) in nearest.into_sorted_vec() {
-            known.peers.insert(other);
-            result.push(self.subjects[&other].peer.clone());
-        }
-        (result, inspected)
-    }
-
-    fn visit_cells(&self, query: &mut Query<'_, '_>) {
-        let me = query.me;
-        let (x, z) = cell(me.peer.pos);
-        let mut cells = Vec::with_capacity(8);
-        for i in x - 3..=x + 3 {
-            for j in z - 3..=z + 3 {
-                if let Some(bucket) = self.cells.get(&(me.scope, i, j))
-                    && let Some(lower) = bucket.lower(query)
-                {
-                    cells.push((lower, bucket));
+            query.priority = 3;
+            let cells = &mut scratch.cells;
+            cells.clear();
+            let mut include = |slot: usize| {
+                if let Some(lower) = self.buckets[slot].lower(&query) {
+                    cells.push((lower, slot));
+                }
+            };
+            // A compact plaza has fewer occupied cells than the 7x7 stencil.
+            // Avoid 49 tuple hashes there, but bound scans of sparse, retired grids.
+            if self.cells.len() <= 49 && self.cells.capacity() <= 112 {
+                for (&(domain, _, _), &slot) in &self.cells {
+                    if domain == scope {
+                        include(slot);
+                    }
+                }
+            } else {
+                let (x, z) = cell(pos);
+                for i in x - 3..=x + 3 {
+                    for j in z - 3..=z + 3 {
+                        if let Some(&slot) = self.cells.get(&(scope, i, j)) {
+                            include(slot);
+                        }
+                    }
                 }
             }
-        }
-        cells.sort_unstable_by_key(|row| row.0);
-        for (lower, bucket) in cells {
-            if !query.useful(lower) {
-                break;
+            cells.sort_unstable_by_key(|row| row.0);
+            for &(lower, slot) in cells.iter() {
+                if !query.useful(lower) {
+                    break;
+                }
+                self.buckets[slot].visit(&mut query);
             }
-            bucket.visit(query);
         }
+        query.inspected
     }
 }
 
 #[cfg(test)]
+#[path = "aoi/tests.rs"]
 pub(crate) mod tests;
+
+#[cfg(test)]
+#[path = "aoi/reuse.rs"]
+mod reuse;

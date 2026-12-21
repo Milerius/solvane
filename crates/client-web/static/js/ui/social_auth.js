@@ -1,8 +1,8 @@
-import { acceptSession, api, request } from '../api.js?v=30';
-import { bus, get, node, sessionState, set, tr } from '../state.js?v=30';
-import { ui } from './catalog.js?v=30';
-import { names } from '../templates/social.js?v=30';
-import { connectPrivy, embeddedFrame, evmAddress, oauth, passkey, sendCode, verifyEmail, wallet } from '../auth/privy.js?v=30';
+import { acceptSession, api, request } from '../api.js?v=32';
+import { bus, get, node, sessionState, set, tr } from '../state.js?v=32';
+import { ui } from './catalog.js?v=32';
+import { names } from '../templates/social.js?v=32';
+import { connectPrivy, embeddedFrame, evmAddress, oauth, passkey, sendCode, verifyEmail, wallet } from '../auth/privy.js?v=32';
 
 const issues={
   invalid_privy_token:'Privy could not verify this sign-in. Please sign in again.',

@@ -1,26 +1,28 @@
-import { atelierWindows, blockingDialog } from './atelier_wm.js?v=30';
-import { audioKind } from '../audio/foley.js?v=30';
-import { encyclopedia } from './encyclopedia.js?v=30';
-import { achievements } from './achievements.js?v=30';
-import { dialogueCamera } from './cinematics.js?v=30';
-import { dungeonLobby } from './dungeon.js?v=30';
-import { visualGear } from './wearables.js?v=30';
-import { itemPreview } from './items.js?v=30';
-import { artisan } from './workshop.js?v=30';
-import { altarDrawer, battleRewards, characterRequests, sheetActions } from './character.js?v=30';
-import { chronicles } from './codex.js?v=30';
-import { questActions, questDialogue } from './dialogue.js?v=30';
-import { equipmentSlots, heroSheet } from './inventory.js?v=30';
-import { bus, fighting, get, inWorld, notice, sessionState, tr } from '../state.js?v=30';
-import { deckBuilder } from './deck.js?v=30';
-import { actQuests, itemsById, loadCatalog, loadQuests, request } from '../api.js?v=30';
-import { closeMap, focusWorld } from './windows.js?v=30';
+import { atelierWindows, blockingDialog } from './atelier_wm.js?v=32';
+import { audioKind } from '../audio/foley.js?v=32';
+import { encyclopedia } from './encyclopedia.js?v=32';
+import { achievements } from './achievements.js?v=32';
+import { speechPlayer } from './speech.js?v=32';
+import { environment } from './environment.js?v=32';
+import { arrivalCamera, dialogueCamera } from './cinematics.js?v=32';
+import { dungeonLobby } from './dungeon.js?v=32';
+import { visualGear } from './wearables.js?v=32';
+import { itemPreview } from './items.js?v=32';
+import { artisan } from './workshop.js?v=32';
+import { altarDrawer, battleRewards, characterRequests, sheetActions } from './character.js?v=32';
+import { chronicles } from './codex.js?v=32';
+import { questActions, questDialogue } from './dialogue.js?v=32';
+import { equipmentSlots, heroSheet } from './inventory.js?v=32';
+import { bus, fighting, get, inWorld, ledgerDialogs, notice, sessionState, set, tr } from '../state.js?v=32';
+import { deckBuilder } from './deck.js?v=32';
+import { actQuests, itemsById, loadCatalog, loadQuests, request } from '../api.js?v=32';
+import { closeMap, focusWorld } from './windows.js?v=32';
 
-import { islandGlyphs, residentKeys, humanize } from './island.js?v=30';
-import { createAtlas } from './atlas.js?v=30';
+import { islandGlyphs, residentKeys, humanize } from './island.js?v=32';
+import { createAtlas } from './atlas.js?v=32';
 
-function worldHud(game,record) {
-  // Both callbacks run during the WASM frame. Subscribers only touch the mixer.
+function worldHud(game,record,audio) {
+  // These callbacks run during the WASM frame. Never borrow the game here.
   window.monsterSound=(kind,event)=>bus.emit('MonsterSound',{kind:audioKind(kind),event});
   window.worldSound=(type,detail)=>bus.emit(type,detail);
   window.worldListener=(x,z,yawRad)=>bus.emit('ListenerChanged',{x,z,yawRad});
@@ -28,7 +30,8 @@ function worldHud(game,record) {
     if(event.target.closest('button[aria-controls]')) bus.emit('AudioCue','ui_parchment');
   });
   const requests=characterRequests(game,render,record), actions=sheetActions(game,requests);
-  const preview=itemPreview(game), focus=dialogueCamera(game);
+  const speech=speechPlayer(game,audio,requests.visit);
+  const preview=itemPreview(game), focus=dialogueCamera(game,speech);
   const atelier=atelierWindows({
     opened(id) {
       if(id==='characteristics') {
@@ -41,6 +44,7 @@ function worldHud(game,record) {
         equipment.resume();
       }
       if(id==='quests-modal') quests.paint();
+      if(id==='spells-modal') void deck();
       void ensureCatalog();
     },
     changed(id,visible) {
@@ -60,11 +64,15 @@ function worldHud(game,record) {
   const quests=chronicles(record,advance,game,atelier,goal=>atlas.locateQuest(goal)), equipment=equipmentSlots(actions.equip,preview,atelier);
   const rewards=battleRewards(game,requests,record);
   const workshop=artisan(game,requests,record,preview);
-  const story=questActions(game,{...requests,...rewards,record,workshop,focus});
-  const atlas=createAtlas(game,story.travel);
+  const story=questActions(game,{...requests,...rewards,record,workshop,focus,speech,accept:quests.accept});
+  const atlas=createAtlas(game,story.travel,station=>{
+    get('encyclopedia-modal').showModal();
+    return guide(null,station);
+  });
   const dungeon=dungeonLobby(game,requests,atlas);
   const glyphs=islandGlyphs(game);
-  const deck=deckBuilder(requests);
+  const deck=deckBuilder(requests,atelier,game);
+  const sky=environment(game), arrival=arrivalCamera(game);
   let harvestCount=0, pendingVisit;
   function render() {
     if(!inWorld()) return;
@@ -105,6 +113,9 @@ function worldHud(game,record) {
     rewards.resetRewards();
     actions.reset();
     equipment.reset();
+    sky.reset();
+    arrival.enter();
+    atlas.enter();
     quests.enter();
     story.enter();
     harvestCount=gathered();
@@ -116,13 +127,19 @@ function worldHud(game,record) {
     void ensureCatalog();
   }
   get('language').addEventListener('change',render);
-  return {deck,atelier,encyclopedia:encyclopedia(preview,atlas),achievements:achievements(game,requests),
+  const guide=encyclopedia(preview,atlas);
+  function openMonster(monster) {
+    get('achievements-modal').close();
+    get('encyclopedia-modal').showModal();
+    return guide(monster);
+  }
+  return {deck,atelier,sky,arrival,speech,accept:quests.accept,encyclopedia:guide,achievements:achievements(game,requests,openMonster),
     ...requests,...rewards,dungeon,focus,preview,story,workshop,atlas,glyphs,enter,render,record,ensureCatalog,talk:quests.talk,equipment,busy:actions.busy};
 }
 function worldOverlays(game,hud,chat) {
   const npc=get('npc-modal'), altar=get('altar-modal'), quest=get('quest-modal');
   const craft=altarDrawer(game,request,hud);
-  const overlays=[npc,altar,quest,...document.querySelectorAll('dialog.ledger')];
+  const overlays=[npc,altar,quest,...ledgerDialogs()];
   let revision=0;
   for(const dialog of [npc,altar,quest]) {
     dialog.querySelector('button').onclick=()=>dialog.close();
@@ -131,6 +148,7 @@ function worldOverlays(game,hud,chat) {
   }
   function closeOverlays(reset=false) {
     revision++;
+    hud.speech.stop();
     if(reset) chat.close(true);
     closeMap();
     if(reset || fighting()) hud.preview.clear(get('char-modal'));
@@ -149,7 +167,8 @@ function worldOverlays(game,hud,chat) {
       if(id===19) return await hud.dungeon(16);
       if(!loreOnly) {
         if(!actQuests.length) await loadQuests();
-        if(current!==revision || !inWorld() || !game.online()) return;
+        if(current!==revision || !inWorld() || !game.online() || blockingDialog() ||
+          document.body.matches('.fitting,.combat')) return;
         if(questDialogue(hud,id)) return;
       }
       if(id>=9){
@@ -161,24 +180,28 @@ function worldOverlays(game,hud,chat) {
         };
         const errands=actQuests.filter(q=>q.optional && q.chapter===0).map(q=>q.npc_name+' · '+q.title);
         const [title,line]=talks[key]??[key?humanize(key):'Quest Board',errands.join(' • ')];
-        get('npc-name').textContent=title;
-        get('npc-region').textContent='Dawnbreak Isle';
-        get('npc-dialogue').textContent=line;
+        set('npc-name',title);
+        set('npc-region','Dawnbreak Isle');
+        set('npc-dialogue',line);
         npc.showModal();
         hud.focus(id);
+        hud.speech.line({site:id,voice:key,text:line,greeting:true});
         return;
       }
-      get('npc-name').textContent='';
-      get('npc-region').textContent='';
-      get('npc-dialogue').textContent='…';
+      set('npc-name','');
+      set('npc-region','');
+      set('npc-dialogue','…');
       npc.showModal();
       hud.focus(id);
       const guides=await request('lore');
       if(current!==revision || !npc.open) return;
+      if(!inWorld() || !game.online() || fighting()) return npc.close();
       const guide=guides.find(g=>g.id===['Npc_Bellkeeper','Npc_Ferrymaster','Npc_GroveArchivist'][id]);
-      get('npc-name').textContent=game.label(guide.name_key);
-      get('npc-region').textContent=game.label('region_'+guide.region.toLowerCase());
-      get('npc-dialogue').textContent=guide.translations?.[get('language').value] || guide.dialogue;
+      set('npc-name',game.label(guide.name_key));
+      set('npc-region',game.label('region_'+guide.region.toLowerCase()));
+      set('npc-dialogue',guide.translations?.[get('language').value] || guide.dialogue);
+      hud.speech.line({site:id,voice:['bellkeeper','ferrymaster','grove_archivist'][id],
+        text:get('npc-dialogue').textContent,greeting:true});
       hud.record(tr('action_talk')+' · '+game.label(guide.name_key));
       hud.talk(id);
     } catch {

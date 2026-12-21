@@ -1,9 +1,9 @@
-import { installWearables } from './ui/wearables.js?v=30';
-import { api, loadIslandMeta } from './api.js?v=30';
-import { get, heroFiles } from './state.js?v=30';
+import { installWearables } from './ui/wearables.js?v=32';
+import { api, loadIslandMeta } from './api.js?v=32';
+import { get, heroFiles } from './state.js?v=32';
 
 async function asset(file) {
-  const response=await fetch('/assets/'+file+'?v=30',{cache:'no-store'});
+  const response=await fetch('/assets/'+file+'?v=32',{cache:'no-store'});
   if(!response.ok) throw new Error(file+' '+response.status);
   return new Uint8Array(await response.arrayBuffer());
 }

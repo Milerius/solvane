@@ -1,10 +1,10 @@
-import { bestiary } from './bestiary.js?v=30';
-import { rarity } from './paperdoll.js?v=30';
-import { setBadge, describe } from './sets.js?v=30';
-import { loadGuide } from '../api.js?v=30';
-import { get, node, sessionState, tr } from '../state.js?v=30';
-import { itemIcon, bonuses } from './inventory.js?v=30';
-import { humanize } from './island.js?v=30';
+import { bestiary } from './bestiary.js?v=32';
+import { rarity } from './paperdoll.js?v=32';
+import { setBadge, describe } from './sets.js?v=32';
+import { loadGuide } from '../api.js?v=32';
+import { get, node, sessionState, tr } from '../state.js?v=32';
+import { itemIcon, bonuses } from './inventory.js?v=32';
+import { humanize } from './island.js?v=32';
 
 const tabs=['Bestiary','Items & Panoplies','Professions & Recipes','Zones & Dungeons'];
 const band=row=>'Lv '+row.level_range.join('-');
@@ -171,11 +171,18 @@ export function encyclopedia(preview,atlas) {
     paint();
   }
   query.oninput=paint;
-  return async()=>{
+  return async (monster,workshop)=>{
     results.textContent='Opening the archives…';
     try {
       guide=await loadGuide();
-      if(dialog.open) select(tab);
+      if(dialog.open) {
+        if(monster) {tab=0;chosen=monster.id;}
+        select(workshop?2:tab);
+        if(workshop) {
+          query.value=humanize(workshop.key);
+          paint();
+        }
+      }
     } catch { results.textContent='Archives unavailable. Reopen to retry.'; }
   };
 }

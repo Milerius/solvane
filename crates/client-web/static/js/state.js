@@ -1,6 +1,52 @@
-import { translate } from '../client_web.js?v=30';
+import { translate } from '../client_web.js?v=32';
 
-const get=id=>document.getElementById(id);
+// Templates mount before the session starts. Dynamic panels can replace
+// their children, so look up a detached ID again and never cache misses.
+const nodes=new Map();
+function get(id) {
+  let el=nodes.get(id);
+  if(!el || el.isConnected===false) {
+    el=document.getElementById(id);
+    if(el) nodes.set(id,el);
+    else nodes.delete(id);
+  }
+  return el;
+}
+export function text(el,value) {
+  const next=String(value ?? '');
+  if(el.textContent!==next) el.textContent=next;
+}
+export function attr(el,key,value) {
+  const next=String(value);
+  if(el.getAttribute(key)!==next) el.setAttribute(key,next);
+}
+export function prop(el,key,value) {
+  const current=el[key];
+  if(current!==value && !(typeof value==='number' && current===String(value))) el[key]=value;
+}
+export function visible(el,on) {
+  if(el.hidden!==!on) el.hidden=!on;
+}
+export function toggle(el,key,on) {
+  if(el.classList.contains(key)!==!!on) el.classList.toggle(key,!!on);
+}
+// CSSOM serializes transforms with different whitespace and units.
+const placements=new WeakMap();
+export function move(el,transform) {
+  if(placements.get(el)!==transform) {
+    el.style.transform=transform;
+    placements.set(el,transform);
+  }
+}
+// Keep a live collection, including dialogs mounted later by account flows.
+let dialogs,ledgers;
+export function* openDialogs({includeAtelier=false}={}) {
+  dialogs ??= document.getElementsByTagName?.('dialog') ?? document.querySelectorAll('dialog');
+  for(const dialog of dialogs) {
+    if(dialog.open && (includeAtelier || !dialog.classList.contains('atelier-panel'))) yield dialog;
+  }
+}
+export const ledgerDialogs=()=>ledgers ??= Array.from(document.querySelectorAll('dialog.ledger'));
 const loading=get('loading');
 const orders=Array.from(get('orders').children);
 const heroFiles=new Map(orders.map(b=>[+b.dataset.class,b.dataset.glb]));
@@ -10,7 +56,7 @@ const realmRoster=()=>sessionState.characters.filter(hero=>hero.realm_id===sessi
 const inWorld=()=>document.body.dataset.screen==='world';
 const tr=key=>translate(get('language').value,key);
 const fighting=()=>document.body.classList.contains('combat');
-function set(id,value) { get(id).textContent=value; }
+function set(id,value) { text(get(id),value); }
 function node(tag,text,style) {
   const element=document.createElement(tag);
   element.textContent=text;
@@ -19,20 +65,22 @@ function node(tag,text,style) {
 }
 const regionNames=['Valdoria','Solmere','Aethelwood'];
 const regionLabel=name=>tr('region_'+name.toLowerCase());
+let names,upgrades;
 function renderAccount() {
   const account=sessionState.account;
   bus.emit('account',account);
-  for(const name of document.querySelectorAll('.account-name')) {
-    name.textContent=account?.is_guest?tr('auth_guest_badge'):account?.username ?? (account?'Privy':'');
-  }
-  for(const button of document.querySelectorAll('.upgrade,#guest')) button.hidden=!account?.is_guest;
+  names ??= document.querySelectorAll('.account-name');
+  upgrades ??= document.querySelectorAll('.upgrade,#guest');
+  const label=account?.is_guest?tr('auth_guest_badge'):account?.username ?? (account?'Privy':'');
+  for(const name of names) text(name,label);
+  for(const button of upgrades) visible(button,account?.is_guest);
 }
 function notice(id,key,success=false) {
   const banner=get(id);
-  banner.classList.toggle('success',success);
-  if(key) banner.dataset.key=key;
-  else delete banner.dataset.key;
-  banner.textContent=key?tr(key):'';
+  toggle(banner,'success',success);
+  if(key) prop(banner.dataset,'key',key);
+  else if(banner.dataset.key) delete banner.dataset.key;
+  text(banner,key?tr(key):'');
 }
 
 const listeners = new Map();

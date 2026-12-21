@@ -1,26 +1,44 @@
+const transport = id => `
+ <div class="speech-transport">
+  <button id="${id}-replay" type="button">Replay Voice</button>
+  <div class="voice-wave" id="${id}-wave" aria-hidden="true">${[3,8,6,12,5,14,9,6,15,12,7,10,5,7,4].map(h=>'<i style="--h:'+h+'"></i>').join('')}</div>
+  <select id="${id}-voice" aria-label="Voice mode"><option value="voice">Voice</option><option value="chimes">Chimes</option><option value="silent">Silent</option></select>
+  <select id="${id}-pace" aria-label="Subtitle speed"><option value="32">Measured</option><option value="54">Brisk</option><option value="0">Instant</option></select>
+  <button id="${id}-auto" aria-pressed="false" title="Auto-advance straight dialogue only" hidden>Auto</button>
+  <button id="${id}-advance" type="button" aria-label="Reveal or continue"><kbd>Space</kbd> ›</button>
+ </div>
+ <span class="speech-reader" aria-live="polite" id="${id}-accessible"></span>`;
+
 export default String.raw`
-<dialog id="quest-modal" class="plate" aria-labelledby="quest-speaker" aria-describedby="quest-line">
- <div class="row">
-  <svg class="crest" aria-hidden="true"><use href="#sun"/></svg>
-  <div><small id="quest-chapter"></small><h2 id="quest-speaker"></h2><small id="quest-role"></small></div>
-  <button id="quest-close" data-label="close">×</button>
- </div>
- <div aria-live="polite"><b id="quest-beat"></b><p id="quest-line"></p></div>
- <section id="quest-card">
-  <h3 id="quest-title"></h3><p id="quest-goal"></p><div id="quest-rewards"></div>
+<dialog id="quest-modal" class="plate conversation" aria-labelledby="quest-speaker" aria-describedby="quest-accessible">
+ <section class="speech-pane">
+  <div class="row">
+   <svg class="crest" aria-hidden="true"><use href="#sun"/></svg>
+   <div><small id="quest-chapter"></small><h2 id="quest-speaker"></h2><small id="quest-role"></small></div>
+   <button id="quest-close" data-label="close">×</button>
+  </div>
+  <b id="quest-beat"></b><p id="quest-line" class="speech-line" aria-hidden="true"></p>
+  ${transport('quest')}
  </section>
- <div role="status" id="quest-note"></div>
- <div id="quest-actions">
-  <button id="quest-lore" hidden>Local lore</button>
-  <button id="quest-action" class="primary" autofocus></button>
- </div>
+ <section id="quest-card">
+  <div class="speech-rubric">Chronicles · Quest</div>
+  <h3 id="quest-title"></h3><p id="quest-goal"></p><div id="quest-rewards"></div>
+  <div role="status" id="quest-note"></div>
+  <div id="quest-actions">
+   <button id="quest-lore" hidden>Local lore</button>
+   <button id="quest-action" class="primary" autofocus></button>
+  </div>
+ </section>
 </dialog>
-<dialog id="npc-modal" class="plate" aria-labelledby="npc-name">
- <div class="row"><svg class="crest"><use href="#sun"/></svg>
-  <div><small id="npc-region"></small><h2 id="npc-name"></h2></div>
- </div>
- <p id="npc-dialogue"></p>
- <button data-key="close" autofocus></button>
+<dialog id="npc-modal" class="plate conversation" aria-labelledby="npc-name" aria-describedby="npc-accessible">
+ <section class="speech-pane">
+  <div class="row"><svg class="crest" aria-hidden="true"><use href="#sun"/></svg>
+   <div><small id="npc-region"></small><h2 id="npc-name"></h2></div>
+   <button id="npc-close" data-label="close" autofocus>×</button>
+  </div>
+  <p id="npc-dialogue" class="speech-line" aria-hidden="true"></p>
+  ${transport('npc')}
+ </section>
 </dialog>
 <dialog id="altar-modal" class="plate" aria-labelledby="altar-title">
  <div class="row"><svg class="crest"><use href="#sun"/></svg>

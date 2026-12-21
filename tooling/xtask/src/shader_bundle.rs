@@ -10,6 +10,7 @@ pub fn sources(root: &Path) -> io::Result<String> {
     };
     let visibility = read("visibility.glsl")?;
     let shore = read("shore.glsl")?;
+    let climate = read("climate.glsl")?;
     for name in [
         "sky.frag",
         "motion.glsl",
@@ -30,6 +31,7 @@ pub fn sources(root: &Path) -> io::Result<String> {
         for line in source
             .replace(r#"#include "visibility.glsl""#, &visibility)
             .replace(r#"#include "shore.glsl""#, &shore)
+            .replace(r#"#include "climate.glsl""#, &climate)
             .lines()
         {
             let code = line.split_once("//").map_or(line, |(src, _)| src).trim();

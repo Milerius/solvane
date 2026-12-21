@@ -1,11 +1,4 @@
 //! WebGL ES 3.0 programs. Lighting and material arithmetic use linear RGB.
-pub const SKY_VERTEX: &str = r"#version 300 es
-out vec2 uv;
-void main(){
-    uv=vec2((gl_VertexID<<1)&2, gl_VertexID&2);
-    gl_Position=vec4(uv*2.-1.,1.,1.);
-}";
-
 pub const DEPTH: &str = r"#version 300 es
 precision highp float;
 void main(){}";
@@ -29,17 +22,22 @@ pub fn world() -> Result<String, &'static str> {
     animated(packed::world()?)
 }
 
-fn animated(mut shader: String) -> Result<String, &'static str> {
-    shader.insert_str("#version 300 es\n".len(), &packed::motion()?);
-    Ok(shader)
+fn animated(shader: String) -> Result<String, &'static str> {
+    Ok(variant(shader, &packed::motion()?))
+}
+
+fn variant(mut source: String, define: &str) -> String {
+    // All variants retain #version on the first line.
+    source.insert_str("#version 300 es\n".len(), define);
+    source
+}
+
+pub fn sky_vertex() -> Result<String, &'static str> {
+    Ok(variant(sky()?, "#define SKY_VERTEX\n"))
 }
 
 pub fn hero_fragment() -> Result<String, &'static str> {
-    // Both programs compile the same lighting code. GLSL requires #version first.
-    const VERSION: &str = "#version 300 es\n";
-    let mut source = lighting()?;
-    source.insert_str(VERSION.len(), "#define HERO\n");
-    Ok(source)
+    Ok(variant(lighting()?, "#define HERO\n"))
 }
 
 #[cfg(test)]

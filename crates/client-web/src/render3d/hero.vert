@@ -5,7 +5,7 @@ layout(location=2) in vec4 a_tangent;
 layout(location=3) in vec2 a_uv;
 layout(location=4) in vec4 a_joints;
 layout(location=5) in vec4 a_weights;
-uniform mat4 u_vp, u_model, u_light, u_bones[24];
+uniform mat4 u_vp, u_model, u_bones[24];
 uniform int u_skinned;
 uniform float u_breeze;
 uniform vec4 u_gait;
@@ -16,6 +16,7 @@ out vec4 v_tangent;
 out vec2 uv;
 
 void main(){
+    atmosphere();
     mat4 model=u_model;
     if(u_skinned==1){
         ivec4 j=ivec4(a_joints);
@@ -49,9 +50,13 @@ void main(){
         mat2 twist=swivel(turn+head*(.66*u_gait.w-.08*beat));
         model[0].xyz=u_model[0].xyz*twist[0].x+u_model[2].xyz*twist[0].y;
         model[2].xyz=u_model[0].xyz*twist[1].x+u_model[2].xyz*twist[1].y;
-        vec2 foot=footpath(phase,local.x)*leg*walk;
-        local.z+=foot.x/length(u_model[2].xyz)-.135*arm*side*beat;
-        local.y+=foot.y+arm*.022*walk*abs(sin(phase));
+        if(leg*walk>0.){
+            vec2 foot=footpath(phase,local.x)*leg*walk;
+            local.z+=foot.x/length(u_model[2].xyz);
+            local.y+=foot.y;
+        }
+        local.z-=.135*arm*side*beat;
+        local.y+=arm*.022*walk*abs(sin(phase));
         local.xy+=chest*sway(phase,walk,t);
         local.z+=chest*.034*walk;
     }

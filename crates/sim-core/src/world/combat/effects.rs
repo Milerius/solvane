@@ -127,29 +127,23 @@ impl ActiveBattle {
     fn execute(&mut self, i: usize, s: ClassSpell, to: Cell, r: &[u8; 21]) {
         let caster = self.units[i];
         let allies = r[8] == 1 || (r[8] == 2 && r[9] != 3);
-        let mut targets: Vec<_> = self
-            .units
-            .iter()
-            .enumerate()
-            .filter(|(j, u)| {
-                if r[8] == 3 {
-                    return *j == i;
-                }
-                u.hp > 0
-                    && (u.team == caster.team) == allies
-                    && self.arena.affected(s, caster.pos, to, u.pos)
-                    && (allies || forecast::incoming(self, u.kind, 1) != 0)
-            })
-            .map(|(j, u)| (u.actor_id, j))
-            .collect();
-        targets.sort_unstable();
+        let mut slots = [(0, 0); 8];
+        let targets = forecast::targets(&mut slots, &self.units, |j, u| {
+            if r[8] == 3 {
+                return j == i;
+            }
+            u.hp > 0
+                && (u.team == caster.team) == allies
+                && self.arena.affected(s, caster.pos, to, u.pos)
+                && (allies || forecast::incoming(self, u.kind, 1) != 0)
+        });
         for (op, own) in s.program() {
             if own {
                 if self.units[i].hp > 0 {
                     self.effect(i, i, op, Some(s), to);
                 }
             } else {
-                for &(_, j) in &targets {
+                for &(_, j) in targets.iter() {
                     if self.units[j].hp > 0 || matches!(op, EffectOp::ConsumeState(_)) {
                         self.effect(i, j, op, Some(s), to);
                     }

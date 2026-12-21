@@ -1,17 +1,17 @@
-import { chatPanel } from './ui/chat.js?v=30';
-import { connectWorld, request } from './api.js?v=30';
-import { worldHud, worldOverlays } from './ui/hud.js?v=30';
-import { fitting } from './ui/fitting.js?v=30';
-import { crowdHud, worldWindows } from './ui/windows.js?v=30';
-import { combatHud } from './ui/combat.js?v=30';
-import { get, inWorld, sessionState } from './state.js?v=30';
-import { heroLook } from './ui/catalog.js?v=30';
-import { gearOf } from './ui/inventory.js?v=30';
-import { loadIsland } from './assets.js?v=30';
-import { leaveStage } from './ui/studio.js?v=30';
+import { chatPanel } from './ui/chat.js?v=32';
+import { connectWorld, request } from './api.js?v=32';
+import { worldHud, worldOverlays } from './ui/hud.js?v=32';
+import { fitting } from './ui/fitting.js?v=32';
+import { crowdHud, worldWindows } from './ui/windows.js?v=32';
+import { combatHud } from './ui/combat.js?v=32';
+import { get, inWorld, openDialogs, sessionState } from './state.js?v=32';
+import { heroLook } from './ui/catalog.js?v=32';
+import { gearOf } from './ui/inventory.js?v=32';
+import { loadIsland } from './assets.js?v=32';
+import { leaveStage } from './ui/studio.js?v=32';
 
-function worldSession(game,loadRig,settings) {
-  const chat=chatPanel(game,request), hud=worldHud(game,chat.record);
+function worldSession(game,loadRig,settings,audio) {
+  const chat=chatPanel(game,request), hud=worldHud(game,chat.record,audio);
   const closeOverlays=worldOverlays(game,hud,chat);
   const closeFitting=fitting(game,loadRig,closeOverlays,hud);
   worldWindows(game,closeOverlays,closeFitting,hud);
@@ -58,11 +58,13 @@ function worldSession(game,loadRig,settings) {
     canvas.focus();
   }
   function leave() {
-    for(const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    for(const dialog of openDialogs({includeAtelier:true})) dialog.close();
     if(!inWorld()) {
       if(document.body.matches('[data-screen="chars"],[data-screen="studio"]')) leaveStage(game);
       return;
     }
+    hud.arrival.stop();
+    hud.sky.reset();
     closeFitting();
     closeOverlays(true);
     settings.leave();
@@ -91,10 +93,20 @@ export function startFrames(game,hud,updateCombat,updateCrowd) {
   const glyphs=()=>hud.glyphs();
   function frame(time) {
     requestAnimationFrame(frame);
+    if(inWorld()) {
+      if(hud.speech) {
+        run('voice',hud.speech.frame,time);
+        run('captions',hud.speech.captions,time);
+      }
+      if(hud.sky) run('sky',hud.sky.frame,time);
+      if(hud.arrival) run('arrival',hud.arrival.frame,time);
+    }
     run('engine',render,time);
     if(inWorld()) {
       run('preview',preview,time);
       run('story',story);
+      if(hud.atlas?.frame) run('atlas',hud.atlas.frame,time);
+      if(hud.deck?.frame) run('rehearsal',hud.deck.frame,time);
       run('glyphs',glyphs);
       run('combat',updateCombat);
     }

@@ -160,7 +160,7 @@ type Human = (Without<bots::BotBrain>, With<CombatLease>);
 fn ingest(
     mut clock: ResMut<FreeWorldClock>,
     ledger: Option<ResMut<EmoteLedger>>,
-    mut inputs: Query<&mut Locomotion, Human>,
+    mut inputs: Query<&mut Locomotion, (Human, Changed<Locomotion>)>,
 ) {
     for mut gait in &mut inputs {
         if let Some((x, z)) = gait.pending_steer {
@@ -178,6 +178,8 @@ fn transport(step: Res<Step>, mut skiff: ResMut<SkiffState>) {
 }
 
 fn plan_bots(
+    mut paths: Local<super::navigation::PathScratch>,
+    mut phrases: Local<Vec<(CharId, EmoteKind)>>,
     mut bots: Query<(
         &ActorIdentity,
         &mut bots::BotBrain,
@@ -192,14 +194,14 @@ fn plan_bots(
     let Some(mut ledger) = ledger else { return };
     let step = step.into_inner();
     let clock = clock.into_inner();
-    let mut phrases = Vec::new();
+    phrases.clear();
     for (actor, mut brain, mut pose, mut gait) in &mut bots {
-        if let Some(emote) = brain.plan(&mut pose, &mut gait, step.0) {
+        if let Some(emote) = brain.plan(&mut pose, &mut gait, &mut paths, step.0) {
             phrases.push((actor.char_id, emote));
         }
     }
     phrases.sort_unstable_by_key(|&(id, _)| id);
-    for (char_id, emote) in phrases {
+    for &(char_id, emote) in &phrases {
         if ledger.trigger_emote(char_id, emote, clock.tick).is_ok() {
             writer.write(WorldEvent::EmoteTriggered {
                 char_id,
@@ -254,8 +256,16 @@ fn combat(
 }
 
 fn interest(actors: Query<PeerQuery>, mut peers: ResMut<Peers>) {
-    peers.0.clear();
-    peers.0.extend(actors.iter().map(WorldPeerState::from));
+    let mut count = 0;
+    for actor in &actors {
+        if let Some(slot) = peers.0.get_mut(count) {
+            *slot = WorldPeerState::from_row(actor, std::mem::take(&mut slot.name));
+        } else {
+            peers.0.push(actor.into());
+        }
+        count += 1;
+    }
+    peers.0.truncate(count);
     peers.0.sort_unstable_by_key(|peer| peer.char_id);
 }
 

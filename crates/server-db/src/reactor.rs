@@ -1,5 +1,6 @@
 //! Single-writer command queue with per-command rollback and post-commit replies.
 
+use crate::sql::CachedSql;
 use crate::{DbError, DbResult, schema};
 use auth::StoreError;
 use kernel::AccountId;
@@ -300,7 +301,7 @@ fn finish(db: Connection) -> io::Result<()> {
     // The writer queue is empty. A backup reader may still pin a WAL frame.
     // Never truncate its snapshot or hold the zone open waiting for that reader.
     let checkpoint = db
-        .query_row("PRAGMA wal_checkpoint(PASSIVE)", [], |r| {
+        .row_cached("PRAGMA wal_checkpoint(PASSIVE)", [], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, i64>(1)?,

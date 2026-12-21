@@ -361,8 +361,9 @@ fn wasm_build(root: &Path) -> Result<String, String> {
     ))
 }
 
-// Converge first. Relooping the reduced module exposes additional common code
-// in the ECS systems. Keep the smaller output on each Binaryen version.
+// Converge first. Relooping exposes more shared ECS code after argument
+// elimination. Two rounds saved 788 extra bytes on Binaryen 134. A third
+// grew the module. Keep only smaller results on every Binaryen version.
 fn shrink_web(root: &Path, wasm: &Path) -> Result<(), String> {
     let temp = wasm.with_extension("opt.wasm");
     let input = wasm.to_str().ok_or("bad bg wasm")?;
@@ -372,6 +373,14 @@ fn shrink_web(root: &Path, wasm: &Path) -> Result<(), String> {
             .map(|m| m.len())
             .map_err(|e| e.to_string())
     };
+    let reloop: &[&str] = &[
+        "--flatten",
+        "--rereloop",
+        "-Oz",
+        "--dae-optimizing",
+        "--merge-similar-functions",
+        "-Oz",
+    ];
     let passes: &[&[&str]] = &[
         &[
             "-Oz",
@@ -379,14 +388,8 @@ fn shrink_web(root: &Path, wasm: &Path) -> Result<(), String> {
             "--code-folding",
             "--converge",
         ],
-        &[
-            "--flatten",
-            "--rereloop",
-            "-Oz",
-            "--dae-optimizing",
-            "--merge-similar-functions",
-            "-Oz",
-        ],
+        reloop,
+        reloop,
     ];
     for pass in passes {
         let mut args = pass.to_vec();

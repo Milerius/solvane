@@ -1,5 +1,6 @@
 //! Durable run boundary. The room stages a full deterministic checkpoint and
 //! the single writer commits it together with any charges or personal chests.
+use crate::sql::CachedSql;
 use crate::{DbReactor, DbResult, drops::Plan, gameplay::edit, repository::character};
 use auth::{Character, CharacterSummary, StoreError};
 use kernel::{
@@ -165,18 +166,16 @@ impl DungeonWrite {
             access.check(self.tier)?;
             realm = Some(hero.realm_id);
             require_idle(db, id)?;
-            db.execute(
+            db.execute_cached(
                 "INSERT INTO dungeon_seats(run_id,char_id) VALUES(?,?)",
                 params![self.run, id.0],
             )?;
             if self.tier == 3 && self.mob != SILENT_CRYPT {
                 let draw = match plan {
                     Some(p) => u8::from(!p.awards(id, "amulet_unrung_heart")),
-                    None => chest::legacy_draw(|| {
-                        db.query_row("SELECT randomblob(1)", [], |r| r.get(0))
-                    })?,
+                    None => chest::legacy_draw(|| db.column_cached("SELECT randomblob(1)", []))?,
                 };
-                db.execute(
+                db.execute_cached(
                     "INSERT INTO dungeon_draws VALUES(?,?,?)",
                     params![self.run, id.0, draw],
                 )?;
@@ -191,7 +190,7 @@ impl DungeonWrite {
     fn drink(&self, db: &Connection, id: CharId, code: u8) -> DbResult<()> {
         let (_, item, _) = TONICS.into_iter().find(|t| t.0 == code).ok_or(INVALID)?;
         if self.tier == 0
-            || db.execute(
+            || db.execute_cached(
                 "UPDATE dungeon_seats SET tonic=?
              WHERE run_id=? AND char_id=? AND active=1 AND tonic IS NULL",
                 params![code, self.run, id.0],
@@ -199,11 +198,8 @@ impl DungeonWrite {
         {
             return Err(INVALID.into());
         }
-        let owner = db.query_row(
-            "SELECT account_id FROM characters WHERE char_id=?",
-            [id.0],
-            |r| r.get(0),
-        )?;
+        let owner =
+            db.column_cached("SELECT account_id FROM characters WHERE char_id=?", [id.0])?;
         edit(db, AccountId(owner), id, |hero| debit(hero, item, 1))?;
         Ok(())
     }
@@ -218,7 +214,7 @@ impl DungeonWrite {
         }
         // A missing character or an inactive seat cannot silently reduce a
         // party at payout. Read every enrolled seat in the same transaction.
-        let mut q = db.prepare(
+        let mut q = db.prepare_cached(
             "SELECT char_id,account_id,active FROM dungeon_seats LEFT JOIN characters USING(char_id)
              WHERE run_id=? ORDER BY char_id",
         )?;
@@ -259,7 +255,7 @@ impl DungeonWrite {
                 )?
                 .exists(params![self.run, id.0])?;
             if ceremony {
-                db.execute(
+                db.execute_cached(
                     "INSERT INTO dungeon_visits(run_id,char_id) VALUES(?,?)",
                     params![self.run, id.0],
                 )?;
@@ -279,7 +275,7 @@ impl DungeonWrite {
             if !ceremony {
                 crate::travel::release(db, self.run, id)?;
             }
-            db.execute(
+            db.execute_cached(
                 "UPDATE dungeon_seats SET active=0,receipt=? WHERE run_id=? AND char_id=?",
                 params![serde_json::to_string(&receipt)?, self.run, id.0],
             )?;
@@ -297,7 +293,7 @@ impl DungeonWrite {
         }
         let event = serde_json::to_string(&(self.room, &self.event))?;
         let previous = db
-            .query_row(
+            .row_cached(
                 "SELECT revision,checkpoint,event,mob,tier,result FROM dungeon_runs WHERE run_id=?",
                 [self.run],
                 |r| {
@@ -327,7 +323,7 @@ impl DungeonWrite {
         }
         let result = match &self.event {
             RunEvent::Enter(seats) => {
-                db.execute("INSERT INTO dungeon_runs(run_id,mob,tier,revision,checkpoint,event) VALUES(?,?,?,?,?,?)",
+                db.execute_cached("INSERT INTO dungeon_runs(run_id,mob,tier,revision,checkpoint,event) VALUES(?,?,?,?,?,?)",
                     params![self.run,self.mob,self.tier,self.revision,self.checkpoint,event])?;
                 return self.enter(db, seats, plan);
             }
@@ -342,18 +338,18 @@ impl DungeonWrite {
             }
             RunEvent::Abandon => {
                 crate::travel::abandon(db, self.run)?;
-                db.execute(
+                db.execute_cached(
                     "UPDATE dungeon_seats SET active=0 WHERE run_id=?",
                     [self.run],
                 )?;
                 2
             }
         };
-        db.execute(
+        db.execute_cached(
             "UPDATE dungeon_runs SET revision=?,checkpoint=?,event=?,result=? WHERE run_id=?",
             params![self.revision, self.checkpoint, event, result, self.run],
         )?;
-        db.execute("DELETE FROM dungeon_progress WHERE run_id=?", [self.run])?;
+        db.execute_cached("DELETE FROM dungeon_progress WHERE run_id=?", [self.run])?;
         Ok(())
     }
 }
@@ -420,11 +416,7 @@ impl DbReactor {
             } else {
                 None
             };
-            let run = db.query_row(
-                "SELECT COALESCE(MAX(run_id),0)+1 FROM dungeon_runs",
-                [],
-                |row| row.get(0),
-            )?;
+            let run = db.column_cached("SELECT COALESCE(MAX(run_id),0)+1 FROM dungeon_runs", [])?;
             let heroes = seats
                 .iter()
                 .map(|&(id, owner)| {
@@ -459,11 +451,10 @@ impl DbReactor {
         self.read(move |db| {
             character(db, owner, id, false)?;
             Ok(db
-                .query_row(
+                .column_cached(
                     "SELECT checkpoint FROM dungeon_runs JOIN dungeon_seats USING(run_id)
                  WHERE char_id=? AND active=1",
                     [id.0],
-                    |r| r.get(0),
                 )
                 .optional()?)
         })
@@ -479,11 +470,10 @@ impl DbReactor {
         self.read(move |db| {
             character(db, owner, id, false)?;
             let receipt: Option<String> = db
-                .query_row(
+                .column_cached(
                     "SELECT receipt FROM dungeon_seats WHERE char_id=? AND receipt IS NOT NULL
                  ORDER BY run_id DESC LIMIT 1",
                     [id.0],
-                    |r| r.get(0),
                 )
                 .optional()?;
             Ok(receipt.map(|s| serde_json::from_str(&s)).transpose()?)

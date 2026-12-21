@@ -213,42 +213,12 @@ async fn write(socket: &mut WebSocket, message: Message) -> bool {
 // A count bound on nearby characters is not a byte bound on UTF-8 names.
 // In the exceptional oversized case retain the longest nearest-first prefix
 // that fits. The recipient is first. Never shorten a battle or receipt.
+mod encode;
+pub(super) use encode::encode_bounded;
+
+#[cfg(test)]
 pub(super) fn encode_reply(reply: &Reply) -> Option<Vec<u8>> {
     encode_bounded(reply, FRAME_BYTES)
-}
-pub(super) fn encode_bounded(reply: &Reply, limit: usize) -> Option<Vec<u8>> {
-    let bytes = encode_world_server(reply).ok()?;
-    if bytes.len() <= limit {
-        return Some(bytes);
-    }
-    let mut over = match reply {
-        Reply::Welcome { players, .. } | Reply::Snapshot { players, .. } => players.len(),
-        _ => return None,
-    };
-    let mut fit = 0;
-    let mut best = None;
-    while over > fit + 1 {
-        let count = usize::midpoint(fit, over);
-        let mut candidate = reply.clone();
-        if let Reply::Welcome {
-            players, emotes, ..
-        }
-        | Reply::Snapshot {
-            players, emotes, ..
-        } = &mut candidate
-        {
-            players.truncate(count);
-            emotes.retain(|e| players.iter().any(|p| p.char_id == e.char_id));
-        }
-        let trial = encode_world_server(&candidate).ok()?;
-        if trial.len() <= limit {
-            best = Some(trial);
-            fit = count;
-        } else {
-            over = count;
-        }
-    }
-    best
 }
 
 async fn drive(
@@ -259,6 +229,7 @@ async fn drive(
     limits: &mut SocketLimits,
 ) {
     let mut malformed = Malformed::default();
+    let mut projection = encode::Projection::default();
     // Outbound snapshots say nothing about whether the browser is still
     // reachable. Use WebSocket control frames so even a pre-Join connection
     // has a deadline, without adding an application message to world.v8.
@@ -266,7 +237,7 @@ async fn drive(
     let mut pulse = tokio::time::interval_at(last_input + HEARTBEAT, HEARTBEAT);
     pulse.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
-        let reply = tokio::select! {
+        let bytes = tokio::select! {
             _ = pulse.tick() => {
                 if last_input.elapsed() >= IDLE_TIMEOUT
                     || !write(socket, Message::Ping(Bytes::new())).await {
@@ -274,12 +245,12 @@ async fn drive(
                 }
                 continue;
             }
-            reply = replies.recv() => match reply { Some(frame) => frame, None => break },
+            reply = replies.recv_with(|frame| projection.legacy(frame)) => reply.flatten(),
             incoming = socket.recv() => {
                 let Some(Ok(message)) = incoming else { break };
                 last_input = Instant::now();
                 pulse.reset_at(last_input + HEARTBEAT);
-                match message {
+                let rejection = match message {
                     Message::Binary(bytes) => match decode_world_client(&bytes) {
                         Ok(frame) => {
                             let seq = frame.seq;
@@ -299,25 +270,11 @@ async fn drive(
                     Message::Text(_) => rejected(0, "bad_frame"),
                     Message::Ping(_) | Message::Pong(_) => continue,
                     Message::Close(_) => break,
-                }
+                };
+                encode_world_server(&rejection).ok()
             }
         };
-        let mut reply = reply;
-        // world.v8 clients retain their original 32-slot projection.
-        if let Reply::Snapshot {
-            players, emotes, ..
-        }
-        | Reply::Welcome {
-            players, emotes, ..
-        } = &mut reply
-            && players.len() > 32
-        {
-            players.truncate(32);
-            emotes.retain(|e| players.iter().any(|p| p.char_id == e.char_id));
-        }
-        let Some(bytes) = encode_reply(&reply) else {
-            break;
-        };
+        let Some(bytes) = bytes else { break };
         if !write(socket, Message::Binary(bytes.into())).await {
             break;
         }

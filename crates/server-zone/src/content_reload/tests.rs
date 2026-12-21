@@ -411,3 +411,45 @@ async fn archived_encounters_recover_their_original_cosmetic_scripts_after_reloa
     db.close().await?;
     Ok(())
 }
+
+#[tokio::test]
+async fn content_publication_swaps_all_http_tags_together_after_validation()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
+    use crate::auth_http::tests::wire;
+    let scratch = isolated();
+    let mut auth = crate::auth_http::Auth::in_memory();
+    let db = auth.accounts.db.clone();
+    let store = ContentStore::open_at(&db, scratch.0.clone(), false).await?;
+    auth.accounts.content = store.clone();
+    let app = crate::routes_with_auth(Arc::new(auth));
+    let mut versions = Vec::new();
+    for path in [
+        "GET /api/encyclopedia",
+        "GET /api/spells",
+        "GET /api/catalog",
+    ] {
+        let first = wire(&app, path, "", &Value::Null, 200).await?;
+        let json: Value = serde_json::from_slice(&first.body)?;
+        assert_eq!(json["content_version"], 1);
+        versions.push((path, format!("If-None-Match: {}\r\n", first.tag())));
+    }
+    let spells = scratch.0.join(FILES[0]);
+    fs::write(&spells, "invalid header")?;
+    assert!(store.reload(&db, None).await.is_err());
+    for (path, tag) in &versions {
+        let reply = wire(&app, path, tag, &Value::Null, 304).await?;
+        assert_eq!(reply.body, [] as [u8; 0]);
+    }
+    fs::write(spells, &valid_files()[0])?;
+    assert!(store.reload(&db, None).await?.is_some());
+    for (path, tag) in &versions {
+        let next = wire(&app, path, tag, &Value::Null, 200).await?;
+        let json: Value = serde_json::from_slice(&next.body)?;
+        assert_eq!(json["content_version"], 2);
+        let fresh = format!("If-None-Match: {}\r\n", next.tag());
+        assert_ne!(&fresh, tag);
+        let same = wire(&app, path, &fresh, &Value::Null, 304).await?;
+        assert_eq!(same.tag(), next.tag());
+    }
+    Ok(())
+}

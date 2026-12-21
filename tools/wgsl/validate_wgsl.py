@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Check Solvane's external shader ABI. Native WGSL tools also check shader semantics."""
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2] / "assets" / "shaders_wgsl"
+COMMON = "common_frame"
+COMPUTE = "cull_and_particles"
+V4 = "vec4<f32>"
+MAT = "mat4x4<f32>"
+FRAME = (
+    ("view_proj", MAT, 0), ("light_vp", MAT, 64),
+    ("cam_pos", V4, 128), ("cam_ray_inv_dist", V4, 144),
+    ("climate", V4, 160), ("biome", V4, 176), ("arena", V4, 192),
+    ("arena_rows", "array<vec4<f32>,8>", 208),
+    ("lanterns", "array<Lantern,6>", 336),
+    ("u_time", V4, 432), ("sun_dir", V4, 448),
+)
+
+# Consecutive bindings within each group. Check address space and access as well as type.
+TEX = "texture_2d<f32>"
+GROUPS = (
+    ("<uniform>frame:FrameUniforms", "<uniform>player:vec4<f32>"),
+    ("linear_repeat:sampler", f"terrain_albedo:{TEX}", f"terrain_normal_ao:{TEX}",
+     f"cloud_mist:{TEX}", f"bed:{TEX}", "shadow_depth:texture_depth_2d",
+     "shadow_compare:sampler_comparison", f"hero_albedo:{TEX}", f"hero_normal:{TEX}",
+     f"hero_dye_mask:{TEX}", f"botanical_atlas:{TEX}"),
+    ("<storage,read>transforms:array<vec4<f32>>", "<storage,read>spheres:array<vec4<f32>>",
+     "<storage,read>bones:array<mat4x4<f32>>", "<storage,read>particles:array<Particle>",
+     "<storage,read>instance_ids:array<u32>", "<storage,read>surfaces:array<Surface>",
+     "<storage,read_write>particle_state:array<Particle>",
+     "<storage,read_write>visible_ids:array<u32>", "<storage,read_write>args:DrawIndexedIndirectArgs"),
+)
+
+# Each pair of stages names the same varying structure. Direct parameters omit variable names.
+INDEX = "@builtin(instance_index)u32"
+VERTEX = "@builtin(vertex_index)u32"
+FACE = "@builtin(front_facing)bool"
+POS = "@builtin(position)vec4<f32>"
+COLOR = "@location(0)vec4<f32>"
+GLOBAL = "@builtin(global_invocation_id)vec3<u32>"
+XYZ = "@location(0)vec3<f32>"
+ENTRIES = {
+    COMMON: {},
+    "sky": {"sky_vs": ("vertex", VERTEX, "SkyRay"), "sky_fs": ("fragment", "SkyRay", COLOR)},
+    "world": {
+        "world_vs": ("vertex", f"WorldVertex,{INDEX}", "WorldPixel"),
+        "world_shadow": ("vertex", f"{XYZ},{INDEX}", POS),
+        "world_fs": ("fragment", f"WorldPixel,{FACE}", COLOR),
+    },
+    "hero": {
+        "hero_vs": ("vertex", f"HeroVertex,{INDEX}", "HeroPixel"),
+        "hero_shadow": ("vertex", f"HeroVertex,{INDEX}", POS),
+        "cast_vs": ("vertex", f"CastVertex,{INDEX}", "HeroPixel"),
+        "cast_shadow": ("vertex", f"CastVertex,{INDEX}", POS),
+        "hero_fs": ("fragment", f"HeroPixel,{FACE}", COLOR),
+    },
+    "botanical": {
+        "botanical_vs": ("vertex", f"PlantVertex,{INDEX}", "PlantPixel"),
+        "botanical_shadow": ("vertex", f"PlantVertex,{INDEX}", "PlantDepth"),
+        "botanical_depth": ("fragment", "PlantDepth", ""),
+        "botanical_fs": ("fragment", "PlantPixel", COLOR),
+    },
+    "water_fx": {
+        "water_vs": ("vertex", f"{XYZ},@location(1)vec3<f32>,{INDEX}", "WaterPixel"),
+        "water_fs": ("fragment", "WaterPixel", COLOR),
+        "fx_vs": ("vertex", f"{VERTEX},{INDEX}", "FxPixel"),
+        "fx_fs": ("fragment", "FxPixel", COLOR),
+    },
+    COMPUTE: {
+        "cull": ("compute", f"{GLOBAL},@builtin(local_invocation_index)u32", ""),
+        "step_particles": ("compute", GLOBAL, ""),
+    },
+}
+# Ordered types by location. A gap is intentional in the rigid cast vertex layout.
+F2, F3, U4 = "vec2<f32>", "vec3<f32>", "vec4<u32>"
+FLAT = "@interpolate(flat)"
+INTERFACES = {
+    "WorldVertex": (F3, F3, V4), "HeroVertex": (F3, F3, V4, F2, U4, V4),
+    "CastVertex": (F3, F3, V4, None, U4), "PlantVertex": (F3, F3, V4, F2),
+    "SkyRay": (F3,), "WorldPixel": (F3, F3, F3, FLAT+"u32"),
+    "HeroPixel": (F3, F3, V4, F2, FLAT+"u32", F3),
+    "PlantPixel": (F3, F3, F3, F2, FLAT+"f32"), "PlantDepth": (F2, FLAT+"f32"),
+    "WaterPixel": (F3, F3, FLAT+"f32"), "FxPixel": (F2, FLAT+V4, FLAT+"f32"),
+}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def compact(code):
+    return re.sub(r"\s+", "", code)
+
+
+def uncomment(source):
+    """WGSL permits nested block comments. Preserve line numbers for diagnostics."""
+    require(not re.search(r"[\u2013\u2014]", source), "forbidden dash")
+    depth, start, parts = 0, 0, []
+    for token in re.finditer(r"//|/\*|\*/|\n", source):
+        if token.start() < start:
+            continue
+        if not depth and token[0] == "//":
+            parts.append(source[start:token.start()])
+            end = source.find("\n", token.end())
+            start = end if end >= 0 else len(source)
+        elif token[0] == "/*":
+            if not depth:
+                parts.extend((source[start:token.start()], " "))
+            depth += 1
+        elif token[0] == "*/":
+            require(depth > 0, "unexpected block comment terminator")
+            depth -= 1
+            start = token.end()
+        elif depth and token[0] == "\n":
+            parts.append("\n")
+    require(depth == 0, "unclosed block comment")
+    return "".join(parts) + source[start:]
+
+
+def structure(source):
+    code = uncomment(source)
+    stack = []
+    pairs = {")": "(", "]": "[", "}": "{"}
+    for line, row in enumerate(code.splitlines(), 1):
+        for char in row:
+            if char in "([{":
+                stack.append((char, line))
+            elif char in pairs:
+                require(stack and stack.pop()[0] == pairs[char], f"line {line}: unmatched {char}")
+    if stack:
+        raise ValueError(f"line {stack[-1][1]}: unclosed {stack[-1][0]}")
+    require(not re.search(r"\b(?:sin|pow)\s*\(", code), "forbidden ALU call")
+    for kind in ("struct", "fn"):
+        names = re.findall(rf"\b{kind}\s+(\w+)", code)
+        require(len(names) == len(set(names)), f"duplicate {kind} name")
+    return code
+
+
+def check_layout(structs, compute):
+    require(structs.get("Lantern") == "position_flicker:vec4<f32>", "Lantern must be one vec4")
+    strides = {V4: 16, MAT: 64, "Lantern": 16}
+    offset, fields = 0, []
+    for field in re.split(r",(?=\w+:)", structs.get("FrameUniforms", "")):
+        name, _, kind = field.partition(":")
+        array = re.fullmatch(r"array<(.+),(\d+)>", kind)
+        element, count = (array[1], int(array[2])) if array else (kind, 1)
+        require(element in strides, f"invalid FrameUniforms member {field}")
+        stride = strides[element]
+        require((offset | stride) % 16 == 0, f"misaligned {name}")
+        fields.append((name, kind, offset))
+        offset += stride * count
+    require(tuple(fields) == FRAME and offset == 464,
+            "FrameUniforms violates the 464-byte field order, types or array strides")
+    require(structs.get("Surface") == "color:vec4<f32>,finish:vec4<f32>,emission_zone:vec4<f32>,"
+            "rig:vec4<f32>,dyes:array<vec4<f32>,6>", "invalid 160-byte Surface")
+    require(structs.get("Particle") == "position_age:vec4<f32>,velocity_life:vec4<f32>,"
+            "tint_kind:vec4<f32>", "invalid 48-byte Particle")
+    if compute:
+        require(structs.get("DrawIndexedIndirectArgs") == "index_count:u32,instance_count:atomic<u32>,"
+                "first_index:u32,base_vertex:i32,first_instance:u32", "invalid 20-byte indirect draw")
+
+
+def check_bindings(code, compute):
+    pattern = r"@group\((\d+)\)@binding\((\d+)\)var([^;]+);"
+    found = {}
+    for group, binding, decl in re.findall(pattern, compact(code)):
+        key = int(group), int(binding)
+        require(key not in found, f"duplicate group/binding {key}")
+        found[key] = decl
+    for attr in ("group", "binding"):
+        require(len(re.findall(rf"@{attr}\b", code)) == len(found), f"malformed @{attr}")
+    expected = {(g, b): decl for g, group in enumerate(GROUPS) for b, decl in enumerate(group)
+                if compute or g != 2 or b < 6}
+    for key, decl in expected.items():
+        require(found.get(key) == decl, f"group/binding {key} must declare {decl}")
+    require(found == expected, f"unexpected bindings {found.keys() - expected.keys()}")
+
+
+def check_interface(name, body):
+    fields = body.split(",")
+    if not name.endswith("Vertex"):
+        require(fields.pop(0) == "@builtin(position)clip:vec4<f32>", f"{name} missing clip position")
+    locations = {}
+    for field in fields:
+        match = re.fullmatch(r"@location\((\d+)\)(@interpolate\(flat\))?\w+:(.+)", field)
+        require(match, f"{name} malformed location in {field}")
+        slot = int(match[1])
+        require(slot not in locations, f"{name} duplicate @location({slot})")
+        locations[slot] = (match[2] or "") + match[3]
+    expected = {i: kind for i, kind in enumerate(INTERFACES[name]) if kind}
+    require(locations == expected, f"{name} location type or interpolation drift")
+    return len(locations)
+
+
+def check_entries(name, code, structs):
+    pattern = (r"@(vertex|fragment|compute)\s*(@workgroup_size\s*\([^)]*\))?\s*"
+               r"fn\s+(\w+)\s*\(([^{}]*?)\)\s*(?:->\s*([^{}]+?))?\s*\{")
+    seen, used, locations = set(), set(), 0
+    for stage, size, fn, params, result in re.findall(pattern, code):
+        expected = ENTRIES[name].get(fn)
+        args = compact(re.sub(r"\b\w+\s*:", "", params)).rstrip(",")
+        require((stage, args, compact(result)) == expected, f"{fn} stage or signature drift")
+        require(compact(size) == ("@workgroup_size(64)" if stage == "compute" else ""),
+                f"{fn} workgroup size")
+        seen.add(fn)
+        used.update((set(args.split(",")) | {compact(result)}) & INTERFACES.keys())
+        locations += (params + result).count("@location")
+    require(seen == ENTRIES[name].keys(), f"missing entries {ENTRIES[name].keys() - seen}")
+    require(len(re.findall(r"@(vertex|fragment|compute)\b", code)) == len(seen), "invalid stage")
+    for interface in sorted(used):
+        require(interface in structs, f"missing {interface}")
+        locations += check_interface(interface, structs[interface])
+    require(code.count("@location") == locations, "unexpected @location")
+
+
+def validate(name, source):
+    code = structure(source)
+    structs = {key: compact(body).removesuffix(",")
+               for key, body in re.findall(r"\bstruct\s+(\w+)\s*\{([^{}]*)\}", code)}
+    check_layout(structs, name == COMPUTE)
+    check_bindings(code, name == COMPUTE)
+    check_entries(name, code, structs)
+
+
+def compile_wgsl(tool, filename, source):
+    if tool == "naga":
+        # A regular stdin also works with WASI builds that cannot block on a pipe.
+        with tempfile.TemporaryFile() as stream:
+            stream.write(source.encode())
+            stream.seek(0)
+            result = subprocess.run([tool, "--stdin-file-path", filename], stdin=stream,
+                                    text=True, capture_output=True, timeout=30)
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / filename
+            path.write_text(source, encoding="utf-8")
+            result = subprocess.run([tool, "--format", "wgsl", str(path)],
+                                    text=True, capture_output=True, timeout=30)
+    require(result.returncode == 0, f"{tool} failed\n{result.stderr}{result.stdout}")
+
+
+def main():
+    compilers = [tool for tool in ("naga", "tint") if shutil.which(tool)]
+    print("WGSL compilers:", ", ".join(compilers) or "none on PATH (structural checks only)")
+    common, failures = "", 0
+    for name in ENTRIES:
+        path = ROOT / f"{name}.wgsl"
+        try:
+            raw = path.read_text(encoding="utf-8")
+            source = common + raw
+            if name == COMMON:
+                common = raw + "\n"
+            validate(name, source)
+            for tool in compilers:
+                compile_wgsl(tool, path.name, source)
+            print(f"PASS {path.name} ({len(ENTRIES[name])} entry points)")
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            failures += 1
+            print(f"FAIL {path.name}: {error}", file=sys.stderr)
+    total = len(ENTRIES)
+    print(f"{total-failures}/{total} PASS ({100*(total-failures)//total}%)")
+    return int(bool(failures))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

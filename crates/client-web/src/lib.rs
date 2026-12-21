@@ -80,8 +80,8 @@ fn effect_code(effect: SpellEffect) -> u8 {
     }
 }
 
-/// Four records of slot, AP, LP, min/max range, element, effect and base power.
-#[wasm_bindgen]
+/// Native legacy catalog projection. The web studio and deck read /api/spells.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn class_spell_previews(class: u8) -> Vec<u8> {
     let Some(kit) = sim_core::class_spells(kernel::ClassId(class)) else {
         return vec![];
@@ -107,8 +107,8 @@ pub fn class_spell_previews(class: u8) -> Vec<u8> {
     bytes
 }
 
-/// Pass the catalog key to `translate` before joining a world.
-#[wasm_bindgen]
+/// Legacy catalog key for native localization checks.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn class_spell_name_key(class: u8, slot: u8) -> String {
     sim_core::class_spells(kernel::ClassId(class))
         .and_then(|kit| kit.get(usize::from(slot)))

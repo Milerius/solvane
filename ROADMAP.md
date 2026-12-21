@@ -1,25 +1,28 @@
 # ROADMAP.md - Solvane Tactical MMORPG (Rust + Bevy 0.20 WASM + IT Hare Architecture)
 
 > **Orchestrator:** Antigravity | **Coding, UI/UX, Formal Verification & 3D Asset Worker:** Codex (`gpt-6.3-astra`, `xhigh` / `persistent` + `priority` fast mode)
-> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs) | `docs/adr/` (`ADR-0001`..`ADR-0030`)
-> **Last Updated:** 2026-12-20
+> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs) | `docs/adr/` (`ADR-0001`..`ADR-0031`)
+> **Last Updated:** 2026-12-21
+> **Open-Source Repo & CI:** `https://github.com/Milerius/solvane` (`<= 5m` Push/PR CI + `<= 30m` Nightly Formal CI)
 
 ---
 
-## Live Architecture, Verification & Guardrail Snapshot (2026-12-20)
+## Live Architecture, Verification & Guardrail Snapshot (2026-12-21)
 
 | Metric | Current Verified Value | Ceiling / Target |
 |---|---:|---:|
-| Raw WASM bundle (`dist/client_web_bg.wasm`) | `778,635 B` (`760.39 KiB`, `7,797 B` headroom, Wave 27 LIVE `?v=30`) | `<= 768 KiB` (user-approved) |
-| Workspace test suite (`cargo test --workspace`) | `793 passed, 0 failed` (`99.59%` backend line cov, `124/124` Node JS, `9/9` xtask) | `0` failures |
+| Raw WASM bundle (`dist/client_web_bg.wasm`) | `774,518 B` (`756.37 KiB`, `11,914 B` headroom, Wave 28.5 `?v=32`) | `<= 768 KiB` (user-approved) |
+| Workspace test suite (`cargo test --workspace`) | `834 passed, 0 failed` (`168/168` client Rust, `171/171` Node JS, `9/9` xtask) | `0` failures |
+| GitHub Actions CI (`Solvane CI` + `Nightly`) | Push/PR `4m20s` warm (`4/4` PASS); Nightly Stateright + Lean 4 + Kani + Mutants | `<= 5m` PR / `<= 30m` Nightly |
 | Tier-3 Stateright Models (`just statechart-all`) | `252,671` unique states (`5` models, `0` violations) + `24/24` real-code replays | `0` violations |
-| Kani Bounded Proofs (`just kani`) | `22/22` harnesses PASS (`cargo-kani 0.67.0`, `0` failures) | `100%` PASS |
+| Kani Bounded Proofs (`just kani`) | `24/24` harnesses PASS (`cargo-kani 0.67.0`, `0` failures) | `100%` PASS |
 | Lean 4 Machine-Checked Proofs (`just lean-check`) | `36` theorems (`0` `sorry`, `0` custom axioms) + `just anneal` scaffold | `0` `sorry` |
 | Mutation Testing (`cargo mutants -p sim-math`) | `322/331` viable caught (`97.28%` raw, `100%` non-equivalent, `0` timeouts) | `100%` non-equivalent |
-| Architectural & ECS Guardrails (`just pr-ready`) | Rust `<= 490/500`, Frontend `<= 448/450`, ECS fields `<= 14/14`, `0` zone leaks, `0` forbidden dashes | Strict one-way ratchets |
-| SQLite WAL DB Reactor throughput (`server-db` release) | `46,066 writes/s`, `70-100 us` p50 read | Single-writer non-blocking WAL |
-| 60-Bot Live World Telemetry (`http://127.0.0.1:4200/`) | `120 FPS`, `1-2 ms` RTT, `0.1 ms` server tick, `4.8 KB/s` | `<= 16 ms` tick |
-| 3D Asset & Icon Libraries | `24` runtime GLBs (`0` overlaps), `44/44` Cycles item icons, `22/22` Cycles monster portraits, `57` Opus audio streams | `0` overlaps |
+| Architectural & ECS Guardrails (`just pr-ready`) | Rust `<= 496/500`, Frontend `<= 450/450`, ECS fields `<= 14/14`, `0` zone leaks, `0` forbidden dashes | Strict one-way ratchets |
+| Server Hot-Path Benchmarks (Wave 28.5 release) | AOI 200p `856.72 us` (`2.17x` med), turn+AI `6.59 us` (`2.80x`), BFS `1.37 us` (`3.19x`), room p99 `93.91 us` (`1.65x`), DB read `30.24 us` (`1.27x`) | `<= 16 ms` tick |
+| Client Shader & Frame Opts (Wave 28.5) | `0` GLSL `pow()`, `12 sin/frame`, uniforms `70,296->37,524`, culling `12.9->3.6 us`, idle DOM ops `0` | `>= 60 FPS` |
+| Live World Telemetry (`http://127.0.0.1:4200/`) | `60-120 FPS` (`63 FPS` under Night+Rain), `2-5 ms` RTT, `0.1 ms` server tick, `5.27 KB/s` @ 200 QUIC | `<= 16 ms` tick |
+| 3D Asset, Icon & Voice Libraries | `25` runtime GLBs (`0` overlaps), `44/44` item icons, `22/22` monster portraits, `72/72` Cycles spell medallions, `57` Opus streams, `53` NPC voices (`7,083` visemes) | `0` overlaps |
 | i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `420` keys x `5` locales (`2,100` translations in external `locales.tsv`, `0` missing) | `0` missing keys |
 
 ---
@@ -42,7 +45,7 @@ Players authenticate, select a realm, manage a multi-hero roster, and customize 
 - [x] Real-game Auth & 3-Realm Directory (`Orelia`, `Vespera`, `Kaelis`): PBKDF2-HMAC-SHA256 (`100,000` iterations), v2 `session_epoch` revocation across HTTP + `/ws/world`, `POST /api/auth/register`, `/login`, `/logout`, in-place Guest upgrade, live 3D Valdoria backdrop, and `ESC` System Menu ([ADR-0014](docs/adr/ADR-0014-real-game-auth-realms-and-frontend-cleanup.md))
 - [x] Up to `5` characters per realm (`MAX_CHARACTERS_PER_REALM = 5`), Character Select Carousel, safe typed-name deletion, and full-screen 3D Creation Studio with rotating Studio Dais, silhouettes, poses, 224 dyes, and live Order spell previews ([ADR-0015](docs/adr/ADR-0015-character-select-carousel-and-3d-creation-studio.md))
 - [x] Authored [ADR-0028: Idiomatic Bevy ECS Purity & Ankama-Launcher + Privy Social/Wallet Auth](docs/adr/ADR-0028-idiomatic-ecs-purity-and-privy-social-wallet-auth.md) (`Facebook/Google/Steam/Apple/Twitch/Discord` launcher strip + Privy `ES256` JWKS + embedded wallet drawer)
-- [ ] **Wave 27B:** Implement `ADR-0028` Ankama-Launcher social auth + Privy `ES256` JWKS verification + SQLite `account_identities` + `Ed25519` production signing keys (zero dev-key fallback in prod)
+- [x] **Wave 27B (LIVE & VERIFIED):** Implemented `ADR-0028` Ankama-Launcher social auth + Privy `ES256` JWKS verification + SQLite `account_identities` + `Ed25519` production signing keys (zero dev-key fallback in prod)
 
 ---
 
@@ -64,7 +67,8 @@ Players explore a continuous 3D world with real-game MMORPG UI/UX, living NPC/bo
 - [x] **Wave 25 Discovery, `13x13` Arenas, 4-Player Group Fights, Reconnect & `[B]`/`[U]` (LIVE & VERIFIED `?v=27`):** `7` shaped `13x13` arenas, Blue/Red placement pads, alternating Initiative timeline, Monster Pack hover cards, live mid-fight reload reconnection, `[B]` Encyclopedia, `[U]` Successes (`23` achievements), `[M]` Atlas Lock Seals, Quest `Follow` / `Walk There` auto-nav, and Audio v2
 - [x] **Wave 26A + 26B Capstone (`ADR-0026` Wave 3 + `ADR-0027` + Physical Walkable Dungeons, BUILT & GATE-VERIFIED):** `72` active spells across `3` Elemental Ways + `12` Passives + `10`-slot Spell Bar (`Digit1..Digit0`) & `[K]` Deck Builder; `12`-Slot Paperdoll + `7` Rarity Tiers + max-1 `Relic`/`Epic` + `2H` lock + `8` Panoplies (`44` gear items); and Physical Walkable Multi-Room Dungeons (`RoomView`, `EngagePack`, doorway seals, physical Boss Relic Chest -> `BossLoot`) (`477/477` Rust tests, `86/86` JS tests, `774,158 B` WASM)
 - [x] **Fleet 26E + Live `1440x900` GPU Playtest (LIVE & VERIFIED `?v=29`):** Post-fight resilience (fault-isolated `requestAnimationFrame` loop, always-dismissible Victory modal via `Continue`/`Escape`/`Enter`, hidden `#interact` behind Victory, Guest & Registered WebSocket integration tests), permanent `undefined%` drop fix + `/api/encyclopedia` 22-monster schema contract test, and Dofus/Wakfu Master-Detail Bestiary wiring all 22 Cycles portraits, live rotating 3D monster previews, monster spells & effects, 1:1 drop icons, monster cries, and Locate on Map (`119 FPS`, `0` console/HTTP/WS errors at `1440x900`, `775,983 B` WASM)
-- [ ] **Wave 27B:** Pure Bevy 0.20 ECS entity promotion (`ADR-0028` client peers/NPCs & room battles as full Bevy Entities), party invite URLs, and personal Sanctuary interior
+- [x] **Wave 27B (LIVE & VERIFIED):** Pure Bevy 0.20 ECS entity promotion (`ADR-0028` client peers/NPCs & room battles as full Bevy Entities)
+- [ ] Party invite URLs and personal Sanctuary interior
 - [ ] **Act II / III Charted Island Expansions:** *Vaelen-Koi* (Lv 30-45), *Coralis Canopy* (Lv 45-65), *Rimehold* (Lv 65-110), *Chorus Rift* (Lv 110-200)
 
 ---
@@ -97,7 +101,7 @@ Deliver an ultra-optimized single-writer game database and player economy proven
 
 ---
 
-## Milestone M5: Multi-Region IT Hare Scaling, WebTransport/QUIC, Anti-Bot & Hot-Reload Luau [PLANNED -> WAVE 27]
+## Milestone M5: Multi-Region IT Hare Scaling, WebTransport/QUIC, Anti-Bot & Hot-Reload Luau [DONE -> MAINTAINED]
 
 Scale horizontally across `us-east`, `eu-west`, and `ap-northeast`, harden security against bots/spam, and unlock rapid server content iteration.
 
@@ -109,15 +113,26 @@ Scale horizontally across `us-east`, `eu-west`, and `ap-northeast`, harden secur
 
 ---
 
-## Milestone M6: Living Immersion, Voiced Cinematics, Day/Night Weather, Next-Gen Graphics & Rideable Mounts / Dragons [DESIGN READY -> WAVE 28 & 29]
+## Milestone M6: Living Immersion, Voiced Cinematics, Day/Night Weather, Next-Gen Graphics & Rideable Mounts / Dragons [WAVE 28 LIVE -> WAVE 29 NEXT]
 
 Elevate Solvane into a living, breathing AAA tactical MMORPG from the very first second a player arrives.
 
-- [x] **Wave 28 Design Proposal (`Fleet 28-Design`, READY FOR REVIEW):** [WAVE_28_SUCCESSES_ATLAS_AND_CINEMATIC_VOICED_DIALOGUE.md](docs/design/WAVE_28_SUCCESSES_ATLAS_AND_CINEMATIC_VOICED_DIALOGUE.md) + 3-tab interactive `1440x900` prototype (`Gilded Successes [U]`, `Cartographic Atlas & Compass Minimap [M]`, and `Skyrim/Oblivion Voiced Lip-Sync NPC Dialogue` targeting `~1.9 KiB` WASM)
-- [ ] **Wave 28B - Opening Cinematics, Day/Night Cycle, Dynamic Weather & Graphics/Animation Polish:**
-  - **Arrival Flyover Cinematic & Living World Interactivity:** Skippable first-arrival flyover across Dawnbreak Isle's clouds, waterfall, and cherry blossoms into the Awakening Dais; NPC head-turns/ambient greetings, interactive bells/obelisks/flora ripples
-  - **Authoritative Day/Night Cycle & Weather:** Server-synced `Dawn -> Noon -> Sunset -> Twilight -> Lantern Night` cycle (orbiting sun/moon, dynamic shadow elongation, dusk lanterns, glowing windows, night fireflies) + weather states (`Sunlit Breeze`, `Petal Gusts`, `Alpine Rain` with wet reflective stone & splash rings, `Morning Mist`)
-  - **Next-Gen Graphics & Walk vs. Run Locomotion:** Tighter high-resolution hero shadows, soft contact AO, volumetric sun shafts/rim lighting, and distinct athletic Run/Sprint stride vs. relaxed Walk animations with foot-plant dust/water VFX
+- [x] **Wave 28A - Gilded Successes `[U]`, Cartographic Atlas `[M]`, Voiced Lip-Sync Dialogue & 72-Spell Spellbook `[K]` (LIVE & VERIFIED `?v=31`):**
+  - [WAVE_28_SUCCESSES_ATLAS_AND_CINEMATIC_VOICED_DIALOGUE.md](docs/design/WAVE_28_SUCCESSES_ATLAS_AND_CINEMATIC_VOICED_DIALOGUE.md) & [ANKAMA_SPELLBOOK_ICONS_AND_CLASS_IDENTITY_STUDY.md](docs/design/ANKAMA_SPELLBOOK_ICONS_AND_CLASS_IDENTITY_STUDY.md)
+  - **Gilded Successes `[U]`:** Trophy Score Medallion, Total Progress Ring, persisted Equipable Titles (`POST /api/character/title`), Category Tree, sculpted reward cards, and atomic sequential Claim All
+  - **Cartographic Atlas `[M]` & Brass Compass Minimap:** Zoom/pan viewport, 6 toggleable filter layers, pulsing Quest Beacon, hoverable POI detail cards with 1-click Waystone Fast Travel, custom ground waypoint pins, and sculpted octagonal Compass Bezel Minimap (`N/E/S/W` + perimeter quest arrow)
+  - **Skyrim/Oblivion Voiced NPC Dialogue:** Smooth `450 ms` eye-level 3/4 camera swoop, `53` NPC voice lines (`voices_meta.json`, `7,083` 30 Hz viseme frames), articulated `12°` 3D Jaw lip-sync on `NPC_ElderBellkeeper`, `NPC_BridgeKeeper`, `NPC_TideCantor`, `NPC_RootWarden`, and harmonic fallback
+  - **Upgraded `[K]` Gilded Atelier Spellbook & 72 Cycles Spell Medallions:** `72/72` Blender 5.3.1 Cycles painted spell medallions (`spells_72_atlas.png`, `1.44 MiB`, `0` WASM bytes), 6 Order Mastery profiles with 5-axis Role Radar, interactive `7x7` Range/AoE Mini-Grid, Elemental Combo Matrix, and live Canvas VFX rehearsal
+- [x] **Wave 28B - Opening Cinematics, Day/Night Cycle, Dynamic Weather & Graphics/Animation Polish (LIVE & VERIFIED `?v=31`):**
+  - **Arrival Flyover Cinematic:** Skippable (`Space`/`Escape`) first-arrival flyover across Dawnbreak Isle into the Awakening Dais
+  - **Authoritative Day/Night Cycle & Weather:** Server-synced 48-minute `Dawn -> Noon -> Sunset -> Twilight -> Lantern Night` cycle (`GET /api/environment` + `[F3]` dev controls), warm lantern glow & fireflies, and dynamic weather (`Sunlit Breeze`, `Petal Gusts`, `Alpine Rain` with rain streaks & puddle ripple rings, `Morning Mist`)
+  - **Graphics & Walk vs. Run Locomotion:** Enhanced tighter hero shadows, `Shift`/HUD Walk-vs-Run toggle, and athletic stride locomotion (`63 FPS` under Night + Rain, `0` console/HTTP errors at `1440x900`)
+- [x] **Wave 28.5 - Engine-Wide Optimization (Shaders, WebGL2 Cache, SoA, ECS, HTTP/SQLite Caching & DRY, `?v=32`):**
+  - **Client ([VERIFICATION-28.5-CLIENT.md](crates/client-web/VERIFICATION-28.5-CLIENT.md)):** `0` GLSL `pow()` calls (was `18`), `12 sin/frame` lantern flicker (was `12 sin/fragment`), `GlStateCache` cutting uniform uploads `70,296 -> 37,524` (`-46.6%`) and state calls `97,920 -> 64,044` (`-34.6%`), cached frustum planes + SoA culling (`12.92 -> 3.60 us` per 1,209 placements, `64 B -> 12 B`/entry), botanical buffer uploads `-35.4%`, ECS presentation passes `3 -> 1`, idle HUD/combat DOM ops `0` (was `590`/`2,100`), raw WASM shrunk `781,263 B -> 774,518 B` (`-6,745 B`, `11,914 B` headroom)
+  - **Server ([VERIFICATION-28.5-SERVER.md](crates/server-zone/VERIFICATION-28.5-SERVER.md)):** 6-column SoA Spatial AOI + `FxHasher` + sorted `Vec<CharId>` (`2.17x` median, `856.72 us` standalone @ 200 viewers), tactical BFS `3.19x` (`1,368 ns`), turn+AI+snap `2.80x` (`6.59 us`, `216,590 turns/s`), world pathing `1.80x`, room actor p99 `1.65x` (`93.91 us`), proto codec `1.40x`, `DbReactor` read `1.27x` (`30.24 us`), HTTP strong `ETag`/`304`/`Cache-Control` + pre-serialized `Arc<[u8]>` catalog APIs, and `71 -> 0` uncached runtime SQL sites (`cache 64 -> 160`)
 - [ ] **Wave 29 - Rideable Mounts & Winged Sky-Drakes (Dragodinde / Muldo / Dragons):**
   - Activate the reserved `Mount` Paperdoll slot (`[H]` quick mount/dismount, server-authoritative speed validation & auto-dismount in combat/interiors, dyeable saddles/plumage, mount stat bonuses)
   - **3 Iconic Mount Families in Blender 5.3.1:** **Sun-Strider** (agile feathered land runner, `+40%` speed), **Reef-Skimmer** (bioluminescent aquatic glider with water-wake shimmer, `+45%` speed), and **Aurelian Sky-Drake** (rideable winged dragon with majestic wingbeats, hover-trot & solar breath emote, `+55%` speed!)
+- [ ] **Wave 30 - Native WebGPU Backend (Thin `web-sys` + External WGSL + GPU Compute + Seamless WebGL2 Fallback, [ADR-0031](docs/adr/ADR-0031-native-webgpu-backend-wgsl-and-webgl2-fallback.md)):**
+  - [x] **Foundation COMPLETE:** `ADR-0031` (`464 B` Group 0 UBO, Group 1 textures, Group 2 SoA SSBOs, Phase A/B/C budgets `740/760/765 KiB`), `7/7` Naga-validated external WGSL shaders (`assets/shaders_wgsl/*.wgsl`, `20` entry points, max gamma error `0.000447`), and `tools/wgsl/validate_wgsl.py` (`23` defects rejected)
+  - [ ] Phase A-C runtime integration: `RenderBackend` trait, thin `web-sys` WebGPU pipelines + `GPURenderBundle`, `@compute` frustum culling/particles, async pipeline compilation, and `device.lost` WebGL2 fallback

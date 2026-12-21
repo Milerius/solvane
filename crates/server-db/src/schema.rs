@@ -5,6 +5,12 @@ use auth::AccountStore;
 use rusqlite::{Connection, TransactionBehavior};
 use std::{fs, io, path::Path};
 
+// The writer shares this cache across every character, lease and savepoint.
+// Leave headroom for the full runtime statement set and first-boot import.
+const STATEMENT_CACHE: usize = 160;
+
+// Negative cache_size is KiB. mmap_size is an upper bound for file-backed
+// readers. Production retains FULL sync for committed account changes.
 const SETTINGS: &str = "
 PRAGMA busy_timeout = 5000;
 PRAGMA journal_mode = WAL;
@@ -232,7 +238,7 @@ pub(super) fn open(path: Option<&Path>, legacy: Option<&Path>) -> io::Result<Con
         Connection::open_in_memory()
     }
     .map_err(io::Error::other)?;
-    db.set_prepared_statement_cache_capacity(64);
+    db.set_prepared_statement_cache_capacity(STATEMENT_CACHE);
     db.execute_batch(SETTINGS).map_err(io::Error::other)?;
     if std::env::var("SOLVANE_ENV").as_deref() == Ok("prod") {
         db.pragma_update(None, "synchronous", "FULL")

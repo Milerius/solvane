@@ -72,12 +72,17 @@ impl Outbox {
     }
 
     pub fn try_send(&self, frame: Reply) -> Result<(), ()> {
+        self.replace(frame).map(drop)
+    }
+
+    // The displaced pose has no readers after send_replace returns. The actor
+    // can refill its owned vectors while the current pose stays available.
+    pub fn replace(&self, frame: Reply) -> Result<Option<Reply>, ()> {
         if self.stalled() {
             return Err(());
         }
         if matches!(frame, Reply::Snapshot { .. }) {
-            self.latest.send_replace(Some(frame));
-            return Ok(());
+            return Ok(self.latest.send_replace(Some(frame)));
         }
         let mut since = self.full_since.lock().map_err(|_| ())?;
         if self.reliable.try_send(frame).is_err() {
@@ -89,7 +94,7 @@ impl Outbox {
         if self.reliable.capacity() == 0 {
             since.get_or_insert_with(Instant::now);
         }
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -112,16 +117,23 @@ impl Inbox {
         Some(frame)
     }
 
+    #[cfg(test)]
     pub async fn recv(&mut self) -> Option<Reply> {
+        self.recv_with(Clone::clone).await
+    }
+
+    // Consume a borrowed pose synchronously. Release the watch read guard
+    // before waiting for socket capacity, leaving replacement independent of IO.
+    pub async fn recv_with<T>(&mut self, map: impl FnOnce(&Reply) -> T) -> Option<T> {
         tokio::select! {
             biased;
             frame = self.reliable.recv() => {
                 self.progressed().ok()?;
-                frame
+                frame.as_ref().map(map)
             },
             result = self.latest.changed() => {
                 result.ok()?;
-                self.latest.borrow_and_update().clone()
+                self.latest.borrow_and_update().as_ref().map(map)
             }
         }
     }

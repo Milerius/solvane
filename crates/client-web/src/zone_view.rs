@@ -103,6 +103,13 @@ const SKY_LAMPS: &[Vec3] = &[
     Vec3::new(67.526, 3.464, 19.101),
     Vec3::new(30.509, 2.663, 31.475),
     Vec3::new(31.405, 2.403, 41.808),
+    // Warm glass panes on the windmill, millhouse and inn facades.
+    // Place the pool just outside the wall to light the threshold.
+    Vec3::new(-64., 8.99, -13.27),
+    Vec3::new(-63.3, 6.96, 10.37),
+    Vec3::new(-58.7, 6.96, 10.37),
+    Vec3::new(46.4, 1.96, 38.10),
+    Vec3::new(55.6, 1.96, 38.10),
 ];
 
 pub fn view(space: SpaceId) -> ZoneView {

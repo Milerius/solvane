@@ -3,6 +3,30 @@ use super::{Game, Intent, JsResult, SpellEffect, effect_code, hud, world_state};
 use wasm_bindgen::prelude::wasm_bindgen;
 #[wasm_bindgen]
 impl Game {
+    /// Normalized jaw aperture for the current speaker. A late viseme for
+    /// the previous actor must never move the face in the new close-up.
+    pub fn set_npc_mouth(&self, id: u8, open: f32) {
+        self.0.borrow_mut().world.state_mut().camera.mouth(id, open);
+    }
+
+    /// Host-interpolated time, regional phenomenon, normalized strength and lamps.
+    pub fn set_environment(
+        &self,
+        day_phase_permille: f32,
+        weather_code: u8,
+        weather_intensity: f32,
+        lanterns_on: bool,
+    ) {
+        if day_phase_permille.is_finite() && weather_intensity.is_finite() {
+            self.0.borrow_mut().world.state_mut().zone.climate = [
+                day_phase_permille.clamp(0., 999.999),
+                f32::from(weather_code.min(3)),
+                weather_intensity.clamp(0., 1.),
+                f32::from(lanterns_on),
+            ];
+        }
+    }
+
     /// Switch the local arena display without changing aim or sending an intent.
     pub fn toggle_tactical_mode(&self) {
         let mut app = self.0.borrow_mut();

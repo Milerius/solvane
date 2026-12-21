@@ -206,12 +206,16 @@ impl App {
         self.use_poi(s.interaction())
     }
 
+    pub(super) fn halt_for_site(&mut self) -> JsResult {
+        self.input.clear();
+        self.send(Intent::Steer { dir_x: 0, dir_z: 0 })
+    }
+
     fn use_poi(&mut self, poi: Option<Poi>) -> JsResult {
         match poi {
             Some(Poi::Workshop(id) | Poi::Site(id)) => {
                 self.hud.regions(false)?;
-                self.input.clear();
-                self.send(Intent::Steer { dir_x: 0, dir_z: 0 })?;
+                self.halt_for_site()?;
                 if matches!(poi, Some(Poi::Workshop(_))) {
                     return self.send(Intent::UseWorkshop(id));
                 }

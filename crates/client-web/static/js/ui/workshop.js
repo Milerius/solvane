@@ -1,10 +1,10 @@
-import { blockingDialog } from './atelier_wm.js?v=30';
-import { bus, get, inWorld, node, sessionState, set, tr } from '../state.js?v=30';
-import { craftItem, itemsById, loadCatalog, professionProgress, professions, stations, workshopRecipes, workshops } from '../api.js?v=30';
-import { ui } from './catalog.js?v=30';
-import { humanize } from './island.js?v=30';
-import { bonuses, itemIcon } from './inventory.js?v=30';
-import { setBadge } from './sets.js?v=30';
+import { blockingDialog } from './atelier_wm.js?v=32';
+import { bus, get, inWorld, node, sessionState, set, tr } from '../state.js?v=32';
+import { craftItem, itemsById, loadCatalog, professionProgress, professions, stations, workshopRecipes, workshops } from '../api.js?v=32';
+import { ui } from './catalog.js?v=32';
+import { humanize } from './island.js?v=32';
+import { bonuses, itemIcon } from './inventory.js?v=32';
+import { setBadge } from './sets.js?v=32';
 
 function jobBar({profession_id,level,xp}) {
   const box=node('div','','job'), bar=node('progress','');

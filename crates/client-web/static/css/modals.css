@@ -63,21 +63,15 @@ body[data-map="dawnbreak"] #regions svg,body[data-map="dawnbreak"] #regions kbd{
 body[data-map="dawnbreak"] #routes .ferry{display:none}
 #isle-radar .objective-pin{fill:#fff0af;stroke:#8f571a;stroke-width:1}
 #isle-radar .objective-pin.current{fill:#45ffeb;stroke:#fffde1;stroke-width:1.5;filter:drop-shadow(0 0 2px #20f4e3)}
-body[data-screen="world"] :is(#spells-modal,#altar-modal){width:min(790px,94vw)}
+body[data-screen="world"] #altar-modal{width:min(790px,94vw)}
 .identity{gap:15px}
 .identity strong{font:600 23px/1.1 var(--serif);display:block;margin-bottom:4px}
 .identity b,#sheet-order{font-size:13px;font-weight:650;color:var(--cyan)}
 .identity p{font:16px/1.4 var(--serif);margin:5px 0 0}
-#spell-cards,#recipes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#spell-cards article,.recipe,#loot span,.tiles>*{
+#recipes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.recipe,#loot span,.tiles>*{
  border:1px solid #496466;background:linear-gradient(140deg,#183240,#0a1922 80%);box-shadow:inset 0 1px #ffffff12,0 2px 3px #0005;
  border-radius:8px;padding:12px}
-#spell-cards article{display:grid;grid-template-columns:74px minmax(0,1fr);gap:7px 14px;padding:16px;align-items:center;border-bottom:2px solid var(--tone)}
-#spell-cards article:focus{outline:2px solid var(--gold);outline-offset:1px}
-#spell-cards .medallion{grid-row:1/4;width:72px;height:72px;box-shadow:0 0 16px color-mix(in srgb,var(--tone) 35%,transparent)}
-#spell-cards .row{flex-wrap:wrap;font-size:12px;gap:5px}
-#spell-cards .cost{justify-content:start;font-size:12px}
-#spell-cards .cost small{background:#071823}
 .tiles [aria-pressed=true],#equipment [aria-pressed=true]{
  border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan),inset 0 0 21px #3ee2cf2e}
 #wallet,.prices,.charm-list{display:flex;flex-wrap:wrap;gap:5px 10px}
@@ -184,8 +178,6 @@ body.fitting #prompts{top:0;bottom:auto}
  #volume{width:38px}
  #fitting{padding:13px}
  #combat-bar{gap:6px;max-width:calc(100vw - 208px)}
- #spell-cards article{grid-template-columns:55px minmax(0,1fr);padding:10px;gap:7px 11px}
- #spell-cards .medallion{width:54px;height:54px}
 }
 @media(max-width:760px){
  body[data-screen="world"]{--radar:126px;--edge:6px}
@@ -210,7 +202,7 @@ body.fitting #prompts{top:0;bottom:auto}
  #turn-banner{min-width:76px}
  #actor,#preparation strong{font-size:13px}
  #partner,.opponent{font-size:11px}
- #spell-cards,#recipes,#map-spread{grid-template-columns:minmax(0,1fr)}
+ #recipes,#map-spread{grid-template-columns:minmax(0,1fr)}
  #diamond{max-height:31dvh}
  #fitting{right:7px;top:7px;width:min(348px,49vw);max-height:calc(100dvh - 14px)}
  #orders button{font-size:11px}

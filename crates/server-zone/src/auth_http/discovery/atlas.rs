@@ -2,10 +2,8 @@
 //! millimetres retained for exact comparisons with encounter and travel data.
 
 use super::{CharId, FAMILIES, Failure};
-use axum::{
-    http::{StatusCode, header},
-    response::IntoResponse,
-};
+use crate::http_cache::Cached;
+use axum::http::StatusCode;
 use kernel::{RegionId, SpaceId, WorldPos};
 use serde_json::{Value, json};
 use sim_core::{MobSnapshot, dawnbreak_map as isle, zone_registry::MAINLAND_STATIONS};
@@ -83,21 +81,20 @@ pub(super) fn add_layers(data: &mut Value, patrols: &[MobSnapshot]) {
     }
 }
 
-fn island_json() -> serde_json::Result<String> {
+fn island_json() -> serde_json::Result<Cached> {
     let mut data: Value = serde_json::from_str(include_str!(
         "../../../../../assets/runtime/dawnbreak_v2_meta.json"
     ))?;
     let patrols = sim_core::CombatRoom::default().mobs_for(CharId(0), SpaceId::Dawnbreak);
     add_layers(&mut data, &patrols);
-    serde_json::to_string(&data)
+    Cached::serialize(&data)
 }
 
-pub(in crate::auth_http) async fn dawnbreak() -> Result<impl IntoResponse, Failure> {
+pub(in crate::auth_http) async fn dawnbreak() -> Result<Cached, Failure> {
     // Decode the large terrain grids once, then serve the same immutable bytes.
-    static META: OnceLock<serde_json::Result<String>> = OnceLock::new();
-    let data = META
-        .get_or_init(island_json)
+    static META: OnceLock<serde_json::Result<Cached>> = OnceLock::new();
+    META.get_or_init(island_json)
         .as_ref()
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "invalid_zone_meta"))?;
-    Ok(([(header::CONTENT_TYPE, "application/json")], data.as_str()))
+        .cloned()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "invalid_zone_meta"))
 }

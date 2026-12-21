@@ -45,6 +45,7 @@ pub(in crate::world_room) struct Batch {
 #[derive(Default)]
 pub(in crate::world_room) struct Routing {
     pub(in crate::world_room) node: Option<Node>,
+    pub(super) spare: Arc<Vec<WorldPeerState>>,
     candidates: BTreeSet<SocketId>,
     held: BTreeMap<SocketId, (CharId, Instant)>,
 }

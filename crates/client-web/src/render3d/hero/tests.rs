@@ -1,13 +1,16 @@
 use super::*;
 
 #[test]
+fn selection_keys_fit_three_candidates_in_a_cache_line() {
+    assert!(3 * size_of::<DrawKey>() <= 64);
+    assert!(size_of::<Palette>() >= 28 * 64);
+}
+
+#[test]
 fn shadow_range_follows_the_orbit_target_in_world_space() {
     let target = Vec3::new(21., 1., -4.);
-    assert!(casts_shadow(target, model(target + Vec3::Z * 22., 1., 0.)));
-    assert!(!casts_shadow(
-        target,
-        model(target - Vec3::X * 22.01, 0., 0.)
-    ));
+    assert!(casts_shadow(target, target + Vec3::Z * 22.));
+    assert!(!casts_shadow(target, target - Vec3::X * 22.01));
 }
 
 #[test]

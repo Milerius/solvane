@@ -1,6 +1,6 @@
-import { atelierCopy } from './atelier_copy.js?v=30';
-import { swatches } from '../../client_web.js?v=30';
-import { get, heroFiles, orders, tr } from '../state.js?v=30';
+import { atelierCopy } from './atelier_copy.js?v=32';
+import { swatches } from '../../client_web.js?v=32';
+import { get, heroFiles, orders, tr } from '../state.js?v=32';
 
 function dyeColors() {
   const colors=swatches();
@@ -29,6 +29,9 @@ const waveCopy={
 const words=()=>waveCopy[get('language').value] || waveCopy.en;
 const interfaceCopy={
   ...atelierCopy,
+  spellbook:['Spellbook','Grimoire','Grimorio','Grimório','魔導書'],
+  orderMastery:['Order Mastery','Maîtrise de l’ordre','Dominio de la orden','Maestria da ordem','騎士団の熟練度'],
+  spellAnatomy:['Spell Anatomy','Anatomie du sort','Anatomía del hechizo','Anatomia da magia','術式詳細'],
   professions:['Professions','Métiers','Oficios','Profissões','職業'],
   workshop:['Artisan Workshop','Atelier artisanal','Taller artesanal','Oficina artesanal','工房'],
   reserved:['reserved for quest','réservé à la quête','reservado para misión','reservado para missão','クエスト用'],

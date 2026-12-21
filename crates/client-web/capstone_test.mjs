@@ -50,7 +50,7 @@ test('all 72 named icons and costs match the six Orders and four tabs',async()=>
     const path=svg.match(new RegExp('<path id="s'+spell.id+'"[^>]* d="([^"]+)"'));
     assert.ok(path);
     paths.add(path[1]);
-    assert.match(art.style.backgroundImage,/ways\.svg\?v=30/);
+    assert.match(art.style.backgroundImage,/ways\.svg\?v=32/);
     icons.add(art.style.backgroundPosition);
     assert.equal(+button.dataset.element,spell.branch);
     assert.deepEqual(pips.children.map(p=>p.hidden),[!spell.ap,!spell.mp,!spell.lp]);
@@ -94,7 +94,12 @@ test('deck swaps, replaces and persists a preferred badge with each authoritativ
 test('level gates, empty slots and failed deck edits retain the confirmed deck',async()=>{
   const deck={slots:[32,33,34,...Array(7).fill(255)],passive_id:0};
   const {get,state,calls}=await start({...build,deck,level:1});
-  assert.equal(get('spell-cards').children[1].disabled,true);
+  const locked=get('spell-cards').children.find(b=>b.dataset.spell===35);
+  assert.equal(locked.dataset.locked,'true');
+  assert.equal(locked.draggable,false);
+  locked.click();
+  assert.match(get('anatomy-type').textContent,/Locked Lv 2/);
+  assert.equal(calls.some(c=>c.url==='/api/character/deck'),false);
   assert.equal(+get('spells').children[9].dataset.spell,255);
   const bar=get('deck-slots');
   bar.children[0].click();

@@ -184,8 +184,8 @@ impl App {
         self.world.frame(elapsed);
         self.hover(aspect);
         let mut state = self.world.state_mut();
-        self.renderer.frame(&state.view(), t, aspect);
-        self.hud.bubbles(&state.view(), aspect, t)?;
+        let view = self.renderer.frame(&state.view(), t, aspect);
+        self.hud.bubbles(&state.view(), &view, t)?;
         crate::audio::present(&mut state);
         if now >= self.next_hud || state.ui.dirty {
             self.hud.render(&state.view())?;

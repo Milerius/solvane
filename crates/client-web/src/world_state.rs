@@ -64,19 +64,31 @@ pub struct Pose {
 impl Pose {
     fn new(p: &Peer) -> Self {
         Self {
-            id: p.char_id,
             appearance: p.appearance,
             equipment: p.equipment,
             name: p.name.clone(),
-            class: p.class,
             pos: position(p.pos),
             yaw: radians(p.yaw_mrad),
+            aboard: p.aboard_skiff,
+            ..Self::idle(p.char_id, p.class)
+        }
+    }
+
+    fn idle(id: CharId, class: ClassId) -> Self {
+        Self {
+            id,
+            class,
+            appearance: [0; 12],
+            equipment: [0; 4],
+            name: String::new(),
+            pos: Vec3::ZERO,
+            yaw: 0.,
             phase: 0.,
             stride: 0.,
             speed: 0.,
             turn: 0.,
             wave: None,
-            aboard: p.aboard_skiff,
+            aboard: false,
         }
     }
 
@@ -194,9 +206,9 @@ impl State<'_> {
             }))
     }
 
-    pub fn visible_heroes(&self, vp: bevy_math::Mat4) -> impl Iterator<Item = &Pose> {
+    pub fn visible_heroes(&self, view: &crate::camera::Frustum) -> impl Iterator<Item = &Pose> {
         self.heroes()
-            .filter(move |h| h.id == self.hero.local.id || crate::camera::actor_visible(vp, h.pos))
+            .filter(move |h| h.id == self.hero.local.id || view.actor(h.pos))
     }
 
     pub fn ally_slot(&self, id: CharId) -> u8 {

@@ -1,6 +1,7 @@
 //! Fixed homes in world space. Only the presentation clock advances these paths.
 use super::{ActiveZoneState, HudState, Vec3, schedule::Prediction};
 use bevy_ecs::prelude::*;
+use bevy_math::Vec2;
 use std::f32::consts::TAU;
 
 #[derive(Component, Clone, Copy)]
@@ -143,16 +144,31 @@ pub(super) fn step_ambient_wildlife(
     } else {
         dt
     };
-    zone.wildlife.clear();
+    // Keep phase continuity while away, but only project island sprites on the island.
+    let visible = crate::zone_view::island(zone.space);
+    if dt == 0. && visible && !zone.wildlife.is_empty() {
+        return;
+    }
+    if !zone.wildlife.is_empty() {
+        zone.wildlife.clear();
+    }
+    if dt == 0. && !visible {
+        return;
+    }
     for (&kind, wander, wing, orbit, swim) in &mut animals {
         let mut beat = 0.;
         let mut gold = false;
         if let Some(mut w) = wing {
             w.phase = (w.phase + dt * w.frequency) % TAU;
-            beat = w.amplitude * w.phase.sin();
+            if visible {
+                beat = w.amplitude * w.phase.sin();
+            }
         }
-        let (p, yaw) = if let Some(mut w) = wander {
+        let (p, direction) = if let Some(mut w) = wander {
             w.phase = (w.phase + dt * w.speed) % TAU;
+            if !visible {
+                continue;
+            }
             let a = w.phase;
             let (s, c) = a.sin_cos();
             (
@@ -162,26 +178,32 @@ pub(super) fn step_ambient_wildlife(
                         0.33 * (a * 5.).sin(),
                         w.radius * 0.61 * (a * 2.).cos(),
                     ),
-                c.atan2(-1.22 * (2. * a).sin()),
+                Vec2::new(c, -1.22 * (2. * a).sin()).normalize_or_zero(),
             )
         } else if let Some(mut o) = orbit {
             o.phase = (o.phase + dt * o.angular_velocity) % TAU;
+            if !visible {
+                continue;
+            }
             let (s, c) = o.phase.sin_cos();
             beat *= c.max(0.);
             (
                 o.center + Vec3::new(o.radius * s, o.altitude + s * 0.85, o.radius * c),
-                c.atan2(-s),
+                Vec2::new(c, -s),
             )
         } else if let Some(mut fish) = swim {
             fish.phase = (fish.phase + dt * 0.94 / fish.radii.x.max(fish.radii.z)) % TAU;
             fish.tail = (fish.tail + dt * 8.) % TAU;
+            if !visible {
+                continue;
+            }
             beat = fish.tail.sin();
             gold = fish.gold;
             let (s, c) = fish.phase.sin_cos();
             let r = fish.radii;
             (
                 fish.center + Vec3::new(s, (fish.phase * 3.).sin(), c) * r,
-                (r.x * c).atan2(-r.z * s),
+                Vec2::new(r.x * c, -r.z * s).normalize(),
             )
         } else {
             continue;
@@ -189,7 +211,7 @@ pub(super) fn step_ambient_wildlife(
         zone.wildlife
             .push(p.extend(f32::from(kind as u8)).to_array());
         zone.wildlife
-            .push([yaw.sin(), yaw.cos(), beat, f32::from(gold)]);
+            .push([direction.x, direction.y, beat, f32::from(gold)]);
     }
 }
 

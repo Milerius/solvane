@@ -1,11 +1,11 @@
-import { get, node, orders, sessionState, tr } from '../state.js?v=30';
-import { swatch } from './widgets.js?v=30';
-import { dyeColors } from './catalog.js?v=30';
-import { gearOf, itemIcon, socketNames } from './inventory.js?v=30';
-import { displayCode, tryPiece, visualGear } from './wearables.js?v=30';
-import { model } from './paperdoll.js?v=30';
-import { setBadge } from './sets.js?v=30';
-import { errorKey, itemsById } from '../api.js?v=30';
+import { get, node, orders, sessionState, tr } from '../state.js?v=32';
+import { swatch } from './widgets.js?v=32';
+import { dyeColors } from './catalog.js?v=32';
+import { gearOf, itemIcon, socketNames } from './inventory.js?v=32';
+import { displayCode, tryPiece, visualGear } from './wearables.js?v=32';
+import { model } from './paperdoll.js?v=32';
+import { setBadge } from './sets.js?v=32';
+import { errorKey, itemsById } from '../api.js?v=32';
 
 function palettes(select) {
   const colors=dyeColors();

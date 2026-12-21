@@ -1,8 +1,9 @@
 //! Exploration commands are serialized by the room, including door checkpoints.
 use super::{CharId, CombatRoom, FreeWorldActor, Reply, SocketId, WorldPeerState, saved_character};
+use bevy_ecs::prelude::{InRef, Query, With};
 use proto::WorldClientIntent as Intent;
 use server_db::RunEvent;
-use sim_core::{ActiveBattle, ActorIdentity, CombatLease, RoomView};
+use sim_core::{ActiveBattle, ActorIdentity, CombatLease, Locomotion, RoomView};
 use std::collections::VecDeque;
 
 const DENIED: &str = "combat_unavailable";
@@ -29,8 +30,25 @@ impl Route {
         cell.checked_add_signed(delta)
     }
 }
+pub(super) type Steering = crate::aoi::hash::Index<CharId, (i8, i8)>;
+
+// Resolve the entire datagram batch with one cached query. Each independent
+// player receives the latest vector from the room's ordered session scan.
+fn stage_inputs(
+    InRef(inputs): InRef<Steering>,
+    mut actors: Query<(&ActorIdentity, &mut Locomotion), With<CombatLease>>,
+) {
+    for (actor, mut gait) in &mut actors {
+        if let Some(&(x, z)) = inputs.get(&actor.char_id) {
+            gait.queue_steering(x, z);
+        }
+    }
+}
+
 impl FreeWorldActor {
     pub(super) fn steer_datagrams(&mut self) {
+        let inputs = &mut self.batch.steering;
+        inputs.clear();
         for s in self.sessions.values() {
             let Some((id, input)) = s.character.zip(s.out.steering.as_ref()) else {
                 continue;
@@ -53,7 +71,17 @@ impl FreeWorldActor {
                         },
                     );
                 }
-            } else {
+            } else if !sim_core::is_bot_id(id) {
+                inputs.insert(id, (x, z));
+            }
+        }
+        if !inputs.is_empty()
+            && self
+                .world
+                .run_system_cached_with(stage_inputs, &*inputs)
+                .is_err()
+        {
+            for (&id, &(x, z)) in inputs.iter() {
                 sim_core::set_player_steering(&mut self.world, id, x, z);
             }
         }
@@ -276,5 +304,41 @@ impl FreeWorldActor {
         }
         self.publish_run(&b);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kernel::ClassId;
+    use sim_core::{add_free_player, spawn_prediction_world, step_free_world, tick_peers};
+
+    #[test]
+    fn batch_matches_per_actor_ingest_across_reordered_and_absent_inputs() {
+        let mut batch = spawn_prediction_world();
+        let mut reference = spawn_prediction_world();
+        let mut inputs = Steering::default();
+        for n in (1..=200).rev() {
+            for world in [&mut batch, &mut reference] {
+                add_free_player(world, CharId(n), format!("Hero{n}"), ClassId::AEGISWARDEN);
+            }
+        }
+        for tick in 0..6 {
+            inputs.clear();
+            for n in 1..=201 {
+                if (n + tick) % 3 == 0 {
+                    continue;
+                }
+                let x = if n % 2 == 0 { 1 } else { -1 };
+                let z = i8::from(tick != 3);
+                let id = CharId(n);
+                inputs.insert(id, (x, z));
+                sim_core::set_player_steering(&mut reference, id, x, z);
+            }
+            assert!(batch.run_system_cached_with(stage_inputs, &inputs).is_ok());
+            step_free_world(&mut batch, 50);
+            step_free_world(&mut reference, 50);
+            assert_eq!(tick_peers(&batch), tick_peers(&reference));
+        }
     }
 }

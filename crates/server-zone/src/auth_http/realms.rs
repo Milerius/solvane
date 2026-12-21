@@ -1,20 +1,26 @@
 //! Public realm directory and atomic roster selection.
 
 use super::{Auth, Failure, bearer, crowd, session, store_error};
-use crate::world_room::{Crowd, Mailbox};
+use crate::http_cache::{Cached, Current};
+use crate::world_room::Mailbox;
 use auth::{Account, REALMS, StoreError, find_realm};
 use axum::{
     Json,
     extract::{State, rejection::JsonRejection},
     http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
 };
 use serde_json::{Value, json};
 use std::sync::Arc;
 
+type Counts = [u16; REALMS.len()];
+
+pub(super) type Directory = Current<(Counts, bool)>;
+
 pub(super) async fn directory(
     State((auth, world)): State<(Arc<Auth>, Mailbox)>,
     headers: HeaderMap,
-) -> Result<Json<Value>, Failure> {
+) -> Result<Response, Failure> {
     let live = crowd(&world, None).await?;
     let deployment = &auth.accounts.deployment;
     let draining = auth
@@ -22,33 +28,31 @@ pub(super) async fn directory(
         .runtime
         .draining
         .load(std::sync::atomic::Ordering::Acquire);
+    let counts = REALMS.map(|r| live.online_by_realm.get(r.id).copied().unwrap_or_default());
     if let Ok(token) = bearer(&headers) {
-        Ok(listing(
-            deployment,
-            draining,
-            &live,
-            Some(&auth.verify(token).await?),
-        ))
-    } else {
-        Ok(listing(deployment, draining, &live, None))
+        let account = auth.verify(token).await?;
+        return Ok(Json(listing(deployment, draining, counts, Some(&account))).into_response());
     }
+    auth.directory
+        .get((counts, draining), || {
+            listing(deployment, draining, counts, None)
+        })
+        .map(Cached::anonymous)
+        .map_err(|_| super::UNAVAILABLE)
 }
 
 fn listing(
     deployment: &crate::sharding::Deployment,
     draining: bool,
-    live: &Crowd,
+    counts: Counts,
     account: Option<&Account>,
-) -> Json<Value> {
+) -> Value {
     let selected = account
         .and_then(|a| a.preferred_realm.as_deref())
         .unwrap_or(deployment.region.realm());
-    let realms = REALMS.map(|realm| {
-        let count = live
-            .online_by_realm
-            .get(realm.id)
-            .copied()
-            .unwrap_or_default();
+    let realms: [Value; REALMS.len()] = std::array::from_fn(|i| {
+        let count = counts[i];
+        let realm = REALMS[i];
         let population = match count {
             0..=31 => "low",
             32..=79 => "medium",
@@ -76,7 +80,7 @@ fn listing(
         row["your_characters"] = json!(owned);
         row
     });
-    Json(json!({"realms": realms, "selected_realm": selected}))
+    json!({"realms": realms, "selected_realm": selected})
 }
 
 pub(super) async fn select(

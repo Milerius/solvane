@@ -1,3 +1,4 @@
+import { mastery, book, anatomy } from './spellbook.js?v=32';
 const paths={
  helm:'M3 16v-5q0-9 9-9t9 9v5l-4 5-2-8 5-2-8 1-8-1 5 2-2 8ZM12 3v14',
  cloak:'M10 3 6 6 3 21l9-2 9 2-3-15-4-3-2 2ZM10 7l-2 9m6-9 2 9',
@@ -54,10 +55,10 @@ ${Object.entries(paths).map(([name,d])=>`<symbol id="atelier-${name}" viewBox="0
 const icon=name=>`<svg aria-hidden="true"><use href="#atelier-${name}"/></svg>`;
 const control=(key,label,name,attrs='')=>`<button class="icon" id="${key}" title="${label}" aria-label="${label}" ${attrs}>${icon(name)}</button>`;
 const edges=['',' right'].map(c=>`<svg class="edge${c}" viewBox="0 0 48 48" aria-hidden="true"><use href="#atelier-corner"/></svg>`).join('');
-function panel(id,key,name,letter,body) {
+function panel(id,key,name,letter,body,caption) {
   return `<dialog class="atelier-panel" id="${id}" aria-modal="false" aria-labelledby="${id}-title" aria-keyshortcuts="${letter}">
     <div class="handle" id="${id}-handle" tabindex="0" role="group" aria-label="Move ${name} with arrow keys">
-     <span class="badge">${icon(key)}</span><h2 id="${id}-title" data-caption="${({stats:'sheet',book:'codex',bag:'bag'})[key]}">${name}</h2>
+     <span class="badge">${icon(key)}</span><h2 id="${id}-title" data-caption="${caption ?? ({stats:'sheet',book:'codex',bag:'bag'})[key]}">${name}</h2>
      <svg class="flourish" viewBox="0 0 82 22" aria-hidden="true"><path d="M1 11h30q8 0 8-7Q27 8 41 16Q55 8 43 4q0 7 8 7h30M18 7l5 4-5 4-5-4Zm46 0-5 4 5 4 5-4Z"/></svg>
      ${control(id+'-pin','Pin position and keep above windows','pin','aria-pressed="false"')}
      ${control(id+'-shade','Collapse window','minus','aria-expanded="true"')}
@@ -100,7 +101,7 @@ const codex=`<div class="book" id="journal">
 const inventory=`<div id="paperdoll">
  <div class="line identity">
   <span class="order-seal" id="sheet-crest"></span>
-  <div class="fill"><strong id="sheet-name"></strong><small id="sheet-order"></small><small id="gear-delta" hidden></small></div>
+  <div class="fill"><strong id="sheet-name"></strong><small id="sheet-title" hidden></small><small id="sheet-order"></small><small id="gear-delta" hidden></small></div>
   <div id="chase-limits"></div>
  </div>
  <div id="showcase">
@@ -155,6 +156,9 @@ export default `${symbols}
  ${panel('characteristics','stats','Characteristics','C',stats)}
  ${panel('quests-modal','book','Adventure Codex','J',codex)}
  ${panel('char-modal','bag','Equipment &amp; Bag','I',inventory)}
+ ${panel('book-mastery','stats','Order Mastery','K',mastery,'orderMastery')}
+ ${panel('spells-modal','book','Spellbook','K',book,'spellbook')}
+ ${panel('spell-anatomy','sword','Spell Anatomy','K',anatomy,'spellAnatomy')}
  <aside id="comparison" class="bezel" aria-label="Item comparison" hidden>
   ${control('clear-pin','Close comparison','close')}
   <div id="compare-body"></div>

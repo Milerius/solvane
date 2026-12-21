@@ -1,48 +1,61 @@
-//! Exact branch and bound for crowded cells. A balanced k-d tree is built
-//! once per occupied hot cell and shared by all viewers for this tick.
-use super::{Candidate, LEAVE, REMOTE, Rank, Visibility, distance};
-use kernel::CharId;
-use std::{cell::OnceCell, collections::BinaryHeap};
+//! Exact branch and bound. Dense cells partition row indices once per tick.
+//! Branches use an implicit binary tree in one reusable array.
+use super::{Allies, Columns, ENTER, LEAVE, REMOTE, Rank, distance};
+use kernel::{CharId, WorldPos};
+use std::collections::BinaryHeap;
 
 const LEAF: usize = 12;
 
 #[derive(Default)]
-pub(super) struct Bucket<'a> {
-    rows: Vec<Candidate<'a>>,
+pub(super) struct Bucket {
+    rows: Vec<usize>,
     bounds: Option<Bounds>,
-    tree: OnceCell<Tree<'a>>,
+    tree: Vec<Bounds>,
 }
 
-pub(super) struct Query<'a, 'h> {
-    pub me: Candidate<'a>,
-    pub known: &'h Visibility,
-    pub priority: (bool, bool),
-    pub nearest: BinaryHeap<Rank>,
+pub(super) struct Query<'a> {
+    pub hot: &'a Columns,
+    pub me: usize,
+    pub pos: WorldPos,
+    pub allies: Allies,
+    pub known: &'a [CharId],
+    pub priority: u8,
+    pub nearest: &'a mut BinaryHeap<(Rank, usize)>,
     pub inspected: usize,
 }
 
-impl Query<'_, '_> {
+impl Query<'_> {
     pub fn useful(&self, lower: Rank) -> bool {
-        self.nearest.len() < REMOTE || self.nearest.peek().is_some_and(|&worst| lower < worst)
+        self.nearest.len() < REMOTE || self.nearest.peek().is_some_and(|worst| lower < worst.0)
     }
 
-    fn scan(&mut self, rows: &[Candidate<'_>]) {
+    fn rank(&self, row: usize) -> Option<Rank> {
+        if row == self.me {
+            return None;
+        }
+        let hot = self.hot;
+        let d = distance(self.pos, hot.position(row))?;
+        let id = hot.char_ids[row];
+        if d > LEAVE * LEAVE || (d > ENTER * ENTER && self.known.binary_search(&id).is_err()) {
+            return None;
+        }
+        // Exactly one of the intersection, party, battle and spatial passes owns each row.
+        let party = self.allies.party.is_some() && self.allies.party == hot.parties[row];
+        let battle = self.allies.battle.is_some() && self.allies.battle == hot.battles[row];
+        let priority = 2 * u8::from(!party) + u8::from(!battle);
+        (priority == self.priority).then_some((priority, d, id))
+    }
+
+    fn scan(&mut self, rows: &[usize]) {
         self.inspected += rows.len();
-        for &other in rows {
-            let Some(rank) = self.me.rank(other, self.known) else {
-                continue;
-            };
-            // The same subject can occur in both group indexes and in the
-            // spatial grid. Exactly one pass owns its actual priority pair.
-            if (rank.0, rank.1) != self.priority {
-                continue;
-            }
+        for &row in rows {
+            let Some(rank) = self.rank(row) else { continue };
             if self.nearest.len() < REMOTE {
-                self.nearest.push(rank);
+                self.nearest.push((rank, row));
             } else if let Some(mut worst) = self.nearest.peek_mut()
-                && rank < *worst
+                && rank < worst.0
             {
-                *worst = rank;
+                *worst = (rank, row);
             }
         }
     }
@@ -56,12 +69,12 @@ struct Bounds {
 }
 
 impl Bounds {
-    fn one(row: Candidate<'_>) -> Self {
-        let p = row.peer.pos;
+    fn one(row: usize, hot: &Columns) -> Self {
+        let p = hot.position(row);
         Self {
             x: (p.x_mm, p.x_mm),
             z: (p.z_mm, p.z_mm),
-            first: row.peer.char_id,
+            first: hot.char_ids[row],
         }
     }
 
@@ -73,87 +86,85 @@ impl Bounds {
         }
     }
 
-    fn lower(self, query: &Query<'_, '_>) -> Option<Rank> {
-        let me = query.me;
-        let mut closest = me.peer.pos;
+    fn lower(self, query: &Query<'_>) -> Option<Rank> {
+        let mut closest = query.pos;
         closest.x_mm = closest.x_mm.clamp(self.x.0, self.x.1);
         closest.z_mm = closest.z_mm.clamp(self.z.0, self.z.1);
-        let d = distance(me.peer.pos, closest)?;
-        (d <= LEAVE * LEAVE).then_some((query.priority.0, query.priority.1, d, self.first))
+        let d = distance(query.pos, closest)?;
+        (d <= LEAVE * LEAVE).then_some((query.priority, d, self.first))
     }
 }
 
-struct Branch {
-    bounds: Bounds,
-    children: Option<Box<[Branch; 2]>>,
-}
-
-impl Branch {
-    fn build(rows: &mut [Candidate<'_>]) -> Self {
-        let bounds = rows[1..]
-            .iter()
-            .fold(Bounds::one(rows[0]), |b, &r| b.union(Bounds::one(r)));
-        let children = (rows.len() > LEAF).then(|| {
-            let by_x = bounds.x.0.abs_diff(bounds.x.1) >= bounds.z.0.abs_diff(bounds.z.1);
-            let half = rows.len() / 2;
-            rows.select_nth_unstable_by_key(half, |r| {
-                let p = r.peer.pos;
-                (if by_x { p.x_mm } else { p.z_mm }, r.peer.char_id)
-            });
-            let (left, right) = rows.split_at_mut(half);
-            Box::new([Self::build(left), Self::build(right)])
-        });
-        Self { bounds, children }
+fn build(tree: &mut Vec<Bounds>, node: usize, rows: &mut [usize], hot: &Columns) {
+    let bounds = rows[1..].iter().fold(Bounds::one(rows[0], hot), |b, &r| {
+        b.union(Bounds::one(r, hot))
+    });
+    if tree.len() <= node {
+        tree.resize(node + 1, bounds);
     }
-
-    fn visit(&self, rows: &[Candidate<'_>], query: &mut Query<'_, '_>) {
-        let Some([a, b]) = self.children.as_deref() else {
-            query.scan(rows);
-            return;
+    tree[node] = bounds;
+    if rows.len() > LEAF {
+        let axis = if bounds.x.0.abs_diff(bounds.x.1) >= bounds.z.0.abs_diff(bounds.z.1) {
+            &hot.x_mm
+        } else {
+            &hot.z_mm
         };
-        let (left, right) = rows.split_at(rows.len() / 2);
-        let mut pair = [
-            (a.bounds.lower(query), a, left),
-            (b.bounds.lower(query), b, right),
-        ];
-        if pair[0].0 > pair[1].0 {
-            pair.swap(0, 1);
-        }
-        for (lower, branch, part) in pair {
-            if lower.is_some_and(|r| query.useful(r)) {
-                branch.visit(part, query);
-            }
+        let half = rows.len() / 2;
+        rows.select_nth_unstable_by_key(half, |&i| (axis[i], hot.char_ids[i]));
+        let (left, right) = rows.split_at_mut(half);
+        build(tree, node * 2 + 1, left, hot);
+        build(tree, node * 2 + 2, right, hot);
+    }
+}
+
+fn visit(tree: &[Bounds], node: usize, rows: &[usize], query: &mut Query<'_>) {
+    if rows.len() <= LEAF {
+        query.scan(rows);
+        return;
+    }
+    let (left, right) = rows.split_at(rows.len() / 2);
+    let a = node * 2 + 1;
+    let b = a + 1;
+    let mut pair = [
+        (tree[a].lower(query), a, left),
+        (tree[b].lower(query), b, right),
+    ];
+    if pair[0].0 > pair[1].0 {
+        pair.swap(0, 1);
+    }
+    for (lower, child, part) in pair {
+        if lower.is_some_and(|r| query.useful(r)) {
+            visit(tree, child, part, query);
         }
     }
 }
 
-struct Tree<'a> {
-    rows: Vec<Candidate<'a>>,
-    root: Branch,
-}
+impl Bucket {
+    pub fn clear(&mut self) {
+        self.rows.clear();
+        self.bounds = None;
+        self.tree.clear();
+    }
 
-impl<'a> Bucket<'a> {
-    pub fn push(&mut self, row: Candidate<'a>) {
-        self.tree.take();
-        let bounds = Bounds::one(row);
+    pub fn push(&mut self, row: usize, hot: &Columns) {
+        self.tree.clear();
+        let bounds = Bounds::one(row, hot);
         self.bounds = Some(self.bounds.map_or(bounds, |b| b.union(bounds)));
         self.rows.push(row);
     }
 
-    pub fn lower(&self, query: &Query<'_, '_>) -> Option<Rank> {
+    pub fn lower(&self, query: &Query<'_>) -> Option<Rank> {
         self.bounds?.lower(query)
     }
 
-    pub fn visit(&self, query: &mut Query<'_, '_>) {
+    pub fn visit(&mut self, query: &mut Query<'_>) {
         if self.rows.len() <= LEAF * 2 {
             query.scan(&self.rows);
         } else {
-            let tree = self.tree.get_or_init(|| {
-                let mut rows = self.rows.clone();
-                let root = Branch::build(&mut rows);
-                Tree { rows, root }
-            });
-            tree.root.visit(&tree.rows, query);
+            if self.tree.is_empty() {
+                build(&mut self.tree, 0, &mut self.rows, query.hot);
+            }
+            visit(&self.tree, 0, &self.rows, query);
         }
     }
 }

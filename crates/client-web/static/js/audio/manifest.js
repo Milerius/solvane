@@ -31,7 +31,7 @@ export function createLibrary(baseUrl) {
   async function readManifest() {
     const json = async file => (await request(file)).json();
     const [base, expansion] = await Promise.all([
-      json('manifest.json'), json('audio_catalog_v2.json?v=30').catch(() => null)
+      json('manifest.json'), json('audio_catalog_v2.json?v=32').catch(() => null)
     ]);
     const v2 = expansion?.version === 2 ? expansion : null;
     const clips = [...base.clips, ...v2?.clips ?? []];

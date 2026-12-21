@@ -3,6 +3,7 @@ use super::{
     Build, DbReactor, DbResult, INVALID, Slots, character, item, project, project_slots,
     require_idle, save, validate,
 };
+use crate::sql::CachedSql;
 use auth::StoreError;
 use kernel::{AccountId, CharId};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -40,10 +41,10 @@ pub(super) fn decode_slots<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Slo
 impl EquipmentOrder {
     fn replay(&self, db: &Connection, id: CharId, request: u64) -> DbResult<Option<Build>> {
         let row = db
-            .query_row(
+            .row_cached(
                 "SELECT terms,receipt FROM equipment_orders WHERE char_id=? AND request_id=?",
                 params![id.0, request.cast_signed()],
-                |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+                crate::sql::pair::<String, String>,
             )
             .optional()?;
         let Some((terms, data)) = row else {
@@ -99,7 +100,7 @@ impl DbReactor {
                 build
             } else {
                 save(db, &h, gear)?;
-                if db.execute(
+                if db.execute_cached(
                     "UPDATE characters SET version=version+1 WHERE char_id=? AND account_id=?
                     AND version=? AND version<9223372036854775807",
                     params![id.0, owner.0, build.version],
@@ -111,7 +112,7 @@ impl DbReactor {
             };
             result.auto_removed = displaced;
             if let Some(req) = order.request {
-                db.execute(
+                db.execute_cached(
                     "INSERT INTO equipment_orders VALUES(?,?,?,?)",
                     params![
                         id.0,

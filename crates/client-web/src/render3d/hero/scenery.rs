@@ -1,42 +1,42 @@
-use super::{Heroes, Mat4, MobKind, Rigid, State, Team, Vec3, actor_visible, model};
+use super::{Frustum, Heroes, Mat4, MobKind, Rigid, State, Team, Vec3, model};
 impl Heroes {
     pub(crate) fn has_props(&self) -> bool {
         self.world_props.is_some()
     }
 
-    pub(super) fn scenery(&mut self, s: &State, t: f32, vp: Mat4) {
+    pub(super) fn scenery(&mut self, s: &State, t: f32, view: &Frustum) {
         self.props.clear();
         self.foliage.clear();
         if s.belfry().is_some() || s.combat.room.is_some() {
             return;
         }
         if crate::zone_view::island(s.zone.space) && s.net.online && s.hero.preview.is_none() {
-            self.islanders(s, vp);
+            self.islanders(s, view);
         }
         if !crate::zone_view::mainland(s.zone.space) || s.hero.preview.is_some() {
             return;
         }
-        let wind = self.wind;
-        self.foliage.extend(
-            self.plants
-                .iter()
-                .filter(|p| {
-                    (s.combat.battle.is_none() || !s.combat.tactics.tactical())
-                        && s.outside_arena(p.pos, 6.)
-                })
-                .filter_map(|p| p.visible(vp, wind)),
-        );
+        if s.combat.battle.is_none() || !s.combat.tactics.tactical() {
+            for p in self.plants.iter() {
+                if s.outside_arena(p.pos, 6.)
+                    && let Some(plant) = p.visible(view, self.wind)
+                {
+                    self.foliage.push(&plant);
+                }
+            }
+        }
         if self.world_props.is_none() || !s.net.online {
             return;
         }
         for (id, pos, yaw, _) in s.sites() {
-            if !s.outside_arena(pos, 2.) || !actor_visible(vp, pos) {
+            let (pos, yaw) = s.camera.speaking(id).unwrap_or((pos, yaw));
+            if !s.outside_arena(pos, 2.) || !view.actor(pos) {
                 continue;
             }
-            self.props.push(Rigid {
+            self.props.push(&Rigid {
                 tint: [1.; 3],
                 gait: (id < 3).then(|| s.guide_motion(id)),
-                mesh: usize::from(id),
+                mesh: u16::from(id),
                 model: model(pos, yaw, 0.),
                 flash: if id == 3 {
                     0.035 * (1. + (t * 2.1).sin())
@@ -46,13 +46,9 @@ impl Heroes {
             });
         }
         for (mob, pose) in s.combat.mobs.iter().zip(s.combat.tactics.patrols) {
-            if mob.alive
-                && mob.in_combat
-                && s.outside_arena(pose.pos, 2.)
-                && actor_visible(vp, pose.pos)
-            {
+            if mob.alive && mob.in_combat && s.outside_arena(pose.pos, 2.) && view.actor(pose.pos) {
                 let pos = pose.pos + Vec3::Y * (1.45 + 0.065 * (t * 2.6).sin());
-                self.props.push(Rigid {
+                self.props.push(&Rigid {
                     mesh: 4,
                     tint: [1.; 3],
                     gait: None,
@@ -75,7 +71,7 @@ impl Heroes {
         self.enemy(kind, body);
     }
 
-    pub(super) fn monsters(&mut self, s: &State, t: f32, vp: Mat4) {
+    pub(super) fn monsters(&mut self, s: &State, t: f32, view: &Frustum) {
         self.enemies.clear();
         if let Some(kind) = s.hero.preview_monster {
             self.showcase(s, kind);
@@ -106,7 +102,7 @@ impl Heroes {
                 if let Some(kind) = unit.kind
                     && kind != MobKind::HollowEcho
                     && (pose.hp > 0 || flash > 0.)
-                    && actor_visible(vp, pose.pos)
+                    && view.actor(pose.pos)
                 {
                     let rotation = match kind {
                         MobKind::BellHound
@@ -127,7 +123,7 @@ impl Heroes {
                         Rigid {
                             tint: [1.; 3],
                             gait: None,
-                            mesh: kind as usize,
+                            mesh: kind as u16,
                             model: model(pose.pos + Vec3::Y * pose.hop, pose.yaw, pose.lunge())
                                 * rotation,
                             flash,
@@ -141,7 +137,7 @@ impl Heroes {
                 && s.outside_arena(pose.pos, 1.8)
                 && mob.kind != MobKind::HollowEcho as u8
                 && crate::zone_view::encounter(s.zone.space, mob.id)
-                && actor_visible(vp, pose.pos)
+                && view.actor(pose.pos)
             {
                 let mut monster = Rigid::patrol(mob.kind, pose.pos, pose.yaw, t);
                 if matches!(mob.kind, 0 | 6..=9) {
@@ -162,7 +158,7 @@ impl Heroes {
 }
 
 impl Heroes {
-    fn islanders(&mut self, s: &State, vp: Mat4) {
+    fn islanders(&mut self, s: &State, view: &Frustum) {
         // Elder uses the sculpted cast pack. Refit the three guide silhouettes
         // with individual costume dyes, shoulder widths and heights.
         let outfits = [
@@ -177,8 +173,9 @@ impl Heroes {
             (0, 1.09, 0.91, [0.44, 1.12, 1.28]),
         ];
         for ((id, pos, yaw, _), (mesh, width, height, tint)) in s.residents().skip(1).zip(outfits) {
-            if actor_visible(vp, pos) && s.outside_arena(pos, 2.) {
-                self.props.push(Rigid {
+            let (pos, yaw) = s.camera.speaking(8 + id).unwrap_or((pos, yaw));
+            if view.actor(pos) && s.outside_arena(pos, 2.) {
+                self.props.push(&Rigid {
                     mesh,
                     tint,
                     gait: Some(s.resident_motion(id)),
@@ -192,7 +189,7 @@ impl Heroes {
     fn enemy(&mut self, kind: u8, mut body: Rigid) {
         // Wire species and texture pack indices are separate namespaces.
         let (mesh, w, h, tint) = match kind {
-            0..=2 => (usize::from(kind), 1., 1., [1.; 3]),
+            0..=2 => (u16::from(kind), 1., 1., [1.; 3]),
             4 => (2, 0.8, 0.88, [0.5, 1.33, 1.74]),
             5 => (2, 1.18, 0.67, [0.83, 1.56, 0.42]),
             6 => (0, 1.2, 0.9, [0.53, 1.44, 0.54]),
@@ -207,9 +204,9 @@ impl Heroes {
         body.mesh = mesh;
         body.model *= Mat4::from_scale(Vec3::new(w, h, w));
         if mesh == 5 {
-            self.props.push(body);
+            self.props.push(&body);
         } else {
-            self.enemies.push(body);
+            self.enemies.push(&body);
         }
     }
 }

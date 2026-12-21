@@ -1,5 +1,6 @@
 //! HTTP uses the same ordered room mailbox as movement and gathering.
 use super::{Auth, Failure, UNAVAILABLE, bearer, characters, store_error};
+use crate::http_cache::{Cached, Current, JsonCache};
 use crate::world_room::{Event, Mailbox};
 use axum::{
     Json,
@@ -83,25 +84,51 @@ pub(super) fn catalog_view() -> Value {
     data
 }
 
-pub(super) async fn professions(
-    State(auth): State<Arc<Auth>>,
-    headers: HeaderMap,
-    Query(params): Query<BTreeMap<String, u64>>,
-) -> Result<Json<Value>, Failure> {
-    let account = auth.verify(bearer(&headers)?).await?;
-    let id = params
+pub(super) async fn recipes() -> Result<Cached, StatusCode> {
+    static RECIPES: JsonCache = JsonCache::new();
+    RECIPES.get(|| auth::CRAFT_RECIPES)
+}
+
+fn selected_id(account: &auth::Account, params: &BTreeMap<String, u64>) -> Result<CharId, Failure> {
+    params
         .get("character_id")
         .copied()
         .map(CharId)
         .or_else(|| account.active_character().map(|c| c.id))
-        .ok_or(store_error(auth::StoreError::UnknownCharacter))?;
+        .ok_or(store_error(auth::StoreError::UnknownCharacter))
+}
+
+#[derive(Clone, Copy, Eq, PartialEq, serde::Serialize)]
+pub(super) struct Professions {
+    character_id: CharId,
+    professions: [server_db::Profession; 4],
+}
+
+// Bounded by shard count, independent of how many characters have ever logged in.
+pub(super) type Progress = Current<(kernel::AccountId, Professions)>;
+
+pub(super) async fn professions(
+    State(auth): State<Arc<Auth>>,
+    headers: HeaderMap,
+    Query(params): Query<BTreeMap<String, u64>>,
+) -> Result<axum::response::Response, Failure> {
+    let account = auth.verify(bearer(&headers)?).await?;
+    let id = selected_id(&account, &params)?;
     let levels = auth
         .accounts
         .db
         .professions(account.id, id)
         .await
         .map_err(store_error)?;
-    Ok(Json(json!({"character_id":id,"professions":levels})))
+    let body = Professions {
+        character_id: id,
+        professions: levels,
+    };
+    let slot = usize::from(id.0.to_le_bytes()[0]) % auth.progress.len();
+    auth.progress[slot]
+        .get((account.id, body), || body)
+        .map(Cached::private)
+        .map_err(|_| UNAVAILABLE)
 }
 
 pub(super) async fn order(
@@ -181,11 +208,14 @@ pub(super) async fn order(
     ))
 }
 
-pub(super) async fn belfry() -> impl axum::response::IntoResponse {
-    (
-        [(axum::http::header::CONTENT_TYPE, "application/json")],
-        include_str!("../../../../assets/runtime/dungeon_belfry_meta.json"),
-    )
+pub(super) async fn belfry() -> Cached {
+    static META: std::sync::OnceLock<Cached> = std::sync::OnceLock::new();
+    META.get_or_init(|| {
+        Cached::json(axum::body::Bytes::from_static(include_bytes!(
+            "../../../../assets/runtime/dungeon_belfry_meta.json"
+        )))
+    })
+    .clone()
 }
 
 pub(super) async fn dungeons(
@@ -194,12 +224,7 @@ pub(super) async fn dungeons(
     Query(params): Query<BTreeMap<String, u64>>,
 ) -> Result<Json<Value>, Failure> {
     let account = auth.verify(bearer(&headers)?).await?;
-    let id = params
-        .get("character_id")
-        .copied()
-        .map(CharId)
-        .or_else(|| account.active_character().map(|c| c.id))
-        .ok_or(store_error(auth::StoreError::UnknownCharacter))?;
+    let id = selected_id(&account, &params)?;
     let db = &auth.accounts.db;
     let hero = db
         .character_sheet(account.id, id)

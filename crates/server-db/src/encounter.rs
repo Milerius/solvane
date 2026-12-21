@@ -1,4 +1,5 @@
 //! Durable, party-wide settlement for repeatable mainland encounters.
+use crate::sql::CachedSql;
 use crate::{DbReactor, gameplay::edit};
 use auth::{CharacterSummary, StoreError};
 use kernel::{AccountId, CharId, MatchId, RegionId};
@@ -32,11 +33,10 @@ impl DbReactor {
     /// Allocate once per room so restarting the zone can safely reuse local battle IDs.
     pub async fn reserve_room(&self) -> Result<i64, StoreError> {
         self.write(|db| {
-            Ok(db.query_row(
+            Ok(db.column_cached(
                 "INSERT INTO encounter_sequence VALUES(1,1)
                 ON CONFLICT(singleton) DO UPDATE SET room_id=room_id+1 RETURNING room_id",
                 [],
-                |row| row.get(0),
             )?)
         })
         .await
@@ -95,10 +95,10 @@ impl DbReactor {
         self.write(move |db| {
             let terms = serde_json::to_string(&(&owners, grant, island))?;
             if let Some((saved, result)) = db
-                .query_row(
+                .row_cached(
                     "SELECT terms,result FROM party_results WHERE room_id=? AND battle_id=?",
                     params![grant.room_id, grant.battle_id.0],
-                    |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+                    crate::sql::pair::<String, String>,
                 )
                 .optional()?
             {
@@ -154,7 +154,7 @@ impl DbReactor {
                     Ok((sheet, first))
                 })
                 .collect::<crate::DbResult<Vec<_>>>()?;
-            db.execute(
+            db.execute_cached(
                 "INSERT INTO party_results VALUES(?,?,?,?)",
                 params![
                     grant.room_id,

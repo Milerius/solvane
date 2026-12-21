@@ -1,4 +1,5 @@
 //! Parchment HUD. Static strings change only when the language changes.
+use crate::camera::Frustum;
 use crate::locales::translate;
 use crate::world_state::position;
 use crate::{
@@ -9,7 +10,7 @@ use bevy_math::{Mat4, Vec3};
 use i18n::Locale;
 use kernel::{ClassId, SkiffPhase, SurfaceKind};
 use sim_core::{ActiveEmote, EmoteKind};
-use std::fmt::Write;
+use std::{cell::Cell, fmt::Write};
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, HtmlCanvasElement, HtmlInputElement, HtmlSelectElement};
 
@@ -28,6 +29,7 @@ fn hero_key(class: ClassId) -> &'static str {
 struct Bubble {
     element: Element,
     phrase: Option<(ActiveEmote, ClassId, Locale)>,
+    point: Option<(i32, i32)>,
 }
 
 fn bubble_label(mut text: &str, class: &str) -> String {
@@ -64,7 +66,7 @@ struct Ambient {
 }
 
 impl Ambient {
-    fn speaker(&mut self, s: &State, vp: Mat4, t: f32) -> Option<(usize, Vec3)> {
+    fn speaker(&mut self, s: &State, view: &Frustum, t: f32) -> Option<(usize, Vec3)> {
         if !s.net.online
             || !crate::zone_view::mainland(s.zone.space)
             || s.combat.battle.is_some()
@@ -80,8 +82,7 @@ impl Ambient {
         }
         for (id, pos, _, _) in s.sites().take(LORE.len()) {
             let id = usize::from(id);
-            if pos.distance_squared(s.hero.local.pos) > 64.
-                || !crate::camera::in_frustum(vp, pos + Vec3::Y * 1.8, 0.)
+            if pos.distance_squared(s.hero.local.pos) > 64. || !view.sphere(pos + Vec3::Y * 1.8, 0.)
             {
                 continue;
             }
@@ -130,7 +131,59 @@ pub(super) fn forecast_anchors(s: &State, vp: Mat4, w: i32, h: i32, out: &mut Ve
     }
 }
 
+// These controls live as long as the template. The same declaration
+// defines the lookup order at mount and the indices used in the hot path.
+macro_rules! controls {
+    ($($name:ident => $key:literal,)+) => {
+        #[derive(Clone, Copy)]
+        enum Id { $($name,)+ }
+        const CONTROLS: &[&str] = &[$($key,)+];
+    };
+}
+
+controls! {
+    Class => "class",
+    Herbs => "herbs",
+    Pearls => "pearls",
+    Shards => "shards",
+    Connection => "connection",
+    Fps => "fps",
+    Surface => "surface",
+    SoundLabel => "sound-label",
+    Sound => "sound",
+    LocationName => "location-name",
+    GaitLabel => "gait-label",
+    Gait => "gait",
+    Interact => "interact",
+    ActionLabel => "action-label",
+    Toast => "toast",
+    Bubbles => "bubbles",
+    Ambient => "ambient",
+    Phase => "phase",
+    Status0 => "status0",
+    Row0 => "row0",
+    Warp0 => "warp0",
+    Stone0 => "stone0",
+    Status1 => "status1",
+    Row1 => "row1",
+    Warp1 => "warp1",
+    Stone1 => "stone1",
+    Status2 => "status2",
+    Row2 => "row2",
+    Warp2 => "warp2",
+    Stone2 => "stone2",
+    Room => "room",
+    Boat => "boat",
+    Player => "player",
+    Regions => "regions",
+    MapView => "map-view",
+    Map => "map",
+}
+
 pub struct Hud {
+    controls: Vec<Element>,
+    pins: map::Markers,
+    scratch: Cell<String>,
     bubbles: Vec<Bubble>,
     ambient: Ambient,
     document: Document,
@@ -142,7 +195,14 @@ pub struct Hud {
 impl Hud {
     pub fn new(document: Document) -> JsResult<Self> {
         let get = |id| document.get_element_by_id(id).ok_or("missing HUD");
+        let mut controls = Vec::with_capacity(CONTROLS.len());
+        for &id in CONTROLS {
+            controls.push(get(id)?);
+        }
         Ok(Self {
+            controls,
+            scratch: Cell::new(String::with_capacity(96)),
+            pins: map::Markers::default(),
             bubbles: vec![],
             ambient: Ambient::default(),
             canvas: get("world-canvas")?.dyn_into()?,
@@ -156,28 +216,30 @@ impl Hud {
         self.document.get_element_by_id(id).ok_or_else(|| id.into())
     }
 
-    fn attr(&self, id: &str, name: &str, value: &str) -> JsResult {
-        let e = self.element(id)?;
+    fn node(&self, id: Id) -> &Element {
+        &self.controls[id as usize]
+    }
+
+    fn attr(&self, id: Id, name: &str, value: &str) -> JsResult {
+        let e = self.node(id);
         if e.get_attribute(name).as_deref() != Some(value) {
             e.set_attribute(name, value)?;
         }
         Ok(())
     }
 
-    fn class(&self, id: &str, value: &str) -> JsResult {
-        let e = self.element(id)?;
+    fn class(&self, id: Id, value: &str) {
+        let e = self.node(id);
         if e.class_name() != value {
             e.set_class_name(value);
         }
-        Ok(())
     }
 
-    fn text(&self, id: &str, value: &str) -> JsResult {
-        let e = self.element(id)?;
+    fn text(&self, id: Id, value: &str) {
+        let e = self.node(id);
         if e.text_content().as_deref() != Some(value) {
             e.set_text_content(Some(value));
         }
-        Ok(())
     }
 
     pub fn localize(&self, locale: Locale) -> JsResult {
@@ -207,64 +269,64 @@ impl Hud {
 
     pub fn render(&self, s: &State) -> JsResult {
         let tr = |key| translate(s.ui.locale, key);
-        self.text("class", tr(hero_key(s.hero.local.class)))?;
-        let mut label = String::new();
-        for (id, count) in ["herbs", "pearls", "shards"]
+        self.text(Id::Class, tr(hero_key(s.hero.local.class)));
+        let mut label = self.scratch.take();
+        for (id, count) in [Id::Herbs, Id::Pearls, Id::Shards]
             .into_iter()
             .zip(s.hero.satchel)
         {
             label.clear();
             let _ = write!(label, "{count}");
-            self.text(id, &label)?;
+            self.text(id, &label);
         }
         if s.net.online {
             label.clear();
             let _ = write!(label, "{} · {} ms", tr("world_online"), s.net.rtt);
-            self.text("connection", &label)?;
+            self.text(Id::Connection, &label);
         } else {
-            self.text("connection", tr(&s.net.status))?;
+            self.text(Id::Connection, tr(&s.net.status));
         }
-        self.class("connection", if s.net.online { "online" } else { "" })?;
+        self.class(Id::Connection, if s.net.online { "online" } else { "" });
         label.clear();
         let _ = write!(label, "{} {}", s.ui.fps, tr("fps"));
-        self.text("fps", &label)?;
+        self.text(Id::Fps, &label);
         self.text(
-            "surface",
+            Id::Surface,
             tr(match s.zone.surface {
                 SurfaceKind::Wood => "surface_wood",
                 SurfaceKind::Grass => "surface_grass",
                 SurfaceKind::Bridge => "surface_bridge",
                 _ => "surface_stone",
             }),
-        )?;
+        );
         self.text(
-            "sound-label",
+            Id::SoundLabel,
             tr(if s.ui.muted {
                 "audio_muted"
             } else {
                 "audio_on"
             }),
-        )?;
+        );
         self.attr(
-            "sound",
+            Id::Sound,
             "aria-pressed",
             if s.ui.muted { "false" } else { "true" },
         )?;
         let inside = crate::zone_view::interior(s.zone.space);
         self.text(
-            "location-name",
+            Id::LocationName,
             crate::zone_view::location(s.zone.space, s.zone.region, s.ui.locale),
-        )?;
+        );
         self.text(
-            "gait-label",
+            Id::GaitLabel,
             tr(if s.motion.run {
                 "gait_run"
             } else {
                 "gait_walk"
             }),
-        )?;
+        );
         self.attr(
-            "gait",
+            Id::Gait,
             "aria-pressed",
             if s.motion.run { "true" } else { "false" },
         )?;
@@ -278,15 +340,17 @@ impl Hud {
                 _ => "",
             }
         };
-        self.text("toast", tr(toast))?;
-        self.visible("toast", !toast.is_empty())?;
-        self.travel(s, &mut label)
+        self.text(Id::Toast, tr(toast));
+        self.visible(Id::Toast, !toast.is_empty())?;
+        self.travel(s, &mut label)?;
+        self.scratch.set(label);
+        Ok(())
     }
 
     pub fn clear_bubbles(&mut self) -> JsResult {
         self.trim_bubbles(0);
         self.ambient = Ambient::default();
-        self.visible("ambient", false)
+        self.visible(Id::Ambient, false)
     }
 
     fn trim_bubbles(&mut self, used: usize) {
@@ -295,25 +359,25 @@ impl Hud {
         }
     }
 
-    pub fn bubbles(&mut self, s: &State, aspect: f32, t: f32) -> JsResult {
-        let vp = s.camera.view_proj(aspect);
-        let speaker = self.ambient.speaker(s, vp, t);
+    pub fn bubbles(&mut self, s: &State, view: &Frustum, t: f32) -> JsResult {
+        let vp = view.vp;
+        let speaker = self.ambient.speaker(s, view, t);
         if self.ambient.showing != speaker.is_some() {
-            self.visible("ambient", speaker.is_some())?;
+            self.visible(Id::Ambient, speaker.is_some())?;
             self.ambient.showing = speaker.is_some();
         }
         if speaker.is_none() && s.peers.emotes.is_empty() && self.bubbles.is_empty() {
             return Ok(());
         }
         let mut used = 0;
-        let mut style = String::new();
+        let mut style = self.scratch.take();
         let (width, height) = (self.canvas.client_width(), self.canvas.client_height());
         let project = |pos| head_pixel(vp, pos + Vec3::Y * 0.35, width, height);
         if let Some((id, pos)) = speaker
             && let Some((x, y)) = project(pos)
         {
-            self.text("ambient", translate(s.ui.locale, LORE[id]))?;
-            self.attr("ambient", "style", bubble_style(&mut style, x, y))?;
+            self.text(Id::Ambient, translate(s.ui.locale, LORE[id]));
+            self.attr(Id::Ambient, "style", bubble_style(&mut style, x, y))?;
         }
         for &emote in &s.peers.emotes {
             let Some(hero) = s.heroes().find(|h| h.id == emote.char_id) else {
@@ -325,10 +389,11 @@ impl Hud {
             if used == self.bubbles.len() {
                 let element = self.document.create_element("div")?;
                 element.set_class_name("bubble");
-                self.element("bubbles")?.append_child(&element)?;
+                self.node(Id::Bubbles).append_child(&element)?;
                 self.bubbles.push(Bubble {
                     element,
                     phrase: None,
+                    point: None,
                 });
             }
             let bubble = &mut self.bubbles[used];
@@ -347,17 +412,21 @@ impl Hud {
                 bubble.element.set_text_content(Some(&label));
                 bubble.phrase = Some(phrase);
             }
-            bubble
-                .element
-                .set_attribute("style", bubble_style(&mut style, x, y))?;
+            if bubble.point != Some((x, y)) {
+                bubble
+                    .element
+                    .set_attribute("style", bubble_style(&mut style, x, y))?;
+                bubble.point = Some((x, y));
+            }
             used += 1;
         }
+        self.scratch.set(style);
         self.trim_bubbles(used);
         Ok(())
     }
 
-    fn visible(&self, id: &str, show: bool) -> JsResult {
-        let el = self.element(id)?;
+    fn visible(&self, id: Id, show: bool) -> JsResult {
+        let el = self.node(id);
         let hidden = el.has_attribute("hidden");
         if show && hidden {
             el.remove_attribute("hidden")

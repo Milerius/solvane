@@ -1,5 +1,6 @@
 //! Checkpoint only poses observed by the room.
 use crate::DbReactor;
+use crate::sql::CachedSql;
 use auth::StoreError;
 use kernel::{AccountId, CharId, SpaceId, WorldPos};
 use rusqlite::{OptionalExtension, params};
@@ -48,20 +49,30 @@ impl DbReactor {
     /// Superseded checkpoints are obsolete. Skip them without rolling back
     /// valid peers in the same writer batch or retrying old positions later.
     pub async fn save_checkpoints(&self, poses: Vec<PositionCheckpoint>) -> Result<(), StoreError> {
-        for chunk in poses.chunks(128) {
-            let rows = chunk.to_vec();
-            self.write(move |db| {
-                let mut valid = Vec::with_capacity(rows.len());
-                for p in rows {
-                    if p.current(db)? {
-                        valid.push((p.owner, p.saved, p.position, p.visits));
-                    }
-                }
-                save(db, valid)
-            })
-            .await?;
+        const MAX_POSES: usize = 128;
+        if poses.is_empty() {
+            return Ok(());
+        }
+        if poses.len() <= MAX_POSES {
+            return self.checkpoint_batch(poses).await;
+        }
+        for chunk in poses.chunks(MAX_POSES) {
+            self.checkpoint_batch(chunk.to_vec()).await?;
         }
         Ok(())
+    }
+
+    async fn checkpoint_batch(&self, rows: Vec<PositionCheckpoint>) -> Result<(), StoreError> {
+        self.write(move |db| {
+            let mut valid = Vec::with_capacity(rows.len());
+            for p in rows {
+                if p.current(db)? {
+                    valid.push((p.owner, p.saved, p.position, p.visits));
+                }
+            }
+            save(db, valid)
+        })
+        .await
     }
 
     /// Coalesce one tick's checkpoints into one transaction.
@@ -96,7 +107,7 @@ impl DbReactor {
 
 pub(super) fn save(
     db: &rusqlite::Connection,
-    poses: Vec<(AccountId, CharId, SavedPosition, u32)>,
+    poses: impl IntoIterator<Item = (AccountId, CharId, SavedPosition, u32)>,
 ) -> crate::DbResult<()> {
     let mut query = db.prepare_cached(
         "INSERT INTO character_positions
@@ -134,7 +145,7 @@ pub(super) fn read(
     id: CharId,
 ) -> crate::DbResult<Option<SavedPosition>> {
     Ok(db
-        .query_row(
+        .row_cached(
             "SELECT space_id,x_mm,y_mm,z_mm,yaw_mrad,attuned FROM character_positions
                JOIN characters USING(char_id) WHERE account_id=? AND char_id=?",
             params![owner.0, id.0],

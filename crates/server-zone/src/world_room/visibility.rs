@@ -1,9 +1,16 @@
 //! Apply realm, party, private run and coordinate boundaries before ranking.
 use super::{CharId, CombatRoom, Session, SocketId, WorldPeerState};
-use crate::aoi::{Allies, Grid, Scope, Visibility};
+use crate::aoi::{Allies, AoiScratch, Grid, GridStorage, Scope, Visibility, hash::Index};
 use std::collections::BTreeMap;
 
 pub(super) struct Views<'a>(Grid<'a>);
+
+#[derive(Default)]
+pub(super) struct Cache {
+    grid: GridStorage,
+    realms: Index<CharId, &'static str>,
+    pub scratch: AoiScratch,
+}
 
 impl<'a> Views<'a> {
     pub fn new(
@@ -11,17 +18,29 @@ impl<'a> Views<'a> {
         sessions: &BTreeMap<SocketId, Session>,
         combat: &CombatRoom,
     ) -> Self {
-        let realms: BTreeMap<_, _> = sessions
-            .values()
-            .filter_map(|s| Some((s.character?, s.realm_id)))
-            .collect();
+        Self::build(players, sessions, combat, &mut Cache::default())
+    }
+
+    pub fn build(
+        players: &'a [WorldPeerState],
+        sessions: &BTreeMap<SocketId, Session>,
+        combat: &CombatRoom,
+        cache: &mut Cache,
+    ) -> Self {
+        let realms = &mut cache.realms;
+        realms.clear();
+        realms.extend(
+            sessions
+                .values()
+                .filter_map(|s| Some((s.character?, s.realm_id))),
+        );
         let resident_realm = realms
             .values()
             .next()
             .copied()
             .filter(|&realm| realms.values().all(|&id| id == realm))
             .unwrap_or(auth::DEFAULT_REALM_ID);
-        let mut grid = Grid::default();
+        let mut grid = Grid::rebuild(std::mem::take(&mut cache.grid), players.len());
         for peer in players {
             let id = peer.char_id;
             let realm = if sim_core::is_bot_id(id) {
@@ -67,12 +86,28 @@ impl<'a> Views<'a> {
         self
     }
 
-    pub fn view(&self, viewer: CharId, history: &mut Visibility) -> Vec<WorldPeerState> {
-        self.0.view(viewer, history)
+    pub fn recycle(self, cache: &mut Cache) {
+        cache.grid = self.0.recycle();
+    }
+
+    pub fn view_into(
+        &mut self,
+        viewer: CharId,
+        history: &mut Visibility,
+        scratch: &mut AoiScratch,
+        players: &mut Vec<WorldPeerState>,
+    ) {
+        self.0.view_into(viewer, history, scratch, players);
+    }
+
+    pub fn view(mut self, viewer: CharId, history: &mut Visibility) -> Vec<WorldPeerState> {
+        let mut players = Vec::new();
+        self.view_into(viewer, history, &mut AoiScratch::default(), &mut players);
+        players
     }
 
     #[cfg(test)]
-    pub fn snapshot_for_viewer(&self, viewer: CharId) -> Vec<WorldPeerState> {
+    pub fn snapshot_for_viewer(self, viewer: CharId) -> Vec<WorldPeerState> {
         self.view(viewer, &mut Visibility::default())
     }
 }

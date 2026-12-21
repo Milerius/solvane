@@ -1,4 +1,43 @@
-use super::{Gl, JsResult, Mat4, Material, Program, State, Uniform, matrix, position};
+use super::{Cached, Gl, JsResult, Mat4, Material, Program, State, Uniform, matrix, position};
+use bevy_math::{Vec3, Vec4};
+
+pub(super) fn climate<'a>(s: &'a State) -> &'a [f32; 4] {
+    if s.hero.preview.is_some() || palette(s)[3] > 0.5 {
+        &[470., 0., 0., 1.]
+    } else {
+        &s.zone.climate
+    }
+}
+
+// The server publishes azimuth modulo 360. Use unwrapped degrees between
+// the same knots to interpolate sub-permille samples without a midnight seam.
+// Compare every knot and intermediate tick with sim-core in the native test.
+pub(super) fn sun_axis(day: f32) -> Vec3 {
+    let mut previous = Vec3::new(0., -16., 58.);
+    for [at, altitude, azimuth] in [
+        [90_i16, 0, 90],
+        [180, 13, 110],
+        [360, 58, 150],
+        [470, 72, 180],
+        [580, 47, 214],
+        [720, 0, 270],
+        [840, -18, 308],
+        [930, -32, 360],
+        [1000, -16, 418],
+    ] {
+        let next = Vec3::new(f32::from(at), f32::from(altitude), f32::from(azimuth));
+        if day <= next.x {
+            previous = previous.lerp(next, (day - previous.x) / (next.x - previous.x));
+            break;
+        }
+        previous = next;
+    }
+    let moon = (-previous.y / 20.).clamp(0., 1.);
+    let angle = previous.z + 180. * moon * moon * (3. - 2. * moon);
+    let (x, z) = angle.to_radians().sin_cos();
+    let (y, r) = previous.y.abs().max(11.).to_radians().sin_cos();
+    Vec3::new(x * r, y, -z * r)
+}
 pub(super) fn palette<'a>(s: &'a State) -> &'a [f32; 4] {
     if s.combat.room.is_some() || super::vfx::crypt(s) || s.belfry().is_some() {
         &[0., 0., 0., 1.]
@@ -9,67 +48,81 @@ pub(super) fn palette<'a>(s: &'a State) -> &'a [f32; 4] {
 
 pub(super) struct Environment {
     eye: Uniform,
-    target: Uniform,
-    arena: Uniform,
+    sight: Uniform,
+    arena: Cached<[f32; 4]>,
     rows: Uniform,
-    time: Uniform,
-    finish: Uniform,
-    emissive: Uniform,
-    biome: Uniform,
+    finish: Cached<[f32; 2]>,
+    emissive: Cached<[f32; 3]>,
+    biome: Cached<[f32; 4]>,
     light: Uniform,
     lamps: Uniform,
+    climate: Cached<[f32; 4]>,
 }
 
 impl Environment {
     pub(super) fn new(gl: &Gl, shader: &Program) -> JsResult<Self> {
         let u = |key| shader.uniform(gl, key);
         gl.uniform1i(Some(&u("u_shadow")?), 0);
+        let [
+            eye,
+            sight,
+            arena,
+            rows,
+            finish,
+            emissive,
+            light,
+            lamps,
+            climate,
+            biome,
+        ] = shader.uniforms(
+            gl,
+            &[
+                "u_cam_pos",
+                "u_sight",
+                "arena",
+                "arenaRows[0]",
+                "u_rough_metal",
+                "u_emissive",
+                "u_light",
+                "u_lanterns[0]",
+                "climate",
+                "biome",
+            ],
+        )?;
         Ok(Self {
-            eye: u("u_cam_pos")?,
-            target: u("u_target")?,
-            arena: u("arena")?,
-            rows: u("arenaRows[0]")?,
-            time: u("u_time")?,
-            finish: u("u_rough_metal")?,
-            emissive: u("u_emissive")?,
-            light: u("u_light")?,
-            lamps: u("u_lanterns[0]")?,
-            biome: u("biome")?,
+            eye,
+            sight,
+            arena: arena.into(),
+            rows,
+            finish: finish.into(),
+            emissive: emissive.into(),
+            light,
+            lamps,
+            climate: climate.into(),
+            biome: biome.into(),
         })
     }
 
-    pub(super) fn set(&self, gl: &Gl, state: &State, t: f32, sun: Mat4) {
-        let a = state
-            .combat
-            .battle
-            .as_ref()
-            .map_or_else(Default::default, |b| {
-                // Thirteen exact bitfields per layer, padded to four vec4s.
-                let mut rows = [0.; 32];
-                for i in 0..13 {
-                    rows[i] = f32::from(b.walkable_mask[i] | b.pillar_mask[i] | b.pit_mask[i]);
-                    rows[i + 16] = f32::from(b.pit_mask[i]);
-                }
-                gl.uniform4fv_with_f32_array(Some(&self.rows), &rows);
-                crate::world_state::tile(b, kernel::CellCoord::new(6, 6))
-                    .extend(1. + f32::from(state.combat.tactics.tactical()))
-            });
-        gl.uniform4fv_with_f32_array(Some(&self.arena), &a.to_array());
-        gl.uniform3fv_with_f32_array(Some(&self.eye), &state.camera.eye().to_array());
-        gl.uniform3fv_with_f32_array(Some(&self.target), &state.camera.target.to_array());
-        gl.uniform1f(Some(&self.time), t);
-        matrix(gl, &self.light, sun);
-        self.lamps(gl, state);
-        gl.uniform4fv_with_f32_array(Some(&self.biome), palette(state));
+    pub(super) fn set(&self, gl: &Gl, frame: &FrameLight, sight: Vec4) {
+        if frame.arena.w > 0. {
+            gl.uniform4fv_with_f32_array(Some(&self.rows), &frame.rows);
+        }
+        self.arena.set(gl, frame.arena.to_array());
+        gl.uniform4fv_with_f32_array(Some(&self.eye), &frame.camera[0]);
+        gl.uniform4fv_with_f32_array(Some(&self.sight), &sight.to_array());
+        matrix(gl, &self.light, frame.sun);
+        if frame.climate[3] >= 0.5 {
+            gl.uniform4fv_with_f32_array(Some(&self.lamps), frame.lamps.as_flattened());
+        }
+        self.biome.set(gl, frame.biome);
+        self.climate.set(gl, frame.climate);
     }
 
-    pub(super) fn portrait(&self, gl: &Gl, eye: bevy_math::Vec3, focus: bevy_math::Vec3, t: f32) {
-        gl.uniform3fv_with_f32_array(Some(&self.eye), &eye.to_array());
-        gl.uniform3fv_with_f32_array(Some(&self.target), &focus.to_array());
-        gl.uniform4f(Some(&self.arena), 0., 0., 0., 0.);
-        gl.uniform4f(Some(&self.biome), 0.62, 0.38, 0., 0.);
-        gl.uniform1f(Some(&self.time), t);
-        gl.uniform3fv_with_f32_array(Some(&self.lamps), [[0., -100., 0.]; 6].as_flattened());
+    pub(super) fn portrait(&self, gl: &Gl, eye: Vec3, focus: Vec3) {
+        gl.uniform4fv_with_f32_array(Some(&self.eye), &eye.extend(eye.distance(focus)).to_array());
+        self.arena.set(gl, [0.; 4]);
+        self.biome.set(gl, [0.62, 0.38, 0., 0.]);
+        self.climate.set(gl, [470., 0., 0., 0.]);
         // The studio sits outside the field's projected shadow map.
         matrix(
             gl,
@@ -79,15 +132,81 @@ impl Environment {
     }
 
     pub(super) fn surface(&self, gl: &Gl, m: &Material) {
-        gl.uniform2fv_with_f32_array(Some(&self.finish), &m.rough_metal);
-        gl.uniform3fv_with_f32_array(Some(&self.emissive), &m.emission);
+        self.finish.set(gl, m.rough_metal);
+        self.emissive.set(gl, m.emission);
     }
 }
 
-impl Environment {
-    fn lamps(&self, gl: &Gl, s: &State) {
+// Shared by the vertex-colored and textured programs. Close-ups target
+// the speaker, but the vegetation cutaway must still follow the player.
+pub(super) struct FrameLight {
+    pub sun: Mat4,
+    pub focus: Vec3,
+    pub sight: Vec4,
+    pub plants: Vec4,
+    // Eye and target, with distance and reciprocal for the foliage cutaway.
+    pub camera: [[f32; 4]; 2],
+    arena: Vec4,
+    rows: [f32; 32],
+    lamps: [[f32; 4]; 6],
+    pub biome: [f32; 4],
+    pub climate: [f32; 4],
+}
+
+fn camera_ray(eye: Vec3, focus: Vec3) -> Vec4 {
+    let line = eye - focus;
+    let inv = line.length().max(0.0001).recip();
+    (line * inv).extend(inv)
+}
+
+impl FrameLight {
+    pub fn new(s: &State, time: f32, sun: Mat4) -> Self {
+        let eye = s.camera.eye();
+        let player = s.hero.local.pos + Vec3::Y * 0.55;
+        let plants = camera_ray(eye, player);
+        let (focus, sight) = if s.camera.close_up() {
+            (s.camera.target, camera_ray(eye, s.camera.target))
+        } else {
+            (player, plants)
+        };
+        let mut rows = [0.; 32];
+        let arena = s.combat.battle.as_ref().map_or(Vec4::ZERO, |b| {
+            // Thirteen exact bitfields per layer, padded to four vec4s.
+            for i in 0..13 {
+                rows[i] = f32::from(b.walkable_mask[i] | b.pillar_mask[i] | b.pit_mask[i]);
+                rows[i + 16] = f32::from(b.pit_mask[i]);
+            }
+            crate::world_state::tile(b, kernel::CellCoord::new(6, 6))
+                .extend(1. + f32::from(s.combat.tactics.tactical()))
+        });
+        let climate = *climate(s);
+        let lamps = if climate[3] >= 0.5 {
+            Self::lamps(s, time)
+        } else {
+            [[0.; 4]; 6]
+        };
+        let distance = eye.distance(s.camera.target).max(0.0001);
+        Self {
+            sun,
+            focus,
+            sight,
+            plants,
+            camera: [
+                eye.extend(distance).to_array(),
+                s.camera.target.extend(distance.recip()).to_array(),
+            ],
+            rows,
+            arena,
+            lamps,
+            biome: *palette(s),
+            climate,
+        }
+    }
+
+    fn lamps(s: &State, time: f32) -> [[f32; 4]; 6] {
         // Keep the six nearest fixtures, including bridge lamps near a border.
-        let mut nearest = [(f32::INFINITY, [0., -100., 0.]); 6];
+        let mut distances = [f32::INFINITY; 6];
+        let mut lamps = [[0., -100., 0.]; 6];
         let inside = crate::zone_view::interior(s.zone.space);
         let fixtures = sim_core::LANTERN_POSITIONS
             .iter()
@@ -95,14 +214,18 @@ impl Environment {
             .filter(|(i, _)| crate::zone_view::has_lamps(s.zone.space, *i))
             .flat_map(|(_, lights)| lights.iter().copied().map(position));
         for v in fixtures.chain(s.zone.view.lamps.iter().copied()) {
-            let mut candidate = (v.distance_squared(s.camera.target), v.to_array());
-            for slot in &mut nearest {
-                if candidate.0 < slot.0 {
-                    std::mem::swap(slot, &mut candidate);
+            let mut distance = v.distance_squared(s.camera.target);
+            if distance >= distances[5] {
+                continue;
+            }
+            let mut point = v.to_array();
+            for (best, slot) in distances.iter_mut().zip(&mut lamps) {
+                if distance < *best {
+                    std::mem::swap(best, &mut distance);
+                    std::mem::swap(slot, &mut point);
                 }
             }
         }
-        let mut lamps = nearest.map(|(_, v)| v);
         if let Some(v) = &s.combat.room {
             let span = if s.walking_tower() { 8. } else { 12. };
             let origin = position(v.origin);
@@ -134,6 +257,69 @@ impl Environment {
         } else if inside {
             lamps[5] = position(sim_core::AUDIO_ANCHORS[3].1).to_array();
         }
-        gl.uniform3fv_with_f32_array(Some(&self.lamps), lamps.as_flattened());
+        let mut lights = [[0.; 4]; 6];
+        for ((slot, [x, y, z]), i) in lights.iter_mut().zip(lamps).zip(0_u8..) {
+            let phase = f32::from(i);
+            let flicker =
+                0.98 + 0.025 * (time * 3.2 + phase).sin() + 0.015 * (time * 5.1 + phase).sin();
+            *slot = [x, y, z, flicker];
+        }
+        lights
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sight_projection_matches_the_fragment_equation() {
+        let focus = Vec3::new(-20., 0.55, 37.);
+        for line in [Vec3::X, Vec3::Y * 5., Vec3::new(6., 12., -7.)] {
+            let eye = focus + line;
+            let ray = camera_ray(eye, focus);
+            let unit = (eye - focus).normalize();
+            assert!(ray.truncate().distance(unit) < 1e-6);
+            for depth in [-4., 0., 0.86, 3., 16.] {
+                let rel = Vec3::new(0.8, 0.2, 0.) + unit * depth;
+                let d = rel.dot(unit);
+                let before = (rel - unit * d).length() / (1. - d / eye.distance(focus)).max(0.25);
+                let d = rel.dot(ray.truncate());
+                let after = (rel - ray.truncate() * d).length() / (1. - d * ray.w).max(0.25);
+                assert!((before - after).abs() < 0.00002);
+            }
+        }
+        assert!(camera_ray(focus, focus).is_finite());
+    }
+
+    #[test]
+    fn orbit_tracks_the_published_sky_for_every_tick() {
+        for phase in 0..1000_u16 {
+            let sun = sim_core::world_time::EnvironmentState {
+                tick: 0,
+                day_phase_permille: phase,
+            };
+            let el = sun.sun_elevation_deg();
+            let moon = (-el / 20.).clamp(0., 1.);
+            let angle = sun.sun_azimuth_deg() + 180. * moon * moon * (3. - 2. * moon);
+            let dir = sun_axis(f32::from(phase)).as_dvec3();
+            assert!((dir.y - el.abs().max(11.).to_radians().sin()).abs() < 0.00001);
+            assert!((angle.to_radians() - dir.x.atan2(-dir.z)).sin().abs() < 0.00001);
+        }
+    }
+
+    #[test]
+    fn orbit_matches_solar_noon_and_moonlight_stays_above_the_horizon() {
+        let noon = sun_axis(470.);
+        assert!((noon.y - 72_f32.to_radians().sin()).abs() < 0.00001);
+        assert!(noon.z > 0.3 && noon.x.abs() < 0.00001);
+        assert!(sun_axis(90.).x > 0.9 && sun_axis(720.).x < -0.9);
+        let mut last = sun_axis(999.99);
+        for i in 0..10_000_u16 {
+            let axis = sun_axis(f32::from(i) * 0.1);
+            assert!(axis.is_normalized() || (axis.length() - 1.).abs() < 0.0004);
+            assert!(axis.y > 0.18);
+            assert!(axis.distance(last) < 0.009);
+            last = axis;
+        }
     }
 }

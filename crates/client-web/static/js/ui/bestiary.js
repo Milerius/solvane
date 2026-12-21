@@ -1,5 +1,5 @@
-import { bus, get, node } from '../state.js?v=30';
-import { itemIcon } from './inventory.js?v=30';
+import { bus, get, node } from '../state.js?v=32';
+import { itemIcon } from './inventory.js?v=32';
 
 let portraits={};
 export function installPortraits(meta) { portraits=meta; }
@@ -21,7 +21,7 @@ export function portrait(m) {
   art.setAttribute('aria-hidden','true');
   if(!cell) art.textContent=m.name[0];
   else {
-    art.style.backgroundImage='url("/assets/textures/'+cell.atlas+'?v=30")';
+    art.style.backgroundImage='url("/assets/textures/'+cell.atlas+'?v=32")';
     art.style.backgroundSize=cell.cols*100+'% '+cell.rows*100+'%';
     art.style.backgroundPosition=cell.col*100/(cell.cols-1)+'% '+cell.row*100/(cell.rows-1)+'%';
   }

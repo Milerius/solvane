@@ -295,17 +295,29 @@ impl EmoteLedger {
             .retain(|_, e| now_tick.saturating_sub(e.started_tick) < EMOTE_DISPLAY_TICKS);
     }
 
+    /// Read one visible bubble without copying the complete ledger into a second index.
+    pub fn active_for(&self, id: CharId, now_tick: u64) -> Option<ActiveEmote> {
+        self.latest
+            .get(&id)
+            .copied()
+            .filter(|e| e.visible(now_tick))
+    }
+
     /// Visible bubbles in stable character order, excluding the expiry tick.
     pub fn active_emotes(&self, now_tick: u64) -> Vec<ActiveEmote> {
         self.latest
             .values()
             .copied()
-            .filter(|bubble| {
-                now_tick
-                    .checked_sub(bubble.started_tick)
-                    .is_some_and(|age| age < EMOTE_DISPLAY_TICKS)
-            })
+            .filter(|e| e.visible(now_tick))
             .collect()
+    }
+}
+
+impl ActiveEmote {
+    fn visible(self, now_tick: u64) -> bool {
+        now_tick
+            .checked_sub(self.started_tick)
+            .is_some_and(|age| age < EMOTE_DISPLAY_TICKS)
     }
 }
 

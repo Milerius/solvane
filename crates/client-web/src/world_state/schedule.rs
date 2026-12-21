@@ -64,7 +64,7 @@ pub(super) fn install_client(world: &mut World, player: FreePlayer) {
     });
     actors::populate(world);
     super::wildlife::populate(world);
-    world.init_resource::<InputQueue>();
+    world.insert_resource(InputQueue::default());
     world.init_resource::<Messages<ClientEvent>>();
 }
 
@@ -89,10 +89,8 @@ pub(super) fn build_client_schedule() -> Schedule {
         zone_transition.in_set(ClientSet::ZoneTransition),
         (
             actors::sync_network_entities,
-            actors::interpolate_actors,
-            actors::step_look_at,
+            actors::present_actors,
             super::wildlife::step_ambient_wildlife,
-            actors::extract_render_instances,
         )
             .chain()
             .in_set(ClientSet::Presentation)

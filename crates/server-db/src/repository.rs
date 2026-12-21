@@ -47,8 +47,28 @@ fn read_character(r: &Row<'_>) -> rusqlite::Result<Character> {
 
 fn counters(db: &Connection, sql: &str, id: CharId) -> rusqlite::Result<BTreeMap<String, u32>> {
     db.prepare_cached(sql)?
-        .query_map([id.0], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .query_map([id.0], crate::sql::pair)?
         .collect()
+}
+
+// Read the borrowed item key once. Legacy visual projection skips unknown
+// items, whereas loadout validation must reject them.
+pub(super) fn equipment(
+    db: &Connection,
+    id: CharId,
+    mut visit: impl FnMut(usize, Option<&'static crate::Item>) -> DbResult<()>,
+) -> DbResult<()> {
+    let mut gear =
+        db.prepare_cached("SELECT slot,item_id FROM character_equipment WHERE char_id=?")?;
+    let mut rows = gear.query([id.0])?;
+    while let Some(row) = rows.next()? {
+        let key = row
+            .get_ref(1)?
+            .as_str()
+            .map_err(|_| rusqlite::Error::InvalidQuery)?;
+        visit(row.get(0)?, crate::GEAR.iter().find(|g| g.id == key))?;
+    }
+    Ok(())
 }
 
 pub(super) fn character(
@@ -89,18 +109,14 @@ pub(super) fn character(
         .prepare_cached("SELECT charm_id FROM character_charms WHERE char_id=? ORDER BY position")?
         .query_map([id.0], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
-    let mut gear =
-        db.prepare_cached("SELECT slot,item_id FROM character_equipment WHERE char_id=?")?;
-    let mut rows = gear.query([id.0])?;
-    while let Some(row) = rows.next()? {
-        let slot: usize = row.get(0)?;
-        let id: String = row.get(1)?;
+    equipment(db, id, |slot, gear| {
         if let Some(i) = kernel::paperdoll::VISUAL.iter().position(|&n| n == slot)
-            && let Some(item) = crate::GEAR.iter().find(|g| g.id == id)
+            && let Some(item) = gear
         {
             hero.equipment_bytes[i] = item.piece_index;
         }
-    }
+        Ok(())
+    })?;
     let mut query = db.prepare_cached(
         "SELECT tx_id,CASE WHEN ? THEN receipt END FROM tx_receipts
         WHERE char_id=? ORDER BY position DESC LIMIT 64",
@@ -172,7 +188,7 @@ pub(super) fn edit_roster<T>(
         MAX(COALESCE((SELECT MAX(char_id) FROM characters),0),
             COALESCE((SELECT MAX(highest_deleted_char_id) FROM accounts),0))",
         )?
-        .query_row([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        .query_row([], crate::sql::pair)?;
     store.reserve_ids(a, c);
     let result = edit(&mut store)?;
     for record in store.accounts() {

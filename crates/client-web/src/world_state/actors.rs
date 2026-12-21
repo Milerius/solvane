@@ -5,15 +5,13 @@ use super::{
 };
 use bevy_ecs::prelude::*;
 
-#[derive(Component)]
+#[derive(Component, PartialEq)]
 pub(super) struct RemotePeer {
     pub(super) char_id: CharId,
     name: String,
     class: ClassId,
     appearance: [u8; 12],
     equipment: [u8; 4],
-    aboard: bool,
-    wave: Option<(u64, f32)>,
 }
 
 #[derive(Component, Clone, Copy)]
@@ -37,6 +35,8 @@ pub(super) struct InterpolatedPose {
     heading: i16,
     yaw: f32,
     age: f32,
+    aboard: bool,
+    wave: Option<(u64, f32)>,
 }
 
 #[derive(Component, Default, Clone, Copy)]
@@ -84,7 +84,7 @@ impl ActorInbox {
 }
 
 pub(super) fn populate(world: &mut World) {
-    world.init_resource::<ActorInbox>();
+    world.insert_resource(ActorInbox::default());
     for (kind, count) in [
         (NpcKind::Guide, sim::NPC_COUNT),
         (NpcKind::Resident, sim::dawnbreak_map::NPCS.len()),
@@ -172,34 +172,36 @@ impl InterpolatedPose {
         gait.phase = (gait.phase + stride * PI / 0.55) % TAU;
         self.pos = next;
         let delta = (radians(self.heading) - self.yaw + PI).rem_euclid(TAU) - PI;
-        self.yaw += delta * (1. - (-9. * dt).exp());
+        self.yaw = if delta.abs() <= 0.00001 {
+            radians(self.heading)
+        } else {
+            self.yaw + delta * (1. - (-9. * dt).exp())
+        };
     }
 }
 
 impl RemotePeer {
-    fn new(peer: &Peer) -> Self {
+    fn new(peer: Peer) -> Self {
         Self {
             char_id: peer.char_id,
             class: peer.class,
-            name: peer.name.clone(),
+            name: peer.name,
             appearance: peer.appearance,
             equipment: peer.equipment,
-            aboard: peer.aboard_skiff,
-            wave: None,
         }
     }
 
     fn sync(
-        &mut self,
-        peer: &Peer,
-        pose: &mut InterpolatedPose,
-        gait: &mut GaitState,
+        mut remote: Mut<Self>,
+        peer: Peer,
+        mut pose: Mut<InterpolatedPose>,
+        mut gait: Mut<GaitState>,
         reset: bool,
         steps: u16,
     ) {
         let goal = position(peer.pos);
         let snap =
-            reset || self.aboard != peer.aboard_skiff || goal.distance_squared(pose.pos) > 9.;
+            reset || pose.aboard != peer.aboard_skiff || goal.distance_squared(pose.pos) > 9.;
         if snap {
             pose.pos = goal;
             pose.yaw = radians(peer.yaw_mrad);
@@ -207,21 +209,23 @@ impl RemotePeer {
         }
         let delta = goal - pose.goal;
         // A 100 ms tick covers 0.26 m walking or 0.44 m running.
-        gait.run =
+        let run =
             !snap && delta.x * delta.x + delta.z * delta.z > (0.35 * f32::from(steps)).powi(2);
-        gait.walking = peer.moving;
-        pose.from = pose.pos;
-        pose.goal = goal;
-        pose.heading = peer.yaw_mrad;
-        self.aboard = peer.aboard_skiff;
-        self.class = peer.class;
-        self.appearance = peer.appearance;
-        self.equipment = peer.equipment;
-        self.name.clone_from(&peer.name);
+        if gait.run != run || gait.walking != peer.moving {
+            gait.run = run;
+            gait.walking = peer.moving;
+        }
+        if snap || pose.from != pose.pos || pose.goal != goal || pose.heading != peer.yaw_mrad {
+            pose.from = pose.pos;
+            pose.goal = goal;
+            pose.heading = peer.yaw_mrad;
+            pose.aboard = peer.aboard_skiff;
+        }
+        remote.set_if_neq(Self::new(peer));
     }
 
     fn advance(
-        &mut self,
+        &self,
         pose: &mut InterpolatedPose,
         gait: &mut GaitState,
         zone: &ActiveZoneState,
@@ -229,10 +233,10 @@ impl RemotePeer {
         fraction: f32,
         dt: f32,
     ) {
-        if let Some((_, age)) = &mut self.wave {
+        if let Some((_, age)) = &mut pose.wave {
             *age += dt;
         }
-        if self.aboard {
+        if pose.aboard {
             pose.pos = zone.skiff.passenger(*seat);
             *seat += 1;
             pose.yaw = zone.skiff.yaw;
@@ -246,12 +250,17 @@ impl RemotePeer {
             0.
         };
         pose.pos = next;
-        let delta = (radians(pose.heading) - pose.yaw + PI).rem_euclid(TAU) - PI;
-        pose.yaw += delta * (1. - (-18. * dt).exp());
-        gait.animate(dt, travel, delta, self.appearance[1] == 1);
+        gait.animate(
+            dt,
+            travel,
+            &mut pose.yaw,
+            pose.heading,
+            self.appearance[1] == 1,
+        );
     }
 }
 
+type ActorKind = Or<(With<RemotePeer>, With<ResidentNpc>)>;
 type Actors<'a> = (
     Entity,
     &'a mut InterpolatedPose,
@@ -261,7 +270,11 @@ type Actors<'a> = (
     Option<&'a mut LookAtTarget>,
 );
 
-pub(super) fn sync_network_entities(world: &mut World, actors: &mut QueryState<Actors>) {
+pub(super) fn sync_network_entities(
+    world: &mut World,
+    actors: &mut QueryState<Actors, ActorKind>,
+    mut departed: Local<Vec<Entity>>,
+) {
     let mut inbox = world.resource_mut::<ActorInbox>();
     let (snap, steps, patrol) = (inbox.snap, inbox.steps, inbox.patrol);
     let Some(players) = inbox.players.as_mut() else {
@@ -272,11 +285,10 @@ pub(super) fn sync_network_entities(world: &mut World, actors: &mut QueryState<A
     let local = world.resource::<LocalHeroState>().local.id;
     let tick = world.resource::<NetworkSyncState>().tick;
     newcomers.retain(|p| p.char_id != local && p.space == space);
-    let mut departed = Vec::new();
     for (entity, mut pose, mut gait, remote, npc, look) in actors.iter_mut(world) {
-        if let Some(mut remote) = remote {
+        if let Some(remote) = remote {
             if let Some(i) = newcomers.iter().position(|p| p.char_id == remote.char_id) {
-                remote.sync(&newcomers.swap_remove(i), &mut pose, &mut gait, snap, steps);
+                RemotePeer::sync(remote, newcomers.swap_remove(i), pose, gait, snap, steps);
             } else {
                 departed.push(entity);
             }
@@ -300,20 +312,22 @@ pub(super) fn sync_network_entities(world: &mut World, actors: &mut QueryState<A
                     (p.pos, q.pos, p.yaw_mrad, p.walking)
                 }
             };
-            pose.target(&mut gait, goal, ahead, yaw, walk, snap);
+            if snap || walk || gait.walking || pose.goal != position(goal) || pose.heading != yaw {
+                pose.target(&mut gait, goal, ahead, yaw, walk, snap);
+            }
         }
     }
-    for entity in departed {
+    for entity in departed.drain(..) {
         world.despawn(entity);
     }
     for peer in newcomers {
         let goal = position(peer.pos);
         world.spawn((
-            RemotePeer::new(&peer),
             InterpolatedPose {
                 pos: goal,
                 from: goal,
                 goal,
+                aboard: peer.aboard_skiff,
                 heading: peer.yaw_mrad,
                 yaw: radians(peer.yaw_mrad),
                 ..Default::default()
@@ -322,107 +336,136 @@ pub(super) fn sync_network_entities(world: &mut World, actors: &mut QueryState<A
                 walking: peer.moving,
                 ..Default::default()
             },
+            RemotePeer::new(peer),
         ));
     }
 }
 
-pub(super) fn interpolate_actors(
-    clock: Res<Prediction>,
-    hero: Res<LocalHeroState>,
-    mut net: ResMut<NetworkSyncState>,
-    mut zone: ResMut<ActiveZoneState>,
-    mut actors: Query<Actors>,
-) {
-    let Some(dt) = clock.into_inner().elapsed else {
-        return;
-    };
-    net.tick_age += dt;
-    let fraction = (net.tick_age * 10.).min(1.);
-    zone.skiff.advance(fraction, dt);
-    let mut seat = usize::from(hero.into_inner().local.aboard);
-    for (_, mut pose, mut gait, peer, npc, _) in &mut actors {
-        if let Some(mut peer) = peer {
-            peer.advance(&mut pose, &mut gait, &zone, &mut seat, fraction, dt);
-        } else if npc
-            .is_some_and(|n| n.kind == NpcKind::Guide || crate::zone_view::island(zone.space))
-        {
-            pose.advance(&mut gait, dt);
-        }
+impl InterpolatedPose {
+    fn active(&self, gait: &GaitState) -> bool {
+        self.aboard
+            || self.wave.is_some()
+            || self.pos != self.goal
+            || gait.walking
+            || gait.stride > 0.00001
+            || gait.turn.abs() > 0.00001
+            || (self.yaw - radians(self.heading)).abs() > 0.00001
     }
 }
 
-pub(super) fn step_look_at(
-    clock: Res<Prediction>,
-    hero: Res<LocalHeroState>,
-    zone: Res<ActiveZoneState>,
-    mut actors: Query<Actors>,
+fn step_look_at(
+    look: &mut Mut<LookAtTarget>,
+    pose: &InterpolatedPose,
+    stride: f32,
+    player: Vec3,
+    ease: f32,
 ) {
-    let Some(dt) = clock.into_inner().elapsed else {
-        return;
+    let d = player - pose.pos;
+    let offset = if d.length_squared() >= 16. {
+        0.
+    } else {
+        let turn = (d.x.atan2(d.z) - pose.yaw + PI).rem_euclid(TAU) - PI;
+        turn.clamp(-1.3, 1.3) * (1. - stride) * ((4. - d.length()) * 0.5).clamp(0., 1.)
     };
-    if !crate::zone_view::island(zone.into_inner().space) {
-        return;
-    }
-    let player = hero.into_inner().local.pos;
-    for (_, pose, gait, _, npc, look) in &mut actors {
-        if let (Some(npc), Some(mut look)) = (npc, look)
-            && npc.kind == NpcKind::Resident
-        {
-            let d = player - pose.pos;
-            let turn = (d.x.atan2(d.z) - pose.yaw + PI).rem_euclid(TAU) - PI;
-            let offset = turn.clamp(-1.3, 1.3)
-                * (1. - gait.stride)
-                * ((4. - d.length()) * 0.5).clamp(0., 1.);
-            look.yaw_offset += (offset - look.yaw_offset) * (1. - (-6. * dt).exp());
-        }
+    let change = offset - look.yaw_offset;
+    if change.abs() > 0.00001 {
+        look.yaw_offset += change * ease;
+    } else if change != 0. {
+        look.yaw_offset = offset;
     }
 }
 
-pub(super) fn extract_render_instances(
+fn extract_peer(
+    out: &mut Vec<Pose>,
+    i: usize,
+    peer: &Mut<RemotePeer>,
+    pose: &Mut<InterpolatedPose>,
+    gait: &Mut<GaitState>,
+) {
+    let added = i == out.len();
+    if added {
+        out.push(Pose::idle(peer.char_id, peer.class));
+    }
+    let slot = &mut out[i];
+    // Despawning a peer can swap an unchanged peer into this slot. A
+    // Changed-only query would skip that row and leave the wrong outfit.
+    if added || peer.is_changed() || slot.id != peer.char_id {
+        slot.id = peer.char_id;
+        slot.class = peer.class;
+        slot.name.clone_from(&peer.name);
+        slot.appearance = peer.appearance;
+        slot.equipment = peer.equipment;
+    } else if !pose.is_changed() && !gait.is_changed() {
+        return;
+    }
+    slot.pos = pose.pos;
+    slot.yaw = pose.yaw;
+    slot.phase = gait.phase;
+    slot.stride = gait.stride;
+    slot.speed = gait.speed;
+    slot.turn = gait.turn;
+    slot.wave = pose.wave;
+    slot.aboard = pose.aboard;
+}
+
+// Each actor can be extracted immediately after interpolation. Only the
+// skiff seats depend on iteration order. A receive without a display tick
+// must still publish arrivals, equipment changes and departures.
+pub(super) fn present_actors(
     clock: Res<Prediction>,
     mut state: StateMut,
-    actors: Query<Actors>,
+    actors: Query<Actors, ActorKind>,
 ) {
+    let elapsed = clock.into_inner().elapsed;
     let received = state.inbox.players.take().is_some();
-    if !received && clock.into_inner().elapsed.is_none() {
+    if !received && elapsed.is_none() {
         return;
     }
     let tick = state.net.tick;
+    let player = &state.hero.local;
+    let mut seat = usize::from(player.aboard);
+    let island = crate::zone_view::island(state.zone.space);
+    let mut fraction = 0.;
+    let mut ease = 0.;
+    if let Some(dt) = elapsed {
+        state.net.tick_age += dt;
+        fraction = (state.net.tick_age * 10.).min(1.);
+        state.zone.skiff.advance(fraction, dt);
+        if island {
+            ease = 1. - (-6. * dt).exp();
+        }
+    }
     let cache = &mut *state.peers;
     let mut count = 0;
-    for (_, pose, gait, remote, npc, look) in actors {
-        if let Some(mut p) = remote {
+    for (_, mut pose, mut gait, remote, npc, look) in actors {
+        if let Some(peer) = remote {
+            if let Some(dt) = elapsed
+                && pose.active(&gait)
+            {
+                peer.advance(&mut pose, &mut gait, &state.zone, &mut seat, fraction, dt);
+            }
             if received {
-                p.wave = gesture(p.char_id, p.wave, &cache.emotes, tick);
+                let wave = gesture(peer.char_id, pose.wave, &cache.emotes, tick);
+                if pose.wave != wave {
+                    pose.wave = wave;
+                }
             }
-            // Retain name buffers between frames. The extracted poses have no targets or clocks.
-            let mut name = cache
-                .remotes
-                .get_mut(count)
-                .map_or_else(String::new, |p| std::mem::take(&mut p.name));
-            name.clone_from(&p.name);
-            let draw = Pose {
-                id: p.char_id,
-                appearance: p.appearance,
-                equipment: p.equipment,
-                name,
-                class: p.class,
-                pos: pose.pos,
-                yaw: pose.yaw,
-                phase: gait.phase,
-                stride: gait.stride,
-                speed: gait.speed,
-                turn: gait.turn,
-                wave: p.wave,
-                aboard: p.aboard,
-            };
-            if let Some(slot) = cache.remotes.get_mut(count) {
-                *slot = draw;
-            } else {
-                cache.remotes.push(draw);
-            }
+            extract_peer(&mut cache.remotes, count, &peer, &pose, &gait);
             count += 1;
-        } else if let (Some(npc), Some(look)) = (npc, look) {
+        } else if let (Some(npc), Some(mut look)) = (npc, look) {
+            if let Some(dt) = elapsed
+                && (island || npc.kind == NpcKind::Guide)
+            {
+                if pose.active(&gait) {
+                    pose.advance(&mut gait, dt);
+                }
+                if npc.kind == NpcKind::Resident {
+                    step_look_at(&mut look, &pose, gait.stride, player.pos, ease);
+                }
+            }
+            if !pose.is_changed() && !gait.is_changed() && !look.is_changed() {
+                continue;
+            }
             let frames = match npc.kind {
                 NpcKind::Resident => &mut cache.residents,
                 NpcKind::Guide => &mut cache.guides,

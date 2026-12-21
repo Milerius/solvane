@@ -1,12 +1,12 @@
-import { localizeAtelier } from './catalog.js?v=30';
-import { blockingDialog } from './atelier_wm.js?v=30';
-import { skipIntro } from './cinematics.js?v=30';
-import { api } from '../api.js?v=30';
-import { fighting, get, inWorld, notice, renderAccount, tr } from '../state.js?v=30';
+import { localizeAtelier } from './catalog.js?v=32';
+import { blockingDialog } from './atelier_wm.js?v=32';
+import { skipIntro } from './cinematics.js?v=32';
+import { api } from '../api.js?v=32';
+import { fighting, get, inWorld, ledgerDialogs, notice, renderAccount, set, tr } from '../state.js?v=32';
 
 let devToolsOpen=new URLSearchParams(location.search).get('dev')==='1';
 function crowdHud(game) {
-  const buttons=document.querySelectorAll('#net-crowd button');
+  const buttons=get('crowd-presets').querySelectorAll('button');
   async function load(count) {
     for(const button of buttons) button.disabled=true;
     try {
@@ -27,9 +27,9 @@ function crowdHud(game) {
     if(time<next) return;
     next=time+250;
     const [,,bytes,visible,online,micros]=game.telemetry();
-    get('net-peers').textContent=visible+'/'+online;
-    get('net-rate').textContent=(bytes/1000).toFixed(1);
-    get('net-tick').textContent=(micros/1000).toFixed(1);
+    set('net-peers',visible+'/'+online);
+    set('net-rate',(bytes/1000).toFixed(1));
+    set('net-tick',(micros/1000).toFixed(1));
   };
 }
 function preferences(game,directory,localizeStage) {
@@ -42,7 +42,7 @@ function preferences(game,directory,localizeStage) {
     sound.setAttribute('aria-label',sound.title);
     sound.setAttribute('aria-pressed',String(enabled));
     hudSound.setAttribute('aria-pressed',String(enabled));
-    get('sound-label').textContent=sound.title;
+    set('sound-label',sound.title);
   }
   function localize() {
     // HUD localization also sets the document title to the current zone.
@@ -96,7 +96,7 @@ function closeMap() {
 }
 function worldWindows(game,closeOverlays,closeFitting,hud) {
   const menu=get('system-modal'), upgrade=get('upgrade-modal');
-  const windows=Array.from(document.querySelectorAll('dialog.ledger'));
+  const windows=ledgerDialogs();
   const shortcuts={KeyB:'encyclopedia-modal',KeyU:'achievements-modal',KeyC:'characteristics',KeyI:'char-modal',KeyK:'spells-modal',KeyJ:'quests-modal',KeyM:'map'};
   function toggle(id) {
     if(!inWorld() || document.body.classList.contains('fitting') || !get('combat-result').hidden) return;
@@ -106,6 +106,7 @@ function worldWindows(game,closeOverlays,closeFitting,hud) {
     if(hud.atelier.has(id)) {
       if(blockingDialog()) return;
       closeMap();
+      if(id==='spells-modal') return hud.atelier.toggleBook();
       return hud.atelier.open(id);
     }
     if(menu.open) menu.close();
@@ -116,7 +117,6 @@ function worldWindows(game,closeOverlays,closeFitting,hud) {
     if(id==='system-modal') notice('system-note');
     target.showModal();
     target.scrollTop=0;
-    if(id==='spells-modal') return hud.deck();
     if(id==='encyclopedia-modal') return hud.encyclopedia();
     if(id==='achievements-modal') return hud.achievements();
   }
@@ -211,6 +211,13 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
       }
       return;
     }
+    if(hud.speech?.keyboard(e)) return;
+    if(hud.arrival?.active()) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if(!e.repeat && (escape || e.code==='Space' || e.key===' ')) hud.arrival.stop();
+      return;
+    }
     if((escape || e.code==='Space' || e.key===' ') && skipIntro()) {
       e.stopImmediatePropagation();
       e.preventDefault();
@@ -222,6 +229,7 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
       return;
     }
     if(fighting() && !escape && combatKey(game,e)) return;
+    if(!fighting() && !blockingDialog() && !mapOpen() && hud.deck?.keyboard?.(e)) return;
     const code=e.code || 'Key'+(e.key || '').toUpperCase(), id=shortcuts[code];
     if(id && (e.altKey || e.ctrlKey || e.metaKey)) return;
     if(code==='KeyC' && !get('combat-result').hidden && !get('level-toast').hidden) {
@@ -241,6 +249,7 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
     if(upgrade.open) return upgrade.close();
     if(menu.open) return menu.close();
     if(!get('fitting').hidden) return closeFitting();
+    if(!blockingDialog() && hud.atlas?.escape?.()) return;
     if(blockingDialog() || mapOpen()) return closeOverlays();
     if(hud.atelier?.escape()) return;
     if(text) return focusWorld();

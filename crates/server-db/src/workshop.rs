@@ -1,5 +1,6 @@
 //! Station recipes and durable profession progress. All mutations share the
 //! reactor's per-command savepoint with their corresponding inventory changes.
+use crate::sql::CachedSql;
 use crate::{DbReactor, DbResult, gameplay::edit, repository::character};
 use auth::{Character, CharacterSummary, StoreError};
 use kernel::{AccountId, CharId};
@@ -176,7 +177,7 @@ fn receipt(
         return Err(StoreError::InvalidTransaction.into());
     }
     let Some((s, r, data)) = db
-        .query_row(
+        .row_cached(
             "SELECT station,recipe,receipt FROM workshop_orders WHERE char_id=? AND request_id=?",
             params![id.0, request.to_string()],
             |r| {
@@ -331,7 +332,7 @@ impl DbReactor {
             })?;
             let job = award(db, id, recipe.profession_id, recipe.xp)?;
             if let Some(req) = request {
-                db.execute(
+                db.execute_cached(
                     "INSERT INTO workshop_orders VALUES(?,?,?,?,?)",
                     params![
                         id.0,

@@ -25,37 +25,49 @@ pub(in crate::world_room) struct Neighbors {
 }
 
 impl Node {
-    fn neighbors(&self) -> Neighbors {
+    fn collect_neighbors(&self, out: &mut Neighbors) {
         let realm = self.key.realm;
         let Shard::Field(zone, copy) = self.key.shard else {
-            return Neighbors::default();
+            return;
         };
         if zone == Zone::Dawnbreak {
-            return Neighbors::default();
+            return;
         }
         let Ok(d) = self.cluster.lock() else {
-            return Neighbors::default();
+            return;
         };
         let now = self.cluster.clock();
-        let pages = Zone::ALL
-            .iter()
-            .filter(|&&other| other != zone && other != Zone::Dawnbreak)
-            .filter_map(|&other| d.lanes.get(&ShardKey::field(realm, other, copy)))
-            .filter(|lane| now.saturating_sub(lane.replicas.tick) <= 2)
-            .map(|lane| lane.replicas.peers.clone())
-            .collect();
-        Neighbors { realm, pages }
+        out.realm = realm;
+        out.pages.extend(
+            Zone::ALL
+                .iter()
+                .filter(|&&other| other != zone && other != Zone::Dawnbreak)
+                .filter_map(|&other| d.lanes.get(&ShardKey::field(realm, other, copy)))
+                .filter(|lane| now.saturating_sub(lane.replicas.tick) <= 2)
+                .map(|lane| lane.replicas.peers.clone()),
+        );
     }
 }
 
 impl Routing {
     pub(in crate::world_room) fn neighbors(&self) -> Neighbors {
-        self.node
-            .as_ref()
-            .map_or_else(Neighbors::default, Node::neighbors)
+        let mut out = Neighbors::default();
+        self.neighbors_into(&mut out);
+        out
     }
 
-    pub(in crate::world_room) fn publish(&self, players: &[WorldPeerState], combat: &CombatRoom) {
+    pub(in crate::world_room) fn neighbors_into(&self, out: &mut Neighbors) {
+        out.pages.clear();
+        if let Some(node) = &self.node {
+            node.collect_neighbors(out);
+        }
+    }
+
+    pub(in crate::world_room) fn publish(
+        &mut self,
+        players: &[WorldPeerState],
+        combat: &CombatRoom,
+    ) {
         let Some(node) = &self.node else { return };
         let Shard::Field(zone, _) = node.key.shard else {
             return;
@@ -63,26 +75,26 @@ impl Routing {
         if zone == Zone::Dawnbreak {
             return;
         }
-        let peers = players
-            .iter()
-            .filter(|p| {
-                p.space == SpaceId::Exterior
-                    && (p.aboard_skiff || zone == Zone::from_pose(p.space, p.region))
-                    && !sim_core::is_bot_id(p.char_id)
-                    && combat
-                        .battle(p.char_id)
-                        .is_none_or(|b| b.dungeon().run == 0)
-            })
-            .cloned()
-            .collect::<Vec<_>>();
-        let page = Page {
-            tick: node.cluster.clock(),
-            peers: Arc::new(peers),
-        };
+        let peers = players.iter().filter(|p| {
+            p.space == SpaceId::Exterior
+                && (p.aboard_skiff || zone == Zone::from_pose(p.space, p.region))
+                && !sim_core::is_bot_id(p.char_id)
+                && combat
+                    .battle(p.char_id)
+                    .is_none_or(|b| b.dungeon().run == 0)
+        });
+        // Never overwrite a page pinned by a lagging neighbor. Refill the
+        // displaced page outside the regional routing lock when it is unique.
+        if Arc::get_mut(&mut self.spare).is_none() {
+            self.spare = Arc::default();
+        }
+        crate::aoi::refresh(Arc::make_mut(&mut self.spare), peers);
+        let tick = node.cluster.clock();
         if let Ok(mut d) = node.cluster.lock()
             && let Some(lane) = d.lanes.get_mut(&node.key)
         {
-            lane.replicas = page;
+            lane.replicas.tick = tick;
+            std::mem::swap(&mut lane.replicas.peers, &mut self.spare);
         }
     }
 

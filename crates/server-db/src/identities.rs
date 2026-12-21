@@ -1,5 +1,6 @@
 //! Writer-owned identity links. Never merge by email, wallet or display name.
 
+use crate::sql::CachedSql;
 use crate::{DbReactor, DbResult, repository};
 use auth::{StoreError, privy::VerifiedPrivy};
 use kernel::AccountId;
@@ -33,7 +34,7 @@ pub(super) fn revoke(db: &Connection, owner: AccountId) -> DbResult<u64> {
     let next = epoch(db, owner)?
         .checked_add(1)
         .ok_or(StoreError::IdExhausted)?;
-    db.execute(
+    db.execute_cached(
         "UPDATE accounts SET session_epoch=? WHERE account_id=?",
         params![next.cast_signed(), owner.0],
     )?;

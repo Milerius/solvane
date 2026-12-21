@@ -1,11 +1,12 @@
-import { mainlandSteps } from './mainland.js?v=30';
-import { available, evidence, residentKeys, humanize } from './island.js?v=30';
-import { actQuests, loadQuests, recipes, request, residents, workshops, crypt } from '../api.js?v=30';
-import { bus, fighting, get, inWorld, node, regionLabel, sessionState, set, tr } from '../state.js?v=30';
-import { loadIsland } from '../assets.js?v=30';
-import { craftRecipe, syncWallet } from './character.js?v=30';
+import { mainlandSteps } from './mainland.js?v=32';
+import { available, evidence, residentKeys, humanize } from './island.js?v=32';
+import { rewardTile } from './items.js?v=32';
+import { actQuests, itemsById, loadQuests, recipes, request, residents, workshops, crypt } from '../api.js?v=32';
+import { bus, fighting, get, inWorld, node, regionLabel, sessionState, set, text, toggle, tr } from '../state.js?v=32';
+import { loadIsland } from '../assets.js?v=32';
+import { craftRecipe, syncWallet } from './character.js?v=32';
 
-import { readZone } from './atlas.js?v=30';
+import { readZone } from './atlas.js?v=32';
 
 const samples=['mat_ley_herb','mat_tide_pearl','mat_amber_shard'];
 const siteNames=['bellkeeper','ferrymaster','grove_archivist','altar','elder_bellkeeper',
@@ -60,13 +61,20 @@ function questCard(q,site,step) {
   chips.replaceChildren();
   if(q.xp_reward) chips.append(node('span','+'+q.xp_reward+' XP'));
   if(q.sunmarks_reward) chips.append(node('span','+'+q.sunmarks_reward+' Sunmarks'));
-  if(q.id==='Q0.3') chips.append(node('span','Wearable gear'));
+  if(q.reward_items?.length) {
+    if(q.reward_items.length>q.reward_item_count) chips.append(node('small','One of'));
+    for(const id of q.reward_items) {
+      const title=itemsById.get(id)?.name ?? humanize(id);
+      chips.append(rewardTile(id,title));
+    }
+  } else if(q.id==='Q0.3') chips.append(node('span','Wearable gear'));
   if(q.id==='Q0.4') chips.append(node('span','Initiate Charm · +5 HP'));
 }
 async function questReceipt(hud,q,answer) {
   return hud.sync(async char_id=>{
     try {
       const receipt=await request('quests/complete','POST',{char_id,quest_id:q.id,answer});
+      if(receipt.character?.char_id!==char_id || !questDone(q,receipt.character)) throw new Error('invalid_session');
       return receipt.character;
     } catch(error) {
       // A lost response can follow a commit. Keep this read in the same character queue.
@@ -80,7 +88,8 @@ async function questReceipt(hud,q,answer) {
 }
 function questActions(game,hud) {
   const dialog=get('quest-modal'), action=get('quest-action');
-  const steps=mainlandSteps(game,hud);
+  const steps=mainlandSteps(game,hud,activeQuest,q=>questDialogue({...hud,story:{complete}},20,q));
+  const interact=get('interact');
   let lastZone, lastSite, pending, bannerTimer;
   async function travel(toMainland) {
     const visit=hud.visit();
@@ -127,8 +136,8 @@ function questActions(game,hud) {
   }
   let lastRegion;
   function frame() {
-    steps(activeQuest(sessionState.character),q=>questDialogue({...hud,story:{complete}},20,q));
-    const space=game.space(),site=get('interact').dataset.site;
+    const space=game.space(),site=interact.dataset.site;
+    steps(space);
     const station=game.workshop_receipt?.();
     if(station!==undefined) void hud.workshop.open(station);
     if(site && site!==lastSite){
@@ -183,60 +192,83 @@ function questDialogue(hud,id,selected) {
   const unfinished=active && (target==='ring' || target==='gather');
   const boarded=hero.milestones.dawnbreak_board_skiff;
   const veteran=boarded || hero.milestones.battle_wins;
+  const visit=hud.visit?.(), revision=String(Number(dialog.dataset.revision || 0)+1);
+  dialog.dataset.revision=revision;
+  const live=()=>dialog.open && dialog.dataset.revision===revision && hud.visit?.()===visit
+    && inWorld() && !fighting() && hero.char_id===sessionState.character?.char_id;
+  function accept() {
+    if(!live()) return;
+    if(hud.accept?.(q)) dialog.close();
+    else set('quest-note','Unpin a quest in Chronicles to track this one.');
+  }
   let step=returning?q.dialogue.length-1:0;
   function show() {
+    const beat=q.dialogue[step], at=step;
+    const next=step+1<q.dialogue.length?()=>{
+      if(!live() || step!==at) return;
+      bus.emit('AudioCue','ui_parchment');
+      step++;
+      show();
+    }:undefined;
     questCard(q,site,step);
     action.disabled=false;
-    if(unfinished && (target==='ring' || step+1===q.dialogue.length)) {
-      set('quest-note',goal);
-      action.textContent='Continue';
-      action.onclick=()=>dialog.close();
-      return;
-    }
-    if(step+1<q.dialogue.length) {
-      action.textContent='Next';
-      action.onclick=()=>{bus.emit('AudioCue','ui_parchment');step++;show()};
+    toggle(action,'seal',!next);
+    hud.speech?.line({site:id,voice:q.npc_voice_id??q.npc_id,text:beat.line,next});
+    if(next) {
+      text(action,'Next');
+      action.onclick=next;
       return;
     }
     if(returning && !(boarded && active)) {
-      action.textContent='Return to Dawnbreak Isle';
+      text(action,'Return to Dawnbreak Isle');
       action.onclick=()=>hud.story.travel(false);
     } else if(site==='dawn_skiff' && (active || veteran || questDone(q,hero))) {
-      action.textContent='Board Dawn-Skiff to Valdoria';
+      text(action,'Board Dawn-Skiff to Valdoria');
       action.onclick=()=>hud.story.travel(true);
     } else if(site==='silent_crypt' && !(active && hero.milestones.dawnbreak_crypt_won)) {
       const level=crypt.level??4,min=crypt.rehearsal_level??2;
       const enter=rehearsal=>{dialog.close();return rehearsal?hud.story.enterCrypt(true):hud.dungeon(14)};
-      action.textContent='Dungeon & Resonance · Lv '+level;
+      text(action,'Dungeon & Resonance · Lv '+level);
       action.disabled=hero.level<level;
       action.onclick=()=>enter(false);
       lore.hidden=false;
-      lore.textContent='Rehearse · Lv '+min;
+      text(lore,'Rehearse · Lv '+min);
       lore.disabled=hero.level<min;
       lore.onclick=()=>enter(true);
       set('quest-note','Leave the glowing striped tiles before ending your turn.');
     } else if(q.id==='Q3.1' && active && hero.milestones.belfry_cleared) {
       const choose=answer=>{
+        if(!live()) return;
         lore.disabled=action.disabled=true;
-        return hud.story.complete(q,answer).finally(()=>{lore.disabled=action.disabled=false});
+        return hud.story.complete(q,answer).finally(()=>{if(live()) lore.disabled=action.disabled=false});
       };
       lore.hidden=false;
-      lore.textContent='Knock twice';
-      action.textContent='Lift the bell';
+      text(lore,'Knock twice');
+      text(action,'Lift the bell');
       lore.onclick=()=>choose('knock');
       action.onclick=()=>choose('lift');
       set('quest-note','Choose your answer to the Keeper.');
     } else if(q.id==='Q3.1' && active) {
-      action.textContent='Continue';
-      action.onclick=()=>dialog.close();
+      text(action,'Accept & Track');
+      action.onclick=accept;
       set('quest-note','Find the hatch at the Valdoria waystone.');
-    } else if(!active || (q.optional && !evidence(q,hero))) {
-      action.textContent='Continue';
+    } else if(active && (unfinished || !evidence(q,hero))) {
+      text(action,'Accept & Track');
+      action.onclick=accept;
+      set('quest-note',goal);
+    } else if(!active) {
+      text(action,'Continue');
       action.onclick=()=>dialog.close();
       if(!questDone(q,hero)) set('quest-note',active?q.summary:'Follow your active quest in Chronicles.');
     } else {
-      action.textContent=q.id==='Q0.4'?'Craft Initiate Charm & Complete Quest':'Complete Quest';
+      text(action,q.id==='Q0.4'?'Craft Initiate Charm & Turn In':'Turn In Quest');
+      if(lore.hidden) {
+        lore.hidden=false;
+        text(lore,'Track for later');
+        lore.onclick=accept;
+      }
       action.onclick=()=>{
+        if(!live()) return;
         action.disabled=true;
         set('quest-note','');
         return hud.story.complete(q);
@@ -246,12 +278,12 @@ function questDialogue(hud,id,selected) {
   dialog.dataset.quest=q.id;
   set('quest-note','');
   lore.hidden=id>=3;
-  lore.textContent='Local lore';
+  text(lore,'Local lore');
   lore.disabled=false;
   lore.onclick=()=>{dialog.close();window.openWorldSite(id,true)};
-  show();
   dialog.showModal();
   hud.focus?.(id);
+  show();
   hud.record(tr('action_talk')+' · '+q.npc_name);
   if(id<3) void hud.talk(id);
   return true;

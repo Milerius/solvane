@@ -50,7 +50,7 @@ test('Elder dialogue advances by beat and settles Q0.1 once before showing Threa
   assert.equal(get('quest-action').textContent, 'Next');
   get('quest-action').click();
   assert.equal(get('quest-line').textContent, quests[0].dialogue[1].line);
-  assert.equal(get('quest-action').textContent, 'Complete Quest');
+  assert.equal(get('quest-action').textContent, 'Turn In Quest');
   const reply = Promise.withResolvers();
   replies.push(reply.promise);
   const submitted = get('quest-action').click();
@@ -218,8 +218,11 @@ test('all twelve island beacons follow prerequisites and direct errands back to 
   assert.equal(pins().get('Q0.S1'), 'translate(157.5 602.5)');
   await visit(9);
   get('quest-action').click();
-  assert.equal(get('quest-action').textContent, 'Continue');
+  assert.equal(get('quest-action').textContent, 'Accept & Track');
+  const beforeAccept=calls.length;
   get('quest-action').click();
+  assert.equal(calls.length,beforeAccept);
+  assert.equal(get('story-code').textContent,'Q0.S1');
   state.character.milestones.dawnbreak_vane_braid = 1;
   hud.render();
   assert.equal(pins().get('Q0.S1'), 'translate(142.5 557.5)');

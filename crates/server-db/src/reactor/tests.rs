@@ -150,3 +150,45 @@ async fn one_bad_craft_isolated_from_nineteen_writes_in_one_batch()
     assert_eq!(sheet.processed_txs, Vec::<String>::new());
     Ok(())
 }
+
+#[tokio::test]
+async fn file_writer_uses_wal_with_memory_and_durability_limits()
+-> Result<(), Box<dyn std::error::Error>> {
+    use crate::sql::CachedSql;
+    struct Scratch(std::path::PathBuf);
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let path = std::env::temp_dir().join(format!("solvane-pragma-{}", std::process::id()));
+    std::fs::create_dir(&path)?;
+    let dir = Scratch(path);
+    let db = DbReactor::open(dir.0.join("writer.db"), None)?;
+    let (journal, settings) = db
+        .read(|conn| {
+            let mode = conn.column_cached::<String>("PRAGMA journal_mode", [])?;
+            let read = |sql: &str| conn.column_cached::<i64>(sql, []);
+            Ok((
+                mode,
+                [
+                    read("PRAGMA busy_timeout")?,
+                    read("PRAGMA cache_size")?,
+                    read("PRAGMA mmap_size")?,
+                    read("PRAGMA temp_store")?,
+                    read("PRAGMA foreign_keys")?,
+                    read("PRAGMA synchronous")?,
+                ],
+            ))
+        })
+        .await?;
+    db.close().await?;
+    assert_eq!(journal, "wal");
+    let sync = if std::env::var("SOLVANE_ENV").as_deref() == Ok("prod") {
+        2
+    } else {
+        1
+    };
+    assert_eq!(settings, [5000, -65536, 268_435_456, 2, 1, sync]);
+    Ok(())
+}

@@ -4,7 +4,7 @@ uniform highp int mode;
 uniform vec4 center;
 uniform vec3 endpoint;
 uniform float progress;
-uniform float time;
+uniform vec3 u_clock;
 uniform highp sampler2D vfx_sprites;
 uniform highp sampler2DShadow u_shadow;
 in vec3 shaft,rayStep;
@@ -37,13 +37,14 @@ vec4 livingSprite(){
                     glow*(1.-smoothstep(.59,1.,petal)));
     }
     if(leaf>7.5){
-        float dust=exp(-3.9*dot(uv,uv))*(.79+.2*sin(uv.x*6.+uv.y*4.+time));
+        float dust=exp(-3.9*dot(uv,uv))*(.79+.2*sin(uv.x*6.+uv.y*4.+u_clock.x));
         return vec4(1.,.82,.57,glow*dust);
     }
     if(leaf>6.5){
         float h=.5+.5*uv.y;
         float fade=smoothstep(0.,.23,h)*(1.-smoothstep(.56,1.,h));
-        float scatter=pow(max(0.,1.-uv.x*uv.x),2.5);
+        float x=max(0.,1.-uv.x*uv.x);
+        float scatter=x*x*sqrt(x);
         // Integrate light through the column. Roofs and tree crowns
         // interrupt the beam even when they are outside the camera view.
         float lit=.5*texture(u_shadow,shaft)+.25*texture(u_shadow,shaft-rayStep)
@@ -64,7 +65,7 @@ vec4 livingSprite(){
     vec2 p=quadrant+.25+uv*vec2(.229,-.229);
     vec4 sprite=textureGrad(vfx_sprites,p,dFdx(uv)*.229,dFdy(uv)*.229);
     if(leaf>1.5){
-        float billow=.86+.14*sin(uv.x*6.+time*1.9+cos(uv.y*5.-time));
+        float billow=.86+.14*sin(uv.x*6.+u_clock.x*1.9+cos(uv.y*5.-u_clock.x));
         return vec4(mix(sprite.rgb,vec3(1.,.94,.79),.24),sprite.a*glow*billow);
     }
     return vec4(sprite.rgb,sprite.a*glow);
@@ -131,7 +132,7 @@ void drawTile(float pulse,vec3 cyan,vec3 gold,float r){
         }
         float threat=mod(progress,3.);
         if(mod(progress,6.)>=3.){
-            float hatch=smoothstep(.57,.84,sin(11.*(uv.x-uv.y)-time*2.));
+            float hatch=smoothstep(.57,.84,sin(11.*(uv.x-uv.y)-u_clock.x*2.));
             float glowLine=exp(-19.*abs(box-.66));
             color.rgb=mix(color.rgb,vec3(.99,.025,.11),.49+.32*hatch+.13*pulse);
             color.rgb+=glowLine*vec3(1.,.19,.25);
@@ -182,7 +183,8 @@ vec3 wildlife(){
 }
 
 // Single contact flash, then the outline and debris remain legible.
-vec4 strike(float r,float angle,vec3 gold,vec3 cyan){
+float polarAngle(){return atan(uv.y,uv.x+.00001);}
+vec4 strike(float r,vec3 gold,vec3 cyan){
     bool ice=center.w==1., hot=center.w==4.||center.w==5.;
     bool surge=center.w==3.||center.w>=5.;
     vec3 hue=ice?vec3(.39,.75,1.):hot?vec3(1.,.32,.04):cyan;
@@ -208,7 +210,7 @@ vec4 strike(float r,float angle,vec3 gold,vec3 cyan){
         return vec4(mix(hue,hot||mode==32?gold:vec3(1.),ember),glow*power*ember);
     }
     float d=r-.78;
-    if(hot)d+=.043*sin(11.*angle+progress*6.);
+    if(hot)d+=.043*sin(11.*polarAngle()+progress*6.);
     float edge=exp(-19.*abs(d));
     float star=exp(-31.*abs(uv.x*uv.y));
     float flash=endpoint.y>0.?.15:exp(-progress*8.);
@@ -223,10 +225,32 @@ void main(){
         color=vec4(wildlife(),clamp(.6-shaft.x*.1,0.,1.));
         return;
     }
-    float r=length(uv), pulse=.5+.5*sin(time*4.);
+    if(mode==4){color=livingSprite();return;}
+    float radius=dot(uv,uv);
+    if(mode==0){
+        float occlusion=.41*exp(-3.4*radius)+.47*exp(-13.*radius);
+        color=vec4(.043,.029,.085,occlusion*(1.-smoothstep(.61,1.,radius)));
+        return;
+    }
+    float r=sqrt(radius),pulse=u_clock.y;
     float edge=1.-smoothstep(.0,.11,abs(r-.78));
     vec3 gold=vec3(1.,.84,.27);
     vec3 cyan=vec3(.025,.96,.89), coral=vec3(1.,.24,.14);
+    if(mode==57){
+        if(leaf>1.5){
+            vec2 p=uv*vec2(1.19+.45*uv.y,1.);
+            p.y+=.19*exp(-abs(p.x)*9.);
+            color=vec4(mix(vec3(.99,.31,.52),vec3(1.,.94,.83),.54+.43*uv.y),
+                glow*(1.-smoothstep(.72,1.,length(p))));
+        }else if(leaf>.5){
+            color=vec4(mix(vec3(1.,1.,.66),vec3(1.,.55,.085),smoothstep(.04,.44,r)),
+                glow*(exp(-4.6*r*r)*.73+exp(-67.*r*r)*.68));
+        }else{
+            float fall=(1.-uv.x*uv.x)*(1.-uv.y*uv.y);
+            color=vec4(.71,.86,1.,glow*fall*.54);
+        }
+        return;
+    }
     if(mode==54){
         if(leaf<0.){
             vec2 block=fract(vec2(uv.x*.5,uv.y*3.)+vec2(.5,0.));
@@ -251,7 +275,9 @@ void main(){
         float rim=exp(-19.*abs(arch-.78));
         float cut=abs(uv.x)+abs(uv.y)*1.1;
         float glyph=exp(-42.*abs(cut-.45))+exp(-50.*abs(r-.55));
-        float bars=pow(.5+.5*cos(uv.x*31.),6.);
+        float bars=.5+.5*cos(uv.x*31.);
+        bars*=bars*bars;
+        bars*=bars;
         float seal=(.25+glyph+.46*bars)*(1.-smoothstep(.72,.79,arch))*step(open, .5+.5*uv.y);
         float sill=exp(-7.*abs(uv.y))+.5*exp(-20.*abs(r-.71));
         float light=leaf>.5?sill:rim+seal+.22*exp(-5.*abs(arch-.78));
@@ -292,9 +318,8 @@ void main(){
         if(mode==51)hue=vec3(.66,1.,.09);
         if(mode==52)hue=vec3(.25,.95,.50);
         if(mode==53)hue=vec3(.79,.48,1.);
-        float theta=atan(uv.y,uv.x+.00001);
         if(center.w>0. || mode==32){
-            color=strike(r,theta,gold,cyan);
+            color=strike(r,gold,cyan);
             return;
         }
         if(leaf>1.5 && leaf<2.5){
@@ -302,11 +327,12 @@ void main(){
                 exp(-5.*abs(uv.x))*(1.-smoothstep(.36,1.,uv.y));
             color=vec4(mix(hue,vec3(1.),.56*shell),glow*shell);
         }else if(leaf>2.5){
-            color=vec4(mix(hue,vec3(1.),.48),glow*edge*(.66+.34*cos(3.*theta+time*11.)));
+            color=vec4(mix(hue,vec3(1.),.48),glow*edge*(.66+.34*cos(3.*polarAngle()+u_clock.x*11.)));
         }else if(leaf>.5){
             float spark=1.-smoothstep(.04,.77,abs(uv.x)+abs(uv.y));
             color=vec4(mix(hue,mode==34?gold:vec3(1.,.97,.71),spark),glow*(spark+.42*exp(-5.*r*r)));
         }else{
+            float theta=polarAngle();
             float petals=mode==34?.175*cos(8.*theta):.03*cos(12.*theta);
             float rune=1.-smoothstep(.0,.06,abs(r-.55-petals));
             float marks=step(.48,cos(theta*16.))*step(.6,r)*step(r,.8);
@@ -336,16 +362,10 @@ void main(){
             color=vec4(mix(dye,vec3(1.,1.,.74),leaf),glow*mix(.56*exp(-3.9*r*r),sparkle,leaf));
         }
     }
-    if(mode==0){
-        float radius=dot(uv,uv);
-        float occlusion=.42*exp(-3.7*radius)+.32*exp(-15.*radius);
-        color=vec4(.043,.029,.085,occlusion*(1.-smoothstep(.61,1.,radius)));
-    }
     if(mode==1)color=vec4(.83,1.,.77,edge*.72);
     if(mode==2)color=vec4(mix(vec3(1.,1.,.76),cyan,smoothstep(.33,.73,r)),1.-smoothstep(.39,1.,r));
     if(mode==3){
         float band=1.-smoothstep(.0,.29,abs(r-.64-.1*pulse));
         color=vec4(mix(vec3(.01,.89,.52),gold,edge),max(edge,band*.8));
     }
-    if(mode==4)color=livingSprite();
 }

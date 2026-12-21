@@ -15,6 +15,84 @@ fn peers(client: &mut ClientWorld) -> Vec<(Entity, CharId)> {
 }
 
 #[test]
+fn idle_peers_keep_the_same_names_and_poses_across_display_frames() {
+    let (mut client, local) = joined();
+    let peers = (10..42)
+        .map(|id| Peer {
+            char_id: CharId(id),
+            name: format!("Walker {id}"),
+            ..local.clone()
+        })
+        .collect();
+    snapshot(&mut client, peers, 1);
+    for _ in 0..30 {
+        client.frame(0.016);
+    }
+    client.world.clear_trackers();
+    let samples = std::array::from_fn::<_, 7, _>(|_| {
+        let start = std::time::Instant::now();
+        for _ in 0..512 {
+            std::hint::black_box(client.frame(0.016));
+        }
+        start.elapsed().as_nanos() / 512
+    });
+    eprintln!("32 stationary peers, ns/frame {samples:?}");
+    let mut dirty = client.world.query_filtered::<Entity, (
+        With<RemotePeer>,
+        Or<(
+            Changed<RemotePeer>,
+            Changed<InterpolatedPose>,
+            Changed<GaitState>,
+        )>,
+    )>();
+    assert_eq!(dirty.iter(&client.world).count(), 0);
+    let view = client.state();
+    assert_eq!(view.peers.remotes.len(), 32);
+    for peer in &view.peers.remotes {
+        assert_eq!(peer.name, format!("Walker {}", peer.id.0));
+        assert_eq!(peer.pos, position(local.pos));
+    }
+}
+
+#[test]
+fn metadata_changes_once_and_reaches_the_correct_slot_after_a_swap() {
+    let (mut client, mut a) = joined();
+    a.char_id = CharId(10);
+    a.name = "First".into();
+    let mut b = Peer {
+        char_id: CharId(11),
+        name: "Second".into(),
+        ..a.clone()
+    };
+    snapshot_tick(&mut client, vec![a.clone(), b.clone()], 1, 1);
+    let mut added = client.world.query_filtered::<Entity, Added<RemotePeer>>();
+    assert_eq!(added.iter(&client.world).count(), 2);
+    client.world.clear_trackers();
+    snapshot_tick(&mut client, vec![b.clone(), a.clone()], 2, 2);
+    let mut changes = client
+        .world
+        .query_filtered::<&RemotePeer, Changed<RemotePeer>>();
+    assert_eq!(changes.iter(&client.world).count(), 0);
+    b.name = "Renamed".into();
+    b.equipment = [1; 4];
+    snapshot_tick(&mut client, vec![a, b.clone()], 3, 3);
+    assert_eq!(
+        changes.single(&client.world).map(|p| p.char_id).ok(),
+        Some(b.char_id)
+    );
+    client.world.clear_trackers();
+    snapshot_tick(&mut client, vec![b.clone()], 4, 4);
+    assert_eq!(changes.iter(&client.world).count(), 0);
+    assert_eq!(added.iter(&client.world).count(), 0);
+    let view = client.state();
+    let slot = &view.peers.remotes[0];
+    assert_eq!(
+        (slot.id, &slot.name, slot.equipment),
+        (b.char_id, &b.name, b.equipment)
+    );
+}
+
+#[test]
 fn remote_entities_keep_identity_across_reordering_and_retire_on_exit() {
     let (mut client, local) = joined();
     let mut a = local.clone();
@@ -96,13 +174,32 @@ fn resident_and_guide_components_follow_the_clock_and_extraction_is_one_way() {
         .find(|(_, p)| !p.walking)
         .unwrap();
     local.pos = p.pos;
-    snapshot_tick(&mut client, vec![local], 1, tick);
+    local.pos.x_mm += 8000;
+    snapshot_tick(&mut client, vec![local.clone()], 1, tick);
     let pos = position(p.pos);
+    client.world.clear_trackers();
+    for _ in 0..60 {
+        client.frame(0.016);
+    }
+    let mut dirty = client.world.query_filtered::<Entity, (
+        With<ResidentNpc>,
+        Or<(
+            Changed<InterpolatedPose>,
+            Changed<GaitState>,
+            Changed<LookAtTarget>,
+        )>,
+    )>();
+    assert!(!dirty.iter(&client.world).any(|e| e == id));
+    local.pos.x_mm -= 7000;
+    snapshot_tick(&mut client, vec![local], 2, tick);
     client.state_mut().peers.residents[0].pos = Vec3::splat(900.);
-    client.state_mut().hero.local.pos = pos + Vec3::X;
     client.receive(Reply::Pong { client_ms: 0 }, 1);
     assert_eq!(client.world.get::<LookAtTarget>(id).unwrap().yaw_offset, 0.);
-    client.frame(0.05);
+    // The local reconciliation offset decays after actor presentation.
+    for _ in 0..10 {
+        client.frame(0.05);
+    }
+    assert!(dirty.iter(&client.world).any(|e| e == id));
     assert_eq!(client.state().peers.residents[0].pos, pos);
     let view = client.world.get::<LookAtTarget>(id).unwrap();
     assert_ne!(view.yaw_offset, 0.);

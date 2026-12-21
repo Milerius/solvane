@@ -10,7 +10,8 @@ export function createBuses(ctx, level) {
   const musicGain = gainNode(ctx, masterGain, .72);
   const ambienceGain = gainNode(ctx, masterGain, .66);
   const sfxGain = gainNode(ctx, masterGain, .86);
-  return { masterGain, musicGain, ambienceGain, sfxGain };
+  const speechGain = gainNode(ctx, masterGain, 1);
+  return { masterGain, musicGain, ambienceGain, sfxGain, speechGain };
 }
 
 // Resume synchronously within the gesture, before any network or decode work.

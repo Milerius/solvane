@@ -2,6 +2,7 @@
 use super::{ActiveBattle, Cell, CombatLogEvent, Element, Team, arena, facing, forecast};
 
 impl ActiveBattle {
+    #[cfg(test)]
     pub(super) fn occupied(&self) -> Vec<Cell> {
         self.units
             .iter()
@@ -14,7 +15,7 @@ impl ActiveBattle {
         let hero = self.units[index];
         let path = self
             .arena
-            .path(hero.pos, &self.occupied(), |p| p == to)
+            .route(hero.pos, &self.units, |p| p == to)
             .filter(|p| !p.is_empty())
             .ok_or("invalid_cell")?;
         self.tackle(index);

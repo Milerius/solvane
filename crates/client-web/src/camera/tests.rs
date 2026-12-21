@@ -1,5 +1,9 @@
 use super::*;
 
+fn in_frustum(vp: Mat4, center: Vec3, radius: f32) -> bool {
+    Frustum::new(vp).sphere(center, radius)
+}
+
 #[test]
 fn studio_edits_keep_the_orbit_and_zoom_until_the_next_visit() -> Result<(), &'static str> {
     let mut world = crate::world_state::ClientWorld::backdrop()?;
@@ -395,19 +399,98 @@ fn dialogue_eases_in_and_restores_the_original_orbit_after_a_second_speaker() {
     let mut cam = Camera::new(home);
     cam.follow(home, 4.);
     let eye = cam.eye();
-    cam.dialogue(Some(home + Vec3::X));
+    cam.dialogue(4, Some(home + Vec3::X), home);
     assert_eq!(cam.eye(), eye);
     cam.follow(home, 0.05);
     assert!(cam.target.x > home.x && cam.target.x < home.x + 1.);
-    cam.dialogue(Some(home - Vec3::X));
+    cam.dialogue(20, Some(home - Vec3::X), home);
     cam.follow(home, 4.);
     assert!(
         cam.target
-            .abs_diff_eq(home - Vec3::X + Vec3::Y * 1.1, 0.001)
+            .abs_diff_eq(home - Vec3::X + Vec3::Y * 1.294, 0.001)
     );
     assert!(cam.distance < 6.);
-    cam.dialogue(None);
+    cam.dialogue(255, None, home);
     cam.follow(home, 4.);
     assert!(cam.eye().abs_diff_eq(eye, 0.001));
     assert_eq!(cam.offset, Vec2::ZERO);
+}
+
+#[test]
+fn cast_camera_hits_the_eye_line_at_450ms_and_releases_on_takeover() {
+    let feet = Vec3::new(-64., 8., 41.);
+    let hero = feet + Vec3::Z * 1.4;
+    for (actor, eye) in [(4, 1.397), (20, 1.294), (21, 1.443), (22, 1.348)] {
+        let home = hero + Vec3::Y;
+        let mut c = Camera::new(home);
+        let previous = c.eye();
+        c.dialogue(actor, Some(feet), hero);
+        c.mouth(actor, 1.4);
+        c.mouth(99, 0.3);
+        assert_eq!(c.speaker(), (actor, 1.));
+        let target = feet + Vec3::Y * eye;
+        for _ in 0..9 {
+            c.follow(home, 0.05);
+        }
+        assert!(c.close_up() && c.target.abs_diff_eq(target, 0.0001));
+        let eyes = c.view_proj(1.6).project_point3(target + Vec3::Z * 0.18);
+        assert!((-0.45..-0.20).contains(&eyes.x) && (0.15..0.3).contains(&eyes.y));
+        assert!(c.eye().y - target.y < 0.06);
+        c.mouth(actor, f32::NAN);
+        assert_eq!(c.speaker().1, 0.);
+        c.dialogue(255, None, hero);
+        c.follow(home, 0.3);
+        assert!(c.eye().abs_diff_eq(previous, 0.0001));
+        c.dialogue(actor, Some(feet), hero);
+        c.mouth(actor, 0.9);
+        c.battle(Some(0.));
+        assert_eq!(c.speaker().1, 0.);
+        assert!(!c.close_up());
+    }
+}
+
+#[test]
+fn reduced_motion_keeps_the_orbit_and_only_the_current_jaw_can_move() {
+    let hero = Vec3::new(1., 2., 3.);
+    let mut c = Camera::new(hero);
+    let eye = c.eye();
+    for actor in [4, 20, 21, 22] {
+        c.dialogue(actor, None, hero);
+        c.mouth(actor, 0.6);
+        c.follow(hero, 0.45);
+        assert_eq!(c.speaker(), (actor, 0.6));
+        assert!(c.speaking(actor).is_none());
+        assert!(!c.close_up() && c.eye().abs_diff_eq(eye, 0.0001));
+        c.dialogue(255, None, hero);
+        c.mouth(actor, 1.);
+        assert_eq!(c.speaker(), (255, 0.));
+    }
+}
+
+#[test]
+fn arrival_handoff_stays_on_one_arc_and_preserves_a_rotated_player_view() {
+    let home = Vec3::new(-63.75, 9.05, 48.25);
+    for angle in -48_i16..=48 {
+        let mut c = Camera::new(home);
+        c.target_yaw = f32::from(angle) * FRAC_PI_4;
+        c.yaw = c.target_yaw;
+        let eye = c.eye();
+        let mut last = Vec3::ZERO;
+        for i in 0..=120_u16 {
+            let t = f32::from(i) / 120.;
+            let k = 1. - t * t * (3. - 2. * t);
+            c.flyover(home, home - Vec3::Z * 44., [-1.25 + 1.9 * t, 0.46, 34.], k);
+            let sample = c.eye();
+            if i > 0 {
+                assert!(sample.distance(last) < 3.);
+            }
+            if k > 0. {
+                c.follow(home, 0.06);
+                assert_eq!(c.eye(), sample);
+            }
+            last = sample;
+        }
+        assert!(c.eye().abs_diff_eq(eye, 0.0001));
+        assert!(!c.shot.flying);
+    }
 }

@@ -1,10 +1,10 @@
-import { get, node, notice, realmRoster, sessionState, set, tr } from '../state.js?v=30';
-import { errorKey, rememberHero, request } from '../api.js?v=30';
-import { loadBook, detail } from './deck.js?v=30';
-import { signaturePieces, tryPiece } from './wearables.js?v=30';
-import { starter_equipment } from '../../client_web.js?v=30';
-import { elementBadge, pressed, sigil, spellArt, swatch } from './widgets.js?v=30';
-import { catalog, dyeColors, studioWords } from './catalog.js?v=30';
+import { get, node, notice, realmRoster, sessionState, set, tr } from '../state.js?v=32';
+import { errorKey, rememberHero, request } from '../api.js?v=32';
+import { loadBook, detail } from './deck.js?v=32';
+import { signaturePieces, tryPiece } from './wearables.js?v=32';
+import { starter_equipment } from '../../client_web.js?v=32';
+import { elementBadge, pressed, sigil, spellArt, swatch } from './widgets.js?v=32';
+import { catalog, dyeColors, studioWords } from './catalog.js?v=32';
 
 function poses(id,select) {
   const group=get(id);

@@ -1,6 +1,37 @@
 use super::*;
 
 #[test]
+fn layer_masks_preserve_separate_depth_and_composite_rules() {
+    use layer::*;
+    let motions = [
+        Motion::Static,
+        Motion::Bay,
+        Motion::Water,
+        Motion::Canopy,
+        Motion::Foliage,
+        Motion::Trees,
+        Motion::Fire,
+        Motion::Koi(true),
+    ];
+    for m in motions {
+        for hidden in [false, true] {
+            let passes = layers(m, hidden);
+            assert_eq!(passes & SHADOW != 0, !hidden && m != Motion::Bay);
+            assert_eq!(
+                passes & OPAQUE != 0,
+                !hidden && !matches!(m, Motion::Canopy | Motion::Bay)
+            );
+            assert_eq!(
+                passes & BLEND != 0,
+                !hidden && matches!(m, Motion::Water | Motion::Bay)
+            );
+            assert_eq!(passes & CROWN != 0, m == Motion::Canopy);
+            assert_eq!(passes & BAY != 0, m == Motion::Bay);
+        }
+    }
+}
+
+#[test]
 fn echo_tracks_the_patrol_and_the_ring_in_both_battle_views() {
     use crate::world_state::{
         tests::{encounter, joined},
@@ -80,7 +111,7 @@ fn sanctuary_water_nodes_bind_to_brook_and_cascade_shaders() -> Result<(), &'sta
                 .iter()
                 .any(|p| scene.materials[p.material].blend)
         );
-        assert_eq!(surface_mode(name), mode);
+        assert_eq!(surface_mode(name, binding(name)), mode);
     }
     Ok(())
 }
@@ -172,4 +203,42 @@ fn bestiary_turntable_uses_selected_mesh_and_restores_hero_on_disconnect() {
     let s = client.state();
     assert!(s.hero.preview_monster.is_none());
     assert!(s.heroes().next().is_some());
+}
+
+#[test]
+fn cast_masks_move_only_lower_head_vertices_down_at_twelve_degrees() -> Result<(), &'static str> {
+    let island = glb::parse(include_bytes!(
+        "../../../../../assets/runtime/dawnbreak_cast_pack.glb"
+    ))?;
+    let mainland = glb::parse(include_bytes!(
+        "../../../../../assets/runtime/act1_cast_pack.glb"
+    ))?;
+    for (mesh, y, z, count) in [
+        (&island.meshes[0], 1.312, -0.045, 78),
+        (&mainland.meshes[0], 1.23276, -0.08536, 119),
+        (&mainland.meshes[1], 1.38892, -0.07912, 51),
+        (&mainland.meshes[2], 1.29164, -0.08104, 119),
+    ] {
+        let mut flagged = 0;
+        for p in mesh {
+            for (j, point) in p.attributes[4]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(p.attributes[0].as_chunks::<12>().0)
+            {
+                if j[1] == 0 {
+                    continue;
+                }
+                assert_eq!(*j, [5, 1, 0, 0]);
+                let dy = f32::from_le_bytes(point[4..8].try_into().map_err(|_| "y")?) - y;
+                let dz = f32::from_le_bytes(point[8..].try_into().map_err(|_| "z")?) - z;
+                let (s, c) = 12_f32.to_radians().sin_cos();
+                assert!(dy * c + dz * s < dy);
+                flagged += 1;
+            }
+        }
+        assert_eq!(flagged, count);
+    }
+    Ok(())
 }

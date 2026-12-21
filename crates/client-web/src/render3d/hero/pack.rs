@@ -1,4 +1,7 @@
-use super::{Array, Draw, Environment, Gl, ImageBitmap, JsCast, JsResult, Material, WebGlTexture};
+use super::{
+    Array, Draw, Environment, Gl, GlStateCache, ImageBitmap, JsCast, JsResult, Material,
+    WebGlTexture,
+};
 pub(super) struct Pack {
     pub(super) meshes: Vec<Vec<Draw>>,
     pub(super) materials: Vec<Material>,
@@ -51,7 +54,13 @@ impl Pack {
         gl.active_texture(Gl::TEXTURE0);
     }
 
-    pub(super) fn hooded(&self, gl: &Gl, class: usize, env: Option<&Environment>, extended: bool) {
+    pub(super) fn hooded(
+        &self,
+        gl: &GlStateCache,
+        class: usize,
+        env: Option<&Environment>,
+        extended: bool,
+    ) {
         for (i, draw) in self.meshes[0].iter().enumerate() {
             if let Some(light) = env {
                 light.surface(gl, &self.materials[draw.material]);
@@ -65,7 +74,7 @@ impl Pack {
         }
     }
 
-    pub(super) fn draw(&self, gl: &Gl, mesh: usize, env: Option<&Environment>) {
+    pub(super) fn draw(&self, gl: &GlStateCache, mesh: usize, env: Option<&Environment>) {
         for draw in &self.meshes[mesh] {
             if let Some(light) = env {
                 light.surface(gl, &self.materials[draw.material]);

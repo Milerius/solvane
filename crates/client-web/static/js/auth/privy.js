@@ -31,7 +31,7 @@ export async function embeddedFrame(sdk) {
   };
 }
 export async function connectPrivy(appId) {
-  const {Privy,InMemoryCache}=await import('./privy-sdk.js?v=30');
+  const {Privy,InMemoryCache}=await import('./privy-sdk.js?v=32');
   const sdk=new Privy({appId,storage:new InMemoryCache(),sessions:{cookieWriteBehavior:'never'}});
   await sdk.initialize();
   return sdk;

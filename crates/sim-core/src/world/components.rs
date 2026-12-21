@@ -162,10 +162,20 @@ pub(super) type PeerQuery<'a> = (
 );
 
 impl From<PeerQuery<'_>> for WorldPeerState {
-    fn from((actor, zone, pose, gait, visual): PeerQuery<'_>) -> Self {
+    fn from(row: PeerQuery<'_>) -> Self {
+        Self::from_row(row, String::new())
+    }
+}
+
+impl WorldPeerState {
+    pub(super) fn from_row(
+        (actor, zone, pose, gait, visual): PeerQuery<'_>,
+        mut name: String,
+    ) -> Self {
+        name.clone_from(&actor.name);
         Self {
             char_id: actor.char_id,
-            name: actor.name.clone(),
+            name,
             class: actor.class_id,
             appearance: visual.appearance,
             equipment: visual.equipment,

@@ -125,31 +125,62 @@ impl FreeWorldMap {
 
     /// Eight-way A* with octile distance in tenths of a cell. Ties prefer the nearer goal.
     pub fn find_path(space: SpaceId, from: Cell, goal: Cell) -> Vec<Cell> {
+        let mut path = Vec::new();
+        PathScratch::default().find(space, from, goal, &mut path);
+        path
+    }
+}
+
+// One per navigation system, never one grid per traveler. Restore only cells
+// reached by the previous search, including entries still on its frontier.
+#[derive(Debug, Default)]
+pub(super) struct PathScratch {
+    routes: Vec<(u32, Cell)>,
+    touched: Vec<usize>,
+    frontier: BinaryHeap<Reverse<(u32, u32, Cell)>>,
+}
+
+impl PathScratch {
+    pub fn find(&mut self, space: SpaceId, from: Cell, goal: Cell, path: &mut Vec<Cell>) {
+        path.clear();
         let g = grid(space);
         if from == goal || g.sample(from).2.is_none() || g.sample(goal).2.is_none() {
-            return vec![];
+            return;
         }
         let estimate = |(x, z): Cell| {
             let (dx, dz) = (x.abs_diff(goal.0), z.abs_diff(goal.1));
             u32::from(dx.max(dz)) * 10 + u32::from(dx.min(dz)) * 4
         };
-        let mut routes = vec![(u32::MAX, from); usize::from(g.width) * usize::from(g.depth)];
+        let Self {
+            routes,
+            touched,
+            frontier,
+        } = self;
+        for i in touched.drain(..) {
+            routes[i].0 = u32::MAX;
+        }
+        let count = usize::from(g.width) * usize::from(g.depth);
+        if count > routes.len() {
+            routes.resize(count, (u32::MAX, from));
+        }
         routes[g.index(from)].0 = 0;
-        let mut frontier = BinaryHeap::from([Reverse((estimate(from), estimate(from), from))]);
+        touched.push(g.index(from));
+        frontier.clear();
+        let initial = estimate(from);
+        frontier.push(Reverse((initial, initial, from)));
         while let Some(Reverse((total, remaining, cell @ (x, z)))) = frontier.pop() {
             let cost = routes[g.index(cell)].0;
             if cost + remaining != total {
                 continue;
             }
             if cell == goal {
-                let mut path = vec![];
                 let mut cursor = goal;
                 while cursor != from {
                     path.push(cursor);
                     cursor = routes[g.index(cursor)].1;
                 }
                 path.reverse();
-                return path;
+                return;
             }
             let Some(height) = g.sample(cell).2 else {
                 continue;
@@ -163,16 +194,19 @@ impl FreeWorldMap {
                 if nx >= g.width || nz >= g.depth {
                     continue;
                 }
-                let route = &mut routes[g.index(next)];
+                let index = g.index(next);
+                let route = &mut routes[index];
                 let candidate = cost + if dx == 0 || dz == 0 { 10 } else { 14 };
                 if candidate < route.0 && g.can_step(cell, next, height) {
+                    if route.0 == u32::MAX {
+                        touched.push(index);
+                    }
                     *route = (candidate, cell);
                     let h = estimate(next);
                     frontier.push(Reverse((candidate + h, h, next)));
                 }
             }
         }
-        vec![]
     }
 }
 
@@ -193,4 +227,38 @@ fn last_exported_index_is_wider_than_an_axis() {
     let g = grid(crate::zone_registry::starting_zone(true).space);
     assert_eq!(g.index((319, 267)), 85_759);
     assert!(g.sample((320, 267)).2.is_none());
+}
+
+#[test]
+fn reused_routes_match_fresh_search_across_zone_changes_and_invalid_goals()
+-> Result<(), &'static str> {
+    let mut scratch = PathScratch::default();
+    let mut path = Vec::new();
+    let mut capacity = 0;
+    for cycle in 0..3 {
+        for zone in crate::all_zones() {
+            let space = zone.space;
+            let p = zone.default_spawn;
+            let from =
+                FreeWorldMap::world_to_cell(space, p.x_mm, p.z_mm).ok_or("missing spawn cell")?;
+            let mut ok = false;
+            for step in [4_000, -3_000, 6_000, 0] {
+                let Some(to) = FreeWorldMap::nearest_walkable_cell(space, p.x_mm + step, p.z_mm)
+                else {
+                    continue;
+                };
+                scratch.find(space, from, to, &mut path);
+                assert_eq!(path, FreeWorldMap::find_path(space, from, to));
+                ok |= !path.is_empty();
+                scratch.find(space, from, (u16::MAX, u16::MAX), &mut path);
+                assert_eq!(path.len(), 0);
+            }
+            assert!(ok, "no nonempty path for {space:?}");
+        }
+        if cycle == 0 {
+            capacity = scratch.routes.capacity();
+        }
+        assert_eq!(scratch.routes.capacity(), capacity);
+    }
+    Ok(())
 }

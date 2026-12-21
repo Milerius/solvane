@@ -4,6 +4,7 @@ mod tactics;
 pub(super) use atlas::dawnbreak;
 
 use super::{Auth, Failure, bearer, store_error, workshop};
+use crate::http_cache::{Cached, JsonCache};
 use axum::{
     Json,
     extract::{Path, Query, State, rejection::JsonRejection},
@@ -15,19 +16,38 @@ use serde_json::{Value, json};
 use sim_core::MobKind;
 use std::{collections::BTreeMap, sync::Arc};
 
-pub(super) async fn locale(Path(file): Path<String>) -> Result<Json<Value>, Failure> {
+pub(super) async fn collision() -> Cached {
+    static DATA: std::sync::OnceLock<Cached> = std::sync::OnceLock::new();
+    DATA.get_or_init(|| {
+        Cached::new(
+            sim_core::dawnbreak_map::COLLISION.into(),
+            "application/octet-stream",
+        )
+    })
+    .clone()
+}
+
+pub(super) async fn quests() -> Result<Cached, StatusCode> {
+    static DATA: JsonCache = JsonCache::new();
+    DATA.get(crate::quests::catalog)
+}
+
+pub(super) async fn locale(Path(file): Path<String>) -> Result<Cached, Failure> {
+    static BUNDLES: [JsonCache; 5] = [const { JsonCache::new() }; 5];
     let code = file.strip_suffix(".json").unwrap_or_default();
     let lang = Locale::from_code(code);
     if lang.code() != code {
         return Err((StatusCode::NOT_FOUND, "unknown_locale"));
     }
-    let words = lang
-        .bundle_source()
-        .lines()
-        .filter_map(|s| s.split_once('='))
-        .map(|(k, v)| (k.trim(), v.trim()))
-        .collect::<BTreeMap<_, _>>();
-    Ok(Json(json!(words)))
+    BUNDLES[lang as usize]
+        .get(|| {
+            lang.bundle_source()
+                .lines()
+                .filter_map(|s| s.split_once('='))
+                .map(|(k, v)| (k.trim(), v.trim()))
+                .collect::<BTreeMap<_, _>>()
+        })
+        .map_err(|status| (status, "invalid_locale"))
 }
 
 pub(super) async fn achievements(

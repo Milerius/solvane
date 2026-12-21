@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { mkdir, mkdtemp, copyFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -51,5 +51,12 @@ export async function server(t,mode='prod') {
       if(match) resolve(match[1]);
     });
   });
-  return (path,options)=>http(origin+path,{...options,signal:AbortSignal.timeout(7000)});
+  const send=(path,options)=>http(origin+path,{...options,signal:AbortSignal.timeout(7000)});
+  // Precondition in the isolated, throwaway ledger only. The child owns all
+  // payments and title changes via the same HTTP handlers as the live realm.
+  send.seedAchievements=()=>{
+    execFileSync('sqlite3',[join(cwd,'client.db'),`INSERT INTO character_achievements(char_id,achievement_id,unlocked_at)
+      VALUES(1,'skiff',unixepoch()),(1,'backstab',unixepoch());`]);
+  };
+  return send;
 }

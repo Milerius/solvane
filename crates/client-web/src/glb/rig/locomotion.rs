@@ -33,7 +33,7 @@ impl Leg {
         let travel = reach + 2. * step * (ease(swing) - cycle);
         ankle.z = ankle.z * 0.24 + travel;
         ankle.x = hip.x + 0.74 * (ankle.x - hip.x);
-        ankle.y += lift * length * (0.14 + 0.22 * run) * (1. + 0.29 * (TAU * swing).sin());
+        ankle.y += lift * length * (0.11 + 0.35 * run) * (1. + 0.29 * (TAU * swing).sin());
         let roll = lift * (0.22 + 0.24 * run) * (0.55 + (TAU * swing).sin());
         Self {
             joint,
@@ -98,10 +98,10 @@ impl Rig {
             - 0.023 * (2. * phase).cos();
         moving.rotations[1] = Quat::from_rotation_z(0.052 * swing);
         moving.rotations[2] *=
-            Quat::from_rotation_x(0.089 * run) * Quat::from_rotation_z(-0.034 * swing);
+            Quat::from_rotation_x(0.206 * run) * Quat::from_rotation_z(-0.034 * swing);
         moving.rotations[3] *= Quat::from_rotation_y(-0.073 * swing);
-        moving.rotations[5] *= Quat::from_rotation_x(-0.055 * run);
-        let pump = (0.086 + 0.09 * run) * contact;
+        moving.rotations[5] *= Quat::from_rotation_x(-0.134 * run);
+        let pump = (0.057 + 0.245 * run) * contact;
         moving.rotations[8] *= Quat::from_rotation_x(pump);
         moving.rotations[self.right_hand - 2] *= Quat::from_rotation_x(-pump);
         let left = Leg::new(self, self.left_thigh, phase / TAU, stride);

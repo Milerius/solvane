@@ -48,37 +48,6 @@
  #action-bar:has(#combat-forecast:not([hidden])) #unit-status0{display:none}
 }
 
-/* Elemental spellbook */
-body[data-screen="world"] #spells-modal{width:min(920px,94vw)}
-#way-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-#way-tabs button{min-height:40px;color:var(--tone);border-bottom:2px solid var(--shade);white-space:normal}
-#way-tabs [aria-pressed=true],#spell-cards button[aria-pressed=true]{
- border-color:var(--tone);background:linear-gradient(135deg,color-mix(in srgb,var(--shade) 28%,#102631),#0a1c25);
- box-shadow:inset 0 -2px var(--tone),0 0 12px color-mix(in srgb,var(--tone) 18%,transparent)}
-#spell-cards{align-content:start;max-height:47dvh;overflow:auto;padding:4px;gap:9px}
-#spell-cards .way-entry{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;align-items:center;
- padding:13px 15px;white-space:normal;text-align:left;overflow-wrap:anywhere;border-left:3px solid var(--shade);
- background:radial-gradient(ellipse at 0 25%,#20444a,#0a1c27 80%);box-shadow:var(--recess)}
-#spell-cards .medallion,.passive-mark{width:54px;height:54px;grid-row:auto}
-#spell-cards .medallion:before{border-color:var(--tone);box-shadow:0 0 9px var(--shade)}
-.passive-mark{display:grid;place-items:center;font-size:30px;color:var(--tone);border:1px solid;
- border-radius:50%;background:radial-gradient(#9b613a,#381e18)}
-.way-body{display:grid;gap:4px;font:500 12px/1.35 system-ui;color:var(--muted)}
-.way-body b{color:var(--ink);font-weight:550}
-.way-body strong{color:var(--tone);font:600 17px var(--serif)}
-.way-body small{font-size:11px;color:#e5ca93}
-.way-entry:disabled .medallion{filter:saturate(.22)}
-.way-entry:disabled{background-image:repeating-linear-gradient(45deg,#03131e80 0 2px,transparent 2px 6px)}
-.passive-help,#deck-note{color:var(--gold);text-align:center;grid-column:1/-1;font-size:13px}
-#deck-slots{grid-auto-rows:60px;gap:8px;margin-inline:auto;width:min(720px,100%)}
-#deck-slots kbd{display:block}
-@media(max-width:760px){
- #way-tabs{grid-template-columns:repeat(2,1fr)}
- #way-tabs button{min-height:33px;padding:5px 3px;font-size:12px}
- #deck-slots{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:47px;width:min(350px,100%)}
- #book-lore{display:none}
-}
-
 #chase-limits b,.chase{font-size:11px;color:var(--quality);border:1px solid;
  border-radius:12px;background:#0b1722;padding:3px 10px}
 :is(.tiles,.socket) button[data-rarity],:is(.order,.folio-card,.gate-stack)[data-rarity]{

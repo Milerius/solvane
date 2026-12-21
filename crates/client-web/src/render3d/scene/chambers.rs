@@ -93,9 +93,12 @@ impl Chunk {
             MobKind::TideLurker,
             MobKind::ThornStalker,
         ];
-        for (i, o) in self.objects.iter_mut().enumerate() {
+        for ((i, o), actor) in self.objects.iter_mut().enumerate().zip(20_u8..) {
             o.mode = 7;
             let model = if let Some(&stand) = stands.get(i) {
+                if s.camera.speaker().0 == actor {
+                    o.mode = i32::from(actor);
+                }
                 let pos = ground(crate::zone_view::MAINLAND, stand);
                 let d = s.hero.local.pos - pos;
                 let yaw = if d.length_squared() < 9. {
@@ -116,13 +119,13 @@ impl Chunk {
             };
             o.visible = model.is_some();
             if let Some(m) = model {
-                o.model = m;
+                self.models[i] = m;
             }
         }
     }
 
     pub(super) fn chamber(&mut self, s: &State) {
-        for o in &mut self.objects {
+        for (o, model) in self.objects.iter_mut().zip(&self.models) {
             o.visible = false;
             if let Some(v) = &s.combat.room {
                 o.visible = s.walking_tower() && (v.flags & 3) == o.room;
@@ -134,10 +137,12 @@ impl Chunk {
                 continue;
             }
             o.visible = true;
-            let bell = self.nodes[o.index].name.starts_with("Resonant_Bell_");
+            let bell = self.nodes[usize::from(o.node)]
+                .name
+                .starts_with("Resonant_Bell_");
             let active = bell
                 && b.active_pillar.is_some_and(|cell| {
-                    o.model.w_axis.truncate().distance_squared(tile(b, cell)) < 0.001
+                    model.w_axis.truncate().distance_squared(tile(b, cell)) < 0.001
                 });
             o.mode = if active {
                 18

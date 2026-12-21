@@ -1,6 +1,6 @@
-import { get, node } from '../state.js?v=30';
-import { catalog } from './catalog.js?v=30';
-import { statusChips } from './widgets.js?v=30';
+import { get, node, prop, text, toggle, visible } from '../state.js?v=32';
+import { catalog } from './catalog.js?v=32';
+import { statusChips } from './widgets.js?v=32';
 
 const policies=['Open','Friends','Invite only','Closed'];
 const champions=['','Gildwing the First','Bramblemaw the Untamed','Vesper the Unrung',
@@ -63,41 +63,50 @@ export function formation(game) {
   function paint({phase,local,acting,pending}) {
     const [ticks,ready,access,watch,track,tier,board,rotation,...order]=game.formation?.() ?? [];
     const deploying=phase===0;
-    clock.hidden=box.hidden=!deploying;
+    visible(clock,deploying);
+    visible(box,deploying);
     if(deploying) {
       // Selection changes can repaint the same snapshot between server ticks.
       deadline=Math.min(deadline??Infinity,performance.now()+ticks*100);
-      clock.title='Board '+board+' · '+rotation*90+'°';
+      prop(clock,'title','Board '+board+' · '+rotation*90+'°');
     } else {
       deadline=policyKey=seconds=undefined;
     }
-    let companion=false;
-    line.replaceChildren();
+    let companion=false,count=0;
     for(const id of order) {
       const unit=game.combat_unit(id);
       const [hp,max,shield]=unit, ally=!!unit[7];
       if(!max) continue;
       const name=game.combat_name(4+id);
-      const actor=node('div','',ally?'friend':'foe');
-      actor.dataset.unit=id;
-      actor.classList.toggle('acting',phase===1 && id===acting);
-      actor.classList.toggle('fallen',!hp);
+      let actor=line.children[count++];
+      if(!actor) {
+        actor=node('div','');
+        actor.append(node('b',''),node('i',''),node('small',''),node('span','','chips'));
+        line.append(actor);
+      }
+      const [label,gauge,life,status]=actor.children;
+      prop(actor.dataset,'unit',id);
+      toggle(actor,'friend',ally);
+      toggle(actor,'foe',!ally);
+      toggle(actor,'acting',phase===1 && id===acting);
+      toggle(actor,'fallen',!hp);
       const consent=deploying && ally && ready&(1<<id);
-      const gauge=node('i','');
-      gauge.style.setProperty('--life',100*hp/max+'%');
-      const status=node('span','','chips');
       statusChips(status,unit);
       const vitality=hp+'/'+max+(shield?' +'+shield:'');
-      actor.title=[name,vitality,status.textContent].join(' · ');
-      actor.append(node('b',(consent?'✓ ':local===id?'◆ ':'')+name),gauge,node('small',vitality),status);
-      line.append(actor);
+      prop(actor,'title',[name,vitality,status.textContent].join(' · '));
+      text(label,(consent?'✓ ':local===id?'◆ ':'')+name);
+      if(life.textContent!==vitality) {
+        gauge.style.setProperty('--life',100*hp/max+'%');
+        life.textContent=vitality;
+      }
       if(ally && unit[30]) companion=true;
     }
+    while(line.children.length>count) line.lastElementChild.remove();
     if(!deploying) return;
     const key=[access,watch,track,tier,companion,local,game.encounter_id?.()].join();
     if(key!==policyKey) hostControls(game,box,access,watch,track,tier,companion,local===0);
     policyKey=key;
-    box.inert=!!pending;
+    prop(box,'inert',!!pending);
   }
   function tick() {
     if(deadline===undefined) return;
@@ -128,7 +137,7 @@ export function fightBubble(game) {
   let last, next=0;
   return active=>{
     if(active) {
-      box.hidden=true;
+      if(!box.hidden) box.hidden=true;
       last=undefined;
       return;
     }

@@ -12,15 +12,50 @@ export default String.raw`
  </div>
 </dialog>
 <dialog class="ledger discovery" id="achievements-modal" aria-labelledby="success-title">
- <div class="panel-heading">
-  <h2 id="success-title">Successes</h2>
+ <div class="panel-heading gilt-heading">
+  <h2 id="success-title"><svg aria-hidden="true"><use href="#trophy"/></svg> Gilded Successes</h2>
   <strong id="success-points"></strong>
-  <button data-label="close">×</button>
+  <button data-label="close" autofocus>×</button>
  </div>
- <div id="title-list"></div>
- <nav id="success-tabs" class="folio-tabs" aria-label="Success categories"></nav>
- <div id="success-results" class="folio-grid"></div>
- <div id="success-toast" role="status" hidden></div>
+ <div class="success-spread">
+  <aside class="success-profile">
+   <div id="achievement-ring" role="progressbar" aria-label="Total Success Points">
+<svg class="ring" viewBox="0 0 284 217" aria-hidden="true">
+<defs>
+<linearGradient id="success-metal" x1="0" x2=".85" y1="0" y2="1"><stop stop-color="#fff5c2"/><stop offset=".25" stop-color="#bf8741"/><stop offset=".51" stop-color="#ffecae"/><stop offset=".72" stop-color="#a6672a"/><stop offset="1" stop-color="#ffe4a0"/></linearGradient>
+<radialGradient id="success-enamel"><stop stop-color="#235659"/><stop offset="1" stop-color="#081b25"/></radialGradient>
+<g id="success-leaf" stroke="url(#success-metal)" fill="url(#success-metal)"><path d="M92 197Q20 169 26 78" fill="none" stroke-width="1.7"/><path d="M27 105Q13 84 26 64Q34 83 27 105M28 119Q12 112 6 90Q22 98 28 119M35 142Q13 134 8 113Q27 123 35 142M49 162Q24 159 14 140Q33 143 49 162M67 181Q40 181 28 164Q52 167 67 181M95 198Q62 202 49 187Q74 186 95 198M28 116Q28 93 41 83Q40 101 28 116M35 139Q31 114 41 108Q44 120 35 139M47 161Q37 143 46 132Q54 148 47 161"/></g>
+</defs>
+<use href="#success-leaf"/><use href="#success-leaf" transform="translate(284 0) scale(-1 1)"/>
+<g transform="translate(142 109)">
+<circle r="100" fill="#08171d" stroke="url(#success-metal)" stroke-width="2"/>
+<circle r="94" fill="none" stroke="#dcbe76" stroke-dasharray="1 6.38" stroke-width="5"/>
+<circle r="87" fill="none" stroke="#224149" stroke-width="7"/>
+<circle id="success-arc" r="87" fill="none" stroke="#ffce6d" stroke-width="7" stroke-linecap="round" transform="rotate(-90)" pathLength="100" stroke-dasharray="0 100"/>
+<circle r="79" fill="url(#success-enamel)" stroke="url(#success-metal)" stroke-width="1.7"/>
+<path d="M0 -108L8 -99L0 -87L-8 -99Z M0 85L8 96L0 107L-8 96Z" fill="#97f1da" stroke="url(#success-metal)" stroke-width="3"/>
+</g></svg>
+    <div><svg aria-hidden="true"><use href="#trophy"/></svg>
+     <b id="score-current"></b><small id="score-cap"></small><span id="score-percent"></span>
+    </div>
+   </div>
+   <div class="title-chooser">
+    <label for="title-choice">Equipped title</label>
+    <select id="title-choice" disabled></select>
+    <div id="title-list" class="sr"></div>
+   </div>
+   <h3>Categories</h3>
+   <nav id="success-tabs" aria-label="Success categories"></nav>
+  </aside>
+  <section class="success-ledger" aria-label="Achievement rewards">
+   <div class="success-tools">
+    <nav id="success-states" aria-label="Filter by progress"></nav>
+    <button id="claim-all" disabled>Claim All</button>
+   </div>
+   <div id="success-results" tabindex="0" aria-label="Achievements"></div>
+   <div id="success-toast" role="status" hidden></div>
+  </section>
+ </div>
 </dialog>
 <dialog class="ledger" id="dungeon-modal" aria-labelledby="gate-title">
  <div class="panel-heading">
@@ -48,19 +83,5 @@ export default String.raw`
  <div id="craft-toast" role="status"></div>
  <div id="craft-stage"><canvas id="craft-view" width="512" height="512" hidden></canvas><span>Preview equipment</span></div>
  <section id="station-recipes"></section>
-</dialog>
-<dialog class="ledger" id="spells-modal" aria-labelledby="book-title">
- <div class="panel-heading">
-  <h2 id="book-title" data-key="hud_spells"></h2>
-  <button data-label="close" autofocus>×</button>
- </div>
- <div class="row identity">
-  <span class="order-seal" id="book-crest"></span>
-  <div><strong id="book-order"></strong><b id="book-role"></b><p id="book-lore"></p></div>
- </div>
- <nav id="way-tabs" aria-label="Elemental Ways"></nav>
- <div id="spell-cards"></div>
- <div id="deck-note" role="status"></div>
- <div id="deck-slots" role="group" aria-label="Active deck"></div>
 </dialog>
 `;

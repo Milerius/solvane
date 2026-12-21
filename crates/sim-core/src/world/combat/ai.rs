@@ -70,15 +70,23 @@ impl ActiveBattle {
         let stripes = crypt_room(self.mob_id, &self.units).map_or([0; 13], |room| {
             crypt_stripes(room, self.turn.saturating_add(1))
         });
-        let mut hypothetical = self.units.clone();
-        hypothetical[usize::from(actor.id)].pos = from;
+        let occupied = |pos| {
+            self.units.iter().enumerate().any(|(i, u)| {
+                u.hp > 0
+                    && (if i == usize::from(actor.id) {
+                        from
+                    } else {
+                        u.pos
+                    }) == pos
+            })
+        };
         let mut best = (Skill::Strike, -1);
         for pull in [false, true] {
             if pull && distance(from, target.pos) <= 1 {
                 continue;
             }
             let (to, collision) =
-                forecast::displace(&self.arena, &hypothetical, from, target.pos, 1, pull);
+                forecast::displace_by(&self.arena, from, target.pos, 1, pull, occupied);
             let danger = stripes[usize::try_from(to.y).unwrap_or_default()] & (1 << to.x) != 0;
             let score = if danger {
                 10
@@ -119,7 +127,7 @@ impl ActiveBattle {
                 continue;
             }
             let (facing, exposure) = self.cover(actor, from);
-            let steps = i32::try_from(moves.path(from).len()).unwrap_or_default();
+            let steps = i32::from(moves.steps(from));
             for (target, &u) in self.units.iter().enumerate() {
                 if u.hp == 0 || u.id == actor.id {
                     continue;
@@ -173,7 +181,7 @@ impl ActiveBattle {
 
     fn approach(&mut self, i: usize, range: std::ops::RangeInclusive<u32>) {
         let actor = self.units[i];
-        let path = self.arena.path(actor.pos, &self.occupied(), |cell| {
+        let path = self.arena.route(actor.pos, &self.units, |cell| {
             self.heroes().any(|u| {
                 range.contains(&distance(cell, u.pos))
                     && self
@@ -203,7 +211,7 @@ impl ActiveBattle {
         }
         if best.1 != actor.pos {
             self.tackle(i);
-            self.walk(i, &moves.path(best.1));
+            self.walk(i, &moves.trace(best.1));
             self.units[i].facing = self.cover(actor, best.1).0;
         }
     }
@@ -224,7 +232,7 @@ impl ActiveBattle {
         };
         if p.from != actor.pos {
             self.tackle(i);
-            self.walk(i, &moves.path(p.from));
+            self.walk(i, &moves.trace(p.from));
         }
         if self.units[i].hp == 0 {
             return;

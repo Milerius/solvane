@@ -350,7 +350,7 @@ fn check_welcome(frame: &WorldServerEnvelope) -> Result<(), WireError> {
 /// Serializes a compatible client request.
 pub fn encode_world_client(frame: &WorldClientEnvelope) -> Result<Vec<u8>, WireError> {
     check_version(frame.version)?;
-    postcard::to_allocvec(frame).map_err(WireError::Codec)
+    crate::encode(frame, 32)
 }
 
 /// Requires exactly one compatible request.
@@ -366,7 +366,15 @@ pub fn decode_world_client(bytes: &[u8]) -> Result<WorldClientEnvelope, WireErro
 /// Serializes a reply, checking the schema on welcome.
 pub fn encode_world_server(frame: &WorldServerEnvelope) -> Result<Vec<u8>, WireError> {
     check_welcome(frame)?;
-    let bytes = postcard::to_allocvec(frame).map_err(WireError::Codec)?;
+    let capacity = match frame {
+        WorldServerEnvelope::Snapshot { players, mobs, .. }
+        | WorldServerEnvelope::Welcome { players, mobs, .. } => {
+            128 + players.len().min(49) * 64 + mobs.len().min(16) * 56
+        }
+        WorldServerEnvelope::BattleUpdate(Some(_)) => 512,
+        _ => 32,
+    };
+    let bytes = crate::encode(frame, capacity)?;
     if matches!(frame, WorldServerEnvelope::BattleUpdate(_)) && bytes.len() > 4096 {
         return Err(WireError::InvalidBattle);
     }

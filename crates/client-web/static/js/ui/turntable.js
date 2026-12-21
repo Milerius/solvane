@@ -1,4 +1,4 @@
-import { get, fighting } from '../state.js?v=30';
+import { get, fighting } from '../state.js?v=32';
 
 // Render between world frames into a private color/depth target. Fence the
 // transfer, then pick up only completed pixels on a later animation frame.

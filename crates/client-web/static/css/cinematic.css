@@ -1,0 +1,104 @@
+#sky-controls{display:grid;gap:6px;border-top:1px solid #d5b66b4d;padding-top:7px}
+#net-crowd #forecast{color:#ebc87e;font-variant-numeric:tabular-nums}
+#net-crowd{max-height:calc(100dvh - 100px);overflow:auto;z-index:16}
+#net-crowd #sky-controls button{flex:1}
+body.arriving :is(header,#map,#console,#atlas,#quest-tracker,#interact,#bubbles,#zone-arrival,
+ #mmorpg-dock,#social,#shortcuts,#atelier,#layout-tools,#toast,#minimap){visibility:hidden}
+body[data-screen="world"] #arrival-flight{
+ position:fixed;inset:0;z-index:55;display:flex;align-items:flex-end;justify-content:space-between;
+ width:100%;height:100%;padding:0 6vw 3.2vh;pointer-events:auto;color:#fae3a8;border:0;border-radius:0;
+ background:linear-gradient(to bottom,#04101a 0 7%,#0a1a2533 7.1%,transparent 23% 68%,#00152247 89.9%,#04101a 90%);
+ box-shadow:inset 0 0 14vmin #061621a8;text-align:left;letter-spacing:.1em;
+ animation:sky-open .55s both;cursor:pointer;clip-path:none;transform:none}
+#arrival-flight::after{content:'';position:absolute;bottom:10%;left:0;right:0;height:1px;
+ background:linear-gradient(90deg,transparent,#f5d485,transparent);transform-origin:left;animation:travel-line 4s linear both}
+#arrival-flight span:first-child{position:absolute;bottom:16%;text-shadow:0 2px 6px #000b,0 0 16px #030e24;
+ animation:sky-title 4s both}
+#arrival-flight span:last-child{margin-left:auto}
+#arrival-flight small{display:block;color:#ffdd93;text-transform:uppercase;letter-spacing:.38em;font:600 11px system-ui}
+#arrival-flight strong{font:clamp(28px,5vw,68px)/1.24 Georgia,serif;color:#fff4d6}
+@keyframes travel-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes sky-title{0%,100%{opacity:0}18%,73%{opacity:1}0%{transform:translateY(12px)}}
+@keyframes sky-open{from{background-color:#071828}to{background-color:transparent}}
+
+/* The face sits at 37.5% across and 40% down the film frame. Keep the
+   lettering in the lower third, with all decisions on the far shoulder. */
+body[data-screen="world"]:has(.conversation[open]) :is(header,#console,#atlas,#quest-tracker,#interact,
+ #bubbles,#zone-arrival,#mmorpg-dock,#social,#shortcuts,#atelier,#layout-tools,#toast,#story-steps){visibility:hidden}
+body[data-screen="world"] dialog.conversation::backdrop{
+ background:radial-gradient(ellipse at 38% 40%,transparent 29%,#05131c38 63%,#03141db0 96%),
+ linear-gradient(transparent 46%,#02121b9e 80%,#03151bef);backdrop-filter:none}
+body[data-screen="world"] :is(#quest-modal,#npc-modal).conversation{
+ width:min(94vw,1530px);max-height:88dvh;position:fixed;inset:auto 0 4.5dvh;margin:0 auto;
+ padding:0;gap:clamp(14px,3vw,54px);align-items:end;grid-template-columns:1.55fr minmax(365px,1fr);
+ background:none;border:0;clip-path:none;box-shadow:none;backdrop-filter:none;overflow:visible}
+body[data-screen="world"] #npc-modal.conversation{grid-template-columns:min(860px,92vw);justify-content:center}
+.conversation .speech-pane,#quest-modal #quest-card{
+ position:relative;display:grid;align-content:center;min-width:0;gap:10px;padding:22px 26px;
+ background:radial-gradient(ellipse at 8% 0,#23535ce0,transparent 58%) padding-box,
+ linear-gradient(110deg,#0d252be8,#081c26fa) padding-box,var(--rim) border-box;
+ border:1px solid transparent;box-shadow:inset 0 0 0 3px #041319, inset 0 0 0 4px #a8875363,0 12px 50px #0108116e;
+ clip-path:var(--bevel)}
+.conversation .speech-pane:before,#quest-modal #quest-card:before{
+ content:'';position:absolute;inset:5px;border:1px solid #e8c37821;pointer-events:none}
+body[data-screen="world"] .conversation .speech-pane h2{
+ font:clamp(21px,2.1vw,36px)/1.14 var(--serif);color:#ffe7ab;text-shadow:0 2px 3px #032027;margin:2px 0}
+#quest-modal .speech-pane .crest,#npc-modal .speech-pane .crest{flex:none;width:56px;height:56px;
+ border:3px double #f4cd82;border-radius:50%;padding:7px;color:#ffe7a2;background:radial-gradient(#358380,#08282e 70%)}
+.conversation :is(#quest-close,#npc-close){border-radius:50%;min-width:32px;width:32px;min-height:32px;
+ color:#fdd993;font:24px/1 Georgia,serif;padding:0}
+#quest-modal #quest-role,#npc-modal #npc-region{font:italic 15px var(--serif);color:#ebdab1}
+#quest-modal #quest-beat,.speech-rubric{color:#86e5da;font:700 11px/1.3 system-ui;text-transform:uppercase;letter-spacing:.13em}
+#quest-modal #quest-line,#npc-modal #npc-dialogue{
+ margin:0;padding:0;min-height:3em;font:clamp(18px,1.63vw,25px)/1.42 var(--serif);
+ color:#fff9ed;text-shadow:0 1px 3px #031721;cursor:pointer;text-wrap:pretty;user-select:text}
+.speech-transport{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding-top:12px;border-top:1px solid #bd97596e}
+.speech-transport :is(button,select){min-height:32px;font-size:12px;padding:5px 8px;white-space:nowrap;min-width:0}
+.speech-transport button[aria-pressed=true]{color:#a7fff5;background:#0d4948;border-color:#76dfcc}
+.speech-transport button:first-child{min-width:115px;color:#f5dc9a}
+.voice-wave{flex:1;display:flex;justify-content:center;align-items:center;height:32px;gap:2px}
+.voice-wave i{background:linear-gradient(#ffdd89,#64d6c6);flex:1;max-width:4px;
+ height:calc(3px + var(--aperture,0) * var(--h) * 1.8px);border-radius:3px}
+.speech-reader{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#quest-modal #quest-card{
+ gap:10px;padding:clamp(18px,2vw,30px);color:#382815;
+ background:radial-gradient(ellipse at 26% 10%,#fff5d7,transparent 78%) padding-box,
+ repeating-linear-gradient(22deg,#bf843006 0 1px,transparent 1px 4px) padding-box,
+ linear-gradient(#f1dfb5,#d6b77c) padding-box,var(--rim) border-box;
+ box-shadow:inset 0 0 0 3px #513519,inset 0 0 0 5px #ffe4a3,inset 0 0 42px #95641950,0 12px 50px #020b1499}
+#quest-modal #quest-card:before{border-color:#8049186b}
+#quest-card .speech-rubric{color:#895219}
+body[data-screen="world"] #quest-card #quest-title{font:700 clamp(18px,1.7vw,27px)/1.16 Georgia,serif;
+ color:#402813;margin:0;text-shadow:0 1px #fff9}
+#quest-card #quest-goal{margin:0;color:#56391b;line-height:1.42}
+#quest-card #quest-note{color:#6b2613;font-weight:650}
+#quest-card #quest-rewards{align-items:center;gap:6px;border-block:1px solid #80552142;padding-block:9px}
+#quest-card #quest-rewards:empty{display:none}
+#quest-card #quest-rewards>span{display:inline-flex;align-items:center;color:#fff4ce;background:#513e28;margin:0;gap:6px;font-size:12px}
+#quest-card #quest-rewards small{color:#673e18}
+:is(#quest-rewards,.success-rewards) .reward-item{position:relative;display:grid;place-items:center;min-height:36px;min-width:36px;
+ font-size:12px;padding:1px 4px;border:1px solid #dfb864;box-shadow:0 0 0 1px #6c461e;border-radius:6px;background:#102732;color:#ffe6aa}
+:is(#quest-rewards,.success-rewards) .reward-item .cycles{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;padding:0;border-radius:4px;background-color:transparent}
+#quest-card #quest-actions{gap:7px}
+#quest-card #quest-actions button{min-height:44px;padding:8px 13px;white-space:normal}
+body[data-screen="world"] #quest-card #quest-action{font:700 17px Georgia,serif;text-shadow:0 1px #fff5;
+ color:#44270d;background:linear-gradient(133deg,#ffe6a4,#e7b45f 60%,#ffdb8d);border-color:#795023;
+ box-shadow:inset 0 0 0 1px #fff1bd,0 2px 0 #74491f}
+#quest-action.seal:before{content:'✦';display:grid;place-items:center;width:25px;height:25px;flex:none;border-radius:50%;
+ font:17px Georgia;color:#ffdfa0;border:3px double #932f1a;background:radial-gradient(at 39% 31%,#cc5135,#7d1c19 72%);
+ box-shadow:0 2px 2px #511e1977,inset 0 0 0 1px #f88455}
+@media(max-width:980px),(max-height:680px){
+ body[data-screen="world"] :is(#quest-modal,#npc-modal).conversation{
+  bottom:2dvh;gap:8px;max-height:85dvh;overflow:auto;grid-template-columns:1.2fr 1fr}
+ .conversation .speech-pane,#quest-modal #quest-card{gap:6px;padding:14px}
+ .speech-transport{gap:4px}
+ .voice-wave{display:none}
+ #quest-modal #quest-line,#npc-modal #npc-dialogue{min-height:2em;font-size:17px}
+}
+@media(max-width:720px){
+ body[data-screen="world"] #quest-modal.conversation{grid-template-columns:100%;max-height:68dvh;align-items:start}
+ .conversation .speech-pane .crest{display:none}
+ .speech-transport :is(button,select){padding-inline:6px}
+}
+@media(prefers-reduced-motion:reduce){.voice-wave i{height:5px}}
+.speech-pending{visibility:hidden}

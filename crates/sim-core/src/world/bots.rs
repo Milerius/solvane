@@ -206,6 +206,7 @@ impl BotBrain {
         &mut self,
         pose: &mut WorldTransform,
         gait: &mut Locomotion,
+        paths: &mut super::navigation::PathScratch,
         dt_ms: u16,
     ) -> Option<EmoteKind> {
         if !gait.waypoints.is_empty() {
@@ -227,7 +228,7 @@ impl BotBrain {
                 // Repeat after whole cycles of 30 home stops, 7 trips and 4 away stops.
                 self.leg = self.leg % 420 + 1;
                 gait.set_run_mode(phase.is_multiple_of(3));
-                gait.waypoints = Map::find_path(Exterior, from, self.target());
+                paths.find(Exterior, from, self.target(), &mut gait.waypoints);
                 self.rest_ms = None;
             }
             Some(ms) => {

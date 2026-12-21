@@ -267,3 +267,31 @@ async fn late_shards_use_the_previous_skiff_phase_even_after_the_leader_publishe
     );
     Ok(())
 }
+
+#[tokio::test(start_paused = true)]
+async fn held_replica_is_immutable_when_the_publisher_recycles_rows() -> Result {
+    let cluster = region()?;
+    let field = node(&cluster, Zone::Solmere);
+    cluster.lock()?.lanes.entry(field.key).or_default();
+    let mut source = Routing::default();
+    source.node = Some(field);
+    let mut target = Routing::default();
+    target.node = Some(node(&cluster, Zone::Valdoria));
+    let combat = CombatRoom::default();
+    let mut resident = peer(9, 20, 0);
+    resident.region = kernel::RegionId::Solmere;
+    source.publish(std::slice::from_ref(&resident), &combat);
+    let pinned = target.neighbors();
+    for x in 21..27 {
+        resident.pos.x_mm = x;
+        resident.name = format!("New{x}");
+        source.publish(std::slice::from_ref(&resident), &combat);
+        assert_eq!(target.neighbors().pages[0][0], resident);
+        assert_eq!(pinned.pages[0][0].pos.x_mm, 20);
+        assert_eq!(pinned.pages[0][0].name, "Player009");
+    }
+    source.publish(&[], &combat);
+    assert_eq!(target.neighbors().pages[0].len(), 0);
+    assert_eq!(pinned.pages[0].len(), 1);
+    Ok(())
+}

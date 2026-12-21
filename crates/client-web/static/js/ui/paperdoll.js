@@ -1,8 +1,8 @@
-import { icon as symbol } from './atelier_icons.js?v=30';
-import { catalogRev, itemsById, request } from '../api.js?v=30';
-import { get, node, tr } from '../state.js?v=30';
-import { ui } from './catalog.js?v=30';
-import { setBadge } from './sets.js?v=30';
+import { icon as symbol } from './atelier_icons.js?v=32';
+import { catalogRev, itemsById, request } from '../api.js?v=32';
+import { get, node, tr } from '../state.js?v=32';
+import { ui } from './catalog.js?v=32';
+import { setBadge } from './sets.js?v=32';
 
 // Model indices are independent of the twelve positions in a saved build.
 export const slotKeys=['head','main_hand','offhand','cloak'];

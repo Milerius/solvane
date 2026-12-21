@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setImmediate as flush } from 'node:timers/promises';
 import { fixture, hero, helm, herb, read } from './test/fixture.mjs';
-import { musicId } from './static/js/audio/index.js?v=30';
-import { createLibrary } from './static/js/audio/manifest.js?v=30';
-import { audioKind, monsterCue } from './static/js/audio/foley.js?v=30';
+import { musicId } from './static/js/audio/index.js?v=32';
+import { createLibrary } from './static/js/audio/manifest.js?v=32';
+import { audioKind, monsterCue } from './static/js/audio/foley.js?v=32';
 
 function shortcuts({app,game,hud,env,get}) {
   get('char-modal').close();
@@ -85,21 +85,22 @@ test('B filters canonical families, champions and frontier records, searches lor
 
 const achievement={id:'districts',category:'exploration',name:'Seven Bells',description:'Visit',
   unlocked_at:100,claimed:false,title:'Isle Cartographer',points:25,xp:50,sunmarks:25};
-const ledger={character_id:7,points:0,titles:[],achievements:[achievement,
-  {...achievement,id:'locked',unlocked_at:null},{...achievement,id:'won',category:'combat',claimed:true}]};
-const receipt={claimed:true,newly_claimed:true,character:{...hero,xp:55,kamas:50}};
+const ledger={character_id:7,points:5,titles:[],active_title:null,achievements:[achievement,
+  {...achievement,id:'locked',title:null,unlocked_at:null},{...achievement,id:'won',points:5,xp:10,sunmarks:5,category:'combat',title:null,claimed:true}]};
+const paid={...ledger,points:30,titles:['Isle Cartographer'],achievements:[{...achievement,claimed:true},...ledger.achievements.slice(1)]};
+const receipt={character_id:7,achievement_id:achievement.id,claimed:true,newly_claimed:true,character:{...hero,xp:55,kamas:50}};
 
 test('U submits a single authenticated claim and applies the saved sheet, points, title and toast',async()=>{
   const f=await fixture(), {calls,get,replies,state,game}=f;
   const wallets=[];
   game.wallet=(coins,_,level,xp)=>wallets.push([coins,level,xp]);
-  replies.push(ledger,receipt);
+  replies.push(ledger,receipt,paid);
   await shortcuts(f)('KeyU');
   assert.equal(calls.at(-1).url,'/api/achievements?character_id=7');
   assert.equal(calls.at(-1).auth,'Bearer test');
   const list=get('success-results'), tabs=get('success-tabs');
-  assert.equal(tabs.children.length,5);
-  assert.deepEqual(list.children.map(c=>c.dataset.state),['unlocked','locked']);
+  assert.equal(tabs.children.length,6);
+  assert.deepEqual(list.children.map(c=>c.dataset.state),['unlocked','locked','claimed']);
   assert.equal(list.querySelectorAll('button').length,1);
   const button=list.querySelector('button');
   await Promise.all([button.click(),button.click()]);
@@ -107,17 +108,17 @@ test('U submits a single authenticated claim and applies the saved sheet, points
     auth:'Bearer test',body:{character_id:7,achievement_id:'districts'}}]);
   assert.equal(state.character.xp,55);
   assert.deepEqual(wallets.at(-1),[50n,2,55]);
-  assert.equal(get('success-points').textContent,'25 Success Points');
+  assert.equal(get('success-points').textContent,'30 Success Points');
   assert.match(get('title-list').textContent,/Isle Cartographer/);
   assert.match(get('success-toast').textContent,/Seven Bells.*50 XP.*25 Sunmarks/);
   assert.equal(list.firstElementChild.dataset.state,'claimed');
-  tabs.children[2].click();
+  tabs.children[2].querySelector('.category-choice').click();
   assert.equal(list.querySelector('button'),undefined);
 });
 
 test('Successes keeps a rejected claim available and never celebrates a duplicate receipt',async()=>{
   const f=await fixture(), {replies,get,state}=f;
-  replies.push(ledger,new Error('offline'),{...receipt,newly_claimed:false});
+  replies.push(ledger,new Error('offline'),ledger,{...receipt,newly_claimed:false},paid);
   const press=shortcuts(f);
   await press('KeyU');
   const list=get('success-results');

@@ -1,6 +1,7 @@
 mod accounts;
 mod altars;
 mod boundaries;
+mod cache;
 mod chronicle;
 mod combat;
 mod discovery;
@@ -22,7 +23,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-pub(crate) struct TestDir(PathBuf);
+pub(crate) struct TestDir(pub(crate) PathBuf);
 
 impl TestDir {
     pub(crate) fn create() -> io::Result<Self> {
@@ -107,13 +108,30 @@ impl Reply {
     }
 }
 
-pub(crate) async fn request(
+pub(crate) struct Wire {
+    pub(crate) head: String,
+    pub(crate) body: Vec<u8>,
+}
+
+impl Wire {
+    pub(crate) fn tag(&self) -> &str {
+        let tag = self
+            .head
+            .lines()
+            .find_map(|line| line.strip_prefix("etag: "))
+            .unwrap_or_default();
+        assert!(tag.starts_with('"') && tag.ends_with('"'));
+        tag
+    }
+}
+
+pub(crate) async fn wire(
     app: &Router,
     route: &str,
     headers: &str,
     body: &Value,
     status: u16,
-) -> TestResult<Reply> {
+) -> TestResult<Wire> {
     let (mut client, server) = duplex(8192);
     let app = app.clone();
     let listener = tokio::spawn(async move { axum::serve(Loopback(Some(server)), app).await });
@@ -128,14 +146,56 @@ pub(crate) async fn request(
         data.len(),
     );
     client.write_all(request.as_bytes()).await?;
-    let mut reply = String::new();
-    client.read_to_string(&mut reply).await?;
+    let mut reply = Vec::new();
+    client.read_to_end(&mut reply).await?;
     listener.abort();
-    let (head, data) = reply
-        .split_once("\r\n\r\n")
+    let split = reply
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
         .ok_or("missing response body")?;
-    assert!(head.starts_with(&format!("HTTP/1.1 {status} ")), "{reply}");
-    assert!(head.contains("cache-control: no-store"));
+    let head = std::str::from_utf8(&reply[..split])?.to_owned();
+    assert!(
+        head.starts_with(&format!("HTTP/1.1 {status} ")),
+        "{route}: {head}"
+    );
+    Ok(Wire {
+        head,
+        body: reply.split_off(split + 4),
+    })
+}
+
+pub(crate) async fn request(
+    app: &Router,
+    route: &str,
+    headers: &str,
+    body: &Value,
+    status: u16,
+) -> TestResult<Reply> {
+    let Wire { head, body } = wire(app, route, headers, body, status).await?;
+    let data = std::str::from_utf8(&body)?;
+    let path = route.split('?').next().unwrap_or_default();
+    let personal = headers.to_ascii_lowercase().contains("authorization:");
+    let public = matches!(
+        path,
+        "GET /api/recipes"
+            | "GET /api/quests"
+            | "GET /api/spells"
+            | "GET /api/catalog"
+            | "GET /api/encyclopedia"
+    ) || path.starts_with("GET /api/zone-meta/")
+        || path.starts_with("GET /api/locales/")
+        || (!personal && matches!(path, "GET /api/realms" | "GET /api/auth/providers"));
+    if status == 200 && public {
+        assert!(
+            head.contains("cache-control: no-cache") && head.contains("etag: "),
+            "{route}: {head}"
+        );
+    } else {
+        assert!(
+            head.contains("cache-control: no-store") && !head.contains("etag: "),
+            "{route}: {head}"
+        );
+    }
     let cookie = head
         .lines()
         .find_map(|line| line.strip_prefix("set-cookie: "))

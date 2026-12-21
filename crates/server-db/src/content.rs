@@ -2,6 +2,7 @@
 //! The writer commits both records before the zone can publish a pointer.
 
 use crate::DbReactor;
+use crate::sql::CachedSql;
 use auth::StoreError;
 use rusqlite::{OptionalExtension, params};
 
@@ -9,20 +10,13 @@ impl DbReactor {
     /// Last activated sequence and digest. An empty store has no generation yet.
     pub async fn content_head(&self) -> Result<Option<(u64, [u8; 32])>, StoreError> {
         self.read(|db| {
-            let row = db
-                .query_row(
+            Ok(db
+                .row_cached(
                     "SELECT version,digest FROM content_versions ORDER BY version DESC LIMIT 1",
                     [],
-                    |row| Ok((row.get(0)?, row.get::<_, Vec<u8>>(1)?)),
+                    crate::sql::pair,
                 )
-                .optional()?;
-            row.map(|(v, bytes)| {
-                let digest = bytes
-                    .try_into()
-                    .map_err(|_| StoreError::StorageUnavailable)?;
-                Ok((v, digest))
-            })
-            .transpose()
+                .optional()?)
         })
         .await
     }
@@ -42,12 +36,12 @@ impl DbReactor {
             return Err(StoreError::InvalidTransaction);
         }
         self.write(move |db| {
-            db.execute(
+            db.execute_cached(
                 "INSERT INTO content_archives(digest,canonical) VALUES(?,?)
                  ON CONFLICT(digest) DO NOTHING",
                 params![digest.as_slice(), canonical],
             )?;
-            let saved = db.execute(
+            let saved = db.execute_cached(
                 "INSERT INTO content_versions(version,digest)
                  SELECT ?1,digest FROM content_archives
                  WHERE digest=?2 AND canonical=?3
@@ -69,11 +63,10 @@ impl DbReactor {
         digest: [u8; 32],
     ) -> Result<Vec<u8>, StoreError> {
         self.read(move |db| {
-            db.query_row(
+            db.column_cached(
                 "SELECT canonical FROM content_versions JOIN content_archives USING(digest)
                  WHERE version=? AND digest=?",
                 params![version, digest.as_slice()],
-                |row| row.get(0),
             )
             .optional()?
             .ok_or_else(|| StoreError::InvalidTransaction.into())

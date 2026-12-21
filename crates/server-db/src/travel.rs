@@ -2,6 +2,7 @@
 //! share one savepoint because both actors are local to this regional writer.
 //! There is no externally visible prepared seat to abandon after a crash.
 
+use crate::sql::CachedSql;
 use crate::{DbReactor, DbResult, SavedPosition, identities, position, repository};
 use auth::StoreError;
 use kernel::{AccountId, CharId, MatchId};
@@ -121,7 +122,7 @@ impl DbReactor {
     pub async fn bind_partition(&self, realm: Option<&'static str>) -> Result<(), StoreError> {
         self.write(move |db| {
             let assigned: Option<String> = db
-                .query_row("SELECT realm_id FROM regional_partition", [], |r| r.get(0))
+                .column_cached("SELECT realm_id FROM regional_partition", [])
                 .optional()?;
             if assigned.is_some() && assigned.as_deref() != realm {
                 return Err(INVALID.into());
@@ -129,12 +130,12 @@ impl DbReactor {
             if let Some(realm) = realm {
                 if auth::find_realm(realm).is_none()
                     || db
-                        .prepare("SELECT 1 FROM characters WHERE realm_id<>? LIMIT 1")?
+                        .prepare_cached("SELECT 1 FROM characters WHERE realm_id<>? LIMIT 1")?
                         .exists([realm])?
                 {
                     return Err(INVALID.into());
                 }
-                db.execute(
+                db.execute_cached(
                     "INSERT OR IGNORE INTO regional_partition VALUES(1,?)",
                     [realm],
                 )?;
@@ -171,17 +172,13 @@ impl DbReactor {
                 return Err(INVALID.into());
             }
             let run: Option<u64> = db
-                .query_row(
-                    "SELECT run_id FROM dungeon_seats WHERE char_id=?1 AND active=1
-                     UNION SELECT run_id FROM dungeon_visits WHERE char_id=?1 LIMIT 1",
-                    [id.0],
-                    |r| r.get(0),
-                )
+                .column_cached("SELECT run_id FROM dungeon_seats WHERE char_id=?1 AND active=1
+                     UNION SELECT run_id FROM dungeon_visits WHERE char_id=?1 LIMIT 1", [id.0])
                 .optional()?;
             if run != (shard < 0).then(|| shard.unsigned_abs()) {
                 return Err(INVALID.into());
             }
-            let n = db.execute(
+            let n = db.execute_cached(
                 "INSERT INTO character_lease(realm_id,char_id,account_id,epoch,lease,shard,home)
                  SELECT realm_id,char_id,account_id,?,1,?,? FROM characters WHERE char_id=? AND account_id=?
                  ON CONFLICT(char_id) DO UPDATE SET lease=lease+1,epoch=excluded.epoch
@@ -244,12 +241,11 @@ impl DbReactor {
     pub async fn travel_receipt(&self, source: ShardLease) -> Result<TravelReceipt, StoreError> {
         self.read(move |db| {
             let data: String = db
-                .query_row(
+                .column_cached(
                     "SELECT receipt FROM travel_receipt WHERE realm_id=(
                          SELECT realm_id FROM characters WHERE char_id=?1 AND account_id=?2
                      ) AND char_id=?1 AND source_lease=?3",
                     params![source.saved.0, source.owner.0, source.generation],
-                    |r| r.get(0),
                 )
                 .optional()?
                 .ok_or(INVALID)?;
@@ -304,7 +300,7 @@ fn transfer(
         home,
         ..s
     };
-    let n = db.execute(
+    let n = db.execute_cached(
         "UPDATE character_lease SET prepared=1 WHERE realm_id=? AND char_id=? AND account_id=?
         AND epoch=? AND lease=? AND shard=? AND home=? AND prepared=0",
         params![realm, id, s.owner.0, s.epoch, s.generation, s.shard, s.home],
@@ -312,12 +308,11 @@ fn transfer(
     if n != 1 {
         return Err(INVALID.into());
     }
-    position::save(db, vec![(s.owner, s.saved, order.position, order.visits)])?;
-    let version = db.query_row(
+    position::save(db, [(s.owner, s.saved, order.position, order.visits)])?;
+    let version = db.column_cached(
         "UPDATE characters SET version=version+1 WHERE char_id=? AND account_id=?
         AND version<9223372036854775807 RETURNING version",
         params![id, s.owner.0],
-        |r| r.get::<_, u64>(0),
     )?;
     let receipt = TravelReceipt {
         lease,
@@ -345,7 +340,7 @@ fn record(
     receipt: &TravelReceipt,
 ) -> DbResult<()> {
     let lease = receipt.lease;
-    let n = db.execute(
+    let n = db.execute_cached(
         "UPDATE character_lease SET prepared=0,lease=?,shard=?,home=?
          WHERE char_id=? AND lease=? AND prepared=1",
         params![
@@ -359,7 +354,7 @@ fn record(
     if n != 1 {
         return Err(INVALID.into());
     }
-    db.execute(
+    db.execute_cached(
         "INSERT INTO travel_receipt VALUES(?,?,?,?,?,?,?,unixepoch())",
         params![
             realm,

@@ -78,8 +78,9 @@ impl Travel<'_> {
     // A* guarantees both side cells of a diagonal are clear. Travel directly
     // between centers and carry unused distance through turns in the same tick.
     fn follow_path(&mut self, mut budget: i32) {
+        let mut completed = 0;
         while budget > 0 {
-            let Some(&(cx, cz)) = self.gait.waypoints.first() else {
+            let Some(&(cx, cz)) = self.gait.waypoints.get(completed) else {
                 break;
             };
             let (x, z) = Map::cell_center_mm(self.zone.space, cx, cz);
@@ -94,8 +95,11 @@ impl Travel<'_> {
             self.pose.pos.x_mm = x;
             self.pose.pos.z_mm = z;
             self.attune();
-            self.gait.waypoints.remove(0);
+            completed += 1;
             budget -= distance;
+        }
+        if completed > 0 {
+            self.gait.waypoints.drain(..completed);
         }
     }
 }

@@ -1,8 +1,9 @@
 //! Pending ceremonies have no right to settle or recalculate rewards.
+use crate::sql::CachedSql;
 use crate::{Chest, DbReactor, DropTerms, drops::Plan, repository::character};
 use auth::StoreError;
 use kernel::{AccountId, CharId};
-use rusqlite::{OptionalExtension, params};
+use rusqlite::OptionalExtension;
 use std::collections::BTreeMap;
 
 /// One writer read of a paid run, its outstanding seats and its original terms.
@@ -115,15 +116,26 @@ impl DbReactor {
         owner: AccountId,
         id: CharId,
     ) -> Result<Option<(String, Vec<(CharId, bool)>)>, StoreError> {
-        self.read(move|db|{
-            character(db,owner,id,false)?;
-            let row=db.query_row("SELECT run_id,checkpoint FROM dungeon_visits JOIN dungeon_runs USING(run_id) WHERE char_id=? ORDER BY run_id DESC LIMIT 1",[id.0],
-              |r|Ok((r.get::<_,u64>(0)?,r.get(1)?))).optional()?;
-            let Some((run,checkpoint))=row else{return Ok(None)};
-            let members=db.prepare("SELECT char_id,opened FROM dungeon_visits WHERE run_id=?")?
-                .query_map([run],|r|Ok((CharId(r.get(0)?),r.get(1)?)))?.collect::<Result<Vec<_>,_>>()?;
-            Ok(Some((checkpoint,members)))
-        }).await
+        self.read(move |db| {
+            character(db, owner, id, false)?;
+            let row = db
+                .row_cached(
+                    "SELECT run_id,checkpoint FROM dungeon_visits JOIN dungeon_runs USING(run_id)
+                 WHERE char_id=? ORDER BY run_id DESC LIMIT 1",
+                    [id.0],
+                    crate::sql::pair::<u64, _>,
+                )
+                .optional()?;
+            let Some((run, checkpoint)) = row else {
+                return Ok(None);
+            };
+            let members = db
+                .prepare_cached("SELECT char_id,opened FROM dungeon_visits WHERE run_id=?")?
+                .query_map([run], |r| Ok((CharId(r.get(0)?), r.get(1)?)))?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(Some((checkpoint, members)))
+        })
+        .await
     }
     /// Reveal once, replay read-only thereafter, or end just this seat's visit.
     pub async fn visit_chest(
@@ -133,20 +145,33 @@ impl DbReactor {
         run: u64,
         leave: bool,
     ) -> Result<(Chest, bool), StoreError> {
-        self.write(move|db|{
-            character(db,owner,id,false)?;
-            let (json,opened)=db.query_row("SELECT receipt,opened FROM dungeon_visits JOIN dungeon_seats USING(run_id,char_id)
-              WHERE run_id=? AND char_id=? AND active=0",params![run,id.0],|r|Ok((r.get::<_,String>(0)?,r.get::<_,bool>(1)?)))
-              .optional()?.ok_or(StoreError::InvalidTransaction)?;
-            if leave{
-                crate::travel::release(db,run,id)?;
-                db.execute("DELETE FROM dungeon_visits WHERE run_id=? AND char_id=?",params![run,id.0])?;
-                db.execute("DELETE FROM dungeon_progress WHERE run_id=?1 AND NOT EXISTS
-                    (SELECT 1 FROM dungeon_visits WHERE run_id=?1)",[run])?;
-            }else if !opened{
-                db.execute("UPDATE dungeon_visits SET opened=1 WHERE run_id=? AND char_id=?",params![run,id.0])?;
+        self.write(move |db| {
+            character(db, owner, id, false)?;
+            let seat = [run, id.0];
+            let (json, opened) = db.row_cached(
+                "SELECT receipt,opened FROM dungeon_visits JOIN dungeon_seats USING(run_id,char_id)
+                 WHERE run_id=? AND char_id=? AND active=0",
+                seat, crate::sql::pair::<String, bool>,
+            ).optional()?.ok_or(StoreError::InvalidTransaction)?;
+            if leave {
+                crate::travel::release(db, run, id)?;
+                db.execute_cached(
+                    "DELETE FROM dungeon_visits WHERE run_id=? AND char_id=?",
+                    seat,
+                )?;
+                db.execute_cached(
+                    "DELETE FROM dungeon_progress WHERE run_id=?1 AND NOT EXISTS
+                     (SELECT 1 FROM dungeon_visits WHERE run_id=?1)",
+                    [run],
+                )?;
+            } else if !opened {
+                db.execute_cached(
+                    "UPDATE dungeon_visits SET opened=1 WHERE run_id=? AND char_id=?",
+                    seat,
+                )?;
             }
-            Ok((serde_json::from_str(&json)?,!opened))
-        }).await
+            Ok((serde_json::from_str(&json)?, !opened))
+        })
+        .await
     }
 }

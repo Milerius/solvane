@@ -2,7 +2,7 @@
 use super::{PI, Pose, TAU, actors::GaitState, radians};
 
 pub(crate) fn step_length(stride: f32) -> f32 {
-    0.76 + 0.24 * ((stride - 0.55) / 0.35).clamp(0., 1.)
+    0.70 + 0.36 * ((stride - 0.55) / 0.40).clamp(0., 1.)
 }
 
 // Half-open intervals (previous, next] give the boundary to exactly one frame.
@@ -23,12 +23,6 @@ impl Pose {
     }
 
     pub(super) fn animate(&mut self, dt: f32, distance: f32, yaw: i16, run: bool) -> bool {
-        if dt <= 0. {
-            return false;
-        }
-        let delta = (radians(yaw) - self.yaw + PI).rem_euclid(TAU) - PI;
-        let k = 1. - (-18. * dt).exp();
-        self.yaw += delta * k;
         let mut gait = GaitState {
             phase: self.phase,
             stride: self.stride,
@@ -37,7 +31,7 @@ impl Pose {
             run,
             walking: distance > 0.,
         };
-        let contact = gait.animate(dt, distance, delta, self.appearance[1] == 1);
+        let contact = gait.animate(dt, distance, &mut self.yaw, yaw, self.appearance[1] == 1);
         self.phase = gait.phase;
         self.stride = gait.stride;
         self.turn = gait.turn;
@@ -47,11 +41,26 @@ impl Pose {
 }
 
 impl GaitState {
-    pub(super) fn animate(&mut self, dt: f32, distance: f32, delta: f32, small: bool) -> bool {
+    pub(super) fn animate(
+        &mut self,
+        dt: f32,
+        distance: f32,
+        yaw: &mut f32,
+        heading: i16,
+        small: bool,
+    ) -> bool {
         if dt <= 0. {
             return false;
         }
         let k = 1. - (-18. * dt).exp();
+        let target = radians(heading);
+        let delta = (target - *yaw + PI).rem_euclid(TAU) - PI;
+        // Settle even across the angle seam so idle queries can stop writing.
+        *yaw = if delta.abs() <= 0.00001 {
+            target
+        } else {
+            *yaw + delta * k
+        };
         self.turn += ((delta * 1.8).clamp(-1., 1.) - self.turn) * (1. - (-8. * dt).exp());
         self.speed += (distance / dt - self.speed) * k;
         let target = if self.run { 1. } else { 0.55 };

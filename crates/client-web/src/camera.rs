@@ -1,6 +1,6 @@
 //! Orbit and projection share the same basis as steering and pointer picking.
 
-use bevy_math::{Mat4, Vec2, Vec3};
+use bevy_math::{Mat4, Vec2, Vec3, Vec4};
 use kernel::SpaceId;
 use sim_core::FreeWorldMap as Map;
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
@@ -11,6 +11,34 @@ const FIT_PITCH: f32 = 0.19;
 const STUDIO_FAR: f32 = 5.2;
 const ARENA_PITCH: f32 = 46_f32.to_radians();
 const ARENA_DISTANCE: f32 = 40.;
+const SHOULDER: f32 = 0.44;
+
+#[derive(Default)]
+struct Cinematic {
+    actor: u8,
+    feet: Option<Vec3>,
+    remaining: f32,
+    mouth: f32,
+    flying: bool,
+}
+
+impl Cinematic {
+    // Fraction of the remaining arc to travel. This samples the same quintic
+    // at 30 and 144 Hz, without storing a second camera or easing twice.
+    fn blend(&mut self, dt: f32) -> f32 {
+        if self.remaining <= 0. {
+            return 1. - (-8. * dt).exp();
+        }
+        let duration = if self.feet.is_some() { 0.45 } else { 0.30 };
+        let curve = |x: f32| {
+            let t = x / duration;
+            t * t * t * (10. + t * (6. * t - 15.))
+        };
+        let last = curve(self.remaining);
+        self.remaining = (self.remaining - dt).max(0.);
+        1. - curve(self.remaining) / last
+    }
+}
 
 // Deployment is immutable across placement edits. Active reconnects use the
 // leader's fixed opening tile instead of following moving or defeated enemies.
@@ -41,7 +69,7 @@ pub struct Camera {
     return_view: Option<[f32; 3]>,
     offset: Vec2,
     target_offset: Vec2,
-    speaker: Option<Vec3>,
+    shot: Cinematic,
 }
 
 impl Camera {
@@ -62,7 +90,7 @@ impl Camera {
             return_view: None,
             offset: Vec2::ZERO,
             target_offset: Vec2::ZERO,
-            speaker: None,
+            shot: Cinematic::default(),
         }
     }
 
@@ -77,8 +105,19 @@ impl Camera {
     }
 
     pub fn follow(&mut self, target: Vec3, dt: f32) {
-        let k = 1.0 - (-if self.speaker.is_some() { 4.5 } else { 8.0 } * dt).exp();
-        let target = self.speaker.unwrap_or(target);
+        if self.shot.flying {
+            return;
+        }
+        let k = self.shot.blend(dt);
+        let target = self.shot.feet.map_or(target, |feet| {
+            let eye = match self.shot.actor {
+                4 => 1.397,
+                20 => 1.294,
+                21 => 1.443,
+                _ => 1.348,
+            };
+            feet + Vec3::Y * eye
+        });
         self.target = self.target.lerp(target, k);
         self.offset = self.offset.lerp(self.target_offset, k);
         self.yaw += (self.target_yaw - self.yaw) * k;
@@ -174,19 +213,75 @@ impl Camera {
         self.target_distance = (4.0 / height).max(3.94 / width);
     }
 
-    pub fn dialogue(&mut self, speaker: Option<Vec3>) {
-        if let Some(pos) = speaker {
-            self.fit(self.yaw, Vec2::new(0., 0.22), 1.);
-            self.target_distance = 5.1;
-            self.target_pitch = 0.27;
-            self.speaker = Some(pos + Vec3::Y * 1.1);
-        } else if self.speaker.is_some() {
+    pub fn dialogue(&mut self, actor: u8, feet: Option<Vec3>, hero: Vec3) {
+        self.shot.flying = false;
+        if let Some(pos) = feet {
+            let d = hero - pos;
+            self.return_view.get_or_insert([
+                self.target_yaw,
+                self.target_pitch,
+                self.target_distance,
+            ]);
+            self.aim(d.x.atan2(d.z) + SHOULDER);
+            self.target_offset = Vec2::new(-0.25, 0.20);
+            self.target_distance = 2.12;
+            self.target_pitch = 0.025;
+            self.shot.remaining = 0.45;
+        } else if self.shot.feet.is_some() {
             self.unfit();
+            self.shot.remaining = 0.30;
+        }
+        self.shot.actor = actor;
+        self.shot.feet = feet;
+        self.shot.mouth = 0.;
+    }
+
+    // A roaming speaker holds their mark while the simulation keeps ticking.
+    pub fn speaking(&self, actor: u8) -> Option<(Vec3, f32)> {
+        (self.shot.actor == actor).then_some((self.shot.feet?, self.target_yaw - SHOULDER))
+    }
+
+    pub fn close_up(&self) -> bool {
+        self.shot.feet.is_some() && self.distance < 3.5
+    }
+
+    pub fn mouth(&mut self, actor: u8, open: f32) {
+        if actor == self.shot.actor {
+            self.shot.mouth = if open.is_finite() {
+                open.clamp(0., 1.)
+            } else {
+                0.
+            };
         }
     }
 
+    pub fn speaker(&self) -> (u8, f32) {
+        (self.shot.actor, self.shot.mouth)
+    }
+
+    pub fn flyover(&mut self, home: Vec3, mark: Vec3, [yaw, pitch, range]: [f32; 3], weight: f32) {
+        if self.return_view.is_some()
+            || !mark.is_finite()
+            || !(yaw + pitch + range + weight).is_finite()
+        {
+            return;
+        }
+        let k = weight.clamp(0., 1.);
+        self.shot.flying = k > 0.;
+        self.target = home.lerp(mark, k);
+        // Pick the nearest copy of the user's orbit while the shot fully
+        // owns the lens. During handoff keep that arc, even across +/- PI.
+        if weight >= 1. {
+            self.yaw = yaw;
+            self.aim(self.target_yaw);
+        }
+        self.yaw = self.target_yaw + k * (yaw - self.target_yaw);
+        self.pitch = self.target_pitch + k * (pitch - self.target_pitch);
+        self.distance = self.target_distance + k * (range - self.target_distance);
+    }
+
     pub fn unfit(&mut self) {
-        self.speaker = None;
+        self.shot = Cinematic::default();
         if let Some([yaw, pitch, distance]) = self.return_view.take() {
             self.aim(yaw);
             self.target_pitch = pitch;
@@ -261,25 +356,29 @@ impl Camera {
     }
 }
 
-/// The same standing bounds cover gear, markers and rigid town characters.
-pub fn actor_visible(vp: Mat4, pos: Vec3) -> bool {
-    in_frustum(vp, pos + Vec3::Y * 0.9, 1.35)
+/// One set of world-space sphere tests shared by all camera passes.
+pub(crate) struct Frustum {
+    pub vp: Mat4,
+    planes: [Vec4; 6],
 }
 
-/// Keep a world-space sphere unless it lies wholly outside an OpenGL clip plane.
-pub fn in_frustum(vp: Mat4, center: Vec3, radius: f32) -> bool {
-    // Gribb-Hartmann: -w <= x,y,z <= w, including the OpenGL near plane.
-    let rows = vp.transpose();
-    let w = rows.w_axis;
-    let point = center.extend(1.);
-    [rows.x_axis, rows.y_axis, rows.z_axis]
-        .into_iter()
-        .all(|axis| {
-            [w + axis, w - axis].into_iter().all(|plane| {
-                let unit = plane / plane.truncate().length();
-                unit.dot(point) >= -radius
-            })
-        })
+impl Frustum {
+    pub fn new(vp: Mat4) -> Self {
+        // Gribb-Hartmann, including the OpenGL near plane -w <= z.
+        let rows = vp.transpose();
+        let (x, y, z, w) = (rows.x_axis, rows.y_axis, rows.z_axis, rows.w_axis);
+        let planes = [w + x, w - x, w + y, w - y, w + z, w - z].map(|p| p / p.truncate().length());
+        Self { vp, planes }
+    }
+
+    pub fn sphere(&self, center: Vec3, radius: f32) -> bool {
+        let point = center.extend(1.);
+        self.planes.iter().all(|p| p.dot(point) >= -radius)
+    }
+
+    pub fn actor(&self, pos: Vec3) -> bool {
+        self.sphere(pos + Vec3::Y * 0.9, 1.35)
+    }
 }
 
 #[expect(

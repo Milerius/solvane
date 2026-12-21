@@ -1,6 +1,6 @@
 //! Model numbers 1..=3 are the shared starter appearances. Codes 4..=9 select
 //! the ordered Act I extension roots. They are never legal network equipment.
-use super::{Gl, Heroes, Instance, Vec3, model, palette};
+use super::{DrawKey, GlStateCache, Heroes, Instance, Vec3, model, palette};
 
 const SOCKETS: [usize; 6] = [0, 0, 3, 1, 1, 2];
 
@@ -35,7 +35,7 @@ pub(crate) fn visual_equipment(bytes: &[u8]) -> Result<[u8; 4], &'static str> {
 impl Heroes {
     pub(in crate::render3d) fn portrait(
         &self,
-        gl: &Gl,
+        gl: &GlStateCache,
         look: [u8; 12],
         gear: [u8; 4],
         yaw: f32,
@@ -45,24 +45,28 @@ impl Heroes {
         let Some((rig, _)) = self.bodies.get(class).and_then(Option::as_ref) else {
             return;
         };
-        let instance = Instance {
+        let key = DrawKey {
+            root: Vec3::ZERO,
             aboard: false,
+            shadow: false,
+            gear,
+            class: look[0],
+        };
+        let instance = Instance {
             flash: 0.,
-            class,
             model: model(Vec3::ZERO, yaw, 0.),
             dyes: palette(look),
-            gear,
             pose: rig.sample(time, 0., 0., None),
         };
         let focus = Vec3::Y * 0.88;
         let eye = focus + Vec3::new(0., 0.38, 4.);
         let vp = glam::camera::rh::proj::opengl::orthographic(-1.10, 1.10, -1.10, 1.10, 0.1, 10.)
             * glam::camera::rh::view::look_at_mat4(eye, focus, Vec3::Y);
-        gl.use_program(Some(&self.color.shader.0));
-        self.env.portrait(gl, eye, focus, time);
+        gl.program(&self.color.shader);
+        self.env.portrait(gl, eye, focus);
         gl.uniform4f(Some(&self.plant_focus), 0., 0., 0., -1.);
         self.color
-            .draw(gl, self, vp, Some(&self.env), Some(&instance));
+            .draw(gl, self, vp, Some(&self.env), Some((&key, &instance)));
         gl.uniform4f(Some(&self.plant_focus), 0., 0., 0., 0.);
     }
 }

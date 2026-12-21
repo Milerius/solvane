@@ -1,6 +1,6 @@
-import { actQuests, storySteps } from '../api.js?v=30';
-import { fighting, get, inWorld, node, sessionState, tr } from '../state.js?v=30';
-import { available, evidence } from './island.js?v=30';
+import { actQuests, storySteps } from '../api.js?v=32';
+import { fighting, get, inWorld, node, prop, visible, sessionState, tr } from '../state.js?v=32';
+import { available, evidence } from './island.js?v=32';
 
 const actions={
   span_map_talk:'Ask the Keeper about the map', span_line_seen:'Trace the west rail',
@@ -28,7 +28,7 @@ function offered({key,requires},m) {
 
 // An accepted step is durable before the corresponding world acknowledgement.
 // Refresh once, on that acknowledgement, even if the player has walked away.
-export function mainlandSteps(game,hud) {
+export function mainlandSteps(game,hud,activeQuest,open) {
   const panel=get('story-steps');
   let key='',pending,reading;
   function submit(code) {
@@ -37,7 +37,7 @@ export function mainlandSteps(game,hud) {
     pending=hud.visit();
     panel.inert=true;
   }
-  return (q,open)=>{
+  return space=>{
     if(!game.story_near) return;
     const visit=hud.visit();
     if(pending!==visit) pending=undefined;
@@ -50,22 +50,32 @@ export function mainlandSteps(game,hud) {
       }).finally(()=>{if(reading===visit) reading=undefined});
     }
     const hero=sessionState.character;
-    panel.inert=reading===visit || pending===visit;
-    if(!inWorld() || !hero || !game.online() || fighting() || game.space()===2) {
-      panel.hidden=true;
+    prop(panel,'inert',reading===visit || pending===visit);
+    if(!inWorld() || !hero || !game.online() || fighting() || space===2) {
+      visible(panel,false);
       key='';
       return;
     }
-    const space=game.space(),m=hero.milestones;
+    const m=hero.milestones;
     const near=storySteps.filter(s=>s.space_id===space && game.story_near(s.x_mm,s.z_mm));
+    if(!near.length) {
+      visible(panel,false);
+      key='';
+      return;
+    }
+    const q=activeQuest(hero);
     const steps=near.filter(s=>offered(s,m));
     const keeper=near.some(s=>s.key==='span_map_talk');
     const quests=keeper?actQuests.filter(a=>a.chapter===1 && a.optional && available(a,hero) && evidence(a,hero)):[];
     if(q?.chapter>0 && evidence(q,hero) && ((keeper && q.npc_id==='bellkeeper') || near.some(s=>q.evidence?.some(([id])=>id===s.key)))) quests.push(q);
+    // The three articulated story residents can also explain an unfinished
+    // objective. Only the server-acknowledged step can enable its turn-in.
+    const host={NPC_BridgeKeeper:'span_map_talk',NPC_TideCantor:'tide_cantor_met',NPC_RootWarden:'root_warden_met'};
+    if(q?.cast_node && !quests.includes(q) && near.some(s=>s.key===host[q.cast_node])) quests.push(q);
     const next=[...steps.map(s=>s.code),...quests.map(a=>a.id)].join(',');
     if(next===key) return;
     key=next;
-    panel.hidden=!key;
+    visible(panel,key);
     panel.replaceChildren();
     for(const s of steps) {
       const button=node('button',actions[s.key]);

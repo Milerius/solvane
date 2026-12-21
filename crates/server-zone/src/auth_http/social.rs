@@ -29,29 +29,37 @@ pub(super) fn linked_wallet(identities: &[server_db::Identity]) -> Option<&str> 
 pub(super) async fn providers(
     State(auth): State<Arc<Auth>>,
     headers: HeaderMap,
-) -> Result<Json<Value>, Failure> {
-    let identities = if headers.contains_key(header::AUTHORIZATION) {
-        let account = auth.verify(bearer(&headers)?).await?;
-        auth.accounts
-            .db
-            .identities(account.id)
-            .await
-            .map_err(store_error)?
-    } else {
-        Vec::new()
-    };
+) -> Result<Response, Failure> {
+    if !headers.contains_key(header::AUTHORIZATION) {
+        return auth
+            .providers
+            .get(|| provider_data(&auth, &[]))
+            .map(crate::http_cache::Cached::anonymous)
+            .map_err(|status| (status, "invalid_providers"));
+    }
+    let account = auth.verify(bearer(&headers)?).await?;
+    let identities = auth
+        .accounts
+        .db
+        .identities(account.id)
+        .await
+        .map_err(store_error)?;
+    Ok(Json(provider_data(&auth, &identities)).into_response())
+}
+
+fn provider_data(auth: &Auth, identities: &[server_db::Identity]) -> Value {
     let enabled = auth.privy.is_some();
     let mut meta = json!({
         "providers": PROVIDERS,
         "password": true, "guest": true, "privy": enabled, "wallet": enabled,
         "privy_enabled": enabled, "privy_app_id": auth.privy.as_ref().map(|p| &p.app),
         "dev_mode": !auth.production(), "identities": identities,
-        "wallet_address": linked_wallet(&identities),
+        "wallet_address": linked_wallet(identities),
     });
     for name in PROVIDERS {
         meta[name] = json!(enabled);
     }
-    Ok(Json(meta))
+    meta
 }
 
 impl Exchange {

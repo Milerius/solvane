@@ -1,9 +1,9 @@
-import { get, node, set, tr } from '../state.js?v=30';
-import { elements, studioWords, ui, words } from './catalog.js?v=30';
-import { icon, tip } from './atelier_icons.js?v=30';
-import { pressed } from './widgets.js?v=30';
-import { equipmentSets, itemsById } from '../api.js?v=30';
-import { worn } from './paperdoll.js?v=30';
+import { get, node, set, tr } from '../state.js?v=32';
+import { elements, studioWords, ui, words } from './catalog.js?v=32';
+import { icon, tip } from './atelier_icons.js?v=32';
+import { pressed } from './widgets.js?v=32';
+import { equipmentSets, itemsById } from '../api.js?v=32';
+import { worn } from './paperdoll.js?v=32';
 
 const kinds=['vitality','initiative','lock','dodge','solar','tide','gale','root','power'];
 const fields=['max_hp','initiative','lock','dodge','solar_pct','tide_pct','gale_pct','root_pct','damage_pct'];

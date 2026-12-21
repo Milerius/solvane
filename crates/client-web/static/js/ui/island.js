@@ -1,5 +1,5 @@
-import { bus, get, node, set, sessionState } from '../state.js?v=30';
-import { actQuests, loadIslandMeta, residents, workshops } from '../api.js?v=30';
+import { bus, get, move, node, set, sessionState } from '../state.js?v=32';
+import { actQuests, loadIslandMeta, residents, workshops } from '../api.js?v=32';
 
 const done=(q,hero)=>hero.milestones['quest_done:'+q.id]===1;
 export const available=(q,hero)=>!done(q,hero) && (!q.prereq || hero.milestones['quest_done:'+q.prereq]);
@@ -36,12 +36,16 @@ function terrain(meta,point) {
   }
 }
 
+const pins=new Map();
+export const residentPin=key=>pins.get(key);
 function landmarks(meta,point) {
+  pins.clear();
   const sites=get('isle-sites');
   function add(p,label,shape,attributes={}) {
     const g=svg('g',{transform:point(p),...attributes});
     g.append(svg('title',{},label),shape);
     sites.append(g);
+    if(attributes.id) pins.set(attributes.id,g);
   }
   for(const n of meta.harvest_sites) add(n.stand,humanize(n.resource),svg('circle',{
     r:8,fill:n.protected_sample?'#ffe689':'#b4e17d',stroke:'#214429','stroke-width':3}),{class:'harvest'});
@@ -167,7 +171,7 @@ export function islandGlyphs(game) {
       const [text,kind]=badges[data[i]]??['⚒','station'];
       if(badge.textContent!==text) badge.textContent=text;
       if(badge.dataset.kind!==kind) badge.dataset.kind=kind;
-      badge.style.transform='translate('+data[i+1]+'px,'+data[i+2]+'px) translate(-50%,-100%)';
+      move(badge,'translate('+data[i+1]+'px,'+data[i+2]+'px) translate(-50%,-100%)');
     }
     while(layer.children.length>used) layer.lastElementChild.remove();
   };

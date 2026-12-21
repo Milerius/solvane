@@ -1,5 +1,8 @@
 //! WebGL2 renderer with a moving directional shadow map and forward lighting.
 mod botanical;
+mod cache;
+mod columns;
+use cache::{Cached, GlStateCache};
 mod fx;
 mod hero;
 pub(crate) use hero::visual_equipment;
@@ -9,10 +12,10 @@ mod shadow;
 mod textures;
 mod vfx;
 mod wind;
-use wind::Wind;
 
 use crate::{
     JsResult,
+    camera::Frustum,
     glb::{Material, Node},
     world_state::{State, position},
 };
@@ -20,7 +23,7 @@ use bevy_math::{Mat4, Vec3};
 use kernel::{ClassId, DyePalette, dye_catalog::resolve_dye_linear};
 #[cfg(test)]
 pub(crate) use scene::validate;
-use scene::{Chunk, Motion};
+use scene::{Chunk, layer};
 use wasm_bindgen::JsCast;
 use web_sys::{
     HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlContextAttributes, WebGlProgram,
@@ -32,22 +35,18 @@ mod environment;
 mod program;
 use environment::Environment;
 struct Lighting {
-    shader: Program,
+    pass: program::WorldPass,
     env: Environment,
-    model: Uniform,
-    vp: Uniform,
     focus: Uniform,
-    clearance: Uniform,
-    base: Uniform,
-    mode: Uniform,
-    keeper: Uniform,
-    has_tide: Uniform,
-    wind: Wind,
+    clearance: Cached<f32>,
+    base: Cached<[f32; 4]>,
+    has_tide: Cached<i32>,
 }
 
 impl Lighting {
     fn new(gl: &Gl) -> JsResult<Self> {
-        let shader = Program::new(gl, &shaders::world()?, &shaders::lighting()?)?;
+        let pass = program::WorldPass::new(gl, &shaders::lighting()?)?;
+        let shader = &pass.shader;
         for (unit, name) in [4, 5, 6, 8].into_iter().zip([
             "terrain_albedo",
             "terrain_normal_ao",
@@ -56,19 +55,17 @@ impl Lighting {
         ]) {
             gl.uniform1i(Some(&shader.uniform(gl, name)?), unit);
         }
-        let u = |key| shader.uniform(gl, key);
+        let [focus, clearance, base, has_tide] = shader.uniforms(
+            gl,
+            &["u_focus", "u_clearance", "u_base_color", "u_has_tide"],
+        )?;
         Ok(Self {
-            env: Environment::new(gl, &shader)?,
-            model: u("u_model")?,
-            vp: u("u_vp")?,
-            focus: u("u_focus")?,
-            clearance: u("u_clearance")?,
-            base: u("u_base_color")?,
-            mode: u("u_fx_mode")?,
-            keeper: u("keeper")?,
-            has_tide: u("u_has_tide")?,
-            wind: Wind::new(gl, &shader)?,
-            shader,
+            env: Environment::new(gl, shader)?,
+            focus,
+            clearance: clearance.into(),
+            base: base.into(),
+            has_tide: has_tide.into(),
+            pass,
         })
     }
 }
@@ -107,14 +104,17 @@ fn matrix(gl: &Gl, loc: &Uniform, m: Mat4) {
 }
 
 pub struct Renderer {
-    gl: Gl,
+    gl: GlStateCache,
     sky: Program,
     textures: textures::Textures,
     bed: textures::Refraction,
     light: Lighting,
     fx: fx::Effects,
     chunks: Vec<Chunk>,
-    sky_biome: Uniform,
+    sky_biome: Cached<[f32; 4]>,
+    sky_view: Uniform,
+    sky_climate: Cached<[f32; 4]>,
+    sky_light: Uniform,
     shadow: shadow::Shadow,
     heroes: hero::Heroes,
     plants: Option<botanical::Plants>,
@@ -132,9 +132,14 @@ impl Renderer {
         let starter = Chunk::upload(&gl, 0, bytes)?;
         gl.enable(Gl::DEPTH_TEST);
         gl.blend_func(Gl::SRC_ALPHA, Gl::ONE_MINUS_SRC_ALPHA);
-        let sky = Program::new(&gl, shaders::SKY_VERTEX, &shaders::sky()?)?;
+        let sky = Program::new(&gl, &shaders::sky_vertex()?, &shaders::sky()?)?;
+        let [sky_biome, sky_view, sky_climate, sky_light] =
+            sky.uniforms(&gl, &["biome", "skyView", "climate", "u_light"])?;
         Ok(Self {
-            sky_biome: sky.uniform(&gl, "biome")?,
+            sky_biome: sky_biome.into(),
+            sky_view,
+            sky_climate: sky_climate.into(),
+            sky_light,
             sky,
             textures: textures::Textures::new(&gl)?,
             bed: textures::Refraction::new(&gl)?,
@@ -144,7 +149,7 @@ impl Renderer {
             heroes: hero::Heroes::new(&gl)?,
             plants: None,
             chunks: vec![starter],
-            gl,
+            gl: GlStateCache::new(gl),
         })
     }
 
@@ -189,7 +194,7 @@ impl Renderer {
 }
 
 impl Lighting {
-    fn draw(&self, gl: &Gl, chunk: &Chunk, n: &Node, model: Mat4, pass: Pass<'_>) {
+    fn draw(&self, gl: &GlStateCache, chunk: &Chunk, n: &Node, model: Mat4, pass: Pass<'_>) {
         let (mode, blend, dyes) = match pass {
             Pass::World(mode, blend) => (mode, blend, None),
             Pass::Cairn(colors) => (7, false, Some(colors)),
@@ -197,55 +202,39 @@ impl Lighting {
         let Some(index) = n.mesh else {
             return;
         };
-        let double = mode == 10
-            || dyes.is_some()
-            || blend
-            || crate::marker(&n.name, "Canopy").is_some()
-            || crate::marker(&n.name, "Foliage").is_some();
-        if double {
-            gl.disable(Gl::CULL_FACE);
-        }
-        matrix(gl, &self.model, model);
+        let double = mode == 10 || dyes.is_some() || blend;
+        let mut first = true;
         for draw in &chunk.meshes[index] {
             let mat = &chunk.materials[draw.material];
             // The exporter alternates Springwater and opaque spray strips.
             // Shade both from the resolved bed in the same post-refraction pass.
             if (mat.blend || mode == 12) == blend {
-                gl.uniform1i(Some(&self.mode), draw.mode(mode));
-                gl.uniform4fv_with_f32_array(Some(&self.base), &tint(mat, dyes));
+                if first {
+                    self.pass.model.set(gl, model);
+                    gl.cull(!double);
+                    first = false;
+                }
+                self.pass.mode.set(gl, draw.mode(mode));
+                self.base.set(gl, tint(mat, dyes));
                 self.env.surface(gl, mat);
                 draw.submit(gl);
             }
-        }
-        if double {
-            gl.enable(Gl::CULL_FACE);
         }
     }
 }
 
 impl Renderer {
-    fn scene(&self, s: &State, t: f32, vp: Mat4, blend: bool) {
+    fn scene(&self, s: &State, t: f32, view: &Frustum, blend: bool) {
         let gl = &self.gl;
         for c in &self.chunks {
-            for o in &c.objects {
-                if o.hidden(s)
-                    || o.motion == Motion::Canopy
-                    || (!blend && o.motion == Motion::Bay)
-                    || (blend && !matches!(o.motion, Motion::Water | Motion::Bay))
-                {
-                    continue;
-                }
-                self.light.draw(
-                    gl,
-                    c,
-                    &c.nodes[o.index],
-                    o.model,
-                    Pass::World(o.mode, blend),
-                );
+            let pass = if blend { layer::BLEND } else { layer::OPAQUE };
+            for (node, model, mode) in c.draws(pass) {
+                self.light
+                    .draw(gl, c, node, model, Pass::World(mode, blend));
             }
             if !blend && let Some(i) = c.cairn {
                 let n = &c.nodes[i];
-                for h in s.visible_heroes(vp) {
+                for h in s.visible_heroes(view) {
                     let look = s.look(h);
                     if ClassId(look[0]) == ClassId::GOLEMSMITH {
                         self.light.draw(
@@ -264,26 +253,26 @@ impl Renderer {
     fn sea(&self) {
         let gl = &self.gl;
         for c in &self.chunks {
-            for o in c.objects.iter().filter(|o| o.motion == Motion::Bay) {
+            for (node, model, mode) in c.draws(layer::BAY) {
                 self.light
-                    .draw(gl, c, &c.nodes[o.index], o.model, Pass::World(5, false));
+                    .draw(gl, c, node, model, Pass::World(mode, false));
             }
         }
-        gl.disable(Gl::CULL_FACE);
-        gl.bind_vertex_array(None);
+        gl.cull(false);
+        gl.vao(None);
         let tide_pool = self.chunks.iter().any(|c| c.index == 2);
-        gl.uniform1i(Some(&self.light.has_tide), i32::from(tide_pool));
-        gl.uniform1i(Some(&self.light.mode), 4);
+        self.light.has_tide.set(gl, i32::from(tide_pool));
+        self.light.pass.mode.set(gl, 4);
         gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, 4);
-        gl.enable(Gl::CULL_FACE);
+        gl.cull(true);
     }
 
     // Composite the nearest leaf layer over paths when the hero is under a tree.
     fn crowns(&self, focus: Vec3, ray: Vec3, transparent: bool) {
         let gl = &self.gl;
         for c in &self.chunks {
-            for o in c.objects.iter().filter(|o| o.motion == Motion::Canopy) {
-                let crown = o.model.transform_point3(Vec3::Y * 1.45) - focus;
+            for (node, model, mode) in c.draws(layer::CROWN) {
+                let crown = model.transform_point3(Vec3::Y * 1.45) - focus;
                 let gap = (crown - ray * ray.dot(crown).max(0.)).length();
                 let radius = if c.index == 0 { 3.6 } else { 5.8 };
                 let fade = (radius - gap).clamp(0., 1.);
@@ -291,16 +280,11 @@ impl Renderer {
                     continue;
                 }
                 let draw = || {
-                    self.light.draw(
-                        gl,
-                        c,
-                        &c.nodes[o.index],
-                        o.model,
-                        Pass::World(o.mode, false),
-                    );
+                    self.light
+                        .draw(gl, c, node, model, Pass::World(mode, false));
                 };
                 if transparent {
-                    gl.uniform1f(Some(&self.light.clearance), fade);
+                    self.light.clearance.set(gl, fade);
                     gl.color_mask(false, false, false, false);
                     draw();
                     gl.color_mask(true, true, true, false);
@@ -309,7 +293,7 @@ impl Renderer {
                 draw();
                 if transparent {
                     gl.depth_func(Gl::LESS);
-                    gl.uniform1f(Some(&self.light.clearance), 0.);
+                    self.light.clearance.set(gl, 0.);
                 }
             }
         }
@@ -320,6 +304,7 @@ impl Renderer {
     }
 
     pub fn portrait(&self, look: [u8; 12], gear: [u8; 4], yaw: f32, time: f32) {
+        self.gl.begin();
         self.heroes.portrait(&self.gl, look, gear, yaw, time);
     }
 
@@ -327,17 +312,35 @@ impl Renderer {
         self.heroes.visible_peers()
     }
 
-    pub fn frame(&mut self, state: &State, t: f32, aspect: f32) {
+    fn sky(&self, frame: &environment::FrameLight, vp: Mat4) {
         let gl = &self.gl;
+        gl.viewport(0, 0, gl.drawing_buffer_width(), gl.drawing_buffer_height());
+        gl.clear(Gl::DEPTH_BUFFER_BIT);
+        gl.disable(Gl::DEPTH_TEST);
+        gl.vao(None);
+        gl.program(&self.sky);
+        self.sky_biome.set(gl, frame.biome);
+        self.sky_climate.set(gl, frame.climate);
+        matrix(gl, &self.sky_view, vp);
+        matrix(gl, &self.sky_light, frame.sun);
+        gl.draw_arrays(Gl::TRIANGLES, 0, 3);
+        gl.enable(Gl::DEPTH_TEST);
+        gl.cull(true);
+    }
+
+    pub fn frame(&mut self, state: &State, t: f32, aspect: f32) -> Frustum {
+        let gl = &self.gl;
+        gl.begin();
         for c in &mut self.chunks {
             c.animate(state, t);
         }
         let vp = state.camera.view_proj(aspect);
-        self.heroes.prepare(state, t, vp);
+        let view = Frustum::new(vp);
+        self.heroes.prepare(state, t, &view);
         let wind = if state.ui.reduced_motion { 0. } else { t };
         let plants = self.plants.as_mut().filter(|_| botanical::visible(state));
         if let Some(p) = plants {
-            p.prepare(gl, state, vp);
+            p.prepare(gl, state, &view);
         }
         let sun = self.shadow.render(
             gl,
@@ -348,32 +351,27 @@ impl Renderer {
             self.botany(state),
         );
         let outside = crate::zone_view::mainland(state.zone.space) && state.belfry().is_none();
-        gl.viewport(0, 0, gl.drawing_buffer_width(), gl.drawing_buffer_height());
-        gl.clear(Gl::DEPTH_BUFFER_BIT);
-        gl.disable(Gl::DEPTH_TEST);
-        gl.bind_vertex_array(None);
-        gl.use_program(Some(&self.sky.0));
-        gl.uniform4fv_with_f32_array(Some(&self.sky_biome), environment::palette(state));
-        gl.draw_arrays(Gl::TRIANGLES, 0, 3);
-        gl.enable(Gl::DEPTH_TEST);
-        gl.enable(Gl::CULL_FACE);
+        let frame = environment::FrameLight::new(state, wind, sun);
+        self.sky(&frame, vp);
         let light = &self.light;
-        gl.use_program(Some(&light.shader.0));
-        light.env.set(gl, state, wind, sun);
-        let (phase, weight, look) = state.resident_motion(0);
-        gl.uniform3f(Some(&light.keeper), phase, weight, look);
-        light.wind.set(gl, Wind::sample(state));
-        matrix(gl, &light.vp, vp);
-        let focus = state.hero.local.pos + Vec3::Y * 0.55;
-        gl.uniform3fv_with_f32_array(Some(&light.focus), &focus.to_array());
-        self.scene(state, t, vp, false);
+        light.pass.begin(gl, state, wind, vp);
+        light.env.set(gl, &frame, frame.sight);
+        let focus = frame.focus;
+        gl.uniform4f(
+            Some(&light.focus),
+            focus.x,
+            focus.y,
+            focus.z,
+            1.12 + 0.35 * (4. * wind).sin(),
+        );
+        self.scene(state, t, &view, false);
         if let Some(plants) = self.botany(state) {
-            plants.draw(gl, state, wind, sun, Some(vp));
+            plants.draw(gl, wind, vp, Some(&frame));
         }
-        self.heroes.color(gl, state, t, vp, sun);
+        self.heroes.color(gl, &frame, vp);
         self.fx.wildlife(gl, state, vp);
-        gl.use_program(Some(&light.shader.0));
-        let ray = (state.camera.eye() - focus).normalize();
+        gl.program(&light.pass.shader);
+        let ray = frame.sight.truncate();
         self.bed
             .resolve(gl, outside || state.zone.view.has_cloud_sea);
         if outside {
@@ -382,30 +380,31 @@ impl Renderer {
                 self.crowns(focus, ray, false);
             }
         }
-        gl.enable(Gl::BLEND);
+        gl.blend(true);
         gl.depth_mask(false);
         if state.zone.view.has_cloud_sea {
-            gl.disable(Gl::CULL_FACE);
-            gl.bind_vertex_array(None);
+            gl.cull(false);
+            gl.vao(None);
             for mode in [13, 14] {
-                gl.uniform1i(Some(&light.mode), mode);
+                light.pass.mode.set(gl, mode);
                 gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, 4);
             }
-            gl.enable(Gl::CULL_FACE);
+            gl.cull(true);
         }
-        self.scene(state, t, vp, true);
-        gl.disable(Gl::CULL_FACE);
-        gl.bind_vertex_array(None);
+        self.scene(state, t, &view, true);
+        gl.cull(false);
+        gl.vao(None);
         self.fx
-            .frame(gl, state, (vp, sun), t, &self.heroes, &self.chunks);
+            .frame(gl, state, (&view, sun), t, &self.heroes, &self.chunks);
         gl.depth_mask(true);
         if outside && state.combat.battle.is_none() {
-            gl.use_program(Some(&light.shader.0));
+            gl.program(&light.pass.shader);
             self.crowns(focus, ray, true);
         }
-        gl.disable(Gl::CULL_FACE);
-        gl.disable(Gl::BLEND);
+        gl.cull(false);
+        gl.blend(false);
         gl.color_mask(true, true, true, true);
+        view
     }
 }
 

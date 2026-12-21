@@ -1,6 +1,6 @@
 //! Copy managed static files and allowlisted runtime assets into the WASM bundle.
 use std::{fs, path::Path};
-#[path = "../../../crates/client-web/shader_bundle.rs"]
+#[path = "shader_bundle.rs"]
 mod shader_bundle;
 
 pub(super) fn publish_shaders(root: &Path, dist: &Path) -> Result<(), String> {
@@ -79,12 +79,56 @@ pub(super) fn copy_runtime_assets(root: &Path, dist: &Path) -> Result<(), String
         if matches!(ext, Some("glb" | "json" | "webp"))
             && let Some(name) = path.file_name()
             && !ACT_ONE.iter().any(|file| name == *file)
+            && name != SPELLS
         {
             fs::copy(&path, dst_dir.join(name))
                 .map_err(|e| format!("copy {}: {e}", path.display()))?;
         }
     }
     Ok(())
+}
+
+const SPELLS: &str = "spells_72_meta.json";
+
+// Keep the published envelope identical to the asset contract. A separate
+// inventory avoids probing for absent recordings on a source-only install.
+fn publish_optional(src: &Path, dst: &Path) -> std::io::Result<()> {
+    let voices = src.join("audio/voices");
+    let out = dst.join("audio/voices");
+    let mut names = vec![];
+    if voices.is_dir() {
+        fs::create_dir_all(&out)?;
+        for item in fs::read_dir(voices)? {
+            let item = item?;
+            let name = item.file_name();
+            let Some(stem) = name.to_str().and_then(|n| n.strip_suffix(".m4a")) else {
+                continue;
+            };
+            if item.file_type()?.is_file()
+                && !stem.is_empty()
+                && stem
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            {
+                fs::copy(item.path(), out.join(&name))?;
+                names.push(format!(r#""voices/{stem}.m4a""#));
+            }
+        }
+    }
+    names.sort();
+    let atlas = "textures/spells_72_atlas.png";
+    let spells = src.join(SPELLS).is_file() && src.join(atlas).is_file();
+    if spells {
+        for file in [SPELLS, atlas] {
+            fs::copy(src.join(file), dst.join(file))?;
+        }
+    } else if dst.join(SPELLS).try_exists()? {
+        fs::remove_file(dst.join(SPELLS))?;
+    }
+    fs::write(
+        dst.join("optional.json"),
+        format!(r#"{{"spells":{spells},"voices":[{}]}}"#, names.join(",")),
+    )
 }
 
 fn publish_clips(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -118,7 +162,7 @@ pub(super) fn publish_sensory(src: &Path, dst: &Path) -> std::io::Result<()> {
     let audio = src.join("audio");
     let output = dst.join("audio");
     fs::create_dir_all(&output)?;
-    for index in ["manifest.json", "audio_catalog_v2.json"] {
+    for index in ["manifest.json", "audio_catalog_v2.json", "voices_meta.json"] {
         fs::copy(audio.join(index), output.join(index))?;
     }
     publish_clips(&audio, &output)?;
@@ -140,7 +184,7 @@ pub(super) fn publish_sensory(src: &Path, dst: &Path) -> std::io::Result<()> {
     if src.join("item_icons_adr27_meta.json").try_exists()? {
         fs::copy(src.join("textures").join(icons), textures.join(icons))?;
     }
-    Ok(())
+    publish_optional(src, dst)
 }
 
 // Share each key across the five columns. The web client indexes slices into

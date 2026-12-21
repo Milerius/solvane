@@ -1,20 +1,20 @@
-import { formation, fightBubble } from './formation.js?v=30';
-import { bossCamera } from './cinematics.js?v=30';
-import { dungeonRoom } from './dungeon_room.js?v=30';
-import { dungeonHud } from './dungeon.js?v=30';
-import { challenge, compass, tacticalCopy } from './tactics.js?v=30';
-import { bus, fighting, get, node, sessionState, set, tr } from '../state.js?v=30';
-import { combatCopy, elements, studioWords, ui, words } from './catalog.js?v=30';
-import { elementBadge, gauge, resources, statusChips, vitality } from './widgets.js?v=30';
-import { floaters, forecast, inspectTarget, patrolTip } from './targets.js?v=30';
-import { paintSpell, spellById } from './deck.js?v=30';
+import { formation, fightBubble } from './formation.js?v=32';
+import { bossCamera } from './cinematics.js?v=32';
+import { dungeonRoom } from './dungeon_room.js?v=32';
+import { dungeonHud } from './dungeon.js?v=32';
+import { challenge, compass, tacticalCopy } from './tactics.js?v=32';
+import { attr, bus, fighting, get, node, openDialogs, prop, sessionState, set, text, toggle, tr, visible } from '../state.js?v=32';
+import { combatCopy, elements, studioWords, ui, words } from './catalog.js?v=32';
+import { elementBadge, gauge, resources, statusChips, vitality } from './widgets.js?v=32';
+import { floaters, forecast, inspectTarget, patrolTip } from './targets.js?v=32';
+import { paintSpell, spellById } from './deck.js?v=32';
 
 function meter(id,[hp,max,shield]) {
   const [life,guard,label]=get(id).children;
-  life.style.width=100*hp/max+'%';
-  guard.style.width=Math.min(100,100*shield/max)+'%';
-  guard.hidden=!shield;
-  label.textContent=hp+' / '+max+(shield?'  +'+shield:'');
+  prop(life.style,'width',100*hp/max+'%');
+  prop(guard.style,'width',Math.min(100,100*shield/max)+'%');
+  visible(guard,shield);
+  text(label,hp+' / '+max+(shield?'  +'+shield:''));
 }
 function spellCard(game,card,slot,{hero,enabled,selected,copy}) {
   const [ap,lp,min,max,effect,damage,shield,heal,id,push,element,cooldown,casts]=game.combat_spell(slot);
@@ -31,20 +31,21 @@ function spellCard(game,card,slot,{hero,enabled,selected,copy}) {
     shortage.length && ui('need')+' '+shortage.join(' + '),!enabled && (get('actor').textContent || get('prepare-hint').textContent),
     enabled && selected===slot && !max && ui('cast')].filter(Boolean).join(' · ');
   paintSpell(card,slot,spell,{disabled:!enabled || !!shortage.length || !!cooldown || limit,
-    selected:selected===slot,cooldown:cooldown || (limit?'×':0),power,note});
+    selected:selected===slot,casts,shortage,cooldown:cooldown || (limit?'×':0),power,note});
 }
 function spellControls(game,cards) {
-  const tip=get('spell-tip');
+  const tip=get('spell-tip'), dock=get('mmorpg-dock');
+  const book=dock.querySelector('button[aria-controls="spells-modal"]');
   let inspected;
   function inspect(card) {
     inspected=card;
-    tip.hidden=!card;
+    visible(tip,card);
     if(!card) return;
     set('tip-name',card.children[1].textContent);
     elementBadge(get('tip-element'),card.dataset.element);
     for(const [id,value] of [['tip-cost',card.dataset.summary],['tip-power',card.dataset.power],['tip-special',card.dataset.special]]) {
       set(id,value);
-      get(id).hidden=!value;
+      visible(get(id),value);
     }
   }
   cards.forEach((card,slot)=>{
@@ -52,7 +53,7 @@ function spellControls(game,cards) {
       if(card.getAttribute('aria-disabled')==='true') return bus.emit('AudioCue','ui_wood_deny');
       inspect();
       if(fighting()) return game.combat_action(slot);
-      get('mmorpg-dock').querySelector('[aria-controls="spells-modal"]').click();
+      book.click();
       get('deck-slots').children[slot]?.focus();
     };
     paintSpell(card,slot,null);
@@ -124,15 +125,13 @@ function combatOutcome(copy,level,xp,coins,region,levelUp,turn,seconds,currentXp
   }
   set('continue',copy[won?1:2]);
 }
-function combatMode(active,closeOverlays,hud,chat) {
+function combatMode(active,closeOverlays,hud,chat,controls) {
   document.body.classList.toggle('combat',active);
   if(active) get('tools').after(get('camera'));
   else {
     get('atlas').append(get('camera'));
   }
-  for(const button of document.querySelectorAll('#mmorpg-dock button:not([aria-controls="system-modal"]),#portrait,#hero-name')) {
-    button.disabled=active;
-  }
+  for(const button of controls) prop(button,'disabled',active);
   closeOverlays();
   chat.combat(active);
   hud.atelier?.suspend(active);
@@ -140,9 +139,9 @@ function combatMode(active,closeOverlays,hud,chat) {
 }
 function turnControls(game,{turn,heroTurn,phase,enemyPlayback,pending,copy,labels}) {
   const placing=phase===0, mine=!!heroTurn && !enemyPlayback;
-  get('combat-bar').classList.toggle('mine',mine);
-  get('combat-bar').classList.toggle('preparing',placing);
-  get('preparation').hidden=!placing;
+  toggle(get('combat-bar'),'mine',mine);
+  toggle(get('combat-bar'),'preparing',placing);
+  visible(get('preparation'),placing);
   set('prepare-hint',labels[mine?2:3]);
   set('turn-label',placing && !mine?'Unready':tr(placing?'combat_ready':'combat_end_turn'));
   set('actor',placing?'':mine?tr('combat_your_turn'):labels[enemyPlayback?1:0]);
@@ -150,33 +149,35 @@ function turnControls(game,{turn,heroTurn,phase,enemyPlayback,pending,copy,label
   const heading=room?(game.encounter_id?.()===15?'Rehearsal':'Crypt '+room+'/3'):'';
   set('round',[heading,placing?'':copy[0]+' '+turn].filter(Boolean).join(' · '));
   const grid=get('tactical'), flag=get('retreat');
-  grid.title=ui('tactical')+' [T]';
-  grid.setAttribute('aria-label',grid.title);
-  grid.setAttribute('aria-pressed',String(game.is_tactical_mode()));
-  grid.disabled=phase===2;
-  flag.title=ui('forfeit');
-  flag.setAttribute('aria-label',flag.title);
+  prop(grid,'title',ui('tactical')+' [T]');
+  attr(grid,'aria-label',grid.title);
+  attr(grid,'aria-pressed',game.is_tactical_mode());
+  prop(grid,'disabled',phase===2);
+  prop(flag,'title',ui('forfeit'));
+  attr(flag,'aria-label',flag.title);
   set('retreat-title',flag.title+'?');
   set('confirm-retreat',flag.title);
-  get('end-turn').disabled=(!mine && !placing) || !!pending || phase===2;
-  get('retreat').disabled=!!pending || phase===2;
+  prop(get('end-turn'),'disabled',(!mine && !placing) || !!pending || phase===2);
+  prop(flag,'disabled',!!pending || phase===2);
 }
 function drawForecast(game,cell,copy,previews,pill,selectedCard,tip) {
-  previews.replaceChildren();
+  if(previews.firstElementChild) previews.replaceChildren();
   inspectTarget(game,cell,copy);
   const angles=[];
   const text=cell===255?'':forecast(game,copy,previews,angles);
-  pill.classList.toggle('warning',text.includes(tr('combat_tackled')));
-  pill.hidden=!text;
+  toggle(pill,'warning',text.includes(tr('combat_tackled')));
+  visible(pill,text);
+  if(!text) {
+    if(pill.textContent) pill.replaceChildren();
+    return;
+  }
   pill.replaceChildren(...text.split(' · ').flatMap((part,i)=>{
     const emphasized=[words()[4],words()[5]].some(label=>part.startsWith(label));
     return [i?' · ':'',emphasized?node('mark',part):part];
   }));
-  if(text) {
-    for(const badge of angles) pill.append(' ',badge);
-    if(selectedCard) pill.prepend(elementBadge(document.createElement('span'),selectedCard.dataset.element));
-    tip.hide();
-  }
+  for(const badge of angles) pill.append(' ',badge);
+  if(selectedCard) pill.prepend(elementBadge(document.createElement('span'),selectedCard.dataset.element));
+  tip.hide();
 }
 
 function openStats(game,refresh,hud) {
@@ -205,8 +206,9 @@ export function battleSound() {
 function combatHud(game,closeOverlays,hud,chat) {
   const room=dungeonRoom(game,hud), dungeon=dungeonHud(game), team=formation(game), nearby=fightBubble(game), intro=bossCamera(game);
   const sound=battleSound();
+  const controls=document.querySelectorAll('#mmorpg-dock button:not([aria-controls="system-modal"]),#portrait,#hero-name');
   const cards=Array.from(get('spells').children);
-  const result=get('combat-result'), layer=get('combat-floaters');
+  const result=get('combat-result'), layer=get('combat-floaters'), locale=get('language');
   let revision=-1, language, copy, active=false, effects, started=0, duration;
   const previews=get('previews'), patrol=patrolTip(game);
   const tip=spellControls(game,cards),pill=get('combat-forecast');
@@ -237,7 +239,7 @@ function combatHud(game,closeOverlays,hud,chat) {
   function refresh() {
     const nextRevision=game.combat_revision();
     hovered=-1;
-    language=get('language').value;
+    language=locale.value;
     copy=combatCopy[language] || combatCopy.en;
     const [level,pending,turn,heroTurn,selected,lost,phase,local,acting,enemyPlayback,objective,status,xp,coins,region,levelUp,currentXp,...summary]=game.combat_stats();
     // A disconnected or faulted renderer can briefly replay the same receipt.
@@ -247,7 +249,7 @@ function combatHud(game,closeOverlays,hud,chat) {
     }
     dismissed=undefined;
     if(!turn && !result.hidden) clearResult();
-    if(turn) get('interact').hidden=true;
+    if(turn) visible(get('interact'),false);
     const enabled=!!heroTurn && !enemyPlayback && !pending && phase===1;
     dungeon(turn,phase,local,enabled);
     intro(turn,phase);
@@ -255,7 +257,7 @@ function combatHud(game,closeOverlays,hud,chat) {
     team.paint({phase,local,acting,pending});
     if(active!==!!turn) {
       tip.hide();
-      combatMode(!!turn,closeOverlays,hud,chat);
+      combatMode(!!turn,closeOverlays,hud,chat,controls);
       active=!!turn;
       if(active) {
         started=performance.now();
@@ -266,22 +268,22 @@ function combatHud(game,closeOverlays,hud,chat) {
       else hud.showCelebration();
     }
     room(turn,local);
-    get('hero').disabled=active || !!pending || document.body.classList.contains('walking');
+    prop(get('hero'),'disabled',active || !!pending || document.body.classList.contains('walking'));
     const terminal=xp!==undefined || !!lost;
     if(!result.hidden && !terminal) get('world-canvas').focus();
     const opened=result.hidden && terminal;
-    if(!terminal) result.hidden=true;
+    if(!terminal) visible(result,false);
     if(phase===2) duration ??= Math.floor((performance.now()-started)/1000);
     if(!active || terminal) {
-      previews.replaceChildren();
-      get('target-inspector').hidden=true;
+      if(previews.firstElementChild) previews.replaceChildren();
+      visible(get('target-inspector'),false);
       tip.hide();
-      pill.hidden=true;
+      visible(pill,false);
       if(!document.body.classList.contains('walking') && get('retreat-modal').open) get('retreat-modal').close();
     }
     if(!active) {
-      get('facing-compass').hidden=true;
-      layer.replaceChildren();
+      visible(get('facing-compass'),false);
+      if(layer.firstElementChild) layer.replaceChildren();
       revision=nextRevision;
       return;
     }
@@ -297,7 +299,7 @@ function combatHud(game,closeOverlays,hud,chat) {
     resources(hero[3]+'/'+stats.ap,hero[4]+'/'+stats.mp,hero[5]+'/'+hero[6]);
     ['ap','mp'].forEach((key,i)=>{
       const extra=hero[23+i];
-      get(key).title=extra?'+'+extra+' '+tr('combat_'+key)+' · '+ui('gear'):'';
+      prop(get(key),'title',extra?'+'+extra+' '+tr('combat_'+key)+' · '+ui('gear'):'');
     });
 
     selectedCard=cards[selected];
@@ -312,14 +314,14 @@ function combatHud(game,closeOverlays,hud,chat) {
     revision=nextRevision;
     if(opened) {
       // A server-side turn can finish while a native modal owns the top layer.
-      for(const dialog of document.querySelectorAll('dialog[open]:not(.atelier-panel)')) dialog.close();
+      for(const dialog of openDialogs()) dialog.close();
       get('continue').focus();
       if(xp!==undefined) void hud.victory(level,levelUp);
       else hud.record(tr('combat_defeat'));
     }
   }
   return (reset=false)=>{
-    if(reset || revision!==game.combat_revision() || language!==get('language').value) refresh();
+    if(reset || revision!==game.combat_revision() || language!==locale.value) refresh();
     nearby(active);
     team.tick();
     patrol(active?255:game.patrol_hover(),language);

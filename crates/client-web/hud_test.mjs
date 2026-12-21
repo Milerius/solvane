@@ -185,14 +185,14 @@ test('map, quest dialog and focused bag suppress proximity without changing the 
 
 test('mount imports only static templates before HUD state reads the DOM', () => {
   const imports = [...read('static/js/mount.js').matchAll(/\bimport\b[^'"`]*['"`]([^'"`]+)['"`]/g)];
-  assert.deepEqual(imports.map(([, path]) => path), ['./templates.js?v=30']);
-  assert.match(read('static/js/main.js'), /^\s*import\s+['"]\.\/mount\.js\?v=30['"]/);
+  assert.deepEqual(imports.map(([, path]) => path), ['./templates.js?v=32']);
+  assert.match(read('static/js/main.js'), /^\s*import\s+['"]\.\/mount\.js\?v=32['"]/);
 });
 
 test('short atlas label and matching script and WASM versions', () => {
   assert.ok(/id="regions"[^>]*>[\s\S]*?<span id="radar-label">Atlas<\/span><kbd>M<\/kbd>/.test(html));
-  assert.ok(html.includes('src="./js/main.js?v=30"'));
-  for (const file of ['client_web.js', 'client_web_bg.wasm']) assert.ok(read('static/js/main.js').includes('/' + file + '?v=30'));
+  assert.ok(html.includes('src="./js/main.js?v=32"'));
+  for (const file of ['client_web.js', 'client_web_bg.wasm']) assert.ok(read('static/js/main.js').includes('/' + file + '?v=32'));
 });
 
 test('desktop MP value clears the top of the XP ribbon by at least 4px', () => {
@@ -377,7 +377,7 @@ function mockMixer(t, get, env) {
 
 test('the tab mixer consumes zone, listener, combat, movement and HUD events once', async t => {
   const { get, app, hud, game, env } = await fixture(hero, 2);
-  const { createAudioEngine } = await import('./static/js/audio/index.js?v=30');
+  const { createAudioEngine } = await import('./static/js/audio/index.js?v=32');
   const { played, gains, pans, gestures, slider, sound } = mockMixer(t, get, env);
   const audio = createAudioEngine({ bus: app.bus, baseUrl: '/assets/audio' });
   try {

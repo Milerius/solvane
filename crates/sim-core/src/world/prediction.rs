@@ -9,6 +9,7 @@ use super::{
 #[derive(Debug)]
 pub struct FreePlayer {
     peer: WorldPeerState,
+    paths: super::PathScratch,
     /// Predicted horizontal speed.
     pub speed_mm_s: u16,
     /// Running gait.
@@ -51,6 +52,7 @@ impl FreePlayer {
         let actor = Actor::at_spawn(CharId(0), name, appearance, Some(equipment));
         Ok(Self {
             peer: actor.peer(),
+            paths: super::PathScratch::default(),
             speed_mm_s: RUN_MM_S,
             sprint: true,
             waypoints: vec![],
@@ -108,7 +110,18 @@ impl FreePlayer {
 
     /// Replace steering with a validated route.
     pub fn destination(&mut self, x_mm: i32, z_mm: i32) -> Result<Vec<(i32, i32)>, &'static str> {
-        self.with_travel(|travel| travel.destination(x_mm, z_mm))
+        let mut paths = std::mem::take(&mut self.paths);
+        let route = self.with_travel(|travel| {
+            travel.gait.route(
+                travel.zone.space,
+                travel.pose.pos,
+                (x_mm, z_mm),
+                &mut paths,
+                true,
+            )
+        });
+        self.paths = paths;
+        route
     }
 
     /// Cancel the route and steer on foot.

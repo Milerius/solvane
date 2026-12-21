@@ -1,7 +1,9 @@
 //! Instanced camera-facing particles, shafts and terrain-aligned markers.
-use super::{Gl, JsResult, Mat4, Program, State, Uniform, Vec3, matrix, position, shaders};
+use super::{
+    Cached, Gl, GlStateCache, JsResult, Mat4, Program, State, Uniform, Vec3, position, shaders,
+};
 use crate::{
-    camera::{in_frustum, millimeters},
+    camera::{Frustum, millimeters},
     world_state::{arena_space, ground, tile},
 };
 use kernel::{CellCoord as Cell, Team, WorldPos};
@@ -87,17 +89,17 @@ pub struct Effects {
     arena: Option<(WorldPos, [u16; 13])>,
     patches: Vec<Patch>,
     heights: Uniform,
-    progress: Uniform,
-    endpoint: Uniform,
+    progress: Cached<f32>,
+    endpoint: Cached<[f32; 3]>,
     shader: Program,
-    vp: Uniform,
+    vp: Cached<Mat4>,
     center: Uniform,
-    mode: Uniform,
-    time: Uniform,
-    right: Uniform,
-    slope: Uniform,
+    mode: Cached<i32>,
+    clock: Uniform,
+    right: Cached<[f32; 3]>,
+    slope: Cached<[f32; 2]>,
     particles: Uniform,
-    light: Uniform,
+    light: Cached<Mat4>,
     pub(super) pool: super::vfx::Pool,
     bounds: [f32; 2],
 }
@@ -108,35 +110,63 @@ impl Effects {
         let u = |key| shader.uniform(gl, key);
         gl.uniform1i(Some(&u("vfx_sprites")?), 7);
         gl.uniform1i(Some(&u("u_shadow")?), 0);
+        let [
+            heights,
+            progress,
+            endpoint,
+            vp,
+            center,
+            mode,
+            clock,
+            right,
+            slope,
+            particles,
+            light,
+        ] = shader.uniforms(
+            gl,
+            &[
+                "heights[0]",
+                "progress",
+                "endpoint",
+                "vp",
+                "center",
+                "mode",
+                "u_clock",
+                "right",
+                "slope",
+                "particles[0]",
+                "u_light",
+            ],
+        )?;
         Ok(Self {
             arena: None,
-            patches: Vec::new(),
-            heights: u("heights[0]")?,
-            progress: u("progress")?,
-            endpoint: u("endpoint")?,
-            vp: u("vp")?,
-            center: u("center")?,
-            mode: u("mode")?,
-            time: u("time")?,
-            right: u("right")?,
-            slope: u("slope")?,
-            particles: u("particles[0]")?,
-            light: u("u_light")?,
+            patches: Vec::with_capacity(13 * 13),
+            heights,
+            progress: progress.into(),
+            endpoint: endpoint.into(),
+            vp: vp.into(),
+            center,
+            mode: mode.into(),
+            clock,
+            right: right.into(),
+            slope: slope.into(),
+            particles,
+            light: light.into(),
             pool: super::vfx::Pool::default(),
             bounds: [0.; 2],
             shader,
         })
     }
 
-    fn quad(&self, gl: &Gl, mode: i32, pos: Vec3, size: f32, count: i32) {
-        gl.uniform1i(Some(&self.mode), mode);
+    fn quad(&self, gl: &GlStateCache, mode: i32, pos: Vec3, size: f32, count: i32) {
+        self.mode.set(gl, mode);
         gl.uniform4f(Some(&self.center), pos.x, pos.y, pos.z, size);
         gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, count);
     }
 
-    fn mark(&self, gl: &Gl, s: &State, mode: i32, p: Vec3, size: f32) {
+    fn mark(&self, gl: &GlStateCache, s: &State, mode: i32, p: Vec3, size: f32) {
         if let Some(v) = &s.combat.room {
-            gl.uniform2f(Some(&self.slope), 0., 0.);
+            self.slope.set(gl, [0.; 2]);
             self.quad(gl, mode, p.with_y(position(v.origin).y + 0.07), size, 1);
             return;
         }
@@ -146,22 +176,24 @@ impl Effects {
             .as_ref()
             .filter(|b| b.board_id.0 != 0 || s.belfry().is_some())
         {
-            gl.uniform2f(Some(&self.slope), 0., 0.);
+            self.slope.set(gl, [0.; 2]);
             self.quad(gl, mode, p.with_y(position(b.origin).y + 0.055), size, 1);
             return;
         }
         let space = s.zone.space;
         let (x, z) = (millimeters(p.x), millimeters(p.z));
         let height = |dx, dz| ground(space, (x + dx, z + dz)).y;
-        gl.uniform2f(
-            Some(&self.slope),
-            (height(150, 0) - height(-150, 0)) / 0.3,
-            (height(0, 150) - height(0, -150)) / 0.3,
+        self.slope.set(
+            gl,
+            [
+                (height(150, 0) - height(-150, 0)) / 0.3,
+                (height(0, 150) - height(0, -150)) / 0.3,
+            ],
         );
         self.quad(gl, mode, ground(space, (x, z)) + Vec3::Y * 0.055, size, 1);
     }
 
-    fn room(&self, gl: &Gl, s: &State, v: &sim_core::RoomView) {
+    fn room(&self, gl: &GlStateCache, s: &State, v: &sim_core::RoomView) {
         let at = |cell| position(v.point(cell));
         gl.depth_mask(true);
         gl.uniform1fv_with_f32_array(Some(&self.heights), &v.floor.map(f32::from));
@@ -193,12 +225,12 @@ impl Effects {
         }
     }
 
-    fn gatherables(&self, gl: &Gl, s: &State, vp: Mat4) {
+    fn gatherables(&self, gl: &GlStateCache, s: &State, view: &Frustum) {
         for node in sim_core::harvest_sites(s.zone.space) {
             let p = position(node.pos);
             // The 0.42 m half-width halo encloses the sprout and its sparks.
             let halo = p + Vec3::Y * 0.32;
-            if !in_frustum(vp, halo, 0.6) {
+            if !view.sphere(halo, 0.6) {
                 continue;
             }
             if s.zone.harvest_ready_mask & (1 << node.id) == 0 {
@@ -206,7 +238,7 @@ impl Effects {
                 continue;
             }
             let kind = node.kind as i32;
-            gl.uniform1i(Some(&self.mode), 8 + kind);
+            self.mode.set(gl, 8 + kind);
             gl.uniform4f(Some(&self.center), p.x, p.y, p.z, 1.);
             // Each strip spans a pair of rings. Five leaves, one pearl or three crystals.
             let (sides, strips) = [(6, 15), (12, 8), (6, 9)][node.kind as usize];
@@ -217,7 +249,7 @@ impl Effects {
         }
     }
 
-    fn board(&mut self, gl: &Gl, s: &State, b: &BattleSnapshot) {
+    fn board(&mut self, gl: &GlStateCache, s: &State, b: &BattleSnapshot) {
         let arena = (b.origin, b.walkable_mask);
         if self.arena != Some(arena) {
             self.arena = Some(arena);
@@ -237,12 +269,8 @@ impl Effects {
         let t = &s.combat.tactics;
         // The shot endpoint doubles as the fixed board center and display flag during the tile pass.
         let center = self.patches[84].center;
-        gl.uniform3f(
-            Some(&self.endpoint),
-            center.x,
-            center.z,
-            f32::from(t.tactical()),
-        );
+        self.endpoint
+            .set(gl, [center.x, center.z, f32::from(t.tactical())]);
         let hazards = b.crypt_hazards().map_or(b.warning, |(_, rows)| rows);
         let pad = b.active_pillar.map(crate::world_state::bell_pad);
         for (threat, patch) in t.threats.iter().flatten().zip(&self.patches) {
@@ -257,22 +285,22 @@ impl Effects {
             };
             let z = usize::try_from(patch.cell.y).unwrap_or_default();
             let danger = hazards[z] & (1 << patch.cell.x) != 0;
-            gl.uniform1f(
-                Some(&self.progress),
+            self.progress.set(
+                gl,
                 line + if danger { 3. } else { 0. } + if Some(patch.cell) == pad { 6. } else { 0. },
             );
-            gl.uniform1fv_with_f32_array(Some(&self.heights), &patch.heights);
             if mode == 45 || mode == 46 {
                 gl.depth_mask(true);
                 self.quad(gl, mode, patch.center, 0.46, if mode == 45 { 5 } else { 6 });
                 gl.depth_mask(false);
             } else {
+                gl.uniform1fv_with_f32_array(Some(&self.heights), &patch.heights);
                 self.quad(gl, mode, patch.center, 0.5, 16);
             }
         }
     }
 
-    fn battle(&mut self, gl: &Gl, s: &State, b: &BattleSnapshot) {
+    fn battle(&mut self, gl: &GlStateCache, s: &State, b: &BattleSnapshot) {
         self.board(gl, s, b);
         let t = &s.combat.tactics;
         if t.selected_spell.is_none()
@@ -301,21 +329,17 @@ impl Effects {
             }
         }
         for shot in t.projectiles() {
-            gl.uniform1f(Some(&self.progress), shot.progress);
-            gl.uniform3f(Some(&self.endpoint), shot.to.x, shot.to.y, shot.to.z);
+            self.progress.set(gl, shot.progress);
+            self.endpoint.set(gl, shot.to.to_array());
             let order = shot.class.map_or(-1., |class| f32::from(class.0));
             self.quad(gl, 29, shot.from, order, 7);
         }
         for fx in &t.bursts {
             if (0.0..0.65).contains(&fx.age) {
-                gl.uniform1f(Some(&self.progress), fx.age / 0.65);
+                self.progress.set(gl, fx.age / 0.65);
                 let d = fx.direction;
-                gl.uniform3f(
-                    Some(&self.endpoint),
-                    d.x,
-                    f32::from(s.ui.reduced_motion),
-                    d.z,
-                );
+                self.endpoint
+                    .set(gl, [d.x, f32::from(s.ui.reduced_motion), d.z]);
                 let kind = fx.kind as i32;
                 self.quad(
                     gl,
@@ -328,51 +352,78 @@ impl Effects {
         }
     }
 
+    fn camera(&self, gl: &GlStateCache, vp: Mat4, yaw: f32) {
+        gl.program(&self.shader);
+        self.vp.set(gl, vp);
+        let (sin, cos) = yaw.sin_cos();
+        self.right.set(gl, [cos, 0., -sin]);
+    }
+
     // Draw fish into the bed resolve so rays refract their silhouettes.
-    pub fn wildlife(&self, gl: &Gl, s: &State, vp: Mat4) {
-        if !crate::zone_view::island(s.zone.space)
+    pub fn wildlife(&self, gl: &GlStateCache, s: &State, vp: Mat4) {
+        let data = &s.zone.wildlife;
+        if data.is_empty()
+            || !crate::zone_view::island(s.zone.space)
             || s.hero.preview.is_some()
             || s.combat.battle.is_some()
         {
             return;
         }
-        gl.disable(Gl::CULL_FACE);
-        gl.bind_vertex_array(None);
-        gl.use_program(Some(&self.shader.0));
-        matrix(gl, &self.vp, vp);
-        gl.uniform1i(Some(&self.mode), 5);
-        let (sin, cos) = s.camera.yaw.sin_cos();
-        gl.uniform3f(Some(&self.right), cos, 0., -sin);
-        let data = &s.zone.wildlife;
-        if !data.is_empty() {
-            gl.uniform4fv_with_f32_array(Some(&self.particles), data.as_flattened());
-            gl.draw_arrays_instanced(
-                Gl::TRIANGLE_STRIP,
-                0,
-                4,
-                i32::try_from(data.len() / 2).unwrap_or_default(),
-            );
+        gl.cull(false);
+        gl.vao(None);
+        self.camera(gl, vp, s.camera.yaw);
+        self.mode.set(gl, 5);
+        gl.uniform4fv_with_f32_array(Some(&self.particles), data.as_flattened());
+        gl.draw_arrays_instanced(
+            Gl::TRIANGLE_STRIP,
+            0,
+            4,
+            i32::try_from(data.len() / 2).unwrap_or_default(),
+        );
+        gl.cull(true);
+    }
+
+    fn weather(&self, gl: &GlStateCache, s: &State) {
+        let [_, code, strength, lamps] = *super::environment::climate(s);
+        self.endpoint.set(gl, [code, strength, lamps]);
+        if !s.ui.reduced_motion
+            && s.combat.battle.is_none()
+            && s.hero.preview.is_none()
+            && super::environment::palette(s)[3] < 0.5
+        {
+            let count = if code > 2.5 {
+                760
+            } else if (0.5..1.5).contains(&code) {
+                192
+            } else {
+                44
+            };
+            if count > 44 || lamps > 0. {
+                self.quad(gl, 57, s.camera.target, 0., count);
+            }
         }
-        gl.enable(Gl::CULL_FACE);
     }
 
     pub fn frame(
         &mut self,
-        gl: &Gl,
+        gl: &GlStateCache,
         s: &State,
-        (vp, light): (Mat4, Mat4),
+        (view, light): (&Frustum, Mat4),
         t: f32,
         actors: &super::hero::Heroes,
         chunks: &[super::Chunk],
     ) {
-        gl.use_program(Some(&self.shader.0));
+        let vp = view.vp;
+        self.camera(gl, vp, s.camera.yaw);
         gl.enable(Gl::POLYGON_OFFSET_FILL);
         gl.polygon_offset(-2., -2.);
-        matrix(gl, &self.vp, vp);
-        matrix(gl, &self.light, light);
-        let (sin, cos) = s.camera.yaw.sin_cos();
-        gl.uniform3f(Some(&self.right), cos, 0., -sin);
-        gl.uniform1f(Some(&self.time), t);
+        self.light.set(gl, light);
+        gl.uniform3f(
+            Some(&self.clock),
+            t,
+            0.5 + 0.5 * (4. * t).sin(),
+            0.28 * (t * 0.8).sin(),
+        );
         if let Some(v) = &s.combat.room {
             self.room(gl, s, v);
         }
@@ -388,18 +439,18 @@ impl Effects {
         if let Some(b) = &s.combat.battle {
             self.battle(gl, s, b);
         } else if s.combat.room.is_none() {
-            self.gatherables(gl, s, vp);
+            self.gatherables(gl, s, view);
         }
         for (p, radius, aboard) in actors.contacts() {
             if aboard {
-                gl.uniform2f(Some(&self.slope), 0., 0.);
+                self.slope.set(gl, [0.; 2]);
                 self.quad(gl, 0, p + Vec3::Y * 0.035, radius, 1);
             } else {
                 self.mark(gl, s, 0, p, radius);
             }
         }
-        for p in chunks.iter().flat_map(|c| c.contacts(s)) {
-            gl.uniform2f(Some(&self.slope), 0., 0.);
+        for p in chunks.iter().flat_map(super::Chunk::contacts) {
+            self.slope.set(gl, [0.; 2]);
             let y = s.combat.room.as_ref().map_or_else(
                 || {
                     s.belfry().map_or_else(
@@ -411,11 +462,14 @@ impl Effects {
             );
             self.quad(gl, 0, p.with_y(y + 0.055), 0.58, 1);
         }
+        self.weather(gl, s);
         let cards = self.pool.fill(s, vp, t, self.bounds);
         if !cards.is_empty() {
             gl.uniform4fv_with_f32_array(Some(&self.particles), cards.as_flattened());
-            gl.uniform1i(Some(&self.mode), 4);
-            gl.uniform1f(Some(&self.time), if s.ui.reduced_motion { 0. } else { t });
+            self.mode.set(gl, 4);
+            if s.ui.reduced_motion {
+                gl.uniform3f(Some(&self.clock), 0., 0.5, 0.);
+            }
             let p = s.hero.local.pos;
             gl.uniform4f(
                 Some(&self.center),
@@ -436,46 +490,4 @@ impl Effects {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn distinct_obstacles_and_all_twelve_pads_follow_the_snapshot() {
-        let (client, _) = crate::world_state::tests::joined();
-        let mut b = crate::world_state::tests::encounter();
-        b.phase = proto::BattlePhase::Placement;
-        b.board_id = kernel::BoardId(1);
-        b.placement_slots = [0, 1, 2, 3, 4, 5].map(|x| Cell::new(x, 12));
-        b.red_slots = [7, 8, 9, 10, 11, 12].map(|x| Cell::new(x, 0));
-        b.walkable_mask[0] = 0x1f80;
-        b.walkable_mask[12] = 0x3f;
-        b.pit_mask[12] = 1 << 9;
-        b.pillar_mask[12] = 1 << 10;
-        let mode = |cell: Cell| {
-            let mask = b.walkable_mask[usize::try_from(cell.y).unwrap_or_default()];
-            Patch::new(&b, cell.x, cell.y, mask).mode(&client.state(), &b)
-        };
-        assert_eq!(b.placement_slots.map(mode), [43; 6]);
-        assert_eq!(b.red_slots.map(mode), [47; 6]);
-        assert_eq!(mode(Cell::new(9, 12)), 46);
-        assert_eq!(mode(Cell::new(10, 12)), 45);
-        assert_eq!(mode(Cell::new(11, 12)), 0);
-    }
-
-    #[test]
-    fn all_ring_subdivisions_follow_the_island_plane() {
-        let mut b = crate::world_state::tests::encounter();
-        b.mob_id = sim_core::HOLLOW_ECHO.id;
-        b.board_id = kernel::BoardId(1);
-        b.origin = sim_core::HOLLOW_ECHO.pos;
-        b.origin.x_mm -= 6000;
-        b.origin.z_mm -= 6000;
-        for z in 0..13 {
-            for x in 0..13 {
-                let patch = Patch::new(&b, x, z, 8191);
-                assert!((patch.center.y - 1.0).abs() < 0.00001);
-                assert!(patch.heights.iter().all(|h| (h - 1.0).abs() < 0.00001));
-            }
-        }
-    }
-}
+mod tests;

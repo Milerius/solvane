@@ -262,35 +262,47 @@ impl CombatRoom {
 
     /// All six public poses, including flags for dormant groups.
     pub fn mobs(&self) -> Vec<MobSnapshot> {
+        self.public_mobs().collect()
+    }
+
+    fn public_mobs(&self) -> impl Iterator<Item = MobSnapshot> {
         ROAMING_MOBS
             .iter()
             .zip(&self.patrols)
             .map(|(&s, p)| p.snapshot(s, self.reservation(s.id)))
-            .collect()
     }
 
     /// Only show encounters in the viewer's space. The Ring has no shared queue.
     pub fn mobs_for(&self, id: CharId, space: SpaceId) -> Vec<MobSnapshot> {
+        let mut out = Vec::new();
+        self.mobs_into(id, space, &mut out);
+        out
+    }
+
+    /// Refresh the viewer's patrol poses in a retained output buffer.
+    pub fn mobs_into(&self, id: CharId, space: SpaceId, out: &mut Vec<MobSnapshot>) {
+        out.clear();
         match zone_descriptor(space).encounters {
-            Encounters::Patrols => self.mobs(),
+            Encounters::Patrols => out.extend(self.public_mobs()),
             Encounters::Sanctuary => {
                 let active = self.battle(id).map(ActiveBattle::mob_id);
-                (HOLLOW_ECHO.id..=super::SILENT_CRYPT)
-                    .chain([17, 18])
-                    .filter_map(|mob| {
-                        if public(mob) {
-                            return self.patrols[usize::from(mob)]
-                                .island(mob, self.reservation(mob));
-                        }
-                        let mut pose = super::sanctuary::patrol(mob, self.sanctuary_ms)?;
-                        pose.in_combat = active == Some(mob)
-                            || (mob == super::SILENT_CRYPT
-                                && active == Some(super::CRYPT_REHEARSAL));
-                        Some(pose)
-                    })
-                    .collect()
+                out.extend(
+                    (HOLLOW_ECHO.id..=super::SILENT_CRYPT)
+                        .chain([17, 18])
+                        .filter_map(|mob| {
+                            if public(mob) {
+                                return self.patrols[usize::from(mob)]
+                                    .island(mob, self.reservation(mob));
+                            }
+                            let mut pose = super::sanctuary::patrol(mob, self.sanctuary_ms)?;
+                            pose.in_combat = active == Some(mob)
+                                || (mob == super::SILENT_CRYPT
+                                    && active == Some(super::CRYPT_REHEARSAL));
+                            Some(pose)
+                        }),
+                );
             }
-            Encounters::None => vec![],
+            Encounters::None => {}
         }
     }
 

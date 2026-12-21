@@ -165,13 +165,13 @@ fn a_full_swarm_keeps_offscreen_peers_out_of_rendering_and_in_sync() {
     peers.push(local);
     snapshot(&mut client, peers, 1);
     let s = client.state();
-    let vp = s.camera.view_proj(16. / 9.);
-    let visible = s.visible_heroes(vp).count();
+    let view = crate::camera::Frustum::new(s.camera.view_proj(16. / 9.));
+    let visible = s.visible_heroes(&view).count();
     assert_eq!((s.net.total_online, s.net.server_tick_us), (61, 400));
     assert_eq!(s.heroes().count(), 61);
     assert!((2..61).contains(&visible));
-    for h in s.visible_heroes(vp) {
-        assert!(crate::camera::actor_visible(vp, h.pos));
+    for h in s.visible_heroes(&view) {
+        assert!(view.actor(h.pos));
     }
     client.disconnect();
     let s = client.state();

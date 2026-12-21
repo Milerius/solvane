@@ -1,4 +1,4 @@
-use super::{Hud, JsResult, Poi, State, translate};
+use super::{Hud, Id, JsResult, Poi, State, Write, translate};
 impl Hud {
     pub(super) fn action(&self, s: &State, inside: bool, label: &mut String) -> JsResult {
         let tr = |key| translate(s.ui.locale, key);
@@ -21,12 +21,12 @@ impl Hud {
             ][usize::from(id)],
             _ => "",
         };
-        self.attr("interact", "data-site", site)?;
+        self.attr(Id::Interact, "data-site", site)?;
+        label.clear();
         if let Some(Poi::Challenge(id) | Poi::Join(id)) = action {
-            self.attr("interact", "data-pack", &id.to_string())?;
-        } else {
-            self.attr("interact", "data-pack", "")?;
+            let _ = write!(label, "{id}");
         }
+        self.attr(Id::Interact, "data-pack", label)?;
         let (key, detail) = match action {
             Some(Poi::ShrineDoor) if inside => ("action_exit_shrine", ""),
             Some(Poi::ShrineDoor) => ("action_enter_shrine", ""),
@@ -47,7 +47,7 @@ impl Hud {
                 "action_challenge",
                 tr(sim_core::ROAMING_MOBS[usize::from(id)].key),
             ),
-            Some(Poi::Site(4..) | Poi::Workshop(_)) => return self.visible("interact", true),
+            Some(Poi::Site(4..) | Poi::Workshop(_)) => return self.visible(Id::Interact, true),
             Some(Poi::Site(3)) => ("altar_title", ""),
             Some(Poi::Site(id)) => (
                 "action_talk",
@@ -76,7 +76,7 @@ impl Hud {
             label.push_str(" · ");
             label.push_str(detail);
         }
-        self.text("action-label", label)?;
-        self.visible("interact", !key.is_empty())
+        self.text(Id::ActionLabel, label);
+        self.visible(Id::Interact, !key.is_empty())
     }
 }

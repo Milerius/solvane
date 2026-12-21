@@ -1,8 +1,8 @@
-import { bus, get, node, sessionState, set } from '../state.js?v=30';
-import { dungeonAccess, itemsById } from '../api.js?v=30';
-import { itemIcon } from './inventory.js?v=30';
-import { syncWallet } from './character.js?v=30';
-import { vitality } from './widgets.js?v=30';
+import { bus, get, node, sessionState, set, prop, text, toggle, visible } from '../state.js?v=32';
+import { dungeonAccess, itemsById } from '../api.js?v=32';
+import { itemIcon } from './inventory.js?v=32';
+import { syncWallet } from './character.js?v=32';
+import { vitality } from './widgets.js?v=32';
 
 const names=[['Silt Steps','Counterweight Hall','Slack Bell'],['Navigators’ Nave','Pendulum Gallery','Spire Crown']];
 const lore=[
@@ -76,8 +76,8 @@ export function dungeonRoom(game,hud) {
     const loot=game.take_boss_loot?.();
     if(loot) bossLoot(loot);
     const walking=!!data?.length;
-    document.body.classList.toggle('walking',walking);
-    panel.hidden=!walking;
+    toggle(document.body,'walking',walking);
+    visible(panel,walking);
     if(!walking) {
       if(previous && !turn) hud.render();
       if(turn) {
@@ -96,8 +96,8 @@ export function dungeonRoom(game,hud) {
     const room=flags&3, clear=!!(flags&4), chest=!!(flags&16), opened=!!(flags&32);
     const entering=previous?.room!==room || previous.clear!==clear;
     if(!previous) hud.render();
-    leave.disabled=!!pending;
-    leave.hidden=chest;
+    prop(leave,'disabled',!!pending);
+    visible(leave,!chest);
     vitality(hp,max);
     if(entering) {
       epoch++;
@@ -119,15 +119,15 @@ export function dungeonRoom(game,hud) {
       drinking=undefined;
     }
     previous={room,clear,hp};
-    rest.inert=!!pending;
-    rest.hidden=!clear || chest || hp===max || spent || tier===0;
-    panel.dataset.seal=clear?'cleared':'sealed';
+    prop(rest,'inert',!!pending);
+    visible(rest,clear && !chest && hp!==max && !spent && tier!==0);
+    prop(panel.dataset,'seal',clear?'cleared':'sealed');
     set('seal-state',!clear?'Sealed':chest?'Exit Arch':'Cleared');
     set('room-hint',flags&8 || crossed && !clear?'Waiting for the party to cross':
       !clear?'Approach the monster pack · '+count+' waiting':
       chest && !opened?'Approach the gilded chest':'Walk through the golden arch');
-    action.hidden=!near;
-    action.disabled=!!pending;
-    action.textContent='E / F · '+(near===2?'Open Boss Chest':'Engage Pack');
+    visible(action,near);
+    prop(action,'disabled',!!pending);
+    text(action,'E / F · '+(near===2?'Open Boss Chest':'Engage Pack'));
   };
 }

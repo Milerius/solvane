@@ -1,10 +1,38 @@
 //! Numeric views of authoritative data for the DOM. Keep match IDs in Rust.
-use crate::{Game, Intent, JsResult, camera, world_state::Poi};
+use crate::{Game, Intent, JsResult, camera};
 use proto::{Access, TacticalIntent as Action};
 use wasm_bindgen::prelude::wasm_bindgen;
 
 #[wasm_bindgen]
 impl Game {
+    /// One presentation sample. The flight path and clock belong to the page.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Scalar WASM boundary avoids a per-frame heap transfer"
+    )]
+    pub fn set_flyover(
+        &self,
+        x: f32,
+        y: f32,
+        z: f32,
+        yaw: f32,
+        pitch: f32,
+        distance: f32,
+        weight: f32,
+    ) {
+        let mut app = self.0.borrow_mut();
+        let mut s = app.world.state_mut();
+        let home = s.hero.local.pos + bevy_math::Vec3::Y * 1.05;
+        if weight <= 0. || (s.net.online && s.combat.battle.is_none() && s.hero.preview.is_none()) {
+            s.camera.flyover(
+                home,
+                bevy_math::Vec3::new(x, y, z),
+                [yaw, pitch, distance],
+                weight,
+            );
+        }
+    }
+
     /// World metres. Use exactly the path prediction and reconciliation of a ground click.
     pub fn walk_to_world(&self, x: f32, z: f32) -> JsResult<bool> {
         let mut app = self.0.borrow_mut();
@@ -43,29 +71,41 @@ impl Game {
     pub fn focus_speaker(&self, site: u8) {
         let mut app = self.0.borrow_mut();
         let mut s = app.world.state_mut();
-        if s.combat.battle.is_some() || s.hero.preview.is_some() {
+        if site != 255 && (s.combat.battle.is_some() || s.hero.preview.is_some()) {
             return;
         }
-        let speaker = if site == 255 || s.ui.reduced_motion {
+        let mut actor = site;
+        let speaker = if site == 255 {
             None
         } else if crate::zone_view::island(s.zone.space) {
             s.view()
-                .island_sites()
-                .find(|v| v.0 == Poi::Site(site))
+                .residents()
+                .find(|&(id, ..)| site == if id == 0 { 4 } else { id + 8 })
                 .map(|v| v.1)
         } else if site == 20 {
             // The same turn-in is also available at unstaffed story stands.
-            let stand = crate::world_state::STORY_CAST
+            crate::world_state::STORY_CAST
                 .into_iter()
-                .find(|&(x, z)| s.view().near_stand(x, z));
-            Some(stand.map_or(s.hero.local.pos, |p| {
-                crate::world_state::ground(s.zone.space, p)
-            }))
+                .zip(20..)
+                .find(|&((x, z), _)| s.view().near_stand(x, z))
+                .map(|(p, id)| {
+                    actor = id;
+                    crate::world_state::ground(s.zone.space, p)
+                })
         } else {
             s.view().sites().find(|v| v.0 == site).map(|v| v.1)
         };
         let here = s.hero.local.pos;
-        s.camera.dialogue(speaker.map(|p| here.lerp(p, 0.65)));
+        if speaker.is_none() {
+            actor = 255;
+        }
+        let feet = speaker.filter(|_| !s.ui.reduced_motion);
+        s.camera.dialogue(actor, feet, here);
+        // The story step panel can initiate a visit without use_poi.
+        // Release is always local, including after a lost connection.
+        if site == 20 && s.net.online {
+            let _ = app.halt_for_site();
+        }
     }
 
     /// Ticks, consent, access, public rounds, reward, tier, board, rotation and unit order.

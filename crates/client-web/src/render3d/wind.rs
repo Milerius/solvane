@@ -1,31 +1,12 @@
 //! Keep colour and depth deformation in lockstep across both mesh formats.
-use super::{Gl, JsResult, Program, State, Uniform, Vec3};
+use super::State;
 
-pub struct Wind {
-    position: Uniform,
-    speed: Uniform,
-}
-
-impl Wind {
-    pub fn new(gl: &Gl, program: &Program) -> JsResult<Self> {
-        Ok(Self {
-            position: program.uniform(gl, "u_hero_pos")?,
-            speed: program.uniform(gl, "u_hero_speed")?,
-        })
+pub(super) fn sample(state: &State) -> [f32; 4] {
+    let hero = &state.hero.local;
+    if state.ui.reduced_motion || state.hero.preview.is_some() || hero.aboard {
+        return [500., 500., 500., 0.];
     }
-
-    pub fn sample(state: &State) -> (Vec3, f32) {
-        let hero = &state.hero.local;
-        if state.ui.reduced_motion || state.hero.preview.is_some() || hero.aboard {
-            return (Vec3::splat(500.), 0.);
-        }
-        (hero.pos, hero.speed)
-    }
-
-    pub fn set(&self, gl: &Gl, (p, speed): (Vec3, f32)) {
-        gl.uniform3f(Some(&self.position), p.x, p.y, p.z);
-        gl.uniform1f(Some(&self.speed), speed);
-    }
+    hero.pos.extend(hero.speed).to_array()
 }
 
 #[test]

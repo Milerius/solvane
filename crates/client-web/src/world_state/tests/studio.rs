@@ -7,7 +7,12 @@ fn studio_hides_the_entire_hero_and_loops_poses_in_place() -> Result<(), &'stati
     let feet = position(sim::SPAWN_POS);
     s.set_studio(true, &[], &[], -0.2, 0, 1.6)?;
     assert!(s.view().in_studio());
-    assert_eq!(s.view().visible_heroes(s.camera.view_proj(1.6)).count(), 0);
+    assert_eq!(
+        s.view()
+            .visible_heroes(&crate::camera::Frustum::new(s.camera.view_proj(1.6)))
+            .count(),
+        0
+    );
     for _ in 0..20 {
         s.backdrop_frame(0.1);
     }
@@ -18,7 +23,12 @@ fn studio_hides_the_entire_hero_and_loops_poses_in_place() -> Result<(), &'stati
     let look = kernel::dye_catalog::default_appearance(class).to_bytes();
     let gear = kernel::dye_catalog::default_equipment(class).to_bytes();
     s.set_studio(true, &look, &gear, 0., 1, 1.6)?;
-    assert_eq!(s.view().visible_heroes(s.camera.view_proj(1.6)).count(), 1);
+    assert_eq!(
+        s.view()
+            .visible_heroes(&crate::camera::Frustum::new(s.camera.view_proj(1.6)))
+            .count(),
+        1
+    );
     assert_eq!(s.view().look(&s.hero.local), look);
     assert_eq!(s.view().equip(&s.hero.local), gear);
     s.backdrop_frame(0.1);

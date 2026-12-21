@@ -36,6 +36,7 @@ pub use encounter::{DROP_PREFIX, EncounterGrant, SOURCES};
 pub mod reactor;
 mod repository;
 mod schema;
+mod sql;
 
 pub use auth::{EquipSlot, StatKind};
 pub use gameplay::QuestGrant;

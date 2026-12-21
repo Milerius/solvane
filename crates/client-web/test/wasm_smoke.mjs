@@ -4,9 +4,10 @@ import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'n
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { record, reflect } from './gl_trace.mjs';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
-const root=new URL('../../../',import.meta.url), output=new URL('dist/',root);
+const root=new URL('../../../',import.meta.url), output=new URL((process.env.GAME_WASM_OUT_DIR || 'dist')+'/',root);
 const read=name=>readFileSync(new URL(name,output));
 const asset=name=>read('assets/'+name);
 const {sections}=await import(new URL('js/templates.js',output));
@@ -19,6 +20,7 @@ const binary=read('client_web_bg.wasm');
 const noop=()=>{};
 
 class Surface {
+  children=[];
   constructor() {
     this.width=this.clientWidth=1440;
     this.height=this.clientHeight=900;
@@ -29,19 +31,33 @@ class Surface {
   setAttribute(key,value) { this.attributes[key]=value; }
   removeAttribute(key) { delete this.attributes[key]; }
   hasAttribute(key) { return Object.hasOwn(this.attributes,key); }
-  getAttribute(key) { return this.attributes[key]??null; }
+  getAttribute(key) { if(key==='transform') gl.pinReads++; return this.attributes[key]??null; }
   appendChild(child) { return child; }
   addEventListener(name,fn) { this['on'+name]=fn; }
   remove() {}
   getContext() { return gl; }
 }
 class Context {
+  drawingBufferWidth=1440;
+  drawingBufferHeight=900;
   draws=[];
   linked=0;
+  modes=new Set();
+  uniforms=new Map();
+  uniform1i({name},v) {
+    if(name==='u_fx_mode') this.modes.add(v);
+  }
+  uniform4f({name},...v) {
+    if(name==='keeper' || name==='climate') this.uniforms.set(name,v);
+  }
+  uniform4fv({name},v) {
+    if(name==='climate' || name==='u_cam_pos') this.uniforms.set(name,[...v]);
+  }
   createShader(type) {return {type}}
   shaderSource(shader,code) {shader.code=code}
   attachShader(program,shader) {program[shader.type===0x8b31?'vert':'frag']=shader.code}
-  linkProgram({vert,frag}) {
+  linkProgram(program) {
+    const {vert,frag}=program;
     for(const source of [vert,frag]) assert.match(source,/^#version 300 es/);
     this.linked++;
     if(!process.env.GLSLANG) return;
@@ -49,7 +65,7 @@ class Context {
     try {
       writeFileSync(directory+'/program.vert',vert);
       writeFileSync(directory+'/program.frag',frag);
-      execFileSync(process.env.GLSLANG,['-l','program.vert','program.frag'],{cwd:directory});
+      reflect(program,execFileSync(process.env.GLSLANG,['-l','-q','program.vert','program.frag'],{cwd:directory,encoding:'utf8'}));
     } catch(error) {
       throw Error('Program '+this.linked+' '+(error.stdout || error.message));
     } finally { rmSync(directory,{recursive:true}); }
@@ -60,7 +76,6 @@ class Context {
   checkFramebufferStatus() {return 0x8cd5}
   getShaderParameter() {return true}
   getProgramParameter() {return true}
-  getUniformLocation(_,name) {return {name}}
   createVertexArray() {return {file:this.upload,mesh:this.next++}}
   bindVertexArray(vao) {this.vao=vao}
   drawElements(_,n,type,offset) {
@@ -68,6 +83,7 @@ class Context {
   }
   uniformMatrix4fv(loc,_,values) {
     if(values?.some(value=>!Number.isFinite(value))) throw Error(loc.name+' non-finite');
+    if(loc.name==='skyView' || loc.name==='u_light') this.uniforms.set(loc.name,[...values]);
   }
 }
 let gl;
@@ -79,12 +95,11 @@ function checkPiece(index,passes,label) {
   return submitted;
 }
 function host() {
-  gl=new Proxy(new Context(),{get(ctx,key) {
-    if(key in ctx) return ctx[key];
-    return typeof key==='string' && key.startsWith('create')?()=>({}):noop;
-  }});
+  gl=record(new Context());
   const all=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new Surface()]));
-  const document={documentElement:new Surface(),getElementById:id=>all.get(id),createElement:()=>new Surface(),
+  gl.lookups=0;
+  gl.pinReads=0;
+  const document={documentElement:new Surface(),getElementById:id=>{gl.lookups++;return all.get(id);},createElement:()=>new Surface(),
     querySelectorAll:()=>({length:0}),addEventListener:noop};
   Object.assign(globalThis,{document,window:globalThis,devicePixelRatio:1,addEventListener:noop,
     Element:Surface,HTMLCanvasElement:Surface,HTMLInputElement:Surface,HTMLSelectElement:Surface,
@@ -130,6 +145,13 @@ async function bootstrap(bytes,label) {
 }
 async function run(bytes,label) {
   const {game,api}=await bootstrap(bytes,label);
+  upload(game,9,'nature_foliage_pack.glb');
+  gl.upload=0;
+  ['transit_and_interior','solmere_chunk','aethelwood_chunk','heroes_pack','world_dawnbreak_v2',
+    'dawnbreak_cast_pack','dawnbreak_v2_foliage'].forEach((pack,i)=>game.stream(i+1,asset(pack+'.glb')));
+  for(const key of Object.keys(gl.calls)) gl.calls[key]=0;
+  gl.lookups=0;
+  gl.pinReads=0;
   const summary=[];
   let time=16;
   for(const [id,hero] of classes.entries()) {
@@ -165,9 +187,44 @@ async function run(bytes,label) {
 test('published WASM mounts every signature on all rigs in the Studio, world and paperdoll',async()=>{
   const result=await run(binary,'published');
   assert.equal(result.length,108);
-  assert.ok(gl.linked>0);
+  assert.equal(gl.linked,8);
+  const calls=gl.calls;
+  assert.equal(calls.bufferData,0,'no dynamic buffer allocation in the frame loop');
+  assert.ok(calls['u:u_lanterns[0]']>0 && calls['u:u_sight']>0);
+  const draws=calls.drawElements+calls.drawArrays+calls.drawArraysInstanced;
+  const submissions=calls.uniforms+calls.bindVertexArray+calls.useProgram+calls.enable+calls.disable+calls.depthMask;
+  console.log('Frame submissions',JSON.stringify(calls));
+  console.log(draws,'draws,',submissions,'state and uniform calls');
+  console.log('Draw state',gl.trace());
+  assert.equal(gl.lookups,0,'static HUD elements are bound at mount');
+  assert.equal(gl.pinReads,0,'markers compare projected coordinates in Rust');
+  console.log(gl.lookups,'WASM HUD lookups,',gl.pinReads,'marker transform reads');
   console.log(result.length,'draw traces,',gl.linked,'shader program pairs,',binary.length,'WASM bytes');
 });
+
+async function checkArrival(game,receive,meta) {
+  const {arrivalPose}=await import(new URL('js/ui/cinematics.js?v=32',output));
+  const poi=meta.points_of_interest;
+  const raise=(p,y)=>({...p,y:p.y+y});
+  const samples=[
+    [0,raise(poi.blossom_grove,4)],
+    [1200,{x:-64,y:15.5,z:-13.5}], // Hub of the exported windmill sails.
+    [2000,poi.waterfalls[0]],
+    [2400,raise(poi.waterfalls[0],-5.6)],
+    [3400,raise(poi.awakening_dais,1)],
+    [4000,raise(meta.spawn,1.05)]
+  ];
+  for(const [t,p] of samples) {
+    game.set_flyover(...arrivalPose(t));
+    await receive(t===4000);
+    const vp=gl.uniforms.get('skyView');
+    const clip=[0,1,2,3].map(i=>vp[i]*p.x+vp[i+4]*p.y+vp[i+8]*p.z+vp[i+12]);
+    const [x,y,z]=clip.map(n=>n/clip[3]);
+    assert.ok(clip[3]>0 && Math.abs(z)<1 && Math.abs(x)<.90 && Math.abs(y)<.82,
+      'arrival '+t+'ms, NDC '+[x,y,z]);
+    if(t===4000) assert.ok(Math.hypot(x,y)<.015);
+  }
+}
 
 // Opt in with LIVE_ZONE=1 after building the authoritative server. Wait for
 // actual room packets rather than advancing prediction on synthetic timers.
@@ -199,21 +256,66 @@ if(process.env.LIVE_ZONE) test('a server-confirmed guest keeps the mesh en route
   assert.equal(socket.protocol,'world.v8');
   gear[0]=4;
   game.wearables(gear);
-  async function receive() {
+  async function receive(expectHero=true) {
     await once(socket,'message',{signal});
     gl.draws=[];
     game.frame(performance.now());
     assert.ok(game.online(),'lost room connection');
     assert.equal(game.space(),2);
     assert.deepEqual(game.equipment(),gear);
-    assert.ok(gl.draws.some(([file,mesh])=>file===17 && mesh===components[0][0][0]),'cap draw');
+    if(expectHero) assert.ok(gl.draws.some(([file,mesh])=>file===17 && mesh===components[0][0][0]),'cap draw');
   }
   await receive();
+  const uniforms=gl.uniforms;
+  const day=uniforms.get('u_light'),ground=uniforms.get('u_cam_pos');
+  game.set_environment(930,3,.75,true);
+  game.set_flyover(-48,9,-25,.41,.8,31,1);
+  await receive(false);
+  assert.deepEqual(uniforms.get('climate'),[930,3,.75,1]);
+  assert.notDeepEqual(uniforms.get('u_light'),day);
+  assert.ok(uniforms.get('u_cam_pos')[1]>ground[1]+5);
+  game.set_environment(NaN,0,1,false);
+  game.set_flyover(0,0,0,0,0,1,0);
+  await receive();
+  assert.deepEqual(uniforms.get('climate'),[930,3,.75,1]);
+  game.set_environment(470,0,0,false);
+  for(const [phase,code] of [[90,1],[680,2],[470,0]]) {
+    game.set_environment(phase,code,1,phase===90);
+    await receive();
+    assert.deepEqual(uniforms.get('climate'),[phase,code,1,Number(phase===90)]);
+  }
+  await checkArrival(game,receive,meta);
   const arrived=()=>game.story_near(Math.round(x*1000),Math.round(z*1000));
   assert.equal(arrived(),false);
   assert.ok(game.walk_to_world(x,z));
   while(!arrived()) await receive();
   assert.ok(game.telemetry()[4]>0);
+  game.focus_speaker(4);
+  game.set_npc_mouth(4,1);
+  game.set_npc_mouth(20,0);
+  gl.modes.clear();
+  const swoop=performance.now();
+  while(performance.now()-swoop<620) await receive(false);
+  assert.ok(gl.modes.has(19),'speaking elder submitted');
+  assert.equal(uniforms.get('keeper')[3],1);
+  assert.ok(Math.abs(uniforms.get('u_cam_pos')[1]-meta.npcs[0].stand.y-1.45)<.25);
+  game.set_npc_mouth(4,.25);
+  await receive(false);
+  assert.equal(uniforms.get('keeper')[3],.25);
+  game.focus_speaker(255);
+  const released=performance.now();
+  while(performance.now()-released<420) await receive(false);
+  assert.equal(uniforms.get('keeper')[3],0);
+  assert.ok(uniforms.get('u_cam_pos')[1]>meta.npcs[0].stand.y+2);
+  game.reduced_motion(true);
+  game.focus_speaker(4);
+  game.set_npc_mouth(4,.5);
+  await receive();
+  assert.equal(uniforms.get('keeper')[3],.5);
+  assert.ok(uniforms.get('u_cam_pos')[1]>meta.npcs[0].stand.y+2);
+  game.focus_speaker(255);
+  game.reduced_motion(false);
+  console.log('Room sky, light matrix, flyover, speech mode, aperture and release OK');
   const ring=meta.monster_patrol_anchors.find(n=>n.key==='hollow_echo').stand;
   assert.ok(game.walk_to_world(ring.x,ring.z));
   const near=()=>game.story_near(Math.round(ring.x*1000),Math.round(ring.z*1000));
@@ -234,4 +336,8 @@ if(process.env.LIVE_ZONE) test('a server-confirmed guest keeps the mesh en route
   }
   game.wearables(gear);
   assert.deepEqual(game.equipment(),gear);
+  assert.ok(gl.calls.bufferSubData>0 && gl.calls.drawElementsInstanced>0);
+  console.log(gl.calls.bufferSubData,'botanical updates for',gl.calls.drawElementsInstanced,'instanced draws');
+  assert.ok(gl.calls.uploadBytes>0 && gl.calls.uploadBytes<gl.calls.fullBytes,'partial foliage uploads');
+  console.log(gl.calls.uploadBytes,'bytes uploaded vs',gl.calls.fullBytes,'for the same full prefixes');
 });

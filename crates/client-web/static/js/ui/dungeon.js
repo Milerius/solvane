@@ -1,7 +1,7 @@
-import { dungeonAccess, itemsById } from '../api.js?v=30';
-import { loadBelfry } from '../assets.js?v=30';
-import { get, node, sessionState, set, tr, inWorld, fighting } from '../state.js?v=30';
-import { atlasIcon } from './items.js?v=30';
+import { dungeonAccess, itemsById } from '../api.js?v=32';
+import { loadBelfry } from '../assets.js?v=32';
+import { get, node, sessionState, set, tr, inWorld, fighting, text, toggle, visible } from '../state.js?v=32';
+import { atlasIcon } from './items.js?v=32';
 
 const tower=['Navigators Nave','Pendulum Gallery','Spire Crown'];
 const label=id=>itemsById.get(id)?.name ?? id.replaceAll('_',' ');
@@ -138,16 +138,17 @@ export function dungeonHud(game) {
   return (turn,phase,local,enabled)=>{
     const data=turn && game.dungeon_stats?.();
     if(!data?.[0] || phase===2 || game.encounter_id()===15) {
-      banner.hidden=bar.hidden=true;
+      visible(banner,false);
+      visible(bar,false);
       context=tonics=undefined;
       requestId++;
       return;
     }
     const entering=!context;
     context={data,local,enabled,placing:phase===0,hero:game.combat_unit(local)};
-    banner.hidden=false;
-    banner.textContent=statusLine(game,data,phase===0,local);
-    banner.classList.toggle('pulse',data.slice(9).some(Boolean));
+    visible(banner,true);
+    text(banner,statusLine(game,data,phase===0,local));
+    toggle(banner,'pulse',data.slice(9).some(Boolean));
     if(entering && data[2]) {
       const ticket=++requestId, id=sessionState.character.char_id;
       dungeonAccess(id).then(receipt=>{

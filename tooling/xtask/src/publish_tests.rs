@@ -67,6 +67,7 @@ fn sensory_assets_replace_stale_trees_and_publish_only_runtime_textures() -> std
     fs::write(dst.join("textures/stale_preview.png"), "old")?;
     fs::write(src.join("audio/manifest.json"), "{}")?;
     fs::write(src.join("audio/audio_catalog_v2.json"), "v2")?;
+    fs::write(src.join("audio/voices_meta.json"), "envelopes")?;
     fs::create_dir_all(src.join("audio/music"))?;
     fs::create_dir_all(src.join("audio/monsters"))?;
     fs::write(src.join("audio/music/theme.ogg"), "loop")?;
@@ -138,6 +139,44 @@ fn sensory_assets_replace_stale_trees_and_publish_only_runtime_textures() -> std
     for name in maps {
         assert_eq!(fs::read_to_string(dst.join("textures").join(name))?, name);
     }
+    check_optional_assets(&src, &dst)?;
+    Ok(())
+}
+
+fn check_optional_assets(src: &Path, dst: &Path) -> std::io::Result<()> {
+    let meta = "spells_72_meta.json";
+    let atlas = "textures/spells_72_atlas.png";
+    let inventory = || fs::read_to_string(dst.join("optional.json"));
+    let absent = r#"{"spells":false,"voices":[]}"#;
+    assert_eq!(inventory()?, absent);
+    assert_eq!(
+        fs::read_to_string(dst.join("audio/voices_meta.json"))?,
+        "envelopes"
+    );
+    fs::create_dir(src.join("audio/voices"))?;
+    fs::write(src.join("audio/voices/elder_1.m4a"), "speech")?;
+    fs::write(src.join("audio/voices/elder.aiff"), "master")?;
+    fs::write(src.join("audio/music/local.m4a"), "not a voice")?;
+    fs::write(src.join(meta), "{}")?;
+    fs::write(src.join(atlas), "paint")?;
+    publish_sensory(src, dst)?;
+    assert_eq!(
+        inventory()?,
+        r#"{"spells":true,"voices":["voices/elder_1.m4a"]}"#
+    );
+    assert_eq!(
+        fs::read_to_string(dst.join("audio/voices/elder_1.m4a"))?,
+        "speech"
+    );
+    assert!(!dst.join("audio/voices/elder.aiff").exists());
+    assert!(!dst.join("audio/music/local.m4a").exists());
+    assert!(dst.join(meta).is_file() && dst.join(atlas).is_file());
+    fs::remove_dir_all(src.join("audio/voices"))?;
+    fs::remove_file(src.join(atlas))?;
+    publish_sensory(src, dst)?;
+    assert_eq!(inventory()?, absent);
+    assert!(!dst.join("audio/voices/elder_1.m4a").exists());
+    assert!(!dst.join(meta).exists() && !dst.join(atlas).exists());
     Ok(())
 }
 

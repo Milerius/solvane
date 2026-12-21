@@ -9,7 +9,7 @@ use std::cmp::Reverse;
 type Rank = (Reverse<(bool, bool, u32)>, usize, u8, u8, i16, i16);
 struct Choice {
     rank: Rank,
-    walk: Vec<Cell>,
+    destination: Option<Cell>,
     slot: u8,
     target: Cell,
 }
@@ -87,7 +87,7 @@ impl ActiveBattle {
                 }
                 break;
             };
-            if let Some(&p) = plan.walk.last() {
+            if let Some(p) = plan.destination {
                 if self.move_hero(i, p).is_err() {
                     break;
                 }
@@ -97,20 +97,33 @@ impl ActiveBattle {
         }
     }
 
+    // Only movement and casting run on trials. Restore their writes in place.
+    // Debug builds check the whole battle to catch any new mutable field.
+    fn reset_trial(&mut self, original: &Self) {
+        self.units.clone_from(&original.units);
+        self.events.clone_from(&original.events);
+        self.dungeon = original.dungeon;
+        self.challenge = original.challenge;
+        self.backstabs = original.backstabs;
+        debug_assert_eq!(self, original);
+    }
+
     fn choose(&self, i: usize, preview: &BattlePreview) -> Option<Choice> {
         let mut best: Option<Choice> = None;
+        let mut moved = self.clone();
+        let mut trial = self.clone();
         for pos in arena::cells()
             .filter(|&p| p == self.units[i].pos || preview.mark(p) == TileMark::MoveReachable)
         {
-            let path = preview.path(pos);
-            let mut moved = self.clone();
+            let path = preview.trace(pos);
+            moved.reset_trial(self);
             if !path.is_empty() {
                 moved.tackle(i);
                 moved.walk(i, &path);
             }
             for target in moved.units.iter().filter(|u| u.hp > 0) {
                 for slot in 0..10 {
-                    let mut trial = moved.clone();
+                    trial.reset_trial(&moved);
                     if trial.cast(i, slot, target.pos).is_err() {
                         continue;
                     }
@@ -129,7 +142,7 @@ impl ActiveBattle {
                     if best.as_ref().is_none_or(|b| rank < b.rank) {
                         best = Some(Choice {
                             rank,
-                            walk: path.clone(),
+                            destination: path.last().copied(),
                             slot,
                             target: target.pos,
                         });
@@ -164,7 +177,7 @@ impl ActiveBattle {
         };
         let safest = arena::cells()
             .filter(|&p| preview.mark(p) == TileMark::MoveReachable)
-            .min_by_key(|&p| (score(p), preview.path(p).len(), p.y, p.x));
+            .min_by_key(|&p| (score(p), preview.steps(p), p.y, p.x));
         if let Some(p) = safest
             && score(p) < score(self.units[i].pos)
         {

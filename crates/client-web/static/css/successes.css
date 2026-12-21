@@ -1,0 +1,151 @@
+/* Shared gilt ledger hardware */
+.engraving{display:inline-block;width:19px;height:19px;vertical-align:middle;flex:none;
+ fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.gilt-heading{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;
+ background:linear-gradient(#1b3c44b0,#0b212900);border-bottom:1px solid #dabe7d42;min-height:60px}
+.gilt-heading h2{display:flex;gap:10px;justify-content:center;align-items:center;flex:1}
+.gilt-heading h2:before,.gilt-heading h2:after{content:'';flex:1;height:1px;max-width:210px;
+ background:linear-gradient(90deg,transparent,#ae8349,#ffe4a0)}
+.gilt-heading h2:after{transform:scaleX(-1)}
+.gilt-heading h2 svg{width:32px;height:32px}
+#identity:has(#hero-title:not([hidden])){gap:4px}
+#hero-title,#atelier #sheet-title{max-width:100%;font:italic 600 12px/1.12 Georgia,serif;color:#9be5d2;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #011321}
+#atelier #sheet-title{margin-left:7px;color:#f6d18b;display:inline-block;vertical-align:baseline}
+#hero-title{white-space:normal;text-align:center;line-height:1.05;max-height:2.1em}
+#hero-title:before,#hero-title:after{content:'·';color:#ffdc91;margin-inline:3px}
+body[data-screen="world"] #achievements-modal{
+ width:min(1216px,95vw);height:min(725px,92dvh);grid-template-rows:66px minmax(0,1fr);
+ gap:0;padding:6px;overflow:hidden;--brass:#f6d18b;--soft:#bad1d1;--hair:#dabe7d42;--mint:#8cf0d7;
+ background:radial-gradient(ellipse at 30% -20%,#265158,transparent 58%) padding-box,
+ linear-gradient(117deg,#102d37,#061821 88%) padding-box,var(--rim) border-box;
+ box-shadow:inset 0 0 0 3px #03161d,inset 0 0 0 4px #b99961ae,0 16px 70px #000b}
+#achievements-modal .gilt-heading{margin:0 7px;padding:4px 12px 4px 44px}
+body[data-screen="world"] #achievements-modal h2{font:normal clamp(21px,2.1vw,30px) var(--serif);color:#ffe6b4}
+#success-points{position:absolute;left:25px;font:600 12px system-ui}
+.success-spread{display:grid;min-height:0;grid-template-columns:clamp(256px,27%,326px) minmax(0,1fr)}
+.success-profile{min-height:0;overflow:auto;display:flex;flex-direction:column;padding:10px 20px 14px;gap:7px;
+ background:radial-gradient(circle at 50% 20%,#2b656546,transparent 41%),#03141a40;border-right:1px solid var(--hair)}
+#achievement-ring{position:relative;display:grid;place-items:center;flex:none;height:clamp(145px,24dvh,217px)}
+#achievement-ring .ring{position:absolute;width:100%;height:100%;fill:none;stroke:none}
+#achievement-ring>div{display:grid;justify-items:center;gap:1px;z-index:1}
+#achievement-ring>div svg{width:clamp(26px,4.6dvh,40px);height:clamp(26px,4.6dvh,40px);filter:drop-shadow(0 0 12px #fbca5570)}
+#score-current{font:clamp(29px,5.3dvh,49px)/1 var(--serif);color:#fff1cf;text-shadow:0 3px 4px #0008}
+#score-cap{font-size:12px}
+#score-percent{font-weight:bold;font-size:13px;color:var(--mint)}
+#success-arc{transition:stroke-dasharray .65s ease}
+.title-chooser{display:grid;gap:6px;min-width:0}
+body[data-screen="world"] #achievements-modal h3:not(.success-entry h3),.title-chooser label,.success-entry small{
+ font:700 11px/1.35 system-ui;color:var(--mint);letter-spacing:.14em;text-transform:uppercase;margin:0}
+body[data-screen="world"] #achievements-modal .success-profile h3{margin-top:7px;padding-top:12px;border-top:1px solid var(--hair)}
+#title-choice{width:100%;min-width:0;height:39px;color:#ffdf9a;font-size:14px;text-overflow:ellipsis}
+#title-choice option{background:#0b222d;color:#ffe9bb}
+#title-choice option[value^="show:"]{color:#abc3c3}
+#success-tabs{flex:1;min-height:155px;overflow:auto;scrollbar-width:thin;margin:0 -6px;padding:2px 6px}
+.success-branch-row{display:flex;align-items:center;border:1px solid transparent;border-radius:4px;min-height:39px;margin-bottom:3px;padding:0 5px}
+.success-branch-row:has([aria-pressed=true]){
+ background:linear-gradient(90deg,#1d5557,#0b3239);border-color:#519487;box-shadow:inset 3px 0 #7eefd4}
+.success-branch-row button,.goal-checks button{
+ background:transparent;border:0;box-shadow:none;justify-content:flex-start;padding:4px;
+ color:#f7ecd9;font-weight:500;min-height:30px}
+.success-branch-row .category-choice{flex:1;min-width:0;white-space:normal;text-align:left;gap:7px;font-size:14px}
+.success-branch-row .engraving{color:#ddbf82}
+.success-branch-row .disclosure{width:23px}
+.disclosure .engraving{width:14px;transition:transform .15s}
+.disclosure[aria-expanded=true] .engraving{transform:rotate(90deg)}
+.success-branch-row small{margin-left:auto;font-variant-numeric:tabular-nums}
+.claim-dot{width:8px;height:8px;border-radius:50%;background:#ffdf77;box-shadow:0 0 8px #fbb642;display:inline-block;flex:none}
+.success-subtree{display:grid;gap:3px;margin:2px 0 5px 31px;border-left:1px solid var(--hair);padding-left:6px}
+.success-subtree button{font-size:12px;min-height:27px;justify-content:flex-start}
+.success-ledger{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;padding:16px 20px}
+.success-tools,#success-states{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.success-tools{justify-content:space-between;min-height:46px}
+#success-states button{font-size:14px;padding:8px 12px;background:none;border-color:transparent;box-shadow:none;color:var(--soft)}
+#success-states [aria-pressed=true],.success-subtree [aria-pressed=true]{color:var(--mint);border-color:#68cbb4;
+ background:linear-gradient(#245659,#123338);box-shadow:inset 0 -2px #4fc4ae}
+#claim-all,.wax-claim{background:linear-gradient(115deg,#fbd68b,#d69b50 80%,#fec97f);color:#322106;
+ border-color:#ffdc95;font:700 16px/1.2 var(--serif);min-height:43px;box-shadow:inset 0 0 0 2px #ffedc784,0 3px 0 #73451a}
+#claim-all{min-width:146px}
+#success-results{display:flex;flex-direction:column;gap:12px;overflow:auto;scrollbar-width:thin;
+ scrollbar-color:#b29258 #081921;padding:2px 6px 6px 1px;scrollbar-gutter:stable}
+.success-card{display:grid;grid-template-columns:142px minmax(0,1fr) 155px;align-items:center;
+ position:relative;min-height:173px;flex:none;border-radius:8px;border:1px solid #55707499;padding:12px 12px 12px 0;
+ background:radial-gradient(circle at 8% 30%,#28565677,transparent 31%),linear-gradient(110deg,#16353f,#0c212d);
+ box-shadow:inset 0 0 0 3px #06141b65,0 3px 6px #0003}
+.success-card[data-state=unlocked]{border-color:#bb9354;
+ background:radial-gradient(circle at 7% 31%,#d1ac4c27,transparent 23%),linear-gradient(110deg,#173b41,#0d2530 72%,#50402763)}
+.success-medal{width:96px;aspect-ratio:1;position:relative;justify-self:center;display:grid;place-items:center;border-radius:50%;
+ background:radial-gradient(ellipse at 40% 24%,#39696a,#0a1c25 75%);
+ box-shadow:0 0 0 2px #c49754,0 0 0 5px #0a1a1e,0 0 0 6px #96632e,0 8px 12px #0009}
+.success-medal:after,.success-medal:before{content:'';position:absolute;inset:-9%;border:2px dotted #f8d29499;border-radius:50%}
+.success-medal:after{inset:-14% 39%;border-radius:0;border:0;
+ background:linear-gradient(#ffe49c,#9b5523);clip-path:polygon(50% 0,100% 6%,50% 11%,0 6%,50% 0,50% 89%,100% 94%,50% 100%,0 94%,50% 89%)}
+.success-medal>.engraving{width:53%;height:53%;color:#f7d087;filter:drop-shadow(0 3px 4px #0007)}
+.success-medal .beast-art{height:100%;width:100%;border-radius:50%}
+.success-entry{display:grid;gap:5px;padding-right:10px}
+body[data-screen="world"] #achievements-modal .success-entry h3{
+ margin:0;color:#fff1d2;font:normal clamp(19px,1.65vw,24px)/1.15 var(--serif)}
+.success-entry p{margin:0;color:#cfdee0;font-size:13px}
+.goal-checks,.success-rewards,.goal-checks>*{display:flex;align-items:center;flex-wrap:wrap}
+.goal-checks{gap:5px 12px;margin:3px 0}
+.goal-checks>*{gap:6px;color:var(--soft);font-size:13px}
+.goal-checks button{min-height:18px;padding:0;color:#f4d38b}
+.goal-checks i{width:15px;height:15px;background:#05151d;border:1px solid #738c8a;border-radius:3px;
+ display:inline-grid;place-items:center;font:700 12px/1 system-ui}
+.goal-checks .met i{color:var(--mint);border-color:#62bcaa}
+.success-rewards{gap:6px 14px;padding-top:8px;border-top:1px solid var(--hair)}
+.success-rewards>*{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--brass)}
+.success-rewards b:first-child{color:#86e5e9}
+.success-rewards>span{border-radius:5px;border:1px solid #98744478;padding:3px 6px;background:#41291750;font:italic 14px Georgia}
+.success-rewards .engraving{width:16px;height:16px}
+.success-end{align-self:stretch;border-left:1px solid var(--hair);display:grid;align-content:center;justify-items:center;gap:10px;padding-left:9px}
+.success-end b{font:24px/1.12 var(--serif);color:#ffdb8d}
+.success-end progress{width:85%;height:7px;accent-color:var(--mint);background:#02101e;border:0}
+.success-end small,.paid-seal{display:flex;align-items:center;gap:6px}
+.paid-seal{padding:7px 10px;color:#96eece;border:3px double #78d5ba77;text-transform:uppercase;letter-spacing:.09em;
+ border-radius:4px;transform:rotate(-5deg);font:700 12px Georgia}
+.wax-claim{position:relative;font-size:14px;gap:6px;width:100%;padding:5px}
+.wax-claim:before{content:'✦';display:grid;place-items:center;width:25px;height:25px;border-radius:50%;font:19px Georgia;
+ color:#ffda8b;border:3px double #972e20;background:radial-gradient(at 39% 31%,#d45033,#841b16 73%);box-shadow:0 2px 2px #481913b0}
+.empty-ledger{color:#c3d6d6;padding:20px;text-align:center}
+@media(prefers-reduced-motion:no-preference){
+ .stamped .paid-seal{animation:stamp .18s .09s both}
+ .wax-claim:active{transition:transform .09s;transform:translateY(2px)}
+ @keyframes stamp{from{transform:rotate(-14deg) scale(1.7);opacity:.2}}
+}
+@media(max-width:1120px){
+ .success-card{grid-template-columns:102px minmax(0,1fr) 137px}
+ .success-medal{width:68px}
+ #success-states button{font-size:12px;padding:6px}
+ .success-profile{padding-inline:12px}
+ .success-ledger{padding:12px 10px}
+ #success-points{display:none}
+ .wax-claim{white-space:normal}
+}
+@media(max-width:815px){
+ .success-spread{grid-template-columns:215px minmax(0,1fr)}
+ .success-card{grid-template-columns:70px minmax(0,1fr);padding:10px}
+ .success-medal{width:48px}
+ .success-end{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:7px;border:0;padding-top:8px}
+ .success-end b{margin-right:auto;font-size:18px}
+ .success-end progress{width:55px}
+ .wax-claim{max-width:145px}
+ .success-branch-row .category-choice{font-size:12px}
+ #claim-all{font-size:14px;min-height:33px;padding:3px 6px}
+}
+@media(max-width:640px){
+ body[data-screen="world"] #achievements-modal{grid-template-rows:49px minmax(0,1fr);overflow:auto}
+ #achievements-modal .gilt-heading{min-height:48px;padding:0 4px}
+ .success-spread{display:flex;flex-direction:column;overflow:auto}
+ .success-profile{display:grid;grid-template-columns:104px 1fr;flex:none;align-items:center;padding:4px 10px;gap:2px 10px}
+ #achievement-ring{height:92px}
+ #achievement-ring>div svg,.success-profile h3,#score-cap{display:none}
+ #score-current{font-size:24px}
+ #success-tabs{grid-column:1/-1;min-height:0;display:flex;gap:6px;overflow-x:auto}
+ .success-branch{flex:none}
+ .success-ledger,#success-results{overflow:visible;flex:none}
+ .success-branch-row{min-height:31px}
+ #success-states{gap:1px}
+ #success-toast{position:fixed;bottom:6dvh}
+}
+@media(prefers-reduced-motion:reduce){#success-arc,.disclosure .engraving{transition:none}}

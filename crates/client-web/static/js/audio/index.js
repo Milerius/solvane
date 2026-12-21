@@ -1,7 +1,7 @@
-import { createLibrary } from './manifest.js?v=30';
-import { createBuses, createDeck, resumeAudio } from './deck.js?v=30';
-import { createSpatial } from './spatial.js?v=30';
-import { createFoley } from './foley.js?v=30';
+import { createLibrary } from './manifest.js?v=32';
+import { createBuses, createDeck, resumeAudio } from './deck.js?v=32';
+import { createSpatial } from './spatial.js?v=32';
+import { createFoley } from './foley.js?v=32';
 
 export function musicId(catalog, zone, region, combat, dungeon) {
   if (!zone) return null;
@@ -230,5 +230,6 @@ export function createAudioEngine({ bus, baseUrl = '/assets/audio' } = {}) {
     if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {});
   }
 
-  return { unlock, setVolume, setMuted, setZone, setCombat, updateListener, playStep, playCue, dispose };
+  const speech = () => audible() && ctx.state === 'running' ? {ctx,buses} : null;
+  return { unlock, speech, setVolume, setMuted, setZone, setCombat, updateListener, playStep, playCue, dispose };
 }

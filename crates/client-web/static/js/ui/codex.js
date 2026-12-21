@@ -1,12 +1,12 @@
-import { actQuests, itemsById, loadQuests } from '../api.js?v=30';
-import { bus, inWorld, get, node, sessionState, set, tr } from '../state.js?v=30';
-import { activeQuest, objective, questDone } from './dialogue.js?v=30';
-import { available, evidence, humanize } from './island.js?v=30';
-import { nextSite, questNavigation } from './navigation.js?v=30';
-import { icon, tip } from './atelier_icons.js?v=30';
-import { charmIcon, itemIcon } from './inventory.js?v=30';
-import { portrait } from './bestiary.js?v=30';
-import { ui } from './catalog.js?v=30';
+import { actQuests, itemsById, loadQuests } from '../api.js?v=32';
+import { bus, inWorld, get, node, sessionState, set, tr } from '../state.js?v=32';
+import { activeQuest, objective, questDone } from './dialogue.js?v=32';
+import { available, evidence, humanize } from './island.js?v=32';
+import { nextSite, questNavigation } from './navigation.js?v=32';
+import { icon, tip } from './atelier_icons.js?v=32';
+import { charmIcon, itemIcon } from './inventory.js?v=32';
+import { portrait } from './bestiary.js?v=32';
+import { ui } from './catalog.js?v=32';
 
 const cast={elder_bellkeeper:0,bellkeeper:1,tide_cantor:2,root_warden:3,ferrymaster:4,grove_archivist:5};
 // Island residents wear the same guide models as the live crowd. Their
@@ -302,5 +302,18 @@ export function chronicles(record,advance,game,atelier,locate) {
     if(id===0 && !sessionState.character.milestones.bellkeeper) return advance('bellkeeper',1);
   }
   menu.onclick=()=>expand(!book.classList.contains('tree-open'));
-  return {enter,paint,talk};
+  function accept(q) {
+    if (!active(q)) return false;
+    if (!pins.includes(q.id)) {
+      if (pins.length>=3) return false;
+      pins.unshift(q.id);
+    }
+    if (!q.optional) following=true;
+    destinationId=selected=q.id;
+    atelier.expandTracker();
+    nav.reset();
+    paint();
+    return true;
+  }
+  return {enter,paint,talk,accept};
 }

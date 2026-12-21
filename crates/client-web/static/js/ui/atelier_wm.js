@@ -1,15 +1,18 @@
-import { ui } from './catalog.js?v=30';
-import { fighting, get, inWorld, sessionState } from '../state.js?v=30';
+import { ui } from './catalog.js?v=32';
+import { fighting, get, inWorld, openDialogs, sessionState } from '../state.js?v=32';
 
 const sheet='char-modal', tracker='quest-tracker';
+const spells='spells-modal', books=['book-mastery','spell-anatomy',spells];
+const compact=()=>innerWidth<1120;
 const homes={
+  'book-mastery':[18,78,356,698], [spells]:[390,78,580,698], 'spell-anatomy':[986,78,436,698],
   [tracker]:[18,15,356,90], characteristics:[18,122,356,654],
   'quests-modal':[390,376,580,400], [sheet]:[986,75,436,701]
 };
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
 const px=n=>Math.round(n)+'px';
 const snap=(n,limit,edit)=>n<20?12:n>limit-20?limit-12:edit?Math.round(n/24)*24:Math.round(n);
-export const blockingDialog=()=>document.querySelector('dialog[open]:not(.atelier-panel)');
+export const blockingDialog=()=>openDialogs().next().value;
 
 export function atelierWindows({opened,changed,closed}) {
   const panel=get('atelier'), tools=get('layout-tools'), guide=get('layout-guide'), card=get('comparison');
@@ -52,6 +55,10 @@ export function atelierWindows({opened,changed,closed}) {
   }
   function arrange(w) {
     const [x,y]=homes[w.id], [mx]=bounds(w);
+    if(books.includes(w.id)) {
+      if(compact()) return place(w,mx/2,36);
+      if(!w.anchor) return place(w,(innerWidth-1440*scale)/2+x*scale,y*scale);
+    }
     if(w.anchor) return place(w,w.anchor[0]*innerWidth,w.anchor[1]*bottom);
     const top=w.id===sheet?Math.max(68,y*scale):w.id==='quests-modal'?bottom-410*scale:y*scale;
     const left=w.id===sheet?mx-18*scale:w.id==='quests-modal'?(innerWidth-660*scale)/2:x*scale;
@@ -65,13 +72,22 @@ export function atelierWindows({opened,changed,closed}) {
     panel.style.setProperty('--fit-width',px((innerWidth-12)/scale));
     panel.style.setProperty('--fit-height',px((bottom-12)/scale));
     for(const w of windows.values()) arrange(w);
+    bookPage();
   }
   function topmost() {
     return stack.findLast(w=>w.el.open && w.pinned) ?? stack.findLast(w=>w.el.open);
   }
+  function bookPage() {
+    const active=stack.findLast(w=>w.el.open && books.includes(w.id));
+    for(const id of books) {
+      const w=windows.get(id);
+      w.el.classList.toggle('book-away',compact() && !!active && w!==active);
+    }
+  }
   function restack(front) {
     if(front) stack=stack.filter(w=>w!==front).concat(front);
     const active=topmost();
+    bookPage();
     stack.forEach((w,i)=>{
       w.el.style.zIndex=String((w.pinned?180:20)+2*i);
       w.el.classList.toggle('front',w===active);
@@ -114,6 +130,14 @@ export function atelierWindows({opened,changed,closed}) {
     changed(w.id,!value);
     save();
   }
+  function toggleBook() {
+    if(!allow()) return;
+    if(get(spells).open && !windows.get(spells).shaded) return hideBooks();
+    for(const id of books) open(id,true);
+  }
+  function hideBooks() {
+    for(const id of books) hide(id);
+  }
   function open(id,force=false) {
     const w=windows.get(id);
     if(!w || !allow()) return;
@@ -148,7 +172,8 @@ export function atelierWindows({opened,changed,closed}) {
     if(edit) { editing(false); return true; }
     const w=topmost();
     if(!w) return false;
-    hide(w.id);
+    if(books.includes(w.id)) hideBooks();
+    else hide(w.id);
     return true;
   }
   function move(w,x,y) {
@@ -205,7 +230,7 @@ export function atelierWindows({opened,changed,closed}) {
     toggle.onclick=()=>shade(w,!w.shaded);
     if(!pin) return;
     pin.onclick=()=>{w.pinned=!w.pinned;paint(w);restack(w);save()};
-    get(id+'-close').onclick=()=>hide(id);
+    get(id+'-close').onclick=id===spells?hideBooks:()=>hide(id);
   }
   function restore(reset=false) {
     let saved;
@@ -257,6 +282,6 @@ export function atelierWindows({opened,changed,closed}) {
     panel.hidden=false;
     restore();
   }
-  return {enter,open,hide,escape,suspend,resize,placeCard,message,has:id=>windows.has(id),
+  return {enter,open,hide,toggleBook,escape,suspend,resize,placeCard,message,has:id=>windows.has(id),
     expandTracker:()=>shade(windows.get(tracker),false)};
 }

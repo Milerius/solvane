@@ -1,6 +1,7 @@
 //! Durable, single-writer snapshots. Entity handles never cross this boundary.
 //! The caller owns the versioned payload. SQLite owns the reservation and seats.
 
+use crate::sql::CachedSql;
 use crate::{DbReactor, DbResult, dungeon::require_idle};
 use auth::StoreError;
 use kernel::{AccountId, CharId, MatchId};
@@ -47,7 +48,7 @@ impl DescentWrite {
         if !(1..=4096).contains(&self.progress.len()) {
             return Err(INVALID.into());
         }
-        let changed = db.execute(
+        let changed = db.execute_cached(
             "INSERT INTO dungeon_progress(run_id,revision,progress)
              SELECT run_id,revision,? FROM dungeon_runs AS r
               WHERE run_id=? AND revision=? AND (
@@ -65,7 +66,7 @@ impl DescentWrite {
 
 impl BattleKey {
     pub(super) fn remove(self, db: &Connection) -> DbResult<()> {
-        db.execute(
+        db.execute_cached(
             "DELETE FROM active_battles WHERE room_id=? AND battle_id=?",
             params![self.room_id, self.battle_id.0],
         )?;
@@ -118,12 +119,12 @@ impl BattleWrite {
         }
         // Replace the entire roster in this command's savepoint. Failure restores
         // both the previous state and every old seat, even on a partial join.
-        db.execute(
+        db.execute_cached(
             "INSERT INTO active_battles(room_id,battle_id,checkpoint) VALUES(?,?,?)
              ON CONFLICT(room_id,battle_id) DO UPDATE SET checkpoint=excluded.checkpoint",
             params![room_id, battle_id.0, self.checkpoint],
         )?;
-        db.execute(
+        db.execute_cached(
             "DELETE FROM active_battle_seats WHERE room_id=? AND battle_id=?",
             params![room_id, battle_id.0],
         )?;
@@ -132,7 +133,7 @@ impl BattleWrite {
                 return Err(INVALID.into());
             }
             require_idle(db, hero)?;
-            let changed = db.execute(
+            let changed = db.execute_cached(
                 "INSERT INTO active_battle_seats(room_id,battle_id,seat,char_id)
                  SELECT ?,?,?,char_id FROM characters WHERE char_id=? AND account_id=?",
                 params![room_id, battle_id.0, seat, hero.0, owner.0],
@@ -181,7 +182,7 @@ impl DbReactor {
     /// Restore in match order before the first admission.
     pub async fn active_battles(&self) -> Result<Vec<SavedBattle>, StoreError> {
         self.read(|db| {
-            let mut statement = db.prepare(
+            let mut statement = db.prepare_cached(
                 "SELECT room_id,battle_id,checkpoint FROM active_battles ORDER BY battle_id",
             )?;
             let mut rows = statement.query([])?;

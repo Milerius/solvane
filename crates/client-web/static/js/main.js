@@ -1,12 +1,12 @@
-import './mount.js?v=30';
-import { loadIslandMeta } from './api.js?v=30';
-import init, { Game, install_catalog, install_shaders, load_error } from '../client_web.js?v=30';
-import { installPortraits } from './ui/bestiary.js?v=30';
-import { installItems } from './ui/items.js?v=30';
-import { asset, rigLoader, stream, streamNature, textured, upload, wardrobe } from './assets.js?v=30';
-import { frontend } from './ui/auth.js?v=30';
-import { createAudioEngine } from './audio/index.js?v=30';
-import { bus, get, loading } from './state.js?v=30';
+import './mount.js?v=32';
+import { loadIslandMeta } from './api.js?v=32';
+import init, { Game, install_catalog, install_shaders, load_error } from '../client_web.js?v=32';
+import { installPortraits } from './ui/bestiary.js?v=32';
+import { installItems } from './ui/items.js?v=32';
+import { asset, rigLoader, stream, streamNature, textured, upload, wardrobe } from './assets.js?v=32';
+import { frontend } from './ui/auth.js?v=32';
+import { createAudioEngine } from './audio/index.js?v=32';
+import { bus, get, loading } from './state.js?v=32';
 
 void loadIslandMeta().catch(error=>console.warn('Island chart unavailable',error));
 
@@ -15,7 +15,7 @@ try {
   const audio = createAudioEngine({ bus, baseUrl: '/assets/audio' });
   window.addEventListener('pagehide',event=>{ if(!event.persisted) audio.dispose(); });
   const [,bytes,gear,monsters,locales,meta,icons,collision,portraits,shaders,extraGear]=await Promise.all([
-    init({module_or_path:'./client_web_bg.wasm?v=30'}),asset('valdoria_runtime.glb'),
+    init({module_or_path:'./client_web_bg.wasm?v=32'}),asset('valdoria_runtime.glb'),
     textured('equipment_sets_pack.glb'),textured('monsters_pack.glb'),asset('locales.tsv'),asset('equipment_sets_meta.json'),
     asset('item_icons_adr27_meta.json').then(data=>JSON.parse(new TextDecoder().decode(data))).catch(()=>({})),
     fetch('/api/zone-meta/dawnbreak/collision').then(r=>r.arrayBuffer()),
@@ -36,7 +36,7 @@ try {
   upload(game,17,extraGear);
   upload(game,7,monsters);
   const loadRig=rigLoader(game);
-  frontend(game,loadRig);
+  frontend(game,loadRig,audio);
   void stream(game,loadRig);
   loading.classList.add('ready');
   setTimeout(()=>loading.remove(),400);

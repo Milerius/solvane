@@ -1,12 +1,16 @@
 const MARKUP: &str = concat!(
     include_str!("../../index.html"),
+    include_str!("../../static/js/templates/atelier.js"),
+    include_str!("../../static/js/templates/atlas.js"),
     include_str!("../../static/js/templates/battle.js"),
     include_str!("../../static/js/templates/dialogs.js"),
     include_str!("../../static/js/templates/ledgers.js"),
     include_str!("../../static/js/templates/screens.js"),
+    include_str!("../../static/js/templates/social.js"),
+    include_str!("../../static/js/templates/spellbook.js"),
     include_str!("../../static/js/templates/symbols.js"),
 );
-use super::map::pin;
+use super::map::{pin, project};
 use super::*;
 
 #[test]
@@ -31,18 +35,21 @@ fn lore_requires_a_visible_guide_in_range_and_respects_the_cooldown() {
     let (mut client, _) = crate::world_state::tests::joined();
     let mut s = client.state_mut();
     for (id, pos, _, _) in s.view().sites().take(LORE.len()).collect::<Vec<_>>() {
-        let vp = crate::camera::Camera::new(pos).view_proj(1.);
+        let view = Frustum::new(crate::camera::Camera::new(pos).view_proj(1.));
         let mut lore = Ambient::default();
         s.hero.local.pos = pos + Vec3::X * 8.01;
-        assert_eq!(lore.speaker(&s.view(), vp, 0.), None);
+        assert_eq!(lore.speaker(&s.view(), &view, 0.), None);
         s.hero.local.pos = pos + Vec3::X * 7.99;
-        assert_eq!(lore.speaker(&s.view(), Mat4::IDENTITY, 1.), None);
+        assert_eq!(
+            lore.speaker(&s.view(), &Frustum::new(Mat4::IDENTITY), 1.),
+            None
+        );
         let speaker = Some((usize::from(id), pos));
-        assert_eq!(lore.speaker(&s.view(), vp, 2.), speaker);
-        assert_eq!(lore.speaker(&s.view(), vp, 5.9), speaker);
-        assert_eq!(lore.speaker(&s.view(), vp, 6.), None);
-        assert_eq!(lore.speaker(&s.view(), vp, 31.9), None);
-        assert_eq!(lore.speaker(&s.view(), vp, 32.), speaker);
+        assert_eq!(lore.speaker(&s.view(), &view, 2.), speaker);
+        assert_eq!(lore.speaker(&s.view(), &view, 5.9), speaker);
+        assert_eq!(lore.speaker(&s.view(), &view, 6.), None);
+        assert_eq!(lore.speaker(&s.view(), &view, 31.9), None);
+        assert_eq!(lore.speaker(&s.view(), &view, 32.), speaker);
     }
 }
 
@@ -56,6 +63,9 @@ fn hud_element_ids_are_unique_across_overlays() {
             !id.is_empty() && ids.insert(id),
             "duplicate or empty id {id}"
         );
+    }
+    for key in CONTROLS {
+        assert!(ids.contains(key), "unmounted HUD control {key}");
     }
 }
 
@@ -134,24 +144,29 @@ fn bubbles_project_in_css_pixels_and_clip_behind_the_camera() {
 fn map_uses_north_up_and_distinct_room_coordinates() {
     let mut buf = String::new();
     assert_eq!(
-        pin(&mut buf, Vec3::ZERO, 0., crate::zone_view::ISLE),
+        pin(&mut buf, project(Vec3::ZERO, 0., crate::zone_view::ISLE)),
         "translate(840 740) rotate(180)"
     );
     assert_eq!(
-        pin(&mut buf, Vec3::ZERO, 0., crate::zone_view::MAINLAND),
+        pin(
+            &mut buf,
+            project(Vec3::ZERO, 0., crate::zone_view::MAINLAND)
+        ),
         "translate(540 1040) rotate(180)"
     );
     assert_eq!(
         pin(
             &mut buf,
-            Vec3::X,
-            std::f32::consts::FRAC_PI_2,
-            crate::zone_view::MAINLAND
+            project(
+                Vec3::X,
+                std::f32::consts::FRAC_PI_2,
+                crate::zone_view::MAINLAND
+            )
         ),
         "translate(570 1040) rotate(90)"
     );
     assert_eq!(
-        pin(&mut buf, Vec3::ZERO, 0., crate::zone_view::SHRINE),
+        pin(&mut buf, project(Vec3::ZERO, 0., crate::zone_view::SHRINE)),
         "translate(1260 300) rotate(180)"
     );
 }

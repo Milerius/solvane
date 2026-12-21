@@ -1,6 +1,11 @@
 //! One compact transform stream per template, shared by color and depth.
-use super::{Gl, JsResult, Mat4, Program, State, Uniform, Vec3, matrix, scene::Draw, shaders};
-use crate::{camera::in_frustum, glb};
+use super::columns::{HEROES, PATROLS, Positions};
+use super::environment::FrameLight;
+use super::{
+    Cached, Gl, GlStateCache, JsResult, Mat4, Program, State, Uniform, Vec3, matrix, scene::Draw,
+    shaders,
+};
+use crate::{camera::Frustum, glb};
 use web_sys::WebGlBuffer;
 
 pub fn visible(s: &State) -> bool {
@@ -12,6 +17,8 @@ pub fn visible(s: &State) -> bool {
 struct Batch {
     draws: Vec<Draw>,
     roots: Vec<Mat4>,
+    positions: Positions,
+    stream: Stream,
     buffer: WebGlBuffer,
     count: i32,
     tree: bool,
@@ -21,7 +28,7 @@ struct Pass {
     program: Program,
     vp: Uniform,
     time: Uniform,
-    material: Uniform,
+    material: Cached<i32>,
     lighting: Option<[Uniform; 3]>,
 }
 
@@ -40,12 +47,12 @@ impl Pass {
         } else {
             gl.uniform1i(Some(&u("bark")?), 10);
             gl.uniform1i(Some(&u("u_shadow")?), 0);
-            Some([u("u_light")?, u("eye")?, u("focus")?])
+            Some(program.uniforms(gl, &["u_light", "camera[0]", "climate"])?)
         };
         Ok(Self {
             vp: u("vp")?,
             time: u("time")?,
-            material: u("material")?,
+            material: u("material")?.into(),
             lighting,
             program,
         })
@@ -54,8 +61,8 @@ impl Pass {
 
 pub struct Plants {
     batches: Vec<Batch>,
-    stream: Vec<f32>,
-    actors: Vec<[f32; 4]>,
+    actors: Positions,
+    speeds: Vec<f32>,
     depth: Pass,
     color: Pass,
 }
@@ -63,20 +70,26 @@ pub struct Plants {
 impl Plants {
     pub fn upload(gl: &Gl, bytes: &[u8]) -> JsResult<Self> {
         let scene = glb::load(bytes, glb::Layout::Botanical)?;
-        let mut batches = Vec::new();
+        let mut batches = Vec::with_capacity(scene.roots.len());
         for &id in &scene.roots {
             let node = &scene.nodes[id];
             let mesh = node.mesh.ok_or("botanical template")?;
             let draws = Draw::mesh(gl, &scene.meshes[mesh])?;
-            let roots = scene
+            let roots: Vec<_> = scene
                 .placements
                 .iter()
                 .map(|&i| &scene.nodes[i])
                 .filter(|n| n.mesh == Some(mesh))
                 .map(|n| n.transform)
                 .collect();
+            let mut positions = Positions::new(roots.len());
+            for root in &roots {
+                positions.push(root.w_axis.truncate());
+            }
+            let size = i32::try_from(roots.len() * 80).map_err(|_| "plant buffer size")?;
             let buffer = gl.create_buffer().ok_or("plant transforms")?;
             gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&buffer));
+            gl.buffer_data_with_i32(Gl::ARRAY_BUFFER, size, Gl::DYNAMIC_DRAW);
             for d in &draws {
                 gl.bind_vertex_array(Some(&d.vao));
                 // Four columns of the model matrix followed by the nearest actor.
@@ -88,6 +101,8 @@ impl Plants {
             }
             batches.push(Batch {
                 draws,
+                positions,
+                stream: Stream::new(roots.len()),
                 roots,
                 buffer,
                 count: 0,
@@ -97,8 +112,8 @@ impl Plants {
         gl.bind_vertex_array(None);
         Ok(Self {
             batches,
-            stream: vec![],
-            actors: vec![],
+            actors: Positions::new(HEROES + PATROLS + 10),
+            speeds: Vec::with_capacity(HEROES + PATROLS + 10),
             depth: Pass::new(gl, true)?,
             color: Pass::new(gl, false)?,
         })
@@ -108,83 +123,79 @@ impl Plants {
         self.batches
             .iter()
             .filter(|b| b.tree)
-            .flat_map(|b| b.roots.iter().map(|m| m.w_axis.truncate()))
+            .flat_map(|b| b.positions.iter())
             .collect()
     }
-    pub fn prepare(&mut self, gl: &Gl, s: &State, vp: Mat4) {
+    pub fn prepare(&mut self, gl: &Gl, s: &State, view: &Frustum) {
         self.actors.clear();
+        self.speeds.clear();
         if !s.ui.reduced_motion {
-            self.actors.extend(
-                s.visible_heroes(vp)
-                    .map(|p| p.pos.extend(p.speed).to_array()),
-            );
-            self.actors
-                .extend(s.residents().map(|(_, p, _, _)| p.extend(0.5).to_array()));
-            self.actors.extend(
-                s.combat
-                    .mobs
-                    .iter()
-                    .zip(s.combat.tactics.patrols)
-                    .filter(|(m, _)| m.alive)
-                    .map(|(_, p)| p.pos.extend(p.trot).to_array()),
-            );
+            let peers = s.visible_heroes(view).map(|p| (p.pos, p.speed));
+            let residents = s.residents().map(|(_, p, _, _)| (p, 0.5));
+            let mobs = s
+                .combat
+                .mobs
+                .iter()
+                .zip(&s.combat.tactics.patrols)
+                .filter(|(m, _)| m.alive)
+                .map(|(_, p)| (p.pos, p.trot));
+            for (p, speed) in peers.chain(residents).chain(mobs) {
+                self.actors.push(p);
+                self.speeds.push(speed);
+            }
         }
         for b in &mut self.batches {
-            self.stream.clear();
-            for &m in &b.roots {
-                let p = m.w_axis.truncate();
-                let radius = if b.tree { 10. } else { 3.8 };
+            let radius = if b.tree { 10. } else { 3.8 };
+            let mut count = 0;
+            for (id, p) in b.positions.iter().enumerate() {
                 if !s.outside_arena(p, radius)
                     || (p.distance_squared(s.camera.target) > (24. + radius).powi(2)
-                        && !in_frustum(vp, p, radius * 1.6))
+                        && !view.sphere(p, radius * 1.6))
                 {
                     continue;
                 }
                 let mut actor = [500.; 4];
                 if !b.tree {
                     let mut best = 16.;
-                    for &a in &self.actors {
-                        let d = p.distance_squared(Vec3::new(a[0], a[1], a[2]));
+                    for (i, a) in self.actors.iter().enumerate() {
+                        let d = p.distance_squared(a);
                         if d < best {
                             best = d;
-                            actor = a;
+                            actor = a.extend(self.speeds[i]).to_array();
                         }
                     }
                 }
-                self.stream.extend(m.to_cols_array());
-                self.stream.extend(actor);
+                b.stream.write(count, id, &b.roots, actor);
+                count += 1;
             }
-            b.count = i32::try_from(self.stream.len() / 20).unwrap_or_default();
-            if b.count > 0 {
+            b.count = i32::try_from(count).unwrap_or_default();
+            if let Some((offset, bytes)) = b.stream.changed() {
                 gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&b.buffer));
-                let data = js_sys::Float32Array::from(self.stream.as_slice());
-                gl.buffer_data_with_array_buffer_view(Gl::ARRAY_BUFFER, &data, Gl::DYNAMIC_DRAW);
+                gl.buffer_sub_data_with_i32_and_u8_array(Gl::ARRAY_BUFFER, offset, bytes);
             }
         }
     }
 
-    pub fn draw(&self, gl: &Gl, s: &State, time: f32, sun: Mat4, vp: Option<Mat4>) {
-        let pass = if vp.is_some() {
+    pub fn draw(&self, gl: &GlStateCache, time: f32, vp: Mat4, frame: Option<&FrameLight>) {
+        let pass = if frame.is_some() {
             &self.color
         } else {
             &self.depth
         };
-        gl.use_program(Some(&pass.program.0));
-        gl.disable(Gl::CULL_FACE);
-        matrix(gl, &pass.vp, vp.unwrap_or(sun));
+        gl.program(&pass.program);
+        gl.cull(false);
+        matrix(gl, &pass.vp, vp);
         gl.uniform1f(Some(&pass.time), time);
-        if let Some([light, eye, focus]) = &pass.lighting {
-            matrix(gl, light, sun);
-            gl.uniform3fv_with_f32_array(Some(eye), &s.camera.eye().to_array());
-            gl.uniform3fv_with_f32_array(Some(focus), &(s.hero.local.pos + Vec3::Y).to_array());
+        if let (Some([light, camera, climate]), Some(frame)) = (&pass.lighting, frame) {
+            matrix(gl, light, frame.sun);
+            gl.uniform4fv_with_f32_array(Some(climate), &frame.climate);
+            gl.uniform4fv_with_f32_array(Some(camera), frame.camera.as_flattened());
         }
         for b in self.batches.iter().filter(|b| b.count > 0) {
             for d in &b.draws {
-                gl.uniform1i(
-                    Some(&pass.material),
-                    i32::try_from(d.material).unwrap_or_default(),
-                );
-                gl.bind_vertex_array(Some(&d.vao));
+                pass.material
+                    .set(gl, i32::try_from(d.material).unwrap_or_default());
+                gl.vao(Some(&d.vao));
                 gl.draw_elements_instanced_with_i32(
                     Gl::TRIANGLES,
                     d.count,
@@ -194,8 +205,87 @@ impl Plants {
                 );
             }
         }
-        if vp.is_some() {
-            gl.enable(Gl::CULL_FACE);
+        if frame.is_some() {
+            gl.cull(true);
         }
     }
+}
+
+// Matrices are immutable. Remember which source occupies each compacted
+// slot, then update only changed slots and their nearest-actor attributes.
+// The byte representation passes a borrowed WASM slice to bufferSubData.
+struct Stream {
+    ids: Vec<u32>,
+    words: Vec<[u8; 4]>,
+    dirty: Option<std::ops::Range<usize>>,
+}
+
+impl Stream {
+    fn new(count: usize) -> Self {
+        Self {
+            ids: vec![u32::MAX; count],
+            words: vec![[0; 4]; count * 20],
+            dirty: None,
+        }
+    }
+
+    fn write(&mut self, slot: usize, id: usize, roots: &[Mat4], actor: [f32; 4]) {
+        // The GL buffer byte count was checked against i32 at upload.
+        let key = u32::try_from(id).unwrap_or_default();
+        let data = &mut self.words[slot * 20..][..20];
+        let moved = self.ids[slot] != key;
+        if moved {
+            data[..16].copy_from_slice(&roots[id].to_cols_array().map(f32::to_ne_bytes));
+            self.ids[slot] = key;
+        }
+        let actor = actor.map(f32::to_ne_bytes);
+        if !moved && data[16..] == actor {
+            return;
+        }
+        data[16..].copy_from_slice(&actor);
+        // Visible slots arrive in order. Coalesce into one FFI call, starting
+        // after the matrix when only the nearest actor changed.
+        let first = slot * 20 + if moved { 0 } else { 16 };
+        self.dirty.get_or_insert(first..first).end = (slot + 1) * 20;
+    }
+
+    fn changed(&mut self) -> Option<(i32, &[u8])> {
+        let span = self.dirty.take()?;
+        let offset = i32::try_from(span.start * 4).ok()?;
+        Some((offset, self.words[span].as_flattened()))
+    }
+}
+
+#[test]
+fn unchanged_stream_skips_upload_and_preserves_compacted_slots() {
+    let roots = [Mat4::IDENTITY, Mat4::from_translation(Vec3::Y)];
+    let mut stream = Stream::new(roots.len());
+    let current = [500.; 4];
+    let actor = [0., 1., 2., 3.];
+    let ptr = stream.words.as_ptr();
+    for frame in 0..60 {
+        for slot in 0..2 {
+            stream.write(slot, slot, &roots, current);
+        }
+        let upload = stream.changed().map(|(start, data)| (start, data.len()));
+        assert_eq!(upload, (frame == 0).then_some((0, 160)));
+    }
+    stream.write(0, 1, &roots, current);
+    let Some((0, data)) = stream.changed() else {
+        panic!("missing compacted root");
+    };
+    assert_eq!(data.len(), 80);
+    assert_eq!(&data[52..56], &1_f32.to_ne_bytes());
+    stream.write(0, 1, &roots, actor);
+    assert_eq!(
+        stream.changed(),
+        Some((64, actor.map(f32::to_ne_bytes).as_flattened()))
+    );
+    stream.write(0, 1, &roots, actor);
+    stream.write(1, 1, &roots, actor);
+    assert_eq!(stream.changed().map(|(o, b)| (o, b.len())), Some((144, 16)));
+    stream.write(0, 0, &roots, current);
+    stream.write(1, 1, &roots, current);
+    assert_eq!(stream.changed().map(|(o, b)| (o, b.len())), Some((0, 160)));
+    assert_eq!(stream.words.as_ptr(), ptr);
 }

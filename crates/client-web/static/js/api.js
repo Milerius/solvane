@@ -1,10 +1,15 @@
-import { renderAccount, sessionKey, sessionState } from './state.js?v=30';
+import { renderAccount, sessionKey, sessionState } from './state.js?v=32';
 
 const request=(path,method,body)=>api(path,method,body,sessionState.token);
-async function api(path,method='GET',body,token) {
+// A stale bearer would deny a public read during entry or reconnection.
+export const publicData=path=>api(path,'GET',undefined,undefined,12000);
+// Use only for reads or operations that reconcile an unknown server outcome.
+export const timedRequest=(path,method,body)=>api(path,method,body,sessionState.token,12000);
+async function api(path,method='GET',body,token,timeout) {
   const headers={'Content-Type':'application/json'};
   if(token) headers.Authorization='Bearer '+token;
-  const res=await fetch('/api/'+path,{method,headers,body:JSON.stringify(body),cache:'no-store'});
+  const signal=timeout ? globalThis.AbortSignal?.timeout?.(timeout) : undefined;
+  const res=await fetch('/api/'+path,{method,headers,body:JSON.stringify(body),cache:'no-store',signal});
   if(!res.ok) throw Object.assign(new Error(await res.text()),{status:res.status});
   return res.json();
 }
@@ -17,7 +22,7 @@ export const professionProgress=character_id=>request('professions?character_id=
 export const craftItem=(character_id,recipe_id,station_id)=>request('craft','POST',{character_id,recipe_id,station_id,
   ...(recipe_id.includes('/')?{request_id:requestId(),catalog_rev:catalogRev}:{})});
 function loadCatalog() {
-  if(!pendingCatalog) pendingCatalog=api('catalog').then(data=>{
+  if(!pendingCatalog) pendingCatalog=publicData('catalog').then(data=>{
     for(const item of data.items) itemsById.set(item.id,item);
     recipes=data.recipes;
     workshopRecipes=data.workshop_recipes ?? [];
@@ -42,7 +47,7 @@ export async function dungeonAccess(id) {
 }
 let actQuests=[], pendingQuests;
 function loadQuests() {
-  pendingQuests ??= api('quests').then(({quests,npcs=[],workshops:stations=[],silent_crypt={},story_steps=[]})=>{
+  pendingQuests ??= publicData('quests').then(({quests,npcs=[],workshops:stations=[],silent_crypt={},story_steps=[]})=>{
     storySteps=story_steps;
     residents=npcs;
     workshops=stations;
@@ -105,7 +110,7 @@ export { acceptSession, actQuests, api, connectWorld, errorKey, itemsById, loadC
 
 let pendingIsland;
 export function loadIslandMeta() {
-  pendingIsland ??= api('zone-meta/dawnbreak').catch(error=>{
+  pendingIsland ??= publicData('zone-meta/dawnbreak').catch(error=>{
     pendingIsland=undefined;
     throw error;
   });
@@ -114,7 +119,7 @@ export function loadIslandMeta() {
 
 let guide;
 export function loadGuide() {
-  return guide ??= api('encyclopedia').catch(error=>{
+  return guide ??= publicData('encyclopedia').catch(error=>{
     guide=undefined;
     throw error;
   });

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture, hero, html, read } from './test/fixture.mjs';
-import { Privy, InMemoryCache } from './static/js/auth/privy-sdk.js?v=30';
-import { names } from './static/js/templates/social.js?v=30';
+import { Privy, InMemoryCache } from './static/js/auth/privy-sdk.js?v=32';
+import { names } from './static/js/templates/social.js?v=32';
 
 const ids=['facebook','google','steam','apple','twitch','discord'];
 const address='0x1234'+'b0'.repeat(16)+'abcd';
@@ -51,7 +51,7 @@ test('both credential tabs share one ordered launcher and a self-hosted, on-dema
     assert.deepEqual(order,[...order].sort((a,b)=>a-b));
     assert.ok(order.at(-1)<html.indexOf('id="'+scope+'-privy"'));
   }
-  assert.match(read('static/js/auth/privy.js'),/await import\('\.\/privy-sdk\.js\?v=30'\)/);
+  assert.match(read('static/js/auth/privy.js'),/await import\('\.\/privy-sdk\.js\?v=32'\)/);
   assert.match(read('static/js/auth/return.js'),/history\.replaceState/);
   const sdk=new Privy({appId:'test-app',storage:new InMemoryCache(),sessions:{cookieWriteBehavior:'never'}});
   for(const method of [sdk.auth.email.loginWithCode,sdk.auth.oauth.generateURL,sdk.auth.oauth.loginWithCode,

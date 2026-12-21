@@ -3,7 +3,8 @@ use super::{
     MobSnapshot as Mob, Pose, Result, SLOTS, Sample, Sent, WorldPeerState as Peer, encode,
 };
 use crate::aoi::REMOTE;
-use std::collections::{BTreeMap, BTreeSet};
+use kernel::CharId;
+use std::collections::BTreeMap;
 
 #[derive(Default)]
 pub(super) struct Bindings {
@@ -11,15 +12,15 @@ pub(super) struct Bindings {
     mobs: BTreeMap<u8, Mob>,
 }
 
-pub(super) struct Update {
+pub(super) struct Update<'a> {
     pub poses: Sample,
     pub warp: bool,
     remove: Vec<u8>,
-    heroes: Vec<(u8, Peer)>,
+    heroes: Vec<(u8, &'a Peer)>,
     mobs: Vec<(u8, Mob)>,
 }
 
-impl Update {
+impl Update<'_> {
     pub fn changed(&self) -> bool {
         !self.remove.is_empty() || !self.heroes.is_empty() || !self.mobs.is_empty()
     }
@@ -63,7 +64,7 @@ impl Bindings {
         encode(&(content, &self.heroes, &self.mobs))
     }
 
-    pub fn update(&mut self, players: &[Peer], mobs: &[Mob]) -> Result<Update> {
+    pub fn update<'a>(&mut self, players: &'a [Peer], mobs: &[Mob]) -> Result<Update<'a>> {
         if players.is_empty() || players.len() > REMOTE + 1 || mobs.len() > 16 {
             return Err("invalid count");
         }
@@ -81,54 +82,78 @@ impl Bindings {
             heroes: Vec::new(),
             mobs: Vec::new(),
         };
-        let ids: BTreeSet<_> = players.iter().map(|p| p.char_id).collect();
-        if ids.len() != players.len() {
+        let mut slots = [(CharId(0), None); REMOTE + 1];
+        let slots = &mut slots[..players.len()];
+        for (slot, p) in slots.iter_mut().zip(players) {
+            slot.0 = p.char_id;
+        }
+        slots.sort_unstable_by_key(|row| row.0);
+        if slots.windows(2).any(|w| w[0].0 == w[1].0) {
             return Err("duplicate hero");
         }
         if update.warp {
             self.heroes.clear();
             self.mobs.clear();
         }
+        // Slot zero belongs to the viewer. Populate survivor slots in the
+        // same sorted stack table used for de-duplication and removal.
+        let mut free = ((1_u64 << (REMOTE + 1)) - 1) & !1;
         self.heroes.retain(|slot, p| {
-            if ids.contains(&p.char_id) {
+            if let Ok(i) = slots.binary_search_by_key(&p.char_id, |row| row.0) {
+                slots[i].1 = Some(*slot);
+                free &= !(1 << *slot);
                 true
             } else {
                 update.remove.push(*slot);
                 false
             }
         });
-        let slots: BTreeMap<_, _> = self
-            .heroes
-            .iter()
-            .map(|(&slot, p)| (p.char_id, slot))
-            .collect();
         for (i, p) in players.iter().enumerate() {
             let slot = if i == 0 {
                 0
-            } else if let Some(&known) = slots.get(&p.char_id) {
-                known
             } else {
-                (1..=48)
-                    .find(|s| !self.heroes.contains_key(s))
-                    .ok_or("hero slots exhausted")?
+                let index = slots
+                    .binary_search_by_key(&p.char_id, |row| row.0)
+                    .map_err(|_| "missing hero")?;
+                if let Some(known) = slots[index].1 {
+                    known
+                } else {
+                    let next =
+                        u8::try_from(free.trailing_zeros()).map_err(|_| "hero slots exhausted")?;
+                    free = free.checked_sub(1).ok_or("hero slots exhausted")? & free;
+                    next
+                }
             };
-            if self.heroes.get(&slot).is_none_or(|old| !identity(p, old)) {
-                update.heroes.push((slot, p.clone()));
-            }
-            update.poses[usize::from(slot)] = Some(Pose::hero(p));
-            self.heroes.insert(slot, p.clone());
+            self.refresh(slot, p, &mut update);
         }
         self.dynamics(mobs, &mut update)?;
         Ok(update)
     }
 
-    fn dynamics(&mut self, mobs: &[Mob], update: &mut Update) -> Result<()> {
-        let ids: BTreeSet<_> = mobs.iter().map(|m| m.id).collect();
-        if ids.len() != mobs.len() {
-            return Err("duplicate mob");
+    fn refresh<'a>(&mut self, slot: u8, peer: &'a Peer, update: &mut Update<'a>) {
+        update.poses[usize::from(slot)] = Some(Pose::hero(peer));
+        if let Some(old) = self.heroes.get_mut(&slot) {
+            if !identity(peer, old) {
+                update.heroes.push((slot, peer));
+            }
+            old.clone_from(peer);
+        } else {
+            if !update.warp {
+                update.heroes.push((slot, peer));
+            }
+            self.heroes.insert(slot, peer.clone());
+        }
+    }
+
+    fn dynamics(&mut self, mobs: &[Mob], update: &mut Update<'_>) -> Result<()> {
+        let mut ids = [false; 256];
+        for m in mobs {
+            if std::mem::replace(&mut ids[usize::from(m.id)], true) {
+                return Err("duplicate mob");
+            }
         }
         self.mobs.retain(|slot, m| {
-            if ids.contains(&m.id) {
+            if ids[usize::from(m.id)] {
                 true
             } else {
                 update.remove.push(*slot);
@@ -142,12 +167,14 @@ impl Bindings {
                 .find_map(|(&s, old)| (old.id == m.id).then_some(s))
                 .or_else(|| (49..=64).find(|s| !self.mobs.contains_key(s)))
                 .ok_or("mob slots exhausted")?;
-            if self.mobs.get(&slot).is_none_or(|old| {
-                old.kind != m.kind
-                    || old.pack != m.pack
-                    || old.joinable != m.joinable
-                    || old.in_combat != m.in_combat
-            }) {
+            if !update.warp
+                && self.mobs.get(&slot).is_none_or(|old| {
+                    old.kind != m.kind
+                        || old.pack != m.pack
+                        || old.joinable != m.joinable
+                        || old.in_combat != m.in_combat
+                })
+            {
                 update.mobs.push((slot, *m));
             }
             update.poses[usize::from(slot)] = Some(Pose::mob(m));

@@ -1,7 +1,7 @@
-import { equipmentSets, itemsById } from '../api.js?v=30';
-import { node, tr } from '../state.js?v=30';
-import { ui, words } from './catalog.js?v=30';
-import { tacticalCopy } from './tactics.js?v=30';
+import { equipmentSets, itemsById } from '../api.js?v=32';
+import { node, tr } from '../state.js?v=32';
+import { ui, words } from './catalog.js?v=32';
+import { tacticalCopy } from './tactics.js?v=32';
 
 const thresholds=set=>set.thresholds?.slice(0,Math.min(4,set.required_count-1 || set.pieces.length-1)) ??
   [set.two_piece,set.three_piece].filter(Boolean);

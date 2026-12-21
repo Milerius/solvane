@@ -120,9 +120,22 @@ pub(super) fn displace(
     arena: &Arena,
     units: &[Unit],
     from: Cell,
+    to: Cell,
+    steps: u8,
+    pull: bool,
+) -> (Cell, u32) {
+    displace_by(arena, from, to, steps, pull, |next| {
+        units.iter().any(|u| u.hp > 0 && u.pos == next)
+    })
+}
+
+pub(super) fn displace_by(
+    arena: &Arena,
+    from: Cell,
     mut to: Cell,
     steps: u8,
     pull: bool,
+    occupied: impl Fn(Cell) -> bool,
 ) -> (Cell, u32) {
     let direction = if pull {
         facing(to, from)
@@ -132,7 +145,7 @@ pub(super) fn displace(
     let dir = STEPS[usize::from(direction.axis())];
     for _ in 0..steps {
         let next = offset(to, dir);
-        if !arena.can_step(to, next) || units.iter().any(|u| u.hp > 0 && u.pos == next) {
+        if !arena.can_step(to, next) || occupied(next) {
             return (
                 to,
                 if arena.kind(next) == super::CellKind::Pit {
@@ -145,6 +158,63 @@ pub(super) fn displace(
         to = next;
     }
     (to, 0)
+}
+
+// The authoritative roster is bounded to eight slots. BattleView can also
+// be supplied by an external preview, so preserve larger inputs without truncation.
+pub(super) fn targets<'a>(
+    scratch: &'a mut [(u8, usize); 8],
+    units: &[Unit],
+    include: impl Fn(usize, &Unit) -> bool,
+) -> std::borrow::Cow<'a, [(u8, usize)]> {
+    let selected = units
+        .iter()
+        .enumerate()
+        .filter(|(index, unit)| include(*index, unit))
+        .map(|(index, unit)| (unit.actor_id, index));
+    if units.len() > scratch.len() {
+        let mut all = selected.collect::<Vec<_>>();
+        all.sort_unstable();
+        return std::borrow::Cow::Owned(all);
+    }
+    let mut len = 0;
+    for entry in selected {
+        scratch[len] = entry;
+        len += 1;
+    }
+    scratch[..len].sort_unstable();
+    std::borrow::Cow::Borrowed(&scratch[..len])
+}
+
+fn strike_preview(
+    battle: &impl BattleView,
+    spell: ClassSpell,
+    hero: Unit,
+    enemy: &mut Unit,
+) -> HitPreview {
+    let multiplier = factor(hero.pos, *enemy);
+    let base = incoming(battle, enemy.kind, hero.strike_power(spell, enemy.status));
+    let neutral =
+        scale_damage_permille(base, multiplier).min(enemy.hp.saturating_add(enemy.shield));
+    let damage = deal(enemy, base, multiplier, Some(spell.element));
+    HitPreview {
+        unit: enemy.id,
+        damage,
+        resistance: if damage == neutral {
+            0
+        } else {
+            enemy
+                .kind
+                .map_or(0, |k| k.resistances()[spell.element as usize])
+        },
+        facing_multiplier: u8::try_from(multiplier / 10).unwrap_or(100),
+        backstab: multiplier == 1250,
+        flank: multiplier == 1100,
+        landing: None,
+        collision: 0,
+        hp_after: enemy.hp,
+        shield_after: enemy.shield,
+    }
 }
 
 /// Forecast all struck enemies in event order. Invalid or non-damaging casts have no hits.
@@ -166,52 +236,38 @@ pub fn preview_hit(battle: &impl BattleView, spell: ClassSpell, target: Cell) ->
         return hits;
     }
 
-    let mut projected = units.to_vec();
-    let mut selected = units
-        .iter()
-        .enumerate()
-        .filter(|(_, u)| {
-            u.team != hero.team && u.hp > 0 && arena.affected(spell, hero.pos, target, u.pos)
-        })
-        .map(|(i, u)| (u.actor_id, i))
-        .collect::<Vec<_>>();
-    selected.sort_unstable();
-    for &(_, i) in &selected {
-        let mut enemy = projected[i];
-        let multiplier = factor(hero.pos, enemy);
-        let base = incoming(battle, enemy.kind, hero.strike_power(spell, enemy.status));
-        let neutral =
-            scale_damage_permille(base, multiplier).min(enemy.hp.saturating_add(enemy.shield));
-        let damage = deal(&mut enemy, base, multiplier, Some(spell.element));
-        projected[i] = enemy;
-        let hit = HitPreview {
-            unit: enemy.id,
-            damage,
-            resistance: if damage == neutral {
-                0
-            } else {
-                enemy
-                    .kind
-                    .map_or(0, |k| k.resistances()[spell.element as usize])
-            },
-            facing_multiplier: u8::try_from(multiplier / 10).unwrap_or(100),
-            backstab: multiplier == 1250,
-            flank: multiplier == 1100,
-            landing: None,
-            collision: 0,
-            hp_after: enemy.hp,
-            shield_after: enemy.shield,
-        };
+    let mut slots = [(0, 0); 8];
+    let selected = targets(&mut slots, units, |_, u| {
+        u.team != hero.team && u.hp > 0 && arena.affected(spell, hero.pos, target, u.pos)
+    });
+    let mut local = [hero; 8];
+    let mut overflow;
+    let projected = if !matches!(spell.effect, SpellEffect::Push(_)) {
+        &mut [][..]
+    } else if units.len() <= local.len() {
+        local[..units.len()].copy_from_slice(units);
+        &mut local[..units.len()]
+    } else {
+        overflow = units.to_vec();
+        overflow.as_mut_slice()
+    };
+    hits.reserve(selected.len());
+    for &(_, i) in selected.iter() {
+        let mut enemy = units[i];
+        let hit = strike_preview(battle, spell, hero, &mut enemy);
+        if let Some(slot) = projected.get_mut(i) {
+            *slot = enemy;
+        }
         hits.push(hit);
     }
     if let SpellEffect::Push(n) = spell.effect {
         let pull = spell.pulls();
-        for ((_, i), hit) in selected.into_iter().zip(&mut hits) {
+        for (&(_, i), hit) in selected.iter().zip(&mut hits) {
             if projected[i].hp == 0 || incoming(battle, projected[i].kind, 1) == 0 {
                 continue;
             }
             let pos = projected[i].pos;
-            let (to, collision) = displace(&arena, &projected, hero.pos, pos, n, pull);
+            let (to, collision) = displace(&arena, projected, hero.pos, pos, n, pull);
             hit.landing = Some(to);
             projected[i].pos = to;
             hit.collision = deal(&mut projected[i], collision, 1000, None);
