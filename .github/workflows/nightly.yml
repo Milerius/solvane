@@ -1,0 +1,122 @@
+name: Solvane Nightly Formal Verification
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solvane-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  stateright-exhaustive:
+    name: Exhaustive Stateright Statecharts (252k+ states)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mold linker
+        run: sudo apt-get update -y && sudo apt-get install -y mold
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: nightly-stateright
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - name: Run all 5 exhaustive Stateright protocol models
+        run: just statechart-all
+      - name: Run all real-code formal replays
+        run: just replay-formal
+      - name: Check formal manifest sync
+        run: just formal-sync
+
+  lean4-proofs:
+    name: Lean 4 Machine-Checked Proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - name: Cache Lean 4 toolchain and Lake build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            testing/lean-spec/.lake
+          key: lean4-${{ runner.os }}-${{ hashFiles('testing/lean-spec/lean-toolchain', 'testing/lean-spec/lake-manifest.json') }}
+          restore-keys: |
+            lean4-${{ runner.os }}-
+      - name: Install Lean 4 (elan) and verify all proofs
+        run: |
+          LEAN_TOOLCHAIN=$(cat testing/lean-spec/lean-toolchain)
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain "$LEAN_TOOLCHAIN"
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          PATH="$HOME/.elan/bin:$PATH" just lean-check
+
+  kani-sim-math:
+    name: Kani Symbolic Model Checking (sim-math)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mold linker
+        run: sudo apt-get update -y && sudo apt-get install -y mold
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: nightly-kani
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just
+      - name: Cache Kani verifier
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.kani
+            ~/.cargo/bin/cargo-kani
+            ~/.cargo/bin/kani
+          key: kani-0.67.0-${{ runner.os }}
+      - name: Install Kani 0.67.0 if not cached
+        run: |
+          if ! command -v cargo-kani >/dev/null 2>&1; then
+            cargo install --locked kani-verifier --version 0.67.0
+            cargo kani setup
+          fi
+      - name: Run all 22 Kani harnesses on sim-math
+        run: just kani
+
+  mutants-sim-math:
+    name: Mutation Testing (sim-math)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mold linker
+        run: sudo apt-get update -y && sudo apt-get install -y mold
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.0"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: nightly-mutants
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just, cargo-mutants
+      - name: Run cargo-mutants on sim-math
+        run: just mutants-sim
