@@ -61,10 +61,10 @@ static PAYLOAD: OnceLock<Vec<u8>> = OnceLock::new();
 
 #[cfg(target_arch = "wasm32")]
 const fn checksum(bytes: &[u8]) -> u32 {
-    let mut h = 2166136261_u32;
+    let mut h = 2_166_136_261_u32;
     let mut i = 0;
     while i < bytes.len() {
-        h = (h ^ bytes[i] as u32).wrapping_mul(16777619);
+        h = (h ^ bytes[i] as u32).wrapping_mul(16_777_619);
         i += 1;
     }
     h
