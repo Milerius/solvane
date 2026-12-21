@@ -1,0 +1,161 @@
+#atelier #showcase{position:relative;height:293px;background:radial-gradient(ellipse at 52% 42%,#234865,#081722 71%);overflow:hidden;border:1px solid #96724880}
+#atelier #showcase:before{content:"";position:absolute;inset:5px 15%;border-radius:50%;border:1px solid #cfa75f66;box-shadow:0 0 0 5px #b9924a15,0 0 0 10px #b9924a0f}
+#atelier #showcase:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,#0004),linear-gradient(transparent 85%,#08172382);box-shadow:inset 0 1px 18px #000a}
+#atelier #gear-slots{position:absolute;inset:5px 9px;z-index:2;display:grid;grid-template-columns:43px 43px;grid-template-rows:repeat(6,43px);grid-auto-flow:column;justify-content:space-between;align-content:space-between}
+#atelier #gear-slots>.socket:nth-child(1),#atelier #gear-slots>.socket:nth-child(6){left:16px}
+#atelier #gear-slots>.socket:nth-child(7),#atelier #gear-slots>.socket:nth-child(12){right:16px}
+#atelier #gear-slots>.socket:nth-child(2),#atelier #gear-slots>.socket:nth-child(5){left:4px}
+#atelier #gear-slots>.socket:nth-child(8),#atelier #gear-slots>.socket:nth-child(11){right:4px}
+#atelier .tile,#atelier .loot{position:relative;padding:1px;aspect-ratio:1;border:1px solid var(--grade,#95794d);border-radius:6px;box-shadow:0 2px 3px #0009,inset 0 0 6px #000;background:#07151e}
+#atelier .tile{width:100%}
+#atelier .tile>.art,#atelier .loot>.art{border-radius:4px}
+#atelier .tile:after,#atelier .loot:after,#atelier .jewel{content:"";width:6px;height:6px;transform:rotate(45deg);background:linear-gradient(112deg,#fff,var(--grade) 40%,var(--grade) 60%,#0d141a);border:1px solid #090f17;box-shadow:0 0 3px var(--grade)}
+#atelier .tile:after,#atelier .loot:after{position:absolute;bottom:0;right:0}
+#atelier .tile:not([data-item]):after{display:none}
+#atelier .tile svg{width:24px;height:24px;color:#b29b69;filter:drop-shadow(0 -1px 1px #000)}
+#atelier .tile .qty{position:absolute;left:1px;bottom:1px;font-size:10px;padding:1px 3px;background:#050914de;border-radius:2px}
+#atelier .tile.chase:after{width:8px;height:8px;animation:gem-glint 2.8s infinite ease-in-out}
+@keyframes gem-glint{50%{box-shadow:0 0 8px 2px var(--grade);filter:brightness(1.38)}}
+#atelier .tile.match,#atelier .tile[aria-pressed=true],#atelier .tile[data-item]:hover{outline:2px solid #ffe4a1;outline-offset:1px;z-index:2;box-shadow:0 0 12px #f7c368aa}
+#atelier .tile.match{outline-color:var(--aqua);box-shadow:0 0 10px #67ffc8}
+#atelier .limit{font-size:12px;color:var(--grade);gap:5px;white-space:nowrap;font-weight:bold}
+#atelier .filters{height:40px;gap:7px}
+#atelier .filters label{height:28px;display:flex;align-items:center;background:#06131c;border:1px solid #496069;border-radius:5px;padding-left:6px;color:var(--soft)}
+#atelier .filters svg{width:15px;height:15px}
+#atelier .filters input{width:100%;background:none;box-shadow:none;border:0;color:#ffefcf;padding:4px;font-size:12px}
+#atelier input::placeholder{color:#b3c5c6}
+#atelier .filters select{font-size:11px;height:28px;padding:3px;width:75px}
+#atelier #rarity-filter{gap:1px}
+#atelier #rarity-filter button{width:15px;height:26px;padding:0;border:1px solid transparent;background:none;box-shadow:none}
+#atelier #rarity-filter .jewel,#atelier .limit .jewel{width:9px;height:9px}
+#atelier .bag{display:grid;grid-template-columns:repeat(8,1fr);align-content:start;gap:6px;height:156px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#b69a67 transparent;padding:4px}
+#atelier .bag .tile{height:44px;aspect-ratio:auto}
+#atelier .bag p{grid-column:1/-1;color:var(--soft);padding:20px;text-align:center}
+#atelier .wallet{border-top:1px solid var(--hair);padding:9px 3px;font-size:12px;height:40px}
+#atelier .coin{border-radius:50%;width:18px;height:18px;display:inline-grid;place-items:center;background:radial-gradient(#ffe69a,#bf7a20 61%,#704212 64%,#f2bd52 72%);box-shadow:0 1px 1px #000,0 0 4px #ffc75855;border:1px solid #ffd985;color:#77471a;font-size:11px}
+#atelier #comparison{padding:10px 12px 9px;background:linear-gradient(135deg,#203245 0%,#101e2a 50%,#08131e) padding-box,var(--metal) border-box;border-width:2px;border-radius:8px;box-shadow:0 6px 20px #0009,inset 0 0 0 2px #081016,inset 0 0 0 3px #b6a7704d}
+#atelier #comparison .loot{height:47px}
+#atelier #comparison h3{font-size:17px;line-height:1.04;color:var(--grade);text-wrap:balance}
+#atelier #comparison .icon{width:20px;height:23px}
+#atelier #comparison .overline{font-size:9px;letter-spacing:1.2px}
+#atelier #comparison .against{font-size:11px;color:var(--soft);padding:7px 0 4px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#atelier #comparison .against b{color:#fff3dc}
+#atelier .deltas{display:grid;grid-template-columns:1fr 1fr;gap:1px 6px;height:47px;align-content:center;border-block:1px solid var(--hair);font-size:12px}
+#atelier .deltas span{display:flex;align-items:center;gap:3px;white-space:nowrap}
+#atelier .deltas span b{font-size:14px}
+#atelier .setName{height:30px;gap:4px}
+#atelier .setName button{font-size:12px;color:var(--gold);justify-content:flex-start}
+#atelier .setName b{font-size:12px;color:var(--aqua)}
+#atelier .setCheck{height:33px;display:flex;align-items:center;gap:6px}
+#atelier .setCheck button{width:31px;height:31px;position:relative;padding:0;box-shadow:none;border:1px solid #585e65}
+#atelier .setCheck .missing{filter:grayscale(.85);opacity:.62}
+#atelier .setCheck .yes{border-color:var(--green)}
+#atelier .setCheck .next{border-color:#ffe391;outline:1px solid #ffe391}
+#atelier .setCheck button:after{content:attr(data-check);position:absolute;bottom:-2px;right:-2px;background:#06111b;color:var(--green);font-size:12px;line-height:13px;border-radius:50%;width:13px}
+#atelier .setCheck button.next:after{color:#ffdc91}
+#atelier .bonus{padding:6px 0 5px;color:var(--soft);font-size:11px;line-height:1.25;height:37px}
+#atelier .compareActions{gap:5px}
+#atelier .compareActions button{height:29px;font-size:12px}
+#atelier #sets-list{display:grid;gap:3px;margin-top:8px}
+#atelier #sets-list button{padding:5px 8px;height:27px;font-size:12px;justify-content:space-between}
+#atelier #sets-list button b{color:var(--aqua)}
+#atelier #comparison .desc{min-height:87px;margin:17px 0;color:var(--soft);font:16px/1.45 var(--face)}
+#atelier #comparison .loot{flex:0 0 47px}
+#atelier #comparison h3{font-size:16px}
+#atelier #comparison .setName button{font-size:11.5px}
+#atelier #comparison .setName svg{width:13px}
+#atelier #comparison .setCheck button{flex:0 1 31px}
+#atelier .setCheck button:hover{opacity:1}
+#atelier #comparison .bonus{height:39px}
+#atelier #comparison .against{padding:5px 0}
+#atelier #comparison .setCheck button:focus-visible{opacity:1}
+#atelier #comparison .setCheck button.next{border-color:var(--gold)}
+#atelier #comparison .many{gap:0 6px;font-size:11px;line-height:1.13}
+#atelier #comparison .many b{font-size:12px}
+#atelier #comparison .bonus{font-size:11px;line-height:1.18}
+#atelier #comparison .row .overline{letter-spacing:.8px}
+#atelier #comparison .row .fill small{font-size:10px}
+#atelier [data-rarity]{--grade:var(--quality)}
+#atelier #paperdoll{padding:5px 12px 0;display:grid;grid-template-rows:44px 293px minmax(0,1fr);gap:6px;position:relative;flex:auto}
+#atelier .identity{gap:7px;min-width:0}
+#atelier .identity strong{font:19px/1.1 var(--face);color:#ffe6b7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+#atelier #sheet-order{font-size:11px;color:var(--soft);font-weight:500;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#atelier #sheet-crest{width:37px;height:37px}
+#atelier #sheet-crest svg{width:85%;height:85%}
+#atelier #chase-limits{display:flex;gap:4px}
+#atelier #chase-limits b{display:flex;align-items:center;font-size:11px;padding:4px 8px;gap:6px}
+#atelier #chase-limits b[data-rarity=epic]{color:#ff8498}
+#atelier #showcase{border-radius:8px;isolation:isolate}
+#atelier #showcase .platform{position:absolute;inset:auto 21% 6% 21%;height:12%;border:1px solid #8febd55e;
+ border-radius:50%;box-shadow:0 0 0 5px #bd975436,0 0 0 7px #c0995e78,inset 0 0 12px #0e171c;
+ background:radial-gradient(ellipse,#061219 18%,#266069 65%,#102d40);pointer-events:none}
+#atelier #item-view{position:absolute;touch-action:none;left:50%;top:0;translate:-50%;transform:scaleY(-1);
+ height:100%;width:auto;max-width:100%;object-fit:contain;cursor:grab;filter:drop-shadow(0 4px 9px #0007)}
+#atelier #item-view:active{cursor:grabbing}
+#atelier #gear-slots{pointer-events:none}
+#atelier .socket{pointer-events:auto;position:relative}
+#atelier .socket .tile{height:100%;border-radius:7px;
+ background:radial-gradient(ellipse at 48% 42%,#1d393d,#091821 78%);box-shadow:inset 0 2px 6px #000b,0 1px 2px #fff2}
+#atelier .socket.linked .tile{border-color:var(--aqua);box-shadow:0 0 9px #90f4d288}
+#atelier .socket .remove{position:absolute;right:-5px;top:-3px;height:20px;width:20px;padding:0;z-index:3;opacity:0;
+ background:#301c22;color:#ffddc3;border-color:#945f43;font-size:14px}
+#atelier .socket:is(:hover,:focus-within) .remove{opacity:1}
+#atelier .socket .empty-socket{width:26px;height:26px;color:#b29b69;fill:#96744926}
+#atelier .socket:has(.chain) .tile{opacity:1;border-color:#eaa96c;color:#ffcb8a}
+#atelier .socket .chain{font-size:10px;position:absolute;bottom:0;right:2px;box-shadow:0 0 4px #071722;background:#071722}
+#atelier #customize-look{position:absolute;bottom:3px;left:50%;translate:-50%;z-index:1;min-height:22px;padding:2px 12px;
+ font-size:11px;background:linear-gradient(#1b3543b8,#08141cde);color:var(--gold);border-radius:20px}
+#atelier #bag{display:flex;flex-direction:column;min-height:0;gap:3px}
+#atelier #bag-tabs{gap:0;flex-shrink:0}
+#atelier #bag-tabs button{font-size:11.5px;flex:auto;padding-inline:5px}
+#atelier #bag .filters{flex:none}
+#atelier #bag-search{cursor:text}
+#atelier #rarity-filter button{width:18px}
+#atelier #rarity-filter button[aria-pressed=true]{background:#18494e;box-shadow:inset 0 -2px var(--grade);border-color:var(--grade)}
+#atelier #slot-filter{align-self:start;padding:2px 8px;font-size:11px;color:var(--gold)}
+#atelier #bag-grid{flex:auto;min-height:0;min-width:0;grid-template-columns:repeat(8,minmax(0,1fr));align-content:start}
+#atelier #gear-grid,#atelier #satchel{display:contents}
+#atelier #bag-empty{grid-column:1/-1;color:var(--soft);text-align:center;padding:24px 0}
+#atelier .tile .tile-art,#atelier .loot .tile-art,#atelier .setCheck .tile-art{width:100%;height:100%;border-radius:4px;stroke:none;filter:none}
+#atelier .tile.worn{box-shadow:inset 0 0 0 1px #ffe4a3,0 0 6px #ffd17a77}
+#atelier .bag .tile.worn:before{content:'✓';position:absolute;z-index:1;bottom:1px;left:1px;color:#9ffbca;text-shadow:0 1px 4px #000;background:#102426de;padding:0 2px}
+#atelier .tile .piece-count{font:600 9px system-ui;top:1px;right:1px;line-height:1.2}
+#atelier .tile .chase{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0}
+#atelier .tile:is([data-rarity=epic],[data-rarity=relic]):after{width:8px;height:8px;animation:gem-glint 2.8s infinite ease-in-out}
+#atelier .wallet{flex-shrink:0;padding:4px 2px}
+#atelier .wallet button{font-size:11px;color:var(--soft)}
+#atelier #inv-wallet b:first-child{color:var(--gold);font-size:13px;font-weight:bold}
+#atelier #inv-wallet b:first-child:before{content:'✦';display:inline-grid;place-items:center;font-size:11px;color:#7a4511;
+ width:18px;height:18px;border:1px solid #ffd985;border-radius:50%;background:radial-gradient(#ffe69a,#bf7a20 61%,#704212 64%,#f2bd52 72%);margin-right:5px}
+#atelier #pods{display:flex;align-items:center;gap:4px;color:var(--soft)}
+#atelier #pods svg{color:#ddb77b}
+#atelier #collections{position:absolute;inset:5px;z-index:4;padding:12px;overflow:auto;background:linear-gradient(150deg,#14323c,#06131c)}
+#atelier #collections summary{padding:8px;cursor:pointer;color:var(--gold)}
+#atelier #collections #inv-charms{display:grid;gap:4px}
+#atelier #inv-charms button{display:grid;grid-template-columns:40px 1fr 1fr 1fr;white-space:normal;font-size:12px}
+#atelier #equip-note:not(:empty){position:absolute;bottom:43px;left:8px;right:8px;z-index:4;pointer-events:none;border-radius:6px}
+#atelier #comparison{width:252px;max-height:min(480px,var(--fit-height));overflow:auto;overscroll-behavior:contain}
+#atelier #comparison .compareTitle{padding-right:14px;min-height:48px}
+#atelier #clear-pin{position:absolute;right:5px;top:6px;z-index:2}
+#atelier #compare-body .loot,#atelier .rewards .loot{display:inline-flex;flex-shrink:0}
+#atelier .item-notes{font-size:11px;color:var(--soft);padding:3px 0}
+#atelier .item-notes summary{cursor:pointer}
+#atelier .item-notes b{color:var(--aqua)}
+#atelier .changes{height:auto;min-height:42px;padding:4px 0;justify-content:start}
+#atelier .changes span{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#atelier .automatic{grid-column:1/-1}
+#atelier #set-picker .bonus{min-height:33px;height:auto}
+#atelier #set-picker .setName button{white-space:normal;text-align:left;line-height:1}
+#atelier #sets-list{margin:4px 0}
+#atelier #pin-actions{margin-top:4px}
+#atelier #compare-sets{padding-inline:6px}
+#atelier #comparison .loss{color:var(--coral)}
+@media(max-height:650px){#atelier #paperdoll{grid-template-rows:44px 293px 275px}}
+@media(max-width:370px){
+ #atelier #paperdoll{padding-inline:5px}
+ #atelier #bag-tabs button{font-size:10px;padding-inline:1px}
+ #atelier #bag-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+ #atelier #chase-limits b{font-size:10px;padding-inline:4px}
+}
+#atelier #gear-delta{display:block;font:600 11px/1.35 system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#atelier #gear-delta span+span:before{content:' · ';color:var(--soft)}

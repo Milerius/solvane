@@ -1,0 +1,221 @@
+$ just pr-ready
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (254 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 87 keys each)
+- cargo fmt OK
+[exit 0]
+
+$ just check
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (202 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 87 keys each)
+- cargo fmt OK
+cargo clippy --workspace --all-targets -- -D warnings
+    Checking web-sys v0.3.107
+    Checking client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 4.74s
+mbx[cache]: 0 hits, 0 misses, 3 not looked up; 0 B downloaded, 0 B uploaded, 6.0 MiB stored locally
+mbx[savings]: 470075 compilations, each compiled once and served warm ever since
+cargo nextest run --workspace
+   Compiling web-sys v0.3.107
+   Compiling client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `test` profile [optimized + debuginfo] target(s) in 6.95s
+────────────
+ Nextest run ID d34e706e-afea-4ac0-9bf3-f10386384c74 with nextest profile: default
+    Starting 48 tests across 9 binaries
+        PASS [   0.028s] ( 1/48) proto tests::each_frame_must_contain_one_complete_envelope
+        PASS [   0.041s] ( 2/48) client-web world_state::tests::route_tracks_ten_hz_server_and_finishes_at_shrine
+        PASS [   0.044s] ( 3/48) i18n tests::all_five_locales_resolve_core_keys
+        PASS [   0.061s] ( 4/48) client-web glb::tests::rejects_corrupt_headers_chunks_and_indices
+        PASS [   0.071s] ( 5/48) client-web combat::tests::every_diamond_is_pickable_and_margins_are_not
+        PASS [   0.079s] ( 6/48) kernel tests::every_catalog_boundary_is_enforced
+        PASS [   0.094s] ( 7/48) client-web camera::tests::zoom_and_pitch_stay_in_bounds
+        PASS [   0.104s] ( 8/48) kernel tests::cell_coord_equality_and_copy
+        PASS [   0.069s] ( 9/48) proto world::tests::appearance_postcard_is_twelve_validated_bytes
+        PASS [   0.053s] (10/48) proto world::tests::world_client_round_trips_and_rejects_suffixes
+        PASS [   0.030s] (11/48) protocol-models tests::combat_turn_protocol_passes_exhaustively
+        PASS [   0.120s] (12/48) proto tests::every_reply_round_trips
+        PASS [   0.156s] (13/48) client-web camera::tests::rays_recover_plaza_bridge_and_meadow
+        PASS [   0.170s] (14/48) client-web combat::tests::previews_match_simulation_on_every_starter_cell
+        PASS [   0.178s] (15/48) client-web world_state::tests::peers_interpolate_and_leave
+        PASS [   0.190s] (16/48) proto tests::every_intent_round_trips
+        PASS [   0.159s] (17/48) proto tests::incompatible_versions_fail_in_both_directions
+        PASS [   0.080s] (18/48) server-zone::bin/server-zone room::tests::combat_retry_enemy_phase_and_reset
+        PASS [   0.220s] (19/48) client-web glb::tests::exported_sanctuary
+        PASS [   0.106s] (20/48) protocol-models tests::free_world_session_invariants
+        PASS [   0.091s] (21/48) server-zone::bin/server-zone room::tests::only_joined_sessions_can_control_the_hero_or_receive_state
+        PASS [   0.247s] (22/48) kernel tests::appearance_round_trips_in_twelve_bytes
+        PASS [   0.087s] (23/48) server-zone::bin/server-zone tests::health_reports_wire_version
+        PASS [   0.034s] (24/48) sim-core tests::pillar_blocks_line_of_sight
+        PASS [   0.118s] (25/48) server-zone::bin/server-zone tests::binary_upgrade_rejects_malformed_frames_and_accepts_join
+        PASS [   0.283s] (26/48) client-web camera::tests::quarter_turn_eases_as_a_function_of_elapsed_time
+        PASS [   0.217s] (27/48) proto world::tests::world_server_round_trips_and_rejects_suffixes
+        PASS [   0.308s] (28/48) client-web world_state::tests::stale_snapshot_does_not_cancel_new_motion_or_class
+        PASS [   0.130s] (29/48) server-zone::bin/server-zone tests::world_rejects_invalid_inputs_without_creating_or_mutating_players
+        PASS [   0.109s] (30/48) sim-core tests::deterministic_replay_matches_byte_for_byte
+        PASS [   0.341s] (31/48) client-web camera::tests::steering_uses_camera_axes
+        PASS [   0.089s] (32/48) sim-core world::tests::edges_are_half_open_and_invalid_inputs_are_solid
+        PASS [   0.123s] (33/48) sim-core world::tests::click_routes_reach_bridge_arch_shrine_and_oak_meadow
+        PASS [   0.145s] (34/48) sim-core world::tests::bridge_is_continuous_at_ramps_and_rails
+        PASS [   0.109s] (35/48) sim-core world::tests::steering_slides_along_rail_and_cannot_tunnel_under_large_steps
+        PASS [   0.416s] (36/48) client-web glb::tests::accessor_offsets_and_bounds
+        PASS [   0.147s] (37/48) sim-core world::tests::spawn_is_grounded_and_ids_are_unique
+        PASS [   0.230s] (38/48) server-zone::bin/server-zone world_room::tests::capacity_is_reclaimed_when_a_stalled_reader_is_evicted
+        PASS [   0.364s] (39/48) protocol-models tests::break_the_fix_dropping_idempotency_guard_fails_loud
+        PASS [   0.165s] (40/48) sim-core world::tests::steering_speed_is_independent_of_stick_magnitude
+        PASS [   0.157s] (41/48) sim-math tests::transfer_conserves_supply_and_rejects_overdraft
+        PASS [   0.386s] (42/48) protocol-models tests::free_world_break_the_fix_finds_each_counterexample
+        PASS [   0.327s] (43/48) server-zone::bin/server-zone tests::world_move_across_bridge_then_idle_keepalive
+        PASS [   0.192s] (44/48) sim-math tests::damage_absorbs_shield_before_hp
+        PASS [   0.251s] (45/48) sim-core world::tests::replay_is_identical_across_ecs_insertion_orders
+        PASS [   0.302s] (46/48) sim-core world::tests::all_walkable_centers_are_connected_without_cutting_corners
+        PASS [   0.499s] (47/48) proto world::tests::combat_version_is_rejected_in_both_directions
+        PASS [   0.368s] (48/48) server-zone::bin/server-zone tests::world_tabs_steer_switch_reject_retries_and_leave_independently
+────────────
+     Summary [   0.569s] 48 tests run: 48 passed, 0 skipped
+mbx[cache]: 0 hits, 0 misses, 2 not looked up, 1 bypassed; 0 B downloaded, 0 B uploaded, 19.7 MiB stored locally
+mbx[savings]: worktrees come and go. their 6.8 TiB logical now goes with them.
+[exit 0]
+
+$ cargo test -p client-web
+   Compiling web-sys v0.3.107
+   Compiling client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `test` profile [optimized + debuginfo] target(s) in 6.35s
+     Running unittests src/lib.rs (target/debug/build/client-web/ddba483247e904d4/out/client_web-ddba483247e904d4)
+
+running 12 tests
+test camera::tests::quarter_turn_eases_as_a_function_of_elapsed_time ... ok
+test camera::tests::steering_uses_camera_axes ... ok
+test camera::tests::zoom_and_pitch_stay_in_bounds ... ok
+test camera::tests::rays_recover_plaza_bridge_and_meadow ... ok
+test glb::tests::accessor_offsets_and_bounds ... ok
+test combat::tests::every_diamond_is_pickable_and_margins_are_not ... ok
+test world_state::tests::peers_interpolate_and_leave ... ok
+test world_state::tests::stale_snapshot_does_not_cancel_new_motion_or_class ... ok
+test glb::tests::exported_sanctuary ... ok
+test world_state::tests::route_tracks_ten_hz_server_and_finishes_at_shrine ... ok
+test combat::tests::previews_match_simulation_on_every_starter_cell ... ok
+test glb::tests::rejects_corrupt_headers_chunks_and_indices ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests client_web
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+mbx[cache]: 0 hits, 0 misses, 2 not looked up, 2 bypassed; 0 B downloaded, 0 B uploaded, 19.7 MiB stored locally
+mbx[savings]: 6.8 TiB logical of target/ belonged to checkouts that no longer exist. neither does it.
+[exit 0]
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Checking web-sys v0.3.107
+    Checking client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 4.25s
+mbx[cache]: 0 hits, 0 misses, 2 not looked up; 0 B downloaded, 0 B uploaded, 8.8 MiB stored locally
+mbx[savings]: linked 712.7 GiB into place. copying is for people with disk to spare.
+[exit 0]
+
+$ just wasm-build
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" wasm-build
+    Finished `web` profile [optimized] target(s) in 0.21s
+mbx[savings]: 712.7 GiB shared among checkouts that each believe they are an only child.
+wasm-build OK (dist/client_web_bg.wasm = 310 KiB <= 400 KiB)
+[exit 0]
+
+$ cmp assets/runtime/valdoria_runtime.glb dist/assets/valdoria_runtime.glb
+[exit 0]
+
+$ cmp crates/client-web/index.html dist/index.html
+[exit 0]
+
+$ shasum -a 256 dist/client_web_bg.wasm assets/runtime/valdoria_runtime.glb dist/assets/valdoria_runtime.glb
+ea94fadc09da3824f303a69bd1325f00ef04f163138360599ffff109d8719cfa  dist/client_web_bg.wasm
+ef528f2e959d52b7d70cbf012367c0f7cdb57a8085a61ad5c115576d2869e9b5  assets/runtime/valdoria_runtime.glb
+ef528f2e959d52b7d70cbf012367c0f7cdb57a8085a61ad5c115576d2869e9b5  dist/assets/valdoria_runtime.glb
+[exit 0]
+
+$ wc -c dist/client_web_bg.wasm dist/assets/valdoria_runtime.glb
+  317933 dist/client_web_bg.wasm
+ 2687912 dist/assets/valdoria_runtime.glb
+ 3005845 total
+[exit 0]
+
+$ gzip -n -c dist/client_web_bg.wasm | wc -c
+  144504
+[exit 0]
+$ test "$(wc -c < dist/client_web_bg.wasm)" -le 409600
+[exit 0]
+
+Local release server, headless Chrome on macOS. Browser probes ran in a temporary Playwright Core installation outside the workspace.
+$ curl -fsS http://127.0.0.1:4200/ | cmp - dist/index.html
+[exit 0]
+$ curl -fsS http://127.0.0.1:4200/assets/valdoria_runtime.glb | cmp - assets/runtime/valdoria_runtime.glb
+[exit 0]
+$ curl -fsS http://127.0.0.1:4200/client_web_bg.wasm | cmp - dist/client_web_bg.wasm
+[exit 0]
+
+Two browser tabs, binary frames, gesture and master gain analyzer, navigation, classes, camera, localization and narrow viewport.
+$ node play.cjs
+Google Chrome 159.0.8154.60
+SOCKET ws://127.0.0.1:4200/ws/world
+start Valdoria · Sun-Sanctuary Online · 1 ms 60 FPS Surface · Stone Regions Switch hero Aegiswarden Sound on Q E Reset + − EN FR ES PT JA Click or WASD to move   ·   Right-drag to orbit   ·   Scroll to zoom
+No AudioContext before first input
+route Valdoria · Sun-Sanctuary Online · 1 ms 60 FPS Surface · Bridge Regions Switch hero Aegiswarden Sound on Q E Reset + − EN FR ES PT JA Click or WASD to move   ·   Right-drag to orbit   ·   Scroll to zoom
+bridge Valdoria · Sun-Sanctuary Online · 0 ms 60 FPS Surface · Bridge Regions Switch hero Aegiswarden Sound on Q E Reset + − EN FR ES PT JA Click or WASD to move   ·   Right-drag to orbit   ·   Scroll to zoom
+unlocked running 0.04113684594631195
+muted [ 'running', 0 ]
+rotate Valdoria · Sun-Sanctuary Online · 0 ms 60 FPS Surface · Bridge Regions Switch hero Riftweaver Sound on Q E Reset + − EN FR ES PT JA Click or WASD to move   ·   Right-drag to orbit   ·   Scroll to zoom
+closeup Valdoria · Sun-Sanctuary Online · 0 ms 58 FPS Surface · Bridge Regions Switch hero Riftweaver Sound on Q E Reset + − EN FR ES PT JA Click or WASD to move   ·   Right-drag to orbit   ·   Scroll to zoom
+walk Valdoria · Sun-Sanctuary Online · 1 ms 60 FPS Surface · Bridge Regions Switch hero Riftweaver Sound on Q E Reset + − EN FR ES PT JA Click or WASD to move   ·   Right-drag to orbit   ·   Scroll to zoom
+orbit Valdoria · Sun-Sanctuary Online · 1 ms 60 FPS Surface · Bridge Regions Switch hero Riftweaver Sound on Q E Reset + − EN FR ES PT JA Click or WASD to move   ·   Right-drag to orbit   ·   Scroll to zoom
+ja ヴァルドリア · 太陽の聖域 オンライン · 0 ms 60 FPS 地面 · 橋 地域 ヒーローを切り替える 裂け目の織り手 ヴァルドリア 現在地 ソルミア 近日公開 エセルウッド 近日公開 サウンドオン Q E リセット + − EN FR ES PT JA クリックかWASDで移動　·　右ドラッグで回転　·　スクロールでズーム
+fr Valdoria · Sanctuaire solaire En ligne · 21 ms 60 IPS Sol · Pont Régions Changer de héros Tisseuse de failles Valdoria Vous êtes ici Solmere Bientôt disponible Aethelwood Bientôt disponible Son activé Q E Recentrer + − EN FR ES PT JA Clic ou WASD pour marcher   ·   Clic droit maintenu pour tourner   ·   Molette pour zoomer
+SOCKET ws://127.0.0.1:4200/ws/world
+reset Valdoria · Sun-Sanctuary Online · 0 ms 61 FPS Surface · Bridge Regions Switch hero Riftweaver Sound on Q E Reset + − EN FR ES PT JA Click or WASD to move   ·   Right-drag to orbit   ·   Scroll to zoom
+WebGL status 0
+binary frames 15 48
+phone Valdoria · Sun-Sanctuary Online · 0 ms 60 FPS Surface · Bridge Regions Riftweaver Q E Reset + − EN FR ES PT JA Click or WASD to move · Right-drag to orbit · Scroll to zoom
+browser errors or warnings []
+[exit 0]
+
+Screen clicks on projected terrain at the two landmarks.
+$ node poi.cjs
+load [ 401.7000000476837, 1360 ]
+click Guild Shrine 1022.6944233247236 208.43889977360945
+POI Guild Shrine 60 FPS
+click Rune Archway 519.878959215027 265.8140814406735
+POI Rune Archway 60 FPS
+[exit 0]
+
+13 viewport widths from 320 to 1440 CSS pixels across five locales. The probe prints overflow cases.
+$ node layout.cjs
+high-DPI [ 2560, 1440, 2, '60 FPS' ]
+[exit 0]
+
+Web Audio default output. Simulated missing and rejecting setSinkId, then normal startup.
+$ node fallback.cjs
+unsupported [ [ 'running', '' ] ] []
+rejected [ [ 'closed', {} ], [ 'running', '' ] ] []
+normal [ [ 'running', '' ] ] []
+[exit 0]
+
+Animation frames at 1360 x 810 after warmup, including first gesture, click to shrine, Q, arrow steering and keyboard zoom. No screenshots during timing.
+$ node fps.cjs
+ANGLE (Apple, ANGLE Metal Renderer: Apple M5 Max, Unspecified Version)
+Click to shrine Guild Shrine
+{
+  frames: 364,
+  ms: 6083.1,
+  averageFPS: 59.83791159112952,
+  medianMS: 16.699999999999818,
+  p99MS: 16.800000000000182,
+  maxMS: 33.399999999999864
+}
+[exit 0]

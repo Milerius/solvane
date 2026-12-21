@@ -1,0 +1,78 @@
+#atelier .book{display:grid;grid-template-columns:184px 1fr;height:343px;padding:6px;gap:7px}
+#atelier .chapters{background:#07172093;padding:5px;border-right:1px solid var(--hair);overflow:auto;scrollbar-width:thin;scrollbar-color:#b09770 transparent}
+#atelier .chapters .overline{padding:7px}
+#atelier .chapters details{border-bottom:1px solid var(--hair)}
+#atelier .chapters summary{list-style:none;display:flex;align-items:center;gap:5px;height:36px;font-size:12px;cursor:pointer;color:#d4dfdc;font-weight:600}
+#atelier .chapters summary::-webkit-details-marker{display:none}
+#atelier .chapters summary:before{content:"›";font-size:18px;color:var(--gold);width:10px;text-align:center}
+#atelier .chapters details[open] summary:before{transform:rotate(90deg)}
+#atelier .chapters summary small{margin-left:auto;font-size:11px}
+#atelier .chapters button{height:31px;width:100%;border:0;box-shadow:none;background:none;justify-content:flex-start;font-size:12px;font-weight:500;gap:6px;padding:3px 4px 3px 10px}
+#atelier .chapters button[aria-pressed=true]:not(.tile){box-shadow:inset 2px 0 var(--aqua);border-radius:1px 5px 5px 1px}
+#atelier .chapters svg{width:13px;height:13px;color:var(--gold)}
+#atelier .folio{--paper:#ebd5a5;position:relative;overflow:hidden;border-radius:4px;background:radial-gradient(ellipse at 42% 52%,#fff4d8,transparent 71%),linear-gradient(120deg,#d9ba84,var(--paper) 22%,#eedab3 80%,#c89e64);box-shadow:inset 0 0 0 2px #ad824a,inset 0 0 0 4px #f7e5b7,inset 0 0 17px #84622d81,0 1px 4px #0008;color:#382919;padding:12px 14px;isolation:isolate}
+#atelier .folio:before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(2deg,#5b330605 0 1px,transparent 1px 3px);pointer-events:none}
+#atelier .landscape{position:absolute;right:0;top:0;width:100%;height:130px;z-index:-2;background:var(--world) 0% 85% /180% auto;mask-image:linear-gradient(black,transparent);opacity:.45;mix-blend-mode:multiply}
+#atelier .folio .landscape{background-position:0 85%}
+#atelier .folio h3{font-size:23px;font-weight:bold;letter-spacing:-.4px}
+#atelier .folio .overline{color:#694323;letter-spacing:1.55px}
+#atelier .npc,#atelier .portrait{display:block;width:52px;aspect-ratio:1;border:2px solid #ffe4a3;border-radius:50%;background:var(--npc) 13.32% 14.5% /692.31% auto;box-shadow:0 0 0 2px #855126,0 2px 6px #441c0fb3;flex:none}
+#atelier .byline{gap:12px;min-height:55px}
+#atelier .byline small{color:#594029;font-weight:bold}
+#atelier .byline button{width:29px;height:32px;color:#593c24;background:#fbe2a5;border-color:#95663a}
+#atelier .byline button[aria-pressed=true]:not(.tile){color:#ffe7ac;background:#704124;border-color:#f6cb83;box-shadow:0 1px 5px #5a3109a8}
+#atelier .folio p{font:italic 15px/1.26 var(--face);color:#594029;margin:9px 0 5px;min-height:39px}
+#atelier .steps{position:relative;padding-left:4px}
+#atelier .steps:before{content:"";position:absolute;top:12px;left:14px;bottom:15px;width:2px;background:#a17649;z-index:-1}
+#atelier .step{font-size:13px;gap:11px;min-height:29px;color:#715536}
+#atelier .step.active{color:#352011;font-weight:bold;font-size:14px}
+#atelier .wax{position:relative;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff3b7;font-size:12px;background:radial-gradient(#be5742,#802822);box-shadow:inset 0 0 0 2px #cf6651,0 1px 3px #44220087,inset 0 0 0 3px #6c2a22;border:1px solid #903924;flex:none}
+#atelier .active .wax{background:radial-gradient(#ffe49e,#c18828);color:#67411f;box-shadow:inset 0 0 0 2px #fff3ad,0 0 0 2px #ba8542;border:1px solid #81502a;animation:wax-pulse 2s infinite}
+@keyframes wax-pulse{50%{box-shadow:inset 0 0 0 2px #fff3ad,0 0 0 2px #db9a3b,0 0 12px 3px #f5bb4288}}
+#atelier .pending .wax{background:#ebd5a5;color:#69442c;box-shadow:inset 0 0 0 2px #b58b51;border:0}
+#atelier .step .art{width:28px;height:28px;border-radius:5px;box-shadow:0 1px 3px #694d29;margin-left:auto}
+#atelier .route{padding:4px 0 5px 32px}
+#atelier .route button{height:31px;flex:1;font-size:12px}
+#atelier .route svg{width:15px;height:15px}
+#atelier .rewards{border-top:1px solid #8560386b;padding-top:7px;margin-top:5px;gap:8px;display:flex;align-items:center}
+#atelier .rewards .loot{height:37px;display:inline-flex}
+#atelier .rewardNum{flex:1;display:flex;gap:5px;align-items:center;font-size:13px;font-weight:bold;white-space:nowrap}
+#atelier .rewardNum small{display:block;color:#64452d;font-size:10px}
+#atelier .xpSeal{font:600 11px var(--face);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(#327677,#0b3b46);border:2px solid #e7b45b;box-shadow:0 0 0 1px #845021;color:#fff4c9}
+#atelier #journal .folio .loot{flex-shrink:0}
+#atelier .folio .landscape{background-size:196% auto;background-position:1% 83%}
+#atelier .book{position:relative;grid-template-columns:184px minmax(0,1fr);grid-template-rows:minmax(0,1fr);flex:auto}
+#atelier .chapters{min-width:0}
+#atelier .chapters button span{text-overflow:ellipsis;overflow:hidden}
+#atelier #chapter{display:flex;flex-direction:column;min-width:0;overflow:auto;--world:url('./atelier-isle.webp?v=30')}
+#atelier #chapter .landscape{flex:none}
+#atelier #chapter .npc{width:52px;height:52px;--npc:url('./atelier-cast.webp?v=30');background-size:600% 100%}
+#atelier #chapter .npc{position:relative}
+#atelier #chapter .npc .trade{position:absolute;right:-5px;bottom:-4px;box-sizing:border-box;padding:3px;
+ width:22px;height:22px;border:1px solid #deb672;border-radius:50%;background:radial-gradient(#356263,#102533);color:#ffdc91}
+#atelier .byline h3{font-size:clamp(18px,1.5vw,22px);line-height:1.04;text-wrap:balance;color:#382315}
+#atelier .byline .overline{font-size:9px}
+#atelier .byline small{font-size:10px}
+#atelier .step .art{flex:none;display:inline-grid;place-items:center;background-color:#3b4a47;color:#ffe4a3}
+#atelier .step .wax{flex:none}
+#atelier .step .fill{line-height:1.2}
+#atelier #chapter p{margin:6px 0 3px;min-height:auto;line-height:1.2;font-size:14px}
+#atelier #chapter .route button.locate{color:#fff7e2;background:#142b39;border-color:#263e49;text-shadow:none}
+#atelier #chapter .route button.locate:hover{filter:none;box-shadow:inset 0 0 0 2px #dbab61}
+#atelier .rewards{margin-top:auto;flex-wrap:wrap}
+#atelier .rewards .loot{width:37px;--grade:#efc27b}
+#atelier .loot-choice{gap:2px}
+#atelier .loot-choice small{font-size:10px}
+#atelier .loot-choice .loot{width:24px;height:24px}
+#atelier .rewards .coin{width:24px;height:24px}
+#atelier .rewardNum small{white-space:nowrap}
+#atelier .chapters #field-notes p{font-size:11px;margin:6px;color:var(--soft)}
+#atelier #chapter-toggle{display:none}
+@media(max-width:605px) {
+ #atelier .book{grid-template-columns:1fr;grid-template-rows:28px minmax(0,1fr);gap:4px;padding:4px}
+ #atelier #chapter-toggle{display:flex;font-size:12px}
+ #atelier #quest-groups{position:absolute;inset:36px 4px 4px;z-index:2;background:#0b1c26;display:none}
+ #atelier .tree-open #quest-groups{display:block}
+ #atelier .byline h3{font-size:19px}
+ #atelier .step{font-size:12px}
+}

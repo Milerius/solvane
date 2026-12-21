@@ -1,0 +1,321 @@
+{
+  "pack": "equipment_sets_pack.glb",
+  "rig_revision": "couture-24-v1",
+  "atlas": "textures/item_icons_atlas.png",
+  "grid": [
+    4,
+    4
+  ],
+  "cell_px": [
+    256,
+    256
+  ],
+  "origin": "top_left",
+  "uv_order": "u0,v0,u1,v1",
+  "items": {
+    "helm_sun_crest": {
+      "node": "Equip_Helm_1",
+      "socket": "Socket_Head",
+      "rig_socket": "Socket_Head",
+      "recipe": 10,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "dawnbreak_initiate",
+      "atlas_cell": [
+        1,
+        2
+      ],
+      "uv_rect": [
+        0.25,
+        0.5,
+        0.5,
+        0.75
+      ]
+    },
+    "helm_astral_crown": {
+      "node": "Equip_Helm_2",
+      "socket": "Socket_Head",
+      "rig_socket": "Socket_Head",
+      "recipe": 7,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "sun_dew_artisan",
+      "atlas_cell": [
+        2,
+        1
+      ],
+      "uv_rect": [
+        0.5,
+        0.25,
+        0.75,
+        0.5
+      ]
+    },
+    "helm_ranger_hood": {
+      "node": "Equip_Helm_3",
+      "socket": "Socket_Head",
+      "rig_socket": "Socket_Head",
+      "recipe": 3,
+      "suppress_hair": true,
+      "coverage_mask": 3,
+      "set_id": "valdoria_vanguard",
+      "atlas_cell": [
+        2,
+        0
+      ],
+      "uv_rect": [
+        0.5,
+        0.0,
+        0.75,
+        0.25
+      ]
+    },
+    "weapon_bell_hammer": {
+      "node": "Equip_Weapon_1",
+      "socket": "Socket_Hand_R",
+      "rig_socket": "Socket_HandR",
+      "recipe": 8,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "valdoria_vanguard",
+      "atlas_cell": [
+        3,
+        1
+      ],
+      "uv_rect": [
+        0.75,
+        0.25,
+        1.0,
+        0.5
+      ]
+    },
+    "weapon_astral_staff": {
+      "node": "Equip_Weapon_2",
+      "socket": "Socket_Hand_R",
+      "rig_socket": "Socket_HandR",
+      "recipe": 4,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "bell_archon_relic",
+      "atlas_cell": [
+        3,
+        0
+      ],
+      "uv_rect": [
+        0.75,
+        0.0,
+        1.0,
+        0.25
+      ]
+    },
+    "weapon_crescent_blades": {
+      "node": "Equip_Weapon_3",
+      "socket": "Socket_Hand_R",
+      "rig_socket": "Socket_HandR",
+      "recipe": 9,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "dawnbreak_initiate",
+      "atlas_cell": [
+        0,
+        2
+      ],
+      "uv_rect": [
+        0.0,
+        0.5,
+        0.25,
+        0.75
+      ]
+    },
+    "offhand_aegis_tower": {
+      "node": "Equip_Offhand_1",
+      "socket": "Socket_Hand_L",
+      "rig_socket": "Socket_HandL",
+      "recipe": 5,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "bell_archon_relic",
+      "atlas_cell": [
+        0,
+        1
+      ],
+      "uv_rect": [
+        0.0,
+        0.25,
+        0.25,
+        0.5
+      ]
+    },
+    "offhand_sun_buckler": {
+      "node": "Equip_Offhand_2",
+      "socket": "Socket_Hand_L",
+      "rig_socket": "Socket_HandL",
+      "recipe": 14,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "valdoria_vanguard",
+      "atlas_cell": [
+        1,
+        3
+      ],
+      "uv_rect": [
+        0.25,
+        0.75,
+        0.5,
+        1.0
+      ]
+    },
+    "offhand_spirit_orb": {
+      "node": "Equip_Offhand_3",
+      "socket": "Socket_Hand_L",
+      "rig_socket": "Socket_HandL",
+      "recipe": 15,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "sun_dew_artisan",
+      "atlas_cell": [
+        2,
+        3
+      ],
+      "uv_rect": [
+        0.5,
+        0.75,
+        0.75,
+        1.0
+      ]
+    },
+    "cloak_warden_cape": {
+      "node": "Equip_Cloak_1",
+      "socket": "Socket_Back",
+      "rig_socket": "Socket_Back",
+      "recipe": 2,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "dawnbreak_initiate",
+      "atlas_cell": [
+        1,
+        0
+      ],
+      "uv_rect": [
+        0.25,
+        0.0,
+        0.5,
+        0.25
+      ]
+    },
+    "cloak_guild_mantle": {
+      "node": "Equip_Cloak_2",
+      "socket": "Socket_Back",
+      "rig_socket": "Socket_Back",
+      "recipe": 12,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "sun_dew_artisan",
+      "atlas_cell": [
+        3,
+        2
+      ],
+      "uv_rect": [
+        0.75,
+        0.5,
+        1.0,
+        0.75
+      ]
+    },
+    "cloak_rune_pack": {
+      "node": "Equip_Cloak_3",
+      "socket": "Socket_Back",
+      "rig_socket": "Socket_Back",
+      "recipe": 13,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": "bell_archon_relic",
+      "atlas_cell": [
+        0,
+        3
+      ],
+      "uv_rect": [
+        0.0,
+        0.75,
+        0.25,
+        1.0
+      ]
+    },
+    "tonic_sundew": {
+      "node": "tonic_sundew",
+      "socket": "Prop",
+      "rig_socket": null,
+      "recipe": 1,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": null,
+      "atlas_cell": [
+        0,
+        0
+      ],
+      "uv_rect": [
+        0.0,
+        0.0,
+        0.25,
+        0.25
+      ]
+    },
+    "tonic_saltleaf": {
+      "node": "tonic_saltleaf",
+      "socket": "Prop",
+      "rig_socket": null,
+      "recipe": 16,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": null,
+      "atlas_cell": [
+        3,
+        3
+      ],
+      "uv_rect": [
+        0.75,
+        0.75,
+        1.0,
+        1.0
+      ]
+    },
+    "key_silent_crypt": {
+      "node": "key_silent_crypt",
+      "socket": "Prop",
+      "rig_socket": null,
+      "recipe": 6,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": null,
+      "atlas_cell": [
+        1,
+        1
+      ],
+      "uv_rect": [
+        0.25,
+        0.25,
+        0.5,
+        0.5
+      ]
+    },
+    "key_bell_belfry": {
+      "node": "key_bell_belfry",
+      "socket": "Prop",
+      "rig_socket": null,
+      "recipe": 11,
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "set_id": null,
+      "atlas_cell": [
+        2,
+        2
+      ],
+      "uv_rect": [
+        0.5,
+        0.5,
+        0.75,
+        0.75
+      ]
+    }
+  }
+}

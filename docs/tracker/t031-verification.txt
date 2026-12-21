@@ -1,0 +1,112 @@
+T-031  Worker 20G  2026-12-19T16:38:50Z
+
+The ten resident routes use the 10 Hz simulation tick. Each loop was checked
+twice for ground height, connected steps, heading, stride, stops and period.
+The live talk and map approach checks cover 10 residents over 240 ticks.
+District bounds, 10 residents: minimum station clearance 15 cells. Maximum patrol offset per axis 5 cells.
+
+The Elder test delayed a snapshot to 180 ms and checked position and phase
+every 20 ms. The stationary target test covered a single 160 ms frame and
+eight 20 ms frames, with fallback cadence limited to 150 ms.
+
+Selected command output follows. All commands exited 0. The shader tests used
+GLSLANG_VALIDATOR with the local glslang and SPIRV-Tools libraries. The last
+line counts successful glslang -l invocations in the focused run. No browser
+or rendered scene was used.
+
+$ just pr-ready
+pr-ready PASS (915 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- client_web_max_ecs_struct_fields=14/14, client_web_zone_leak_matches_max=0/0, ecs_schedule_and_bus_required=1/1, forbidden_dashes_max=0/0, max_frontend_file_lines=448/450, max_rust_file_lines=496/500, sim_core_max_ecs_struct_fields=11/14, sim_core_max_file_lines=496/500, sim_core_zone_leak_matches_max=0/0
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 407 keys each)
+- cargo fmt OK
+
+$ just check
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 6.68s
+cargo nextest run --workspace
+    Finished `test` profile [optimized + debuginfo] target(s) in 46.81s
+     Summary [   5.810s] 385 tests run: 385 passed, 0 skipped
+
+$ cargo test --workspace
+     Running unittests src/lib.rs (target/debug/build/auth/86931336fa5a41ca/out/auth-86931336fa5a41ca)
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.56s
+     Running tests/items.rs (target/debug/build/auth/21309bf0e05fdc88/out/items-21309bf0e05fdc88)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/client-web/5f0a15f39513fd5e/out/client_web-5f0a15f39513fd5e)
+test result: ok. 121 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+     Running unittests src/lib.rs (target/debug/build/i18n/297a79be623ed9f9/out/i18n-297a79be623ed9f9)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/kernel/2a7f5c0cc6ec043e/out/kernel-2a7f5c0cc6ec043e)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/proto/6decf8bd2e97ebc4/out/proto-6decf8bd2e97ebc4)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/protocol-models/5a99276fc6fd942f/out/protocol_models-5a99276fc6fd942f)
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.91s
+     Running unittests src/bin/statechart.rs (target/debug/build/protocol-models/fce6e45e5cad6396/out/statechart-fce6e45e5cad6396)
+     Running unittests src/lib.rs (target/debug/build/server-db/1d8fab5f7723695e/out/server_db-1d8fab5f7723695e)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/gameplay.rs (target/debug/build/server-db/0819e4c8adbaeb09/out/gameplay-0819e4c8adbaeb09)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/persistence.rs (target/debug/build/server-db/8f5ba17757f4d904/out/persistence-8f5ba17757f4d904)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+     Running tests/throughput.rs (target/debug/build/server-db/73e5f9512d5ee9f7/out/throughput-73e5f9512d5ee9f7)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running unittests src/main.rs (target/debug/build/server-zone/5ebd3bbc2710641e/out/server_zone-5ebd3bbc2710641e)
+test result: ok. 73 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+     Running unittests src/lib.rs (target/debug/build/sim-core/602d3ff27a510cda/out/sim_core-602d3ff27a510cda)
+test result: ok. 72 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+     Running unittests src/lib.rs (target/debug/build/sim-math/0c487cd7a164ce50/out/sim_math-0c487cd7a164ce50)
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Total of 385 passing tests, 0 failures.
+
+$ node --test crates/client-web/hud_test.mjs
+# tests 47
+# pass 47
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1767.322458
+
+$ just wasm-build
+    Finished `web` profile [optimized] target(s) in 27.71s
+wasm-build OK (dist/client_web_bg.wasm = 783614 bytes <= 768 KiB)
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 4.96s
+
+$ cargo test -p client-web -p sim-core --lib -- world_state::tests::peers world::routines island_and_cast_bind offline_shader_pairs --nocapture
+Glslang Version: 11:16.7.0
+160 ms saturated: weight 1.0000, phase +0.8140 rad
+test world_state::tests::peers::walking_gait_survives_a_saturated_snapshot_window ... ok
+test world_state::tests::peers::challenge_requires_a_free_patrol_in_spherical_reach_on_foot ... ok
+test world_state::tests::peers::guides_interpolate_twelve_frames_per_tick_and_talk_follows_the_bellkeeper ... ok
+test world_state::tests::peers::walk_and_run_reach_distinct_strides_locally_and_on_peers ... ok
+test world_state::tests::peers::satchel_and_emote_audio_follow_new_server_receipts_only ... ok
+test world_state::tests::peers::wave_uses_server_start_tick_without_restarting_on_each_snapshot ... ok
+test world_state::tests::peers::late_pose_confirms_the_next_leg_without_replaying_it ... ok
+test world_state::tests::peers::duplicate_snapshot_and_pong_do_not_rewind_or_restart_a_stride ... ok
+test world_state::tests::peers::ten_residents_follow_the_authoritative_tick_even_when_the_player_is_idle ... ok
+test world_state::tests::peers::a_full_swarm_keeps_offscreen_peers_out_of_rendering_and_in_sync ... ok
+test world_state::tests::peers::all_seven_stations_use_grounded_reach_and_wait_for_a_server_receipt ... ok
+test glb::tests::island_and_cast_bind_exported_meshes_and_orbit_pivots ... ok
+test world_state::tests::peers::every_patrol_can_be_picked_and_reached_from_its_map_marker ... ok
+test render3d::shaders::tests::offline_shader_pairs_compile_and_link ... ok
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 107 filtered out; finished in 0.34s
+elder_bellkeeper: 196 ticks, 3000 mm legs, max radius 2121 mm, peak 104 mm/tick, 18 ticks idle
+miller: 208 ticks, 3000 mm legs, max radius 2121 mm, peak 104 mm/tick, 21 ticks idle
+herbalist: 180 ticks, 2000 mm legs, max radius 2692 mm, peak 106 mm/tick, 24 ticks idle
+forester: 204 ticks, 3000 mm legs, max radius 2500 mm, peak 104 mm/tick, 20 ticks idle
+smith: 196 ticks, 2500 mm legs, max radius 2500 mm, peak 105 mm/tick, 23 ticks idle
+tailor: 180 ticks, 2500 mm legs, max radius 2500 mm, peak 105 mm/tick, 19 ticks idle
+drill_guide: 172 ticks, 2000 mm legs, max radius 2236 mm, peak 106 mm/tick, 22 ticks idle
+crypt_keeper: 176 ticks, 2500 mm legs, max radius 2500 mm, peak 105 mm/tick, 18 ticks idle
+innkeeper: 168 ticks, 2000 mm legs, max radius 2692 mm, peak 106 mm/tick, 21 ticks idle
+merchant: 180 ticks, 2000 mm legs, max radius 2236 mm, peak 106 mm/tick, 24 ticks idle
+test world::routines::tests::patrols_leave_the_stand_and_pause_briefly ... ok
+test world::routines::tests::scheduled_work_cycles_match_replication_at_every_tick ... ok
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 70 filtered out; finished in 0.01s
+GLSL ES program pairs linked: 8

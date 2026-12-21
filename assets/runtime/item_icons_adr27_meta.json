@@ -1,0 +1,290 @@
+{
+  "helm_thistledown": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 0,
+    "row": 0,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "common",
+    "slot": "head"
+  },
+  "boots_hopstep": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 1,
+    "row": 0,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "common",
+    "slot": "boots"
+  },
+  "belt_pollen": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 2,
+    "row": 0,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "uncommon",
+    "slot": "belt"
+  },
+  "ring_first_chime": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 3,
+    "row": 0,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "uncommon",
+    "slot": "ring1"
+  },
+  "boots_dawnbreak": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 0,
+    "row": 1,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "rare",
+    "slot": "boots"
+  },
+  "amulet_sun_dew": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 1,
+    "row": 1,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "rare",
+    "slot": "amulet"
+  },
+  "belt_crypt": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 2,
+    "row": 1,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "rare",
+    "slot": "belt"
+  },
+  "ring_echo": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 3,
+    "row": 1,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "rare",
+    "slot": "ring1"
+  },
+  "boots_mender": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 0,
+    "row": 2,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "mythic",
+    "slot": "boots"
+  },
+  "plate_resonance": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 1,
+    "row": 2,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "mythic",
+    "slot": "breastplate"
+  },
+  "belt_vanguard": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 2,
+    "row": 2,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "rare",
+    "slot": "belt"
+  },
+  "boots_vanguard": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 3,
+    "row": 2,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "mythic",
+    "slot": "boots"
+  },
+  "charm_watch_knot": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 0,
+    "row": 3,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "mythic",
+    "slot": "charm"
+  },
+  "plate_carillon": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 1,
+    "row": 3,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "legendary",
+    "slot": "breastplate"
+  },
+  "amulet_unrung_heart": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 2,
+    "row": 3,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "relic",
+    "slot": "amulet"
+  },
+  "ring_stillness": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 3,
+    "row": 3,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "epic",
+    "slot": "ring1"
+  },
+  "weapon_eddy_crook": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 0,
+    "row": 4,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "rare",
+    "slot": "main_hand"
+  },
+  "boots_salt_skip": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 1,
+    "row": 4,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "mythic",
+    "slot": "boots"
+  },
+  "ring_foam_seal": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 2,
+    "row": 4,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "mythic",
+    "slot": "ring1"
+  },
+  "ring_ebb_loop": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 3,
+    "row": 4,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "legendary",
+    "slot": "ring1"
+  },
+  "cloak_wake_silk": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 0,
+    "row": 5,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "legendary",
+    "slot": "cloak"
+  },
+  "helm_amber_bough": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 1,
+    "row": 5,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "mythic",
+    "slot": "head"
+  },
+  "plate_heartwood": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 2,
+    "row": 5,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "mythic",
+    "slot": "breastplate"
+  },
+  "belt_sun_graft": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 3,
+    "row": 5,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "legendary",
+    "slot": "belt"
+  },
+  "weapon_canopy_maul": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 0,
+    "row": 6,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "legendary",
+    "slot": "main_hand"
+  },
+  "charm_resonance_shard": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 1,
+    "row": 6,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "legendary",
+    "slot": "charm"
+  },
+  "charm_tideglass": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 2,
+    "row": 6,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "relic",
+    "slot": "charm"
+  },
+  "offhand_bark_sun": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 3,
+    "row": 6,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "epic",
+    "slot": "offhand"
+  },
+  "weapon_practice_mallet": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 0,
+    "row": 7,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "common",
+    "slot": "main_hand"
+  },
+  "weapon_reed_rod": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 1,
+    "row": 7,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "common",
+    "slot": "main_hand"
+  },
+  "weapon_ferry_knife": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 2,
+    "row": 7,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "common",
+    "slot": "main_hand"
+  },
+  "offhand_pier_board": {
+    "atlas": "item_icons_adr27_atlas.png",
+    "col": 3,
+    "row": 7,
+    "cols": 4,
+    "rows": 8,
+    "rarity": "common",
+    "slot": "offhand"
+  }
+}

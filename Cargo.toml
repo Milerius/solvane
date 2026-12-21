@@ -1,0 +1,93 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/kernel",
+    "crates/sim-math",
+    "crates/sim-core",
+    "crates/proto",
+    "crates/i18n",
+    "crates/auth",
+    "crates/server-db",
+    "crates/server-zone",
+    "crates/client-web",
+    "testing/protocol-models",
+]
+default-members = [
+    "crates/kernel",
+    "crates/sim-math",
+    "crates/sim-core",
+    "crates/proto",
+    "crates/i18n",
+    "crates/auth",
+    "crates/server-db",
+    "crates/server-zone",
+    "testing/protocol-models",
+]
+exclude = ["tooling/xtask"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+# Internal crates
+kernel = { path = "crates/kernel" }
+sim-math = { path = "crates/sim-math" }
+sim-core = { path = "crates/sim-core" }
+proto = { path = "crates/proto" }
+i18n = { path = "crates/i18n" }
+auth = { path = "crates/auth" }
+server-db = { path = "crates/server-db" }
+
+# Bevy ECS (headless-first, shared between server and WASM client)
+bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
+bevy_math = { version = "=0.20.1", default-features = false, features = ["std"] }
+
+# Serialization & networking
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+ring = "0.17.14"
+postcard = { version = "1", features = ["alloc"] }
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "time", "sync"] }
+tower-http = { version = "0.6", features = ["fs"] }
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+web-sys = "0.3"
+
+# Formal verification & property testing
+stateright = "0.31"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+too_many_lines = "deny"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.web]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+# Keep the WASM target_features section required by wasm-opt.
+strip = "debuginfo"
+panic = "abort"

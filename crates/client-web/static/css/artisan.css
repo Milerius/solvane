@@ -1,0 +1,63 @@
+body[data-screen="world"] #workshop-modal{width:min(720px,94vw);gap:10px}
+#workshop-modal .panel-heading{display:flex;align-items:center;justify-content:space-between}
+#artisan-label{font:700 10px system-ui;letter-spacing:.16em;color:var(--cyan);text-transform:uppercase}
+#workshop-modal #station-title{font-size:25px;margin-top:3px}
+#station-recipes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:10px}
+.order,#professions{padding:12px;border:1px solid #477274;border-radius:9px;
+ background:radial-gradient(ellipse at 10% 0,#1d4147,#0b1c28 72%);box-shadow:inset 0 1px #d8e6d921}
+.order{display:flex;flex-direction:column;gap:7px;min-width:0}
+.order .row{gap:10px;font-size:13px}
+.order .row>b{color:var(--cyan)}
+.order .row>.tile-art{padding:3px;background:radial-gradient(#23555b,#071a24);border-radius:8px;
+ border:1px solid var(--bronze);box-shadow:var(--recess);width:48px;height:48px}
+.order .row small{color:#e6c782}
+.output-stats{color:#b4f4eb;font-size:13px}
+.materials{display:grid;gap:3px;margin-top:auto;padding-top:6px;border-top:1px solid var(--hair)}
+.materials>div{display:grid;grid-template-columns:20px auto max-content;gap:0 6px;align-items:center;font-size:13px}
+.materials small{grid-column:2/-1;font-size:11px}
+.materials .tile-art{width:18px;height:18px}
+.materials .short{color:#f09894}
+.materials .ready{color:#82e8b3}
+#craft-toast{position:sticky;top:0;z-index:2;padding:8px;border-radius:7px;text-align:center;
+ font-weight:700;color:#ffd2bf;background:#431e2a;border:1px solid #9a5c5a}
+#craft-toast:empty{display:none}
+#craft-toast.success{color:#ffe89e;background:linear-gradient(112deg,#302619,#544126,#2e2618);
+ border-color:var(--gold);box-shadow:0 0 12px #fbc05533;text-shadow:0 0 9px #ffaa5277}
+#professions{padding:9px 10px}
+#professions h3{margin-bottom:7px;font-size:16px}
+.jobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 13px}
+#station-jobs .job:only-child{grid-column:1/-1}
+.job{display:grid;grid-template-columns:auto max-content;gap:3px 4px;align-items:center;font:600 12px/1.2 system-ui}
+.job span{color:var(--gold)}
+.job progress,.job small{grid-column:1/-1}
+.job progress{width:100%;height:6px;border-radius:4px;accent-color:var(--cyan);overflow:hidden;border:none}
+.job progress::-webkit-progress-bar{background:#031019}
+.job progress::-webkit-progress-value{background:linear-gradient(90deg,#0d9e91,#77fada 90%,#fff5b9)}
+.job small{font-size:10px}
+.set-bonus{display:grid;gap:3px;border-left:2px solid #b69254;padding:6px 9px;background:#05151f9e;
+ font:600 12px/1.35 system-ui;color:#aec4c8;text-align:left;border-radius:2px 6px 6px 2px}
+.set-bonus strong{color:var(--gold)}
+.set-bonus [data-active=true],.piece-count[data-active=true]{color:#ffeb98;text-shadow:0 0 7px #ffae38aa}
+.piece-count{position:absolute;right:1px;top:1px;border-radius:4px;background:#07141dea;padding:1px 3px;
+ font:700 10px/1.3 system-ui;color:#d8e4de;box-shadow:0 0 0 1px #b58b4459}
+@media(max-width:680px){
+ body[data-screen="world"] #workshop-modal{padding:14px}
+ .order{padding:9px}
+ .job{font-size:11px}
+}
+.cycles{display:inline-block;background-repeat:no-repeat;flex:none}
+#craft-view{border-radius:10px;background:#071e2b;box-shadow:0 0 0 1px #65cdbb66}
+#craft-stage{display:none}
+#workshop-modal:has(.order[tabindex]) #craft-stage{display:grid;place-items:center;position:sticky;top:0;
+ z-index:1;align-self:start;justify-self:center;width:min(235px,31dvh);aspect-ratio:1;
+ pointer-events:none;color:#b5eee5;font-size:12px;border-radius:10px;background:radial-gradient(#19454a,#071e2b)}
+#craft-view{width:100%;height:auto}
+#craft-view:not([hidden])+span{display:none}
+@media(min-width:761px){
+ body[data-screen="world"] #workshop-modal:has(.order[tabindex]){width:min(958px,96vw);grid-template-columns:auto minmax(0,1fr)}
+ #workshop-modal :is(.panel-heading,#station-jobs,#craft-toast){grid-column:1/-1}
+}
+.order[tabindex]:is(:focus-within,:hover){border-color:var(--cyan)}
+@media(max-width:760px){
+ #workshop-modal:has(.order[tabindex]) #craft-stage{width:min(146px,25dvh)}
+}

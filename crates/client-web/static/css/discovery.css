@@ -1,0 +1,84 @@
+#mmorpg-dock{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+#console #mmorpg-dock svg{width:min(2vw,24px);height:24px;margin:-6px 1px 0 0}
+#mmorpg-dock kbd{font-size:9px;padding:1px 2px}
+body[data-screen="world"] dialog.discovery{
+ width:min(1024px,95vw);height:min(740px,92dvh);grid-template-rows:auto auto minmax(0,1fr);
+ background:radial-gradient(ellipse at 40% -20%,#205761,#0a242e 55%,#05151f) padding-box,var(--rim) border-box}
+body[data-screen="world"] #achievements-modal{width:min(880px,94vw);grid-template-rows:auto auto auto minmax(0,1fr)}
+.discovery .panel-heading{display:flex;align-items:center;gap:12px}
+#guide-query{min-width:0;width:38%;padding:8px 12px;user-select:text}
+#guide-query::placeholder{color:var(--muted)}
+.folio-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.folio-tabs button{flex:1;padding:8px 12px;font:600 14px var(--serif)}
+.folio-tabs button[aria-pressed=true]{border-color:#e4b66b;color:#ffeab3;background:linear-gradient(#2c5052,#102630);
+ box-shadow:inset 0 -2px #ffd78b,inset 0 4px 14px #f4c77a19}
+#guide-pages{display:grid;min-height:0;gap:16px;grid-template-columns:minmax(180px,23%) minmax(0,1fr)}
+#guide-pages aside{overflow:auto;background:#02121c55;padding:12px;border:1px solid var(--hair);border-radius:8px}
+#guide-filters{display:grid;gap:3px}
+#guide-filters strong,#success-points,#deployment-time{color:var(--gold)}
+#guide-filters label{display:flex;align-items:center;gap:7px;line-height:1.35;padding:6px 0;cursor:pointer;font-size:13px}
+#guide-filters label:has(:checked),#guide-filters label:hover{color:var(--cyan)}
+#guide-filters input{flex:none;width:15px;height:15px;margin:0}
+#guide-view{display:block;width:100%;height:auto;margin:12px auto;border:1px solid var(--bronze);border-radius:6px}
+.folio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px;
+ overflow:auto;padding:2px 6px 8px 0;align-content:start;scrollbar-gutter:stable}
+.folio-card{display:flex;flex-direction:column;align-items:start;gap:8px;min-width:0;padding:16px;
+ background:linear-gradient(145deg,#193c44,#0b202c 75%);border:1px solid #477076;border-radius:8px;
+ box-shadow:0 3px 6px #0003,inset 0 0 0 3px #011b254d;font-size:13px}
+.folio-card p{font:16px/1.35 var(--serif);margin:0;color:#e3e1cf}
+.folio-card .row{display:flex;align-items:center;gap:10px}
+.folio-card .tile-art{width:50px;height:50px;flex:none;border-radius:6px;background-color:#081b24}
+.folio-card small,.folio-card .row small{font:650 11px/1.35 system-ui;color:#79ded0;letter-spacing:.04em}
+.folio-card>b,.folio-card summary{color:#f4d38b}
+.folio-card summary{cursor:pointer}
+.folio-card details>*{display:block;margin:4px 0}
+.folio-card details>summary{display:list-item}
+.folio-card details,.folio-card button{margin-top:auto;width:100%;padding:7px 0}
+.folio-card details{border-top:1px solid var(--hair)}
+.resists{display:flex;gap:4px;flex-wrap:wrap;font-size:11px}
+.resists b{background:#03161d;padding:3px 6px;border-radius:4px}
+.solar{color:#ffb36b}.tide{color:#6ed4ff}.gale{color:#d9acff}.root{color:#a7e989}
+.folio-card.champion,.folio-card[data-state=unlocked]{border-color:#e3b457;box-shadow:inset 0 1px 24px #eab65021}
+.folio-card[data-state=locked]{filter:saturate(.58)}
+#success-toast{position:absolute;bottom:18px;left:50%;translate:-50%;width:max-content;max-width:90%;pointer-events:none;
+ padding:12px 20px;text-align:center;border-radius:7px;background:#282315;color:#ffe2a1;border:1px solid #ffe6aa;
+ box-shadow:0 3px 28px #ffbd5866;animation:arrive .24s ease-out}
+@media(max-width:850px){
+ #console #mmorpg-dock svg{width:18px;height:19px}
+ #mmorpg-dock kbd{font-size:8px}
+ #guide-pages{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ #guide-pages aside{display:flex;max-height:20dvh;gap:8px;padding:4px 8px}
+ #guide-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+ #guide-view{width:auto;height:16dvh;margin:0}
+ .folio-tabs button{font-size:12px;padding:6px}
+ .discovery .panel-heading{flex-wrap:wrap}
+}
+.ribbon{display:inline-block;font:800 10px/1.35 system-ui;color:#22232a;background:linear-gradient(120deg,#ffdf94,#d4a557);
+ clip-path:polygon(0 0,100% 0,90% 50%,100% 100%,0 100%);text-transform:uppercase;letter-spacing:.05em;
+ padding:2px 10px 2px 5px;text-shadow:none;margin:0 6px 3px 0;flex:none}
+.ribbon.side{color:#052228;background:linear-gradient(120deg,#8feadf,#48c2b6)}
+.follow-actions{display:flex;flex-wrap:wrap;gap:4px;padding-block:4px}
+#chapter .follow-actions{margin-top:14px}
+.follow-actions button{min-height:26px;font-size:12px;padding:4px 9px}
+#objectives .follow-actions button{font-size:11px;flex:1;padding:3px 4px;white-space:normal}
+.follow-actions button[aria-pressed=true]{color:var(--cyan);border-color:#5fc0b6}
+.follow-actions button:last-child{border-color:var(--bronze);color:var(--gold)}
+#navigation-note{padding:6px;color:var(--cyan);font-size:12px}
+#routes [data-band]::after{content:attr(data-band);font:650 11px system-ui;color:var(--gold);white-space:nowrap}
+#routes [data-region]{flex-wrap:wrap}
+#frontier{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#frontier .lock-seal{position:relative;display:grid;grid-template-columns:auto 1fr;gap:5px 9px;
+ text-align:left;padding:10px 12px;color:#ffe4a3;background:linear-gradient(120deg,#2c393b,#101c27);
+ border-color:#967549;white-space:normal}
+.lock-seal::before{content:'';grid-row:1/3;width:19px;height:24px;
+ background:radial-gradient(circle at 50% 65%,#302419 0 2px,transparent 2.5px),
+ linear-gradient(#b38a4d,#f9db98) 50% 100%/100% 64% no-repeat,
+ radial-gradient(ellipse at 50% 40%,transparent 4px,#ebcb8a 4.5px 6px,transparent 6.5px)}
+.lock-seal small{font-size:11px}
+.lock-seal span{display:none;position:absolute;bottom:100%;left:0;padding:10px;background:#081822;color:#ffdfa9;
+ border:1px solid #ac8b55;box-shadow:0 5px 12px #0006;line-height:1.45;z-index:4}
+.lock-seal:is(:hover,:focus) span{display:block}
+@media(max-width:680px){
+ #frontier{grid-template-columns:1fr 1fr}
+ #frontier .lock-seal{padding:7px;gap:4px}
+}

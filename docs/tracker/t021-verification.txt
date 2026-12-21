@@ -1,0 +1,115 @@
+T-021  Wave 4B  2026-12-18T09:49:37Z
+
+$ export CARGO_TARGET_DIR=/tmp/gaming-w4b
+$ just pr-ready
+pr-ready PASS (290 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 172 keys each)
+- cargo fmt OK
+
+$ just check
+pr-ready PASS (275 ms)
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.96s
+cargo nextest run --workspace
+    Finished `test` profile [optimized + debuginfo] target(s) in 2.29s
+    Starting 164 tests across 10 binaries
+        PASS [   0.109s] ( 30/164) client-web camera::fitting_tests::idle_body_and_all_equipment_fit_the_uncovered_canvas_through_a_turn
+        PASS [   0.039s] ( 35/164) client-web glb::rig::tests::four_seamless_clips_animate_joints_and_right_hand_socket
+        PASS [   0.150s] ( 47/164) client-web glb::rig::tests::courier_bind_pose_cancels_only_for_skin
+        PASS [   0.170s] ( 48/164) client-web glb::rig::tests::all_equipment_roots_are_rigid_and_slot_ordered
+        PASS [   0.039s] ( 58/164) client-web world_state::tests::walk_and_run_reach_distinct_strides_locally_and_on_peers
+        PASS [   0.068s] ( 63/164) client-web world_state::tests::wave_uses_server_start_tick_without_restarting_on_each_snapshot
+        PASS [   0.331s] ( 72/164) client-web glb::rig::tests::invalid_joint_and_mismatched_pack_are_rejected
+        PASS [   0.366s] ( 73/164) client-web glb::rig::tests::clip_interpolates_at_subframe_times_on_the_short_rotation_arc
+     Summary [   1.450s] 164 tests run: 164 passed, 0 skipped
+$ grep -c "PASS .*client-web " check.log
+38
+
+$ just check-assets
+python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_nextgen.glb: 0 coplanar overlapping triangle pairs ===
+=== heroes_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Checking client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.92s
+
+$ just kani
+Checking harness kani_proofs::proof_manhattan_symmetric...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_bank_ap_reserve_respects_cap...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_transfer_kamas_exact_conservation...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_damage_never_increases_hp_or_shield_and_conserves_absorption...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_appearance_bytes_validation_exact...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_equipment_bytes_bounds...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_lerp_i32_permille_bounds_and_endpoints...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_spatial_bucket_monotonic...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_buckets_within_range_symmetric_and_reflexive...
+VERIFICATION:- SUCCESSFUL
+Complete - 9 successfully verified harnesses, 0 failures, 9 total.
+
+$ just lean-check
+PATH="$HOME/.elan/bin:$PATH" lake --dir testing/lean-spec build
+Build completed successfully (9 jobs).
+$ ELAN_TOOLCHAIN="$(cat testing/lean-spec/lean-toolchain)" just lean-check
+PATH="$HOME/.elan/bin:$PATH" lake --dir testing/lean-spec build
+✔ [3/9] Built GamingProofs.SimMath (1.0s)
+✔ [5/9] Built GamingProofs.ContinentMath (993ms)
+✔ [7/9] Built GamingProofs (254ms)
+Build completed successfully (9 jobs).
+
+Built in the workspace target directory read by xtask.
+$ unset CARGO_TARGET_DIR
+$ just wasm-build
+   Compiling client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `web` profile [optimized] target(s) in 2.21s
+wasm-build OK (dist/client_web_bg.wasm = 394448 bytes <= 400 KiB)
+$ wc -c dist/client_web_bg.wasm
+  394448 dist/client_web_bg.wasm
+$ shasum -a 256 dist/client_web_bg.wasm
+ea2e1c1ea34eb034132668ec89c0ad663693441f1a409ea2f51fafefaa0b38a1  dist/client_web_bg.wasm
+$ cmp crates/client-web/index.html dist/index.html
+$ for file in assets/runtime/*.glb; do cmp "$file" "dist/assets/${file##*/}" && echo "${file##*/} identical"; done
+aethelwood_chunk.glb identical
+equipment_pack.glb identical
+hero_nextgen.glb identical
+heroes_pack.glb identical
+solmere_chunk.glb identical
+transit_and_interior.glb identical
+valdoria_runtime.glb identical
+
+Supplemental terminal smoke test of the optimized WASM and generated bindings.
+Node exercised the page texture loader with the exported GLBs. Stubbed DOM, network, ImageBitmap and WebGL calls.
+glslang 16.7.0 compiled and linked the shader sources emitted by WASM and checked active uniforms.
+No browser, real GPU rendering or visual review.
+$ sh /tmp/gaming-w4b/test-shaders.sh
+GLSL ES 3.00 compile/link OK sky
+GLSL ES 3.00 compile/link OK world
+GLSL ES 3.00 compile/link OK effects
+GLSL ES 3.00 compile/link OK depth
+GLSL ES 3.00 compile/link OK hero
+GLSL ES 3.00 compile/link OK hero-depth
+Verified 6 PNG slices, straight RGBA decode options and 6 mipmapped texture uploads
+Frame 1 and animated shadow matrices OK, all four background chunks uploaded
+All 12 items, empty slots, mixed loadout, matching dyes, Golemsmith companion and cancel OK

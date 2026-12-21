@@ -1,0 +1,48 @@
+[package]
+name = "client-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+bevy_ecs.workspace = true
+bevy_math.workspace = true
+# Same glam as bevy_math, for the OpenGL depth convention.
+glam = { version = "0.33", default-features = false }
+i18n.workspace = true
+js-sys.workspace = true
+kernel.workspace = true
+proto.workspace = true
+sim-core.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = [
+    "BinaryType",
+    "AudioBuffer", "AudioBufferSourceNode", "AudioContext", "AudioContextOptions", "AudioContextState",
+    "AudioDestinationNode", "AudioNode", "AudioParam", "BiquadFilterNode",
+    "BiquadFilterType", "GainNode", "OscillatorNode", "StereoPannerNode",
+    "KeyboardEvent", "WheelEvent", "PointerEvent", "Performance",
+    "WebGl2RenderingContext", "WebGlBuffer", "WebGlProgram", "WebGlShader",
+    "WebGlUniformLocation", "WebGlVertexArrayObject", "WebGlContextAttributes",
+    "WebGlTexture", "WebGlFramebuffer", "ImageBitmap",
+    "Document",
+    "Element",
+    "Event",
+    "EventTarget",
+    "NodeList",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlSelectElement",
+    "Location",
+    "MessageEvent",
+    "MouseEvent",
+    "WebSocket",
+    "Window",
+] }
+
+[lints]
+workspace = true

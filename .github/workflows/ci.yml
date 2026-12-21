@@ -1,0 +1,86 @@
+name: Solvane CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solvane-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  pr-ready-and-lint:
+    name: Ratchets, Laws, i18n & Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+      - uses: Swatinem/rust-cache@v2
+      - uses: extractions/setup-just@v2
+      - name: Run fast pre-PR ratchets and workspace laws
+        run: just pr-ready
+      - name: Run workspace Clippy (deny warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Run client-web WASM Clippy (deny warnings)
+        run: just wasm-check
+
+  rust-and-js-tests:
+    name: Workspace Rust, xtask & Node JS Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run workspace Rust tests
+        env:
+          RUST_TEST_THREADS: "2"
+        run: cargo test --workspace
+      - name: Run xtask tests
+        run: cargo test --manifest-path tooling/xtask/Cargo.toml
+      - name: Run frontend Node test suites
+        run: node --test crates/client-web/*_test.mjs
+
+  wasm-bundle-ratchet:
+    name: WASM Build & 768 KiB Ceiling
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+      - uses: Swatinem/rust-cache@v2
+      - uses: extractions/setup-just@v2
+      - name: Install wasm-bindgen-cli and binaryen (wasm-opt)
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y binaryen
+          cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - name: Build optimized WASM bundle and check size ratchet
+        run: just wasm-build
+
+  formal-verification:
+    name: Stateright Statecharts, Replays & Lean 4
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+      - uses: Swatinem/rust-cache@v2
+      - uses: extractions/setup-just@v2
+      - name: Run exhaustive Stateright protocol models
+        run: just statechart-all
+      - name: Run formal real-code replays
+        run: just replay-formal
+      - name: Install Lean 4 (elan) and verify machine-checked proofs
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          PATH="$HOME/.elan/bin:$PATH" just lean-check

@@ -1,0 +1,221 @@
+//! HTTP uses the same ordered room mailbox as movement and gathering.
+use super::{Auth, Failure, UNAVAILABLE, bearer, characters, store_error};
+use crate::world_room::{Event, Mailbox};
+use axum::{
+    Json,
+    extract::{Query, State, rejection::JsonRejection},
+    http::{HeaderMap, StatusCode},
+};
+use kernel::CharId;
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, sync::Arc};
+
+fn catalog_items() -> Vec<Value> {
+    let mut items: Vec<_> = auth::ITEM_CATALOG.iter().map(|item| json!(item)).collect();
+    items.extend(server_db::WORKSHOP_ITEMS.map(|(id, name, kind)| {
+        json!({
+            "id":id,"name":name,"kind":kind,"slot":null,"piece_index":0,"rarity":"common",
+            "stats":auth::StatBlock::default(),"drop_region":null,"desc":name
+        })
+    }));
+    items.extend(server_db::CHEST_MATERIALS.map(|(id,name,rarity,substitute)| {
+        json!({"id":id,"name":name,"kind":"material","slot":null,"piece_index":0,"rarity":rarity,
+            "stats":auth::StatBlock::default(),"drop_region":null,"desc":name,"substitute_for":substitute})
+    }));
+    items.retain(|v| v["kind"] != "gear");
+    items.extend(super::equipment::gear());
+    for (id, name) in [
+        ("meadow_down", "Meadow Down"),
+        ("bridge_bell", "Bridge Bell"),
+        ("dew_filament", "Dew Filament"),
+        ("echo_shell", "Echo Shell"),
+        ("tally_brass", "Tally Brass"),
+        ("muted_bronze", "Muted Bronze"),
+        ("reef_thread", "Reef Thread"),
+        ("sap_braid", "Sap Braid"),
+    ] {
+        items.push(
+            json!({"id":format!("mat_{id}"),"name":name,"kind":"material","rarity":"common"}),
+        );
+    }
+    items
+}
+pub(super) async fn catalog(State(auth): State<Arc<Auth>>) -> impl axum::response::IntoResponse {
+    auth.accounts.content.current().catalog()
+}
+
+pub(super) fn catalog_view() -> Value {
+    let items = catalog_items();
+    let recipes = server_db::WORKSHOP_RECIPES
+        .iter()
+        .chain(&server_db::FAMILY_RECIPES)
+        .map(|r| {
+            let mut row = json!(r);
+            let gear = server_db::GEAR
+                .iter()
+                .find(|g| g.id == r.output && r.recipe_id.contains('/'));
+            row["hero_level"] = json!(gear.map_or(1, |g| g.level));
+            row["requires_belfry_clear"] = json!(gear.is_some_and(|g| matches!(g.code, 35 | 36)));
+            row["ingredients"] = json!(
+                r.ingredients
+                    .iter()
+                    .filter(|(_, n)| *n > 0)
+                    .collect::<Vec<_>>()
+            );
+            row
+        })
+        .collect::<Vec<_>>();
+    let mut workshops: Vec<_> = sim_core::dawnbreak_map::WORKSHOPS
+        .iter()
+        .enumerate()
+        .map(|(id, stand)| json!({"station_id":id,"key":stand.key}))
+        .collect();
+    workshops.extend(sim_core::zone_registry::MAINLAND_STATIONS.iter().enumerate().map(|(i,s)|json!({
+        "station_id":i+7,"key":s.key,"families":server_db::FAMILIES[i],"x_mm":s.pos.x_mm,"z_mm":s.pos.z_mm,
+        "y_mm":sim_core::FreeWorldMap::sample_height_mm(kernel::SpaceId::Exterior,s.pos.x_mm,s.pos.z_mm),"radius_mm":1500
+    })));
+    let mut data = json!({"schema_version":2,"spells_url":"/api/spells","locales":["en","fr","es","pt","ja"],"locale_url":"/api/locales/{locale}.json",
+        "dungeons":super::discovery::dungeons(),
+        "items":items,"recipes":auth::CRAFT_RECIPES,
+        "workshop_recipes":recipes,"workshops":workshops,
+        "professions":server_db::PROFESSION_NAMES});
+    super::equipment::extend(&mut data);
+    data
+}
+
+pub(super) async fn professions(
+    State(auth): State<Arc<Auth>>,
+    headers: HeaderMap,
+    Query(params): Query<BTreeMap<String, u64>>,
+) -> Result<Json<Value>, Failure> {
+    let account = auth.verify(bearer(&headers)?).await?;
+    let id = params
+        .get("character_id")
+        .copied()
+        .map(CharId)
+        .or_else(|| account.active_character().map(|c| c.id))
+        .ok_or(store_error(auth::StoreError::UnknownCharacter))?;
+    let levels = auth
+        .accounts
+        .db
+        .professions(account.id, id)
+        .await
+        .map_err(store_error)?;
+    Ok(Json(json!({"character_id":id,"professions":levels})))
+}
+
+pub(super) async fn order(
+    State((auth, world)): State<(Arc<Auth>, Mailbox)>,
+    headers: HeaderMap,
+    payload: Result<Json<Value>, JsonRejection>,
+) -> Result<Json<Value>, Failure> {
+    let invalid = (StatusCode::BAD_REQUEST, "invalid_craft_request");
+    let Json(body) = payload.map_err(|_| invalid)?;
+    if body.get("character_id").is_none() && body.get("station_id").is_none() {
+        return characters::craft(State(auth), headers, Ok(Json(body))).await;
+    }
+    let (account, _guard) = auth.write_session(bearer(&headers)?).await?;
+    let saved = CharId(body["character_id"].as_u64().ok_or(invalid)?);
+    if !account.characters.iter().any(|c| c.id == saved) {
+        return Err(store_error(auth::StoreError::UnknownCharacter));
+    }
+    let recipe = body["recipe_id"].as_str().ok_or(invalid)?;
+    let station = body["station_id"]
+        .as_u64()
+        .and_then(|n| u8::try_from(n).ok())
+        .ok_or(invalid)?;
+    if !server_db::WORKSHOP_RECIPES
+        .iter()
+        .chain(&server_db::FAMILY_RECIPES)
+        .any(|r| r.recipe_id == recipe && r.accepts(station))
+    {
+        return Err(store_error(auth::StoreError::UnknownRecipe));
+    }
+    let request = body
+        .get("request_id")
+        .map(|v| {
+            v.as_str()
+                .and_then(|s| s.parse::<u64>().ok())
+                .filter(|n| *n > 0)
+                .ok_or(invalid)
+        })
+        .transpose()?;
+    if recipe.contains('/') && (request.is_none() || body["catalog_rev"] != super::equipment::REV) {
+        return Err((StatusCode::CONFLICT, "upgrade_required"));
+    }
+    if let Some(req) = request
+        && let Some((sheet, job)) = auth
+            .accounts
+            .db
+            .order_receipt(account.id, saved, recipe.into(), station, req)
+            .await
+            .map_err(store_error)?
+    {
+        return Ok(Json(
+            json!({"character":auth.sheet(account.id,&sheet).await?,"inventory":sheet.inventory,"profession":job}),
+        ));
+    }
+    let (reply, result) = tokio::sync::oneshot::channel();
+    world
+        .try_send(Event::Craft {
+            owner: account.id,
+            epoch: account.session_epoch,
+            saved,
+            recipe: recipe.into(),
+            request,
+            station,
+            reply,
+        })
+        .map_err(|_| UNAVAILABLE)?;
+    let (sheet, profession) = result
+        .await
+        .map_err(|_| UNAVAILABLE)?
+        .map_err(|key| match key {
+            "accounts_unavailable" => UNAVAILABLE,
+            "invalid_session" => super::INVALID_SESSION,
+            "item_not_owned" => (StatusCode::CONFLICT, "insufficient_materials"),
+            _ => (StatusCode::CONFLICT, key),
+        })?;
+    Ok(Json(
+        json!({"character":auth.sheet(account.id,&sheet).await?,"inventory":sheet.inventory,"profession":profession}),
+    ))
+}
+
+pub(super) async fn belfry() -> impl axum::response::IntoResponse {
+    (
+        [(axum::http::header::CONTENT_TYPE, "application/json")],
+        include_str!("../../../../assets/runtime/dungeon_belfry_meta.json"),
+    )
+}
+
+pub(super) async fn dungeons(
+    State(auth): State<Arc<Auth>>,
+    headers: HeaderMap,
+    Query(params): Query<BTreeMap<String, u64>>,
+) -> Result<Json<Value>, Failure> {
+    let account = auth.verify(bearer(&headers)?).await?;
+    let id = params
+        .get("character_id")
+        .copied()
+        .map(CharId)
+        .or_else(|| account.active_character().map(|c| c.id))
+        .ok_or(store_error(auth::StoreError::UnknownCharacter))?;
+    let db = &auth.accounts.db;
+    let hero = db
+        .character_sheet(account.id, id)
+        .await
+        .map_err(store_error)?;
+    let access = [sim_core::SILENT_CRYPT, sim_core::BELFRY_DUNGEON]
+        .map(|mob| server_db::dungeon_access(&hero, mob));
+    let tiers = [(1, "Resonant"), (2, "Harmonic"), (3, "Ascendant")].map(|(tier, name)| {
+        json!({"tier":tier,"name":name,"enemy_percent":sim_core::enemy_percent(tier),
+            "reward_percent":server_db::track_percent(tier,false)})
+    });
+    let tonics=kernel::dungeon::TONICS.map(|(code,item,heal)|json!({
+        "code":code,"item":item,"heal":heal,"stock":hero.inventory.get(item).copied().unwrap_or_default()
+    }));
+    let chest = db.last_chest(account.id, id).await.map_err(store_error)?;
+    Ok(Json(
+        json!({"policy_version":12,"character_id":id,"dungeons":access,"tiers":tiers,"tonics":tonics,"last_chest":chest}),
+    ))
+}

@@ -1,0 +1,152 @@
+T-012   ADR-0004 Step 1   2026-12-18T06:28:11Z
+Blender import progress omitted. Validation uses Khronos gltf-validator 2.0.0-dev.3.10 in a temporary npm prefix.
+$ blender --background --factory-startup --python-exit-code 1 --python assets/blender/export_continent_runtime.py
+solmere_chunk.glb 34318 triangles
+solmere_chunk.glb 2246456 bytes
+aethelwood_chunk.glb 32048 triangles
+aethelwood_chunk.glb 2001760 bytes
+transit_and_interior.glb 22398 triangles
+transit_and_interior.glb 1343656 bytes
+solmere_chunk.glb | 34,318 triangles | 2,246,456 bytes | 2.142 MiB
+Packed attributes and required nodes PASS | Anim_Solmere_Lanterns, Anim_Solmere_Runes, Anim_Solmere_Water, Anim_Solmere_Foliage, Solmere_Waystone_Arch, Ferry_Quay, Sea_Arch_Bridge, Abbey_Terrace, Bell_Tower
+aethelwood_chunk.glb | 32,048 triangles | 2,001,760 bytes | 1.909 MiB
+Packed attributes and required nodes PASS | Anim_Aethel_Lanterns, Anim_Aethel_Runes, Anim_Aethel_Spring, Anim_Aethel_Canopy, Anim_Aethel_Monolith_0, Anim_Aethel_Monolith_1, Aethelwood_Waystone_Arch, Eastern_Cove_Timber_Pier, Watchtower_Terrace, Ritual_Circle
+transit_and_interior.glb | 22,398 triangles | 1,343,656 bytes | 1.281 MiB
+Packed attributes and required nodes PASS | Bridge_Valdoria_Solmere, Bridge_Valdoria_Aethelwood, Anim_Skiff, Interior_Shrine, Anim_Interior_Fire, Continent_Map_Table, Suntide_Bay
+Local pivots and skiff deck PASS | bow +Z | floor 250 mm
+Walkable 1248 / 8064 | BFS 1248 | maximum step 251 mm
+BFS valdoria_bridge {'x': 0.25, 'y': 0.366, 'z': 0.75} edges 8
+BFS valdoria_waystone_arch {'x': -1.75, 'y': 0.0, 'z': -4.68} edges 15
+BFS valdoria_guild_shrine_door {'x': 5.25, 'y': 0.088, 'z': -0.25} edges 20
+BFS Bridge_Valdoria_Solmere {'x': 11.5, 'y': 0.475, 'z': 1.75} edges 33
+BFS solmere_abbey_terrace {'x': 18.25, 'y': 0.201, 'z': 1.75} edges 46
+BFS solmere_sea_arch_bridge {'x': 24.25, 'y': 0.934, 'z': 1.75} edges 58
+BFS solmere_waystone_arch {'x': 17.05, 'y': 0.2, 'z': -0.87} edges 47
+BFS solmere_ferry_quay {'x': 20.25, 'y': -0.1, 'z': -5.75} edges 63
+BFS Bridge_Valdoria_Aethelwood {'x': -1.75, 'y': -0.086, 'z': -10.25} edges 26
+BFS aethelwood_ritual_circle {'x': -5.75, 'y': 0.129, 'z': -18.75} edges 51
+BFS aethelwood_watchtower_terrace {'x': -3.25, 'y': 2.511, 'z': -24.75} edges 86
+BFS aethelwood_waystone_arch {'x': 0.85, 'y': 0.079, 'z': -26.7} edges 72
+BFS aethelwood_cove_pier {'x': 4.75, 'y': -0.1, 'z': -18.75} edges 56
+BFS solmere_upper_cloister {'x': 29.25, 'y': 1.38, 'z': -0.75} edges 79
+Landing Valdoria east PASS | 3 lanes | no gaps | maximum 123 mm
+Landing Solmere west PASS | 5 lanes | no gaps | maximum 81 mm
+Landing Valdoria north PASS | 3 lanes | no gaps | maximum 98 mm
+Landing Aethelwood south PASS | 5 lanes | no gaps | maximum 52 mm
+Both connecting decks PASS | five continuous lanes of 0.5 m
+Skiff PASS | 701 spline poses + 2 dock poses | no mesh intersections | level boarding
+Walkable 194 / 320 | BFS 194 | maximum step 36 mm
+BFS exit {'x': 0.0, 'y': 0.036, 'z': 3.818} edges 1
+BFS map table approach {'x': 0.25, 'y': 0.012, 'z': 1.75} edges 3
+BFS hearth approach {'x': 0.25, 'y': 0.012, 'z': -1.75} edges 18
+Region 0 | 344 walkable cells | 12 lanterns
+Region 1 | 309 walkable cells | 6 lanterns
+Region 2 | 595 walkable cells | 10 lanterns
+continent_meta.json | 74,651 bytes
+5.3.1 BLENDER_EEVEE solmere
+00:17.346  render           | Saved: '/Users/s/orca/projects/Gaming/assets/runtime/solmere_preview.png'
+5.3.1 BLENDER_EEVEE aethelwood_interior
+00:20.226  render           | Saved: '/Users/s/orca/projects/Gaming/assets/runtime/aethelwood_interior_preview.png'
+5.3.1 BLENDER_EEVEE continent_overview
+00:23.885  render           | Saved: '/Users/s/orca/projects/Gaming/assets/runtime/continent_overview_preview.png'
+5.3.1 BLENDER_EEVEE shrine_interior
+00:25.523  render           | Saved: '/Users/s/orca/projects/Gaming/assets/runtime/shrine_interior_preview.png'
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+
+Blender quit
+[exit 0]
+
+$ blender --background --factory-startup --python-exit-code 1 --python assets/blender/export_continent_runtime.py -- --verify-glb
+solmere_chunk.glb | 34,318 triangles | 2,246,456 bytes | 2.142 MiB
+Packed attributes and required nodes PASS | Anim_Solmere_Lanterns, Anim_Solmere_Runes, Anim_Solmere_Water, Anim_Solmere_Foliage, Solmere_Waystone_Arch, Ferry_Quay, Sea_Arch_Bridge, Abbey_Terrace, Bell_Tower
+aethelwood_chunk.glb | 32,048 triangles | 2,001,760 bytes | 1.909 MiB
+Packed attributes and required nodes PASS | Anim_Aethel_Lanterns, Anim_Aethel_Runes, Anim_Aethel_Spring, Anim_Aethel_Canopy, Anim_Aethel_Monolith_0, Anim_Aethel_Monolith_1, Aethelwood_Waystone_Arch, Eastern_Cove_Timber_Pier, Watchtower_Terrace, Ritual_Circle
+transit_and_interior.glb | 22,398 triangles | 1,343,656 bytes | 1.281 MiB
+Packed attributes and required nodes PASS | Bridge_Valdoria_Solmere, Bridge_Valdoria_Aethelwood, Anim_Skiff, Interior_Shrine, Anim_Interior_Fire, Continent_Map_Table, Suntide_Bay
+Local pivots and skiff deck PASS | bow +Z | floor 250 mm
+Walkable 1248 / 8064 | BFS 1248 | maximum step 251 mm
+BFS valdoria_bridge {'x': 0.25, 'y': 0.366, 'z': 0.75} edges 8
+BFS valdoria_waystone_arch {'x': -1.75, 'y': 0.0, 'z': -4.68} edges 15
+BFS valdoria_guild_shrine_door {'x': 5.25, 'y': 0.088, 'z': -0.25} edges 20
+BFS Bridge_Valdoria_Solmere {'x': 11.5, 'y': 0.475, 'z': 1.75} edges 33
+BFS solmere_abbey_terrace {'x': 18.25, 'y': 0.201, 'z': 1.75} edges 46
+BFS solmere_sea_arch_bridge {'x': 24.25, 'y': 0.934, 'z': 1.75} edges 58
+BFS solmere_waystone_arch {'x': 17.05, 'y': 0.2, 'z': -0.87} edges 47
+BFS solmere_ferry_quay {'x': 20.25, 'y': -0.1, 'z': -5.75} edges 63
+BFS Bridge_Valdoria_Aethelwood {'x': -1.75, 'y': -0.086, 'z': -10.25} edges 26
+BFS aethelwood_ritual_circle {'x': -5.75, 'y': 0.129, 'z': -18.75} edges 51
+BFS aethelwood_watchtower_terrace {'x': -3.25, 'y': 2.511, 'z': -24.75} edges 86
+BFS aethelwood_waystone_arch {'x': 0.85, 'y': 0.079, 'z': -26.7} edges 72
+BFS aethelwood_cove_pier {'x': 4.75, 'y': -0.1, 'z': -18.75} edges 56
+BFS solmere_upper_cloister {'x': 29.25, 'y': 1.38, 'z': -0.75} edges 79
+Landing Valdoria east PASS | 3 lanes | no gaps | maximum 123 mm
+Landing Solmere west PASS | 5 lanes | no gaps | maximum 81 mm
+Landing Valdoria north PASS | 3 lanes | no gaps | maximum 98 mm
+Landing Aethelwood south PASS | 5 lanes | no gaps | maximum 52 mm
+Both connecting decks PASS | five continuous lanes of 0.5 m
+Skiff PASS | 701 spline poses + 2 dock poses | no mesh intersections | level boarding
+Walkable 194 / 320 | BFS 194 | maximum step 36 mm
+BFS exit {'x': 0.0, 'y': 0.036, 'z': 3.818} edges 1
+BFS map table approach {'x': 0.25, 'y': 0.012, 'z': 1.75} edges 3
+BFS hearth approach {'x': 0.25, 'y': 0.012, 'z': -1.75} edges 18
+Region 0 | 344 walkable cells | 12 lanterns
+Region 1 | 309 walkable cells | 6 lanterns
+Region 2 | 595 walkable cells | 10 lanterns
+Fresh re-import matches continent_meta.json PASS
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+
+Blender quit
+[exit 0]
+
+Validator runner in /tmp/t012/validate.cjs
+const validator=require('gltf-validator'), fs=require('node:fs');
+(async()=>{for(const file of process.argv.slice(2)) {
+ const r=await validator.validateBytes(new Uint8Array(fs.readFileSync(file)),{uri:file,maxIssues:1000});
+ const {numErrors,numWarnings,numInfos,numHints,messages}=r.issues;
+ console.log(file,"Khronos glTF Validator",validator.version(),numErrors,"errors",numWarnings,"warnings",numInfos,"infos",numHints,"hints");
+ if(numInfos)console.log(messages.filter(i=>i.severity==2).slice(0,1));if(numErrors||numWarnings){console.log(messages.slice(0,4));process.exitCode=1}
+}})();
+
+$ node /tmp/t012/validate.cjs assets/runtime/solmere_chunk.glb assets/runtime/aethelwood_chunk.glb assets/runtime/transit_and_interior.glb
+assets/runtime/solmere_chunk.glb Khronos glTF Validator 2.0.0-dev.3.10 0 errors 0 warnings 0 infos 0 hints
+assets/runtime/aethelwood_chunk.glb Khronos glTF Validator 2.0.0-dev.3.10 0 errors 0 warnings 0 infos 0 hints
+assets/runtime/transit_and_interior.glb Khronos glTF Validator 2.0.0-dev.3.10 0 errors 0 warnings 0 infos 0 hints
+[exit 0]
+
+$ python3 /tmp/t012/independent.py
+Valdoria GLB SHA-256 unchanged
+96 84 cells 8064 surface counts {0: 1321, 1: 446, 2: 534, 3: 251, 4: 5495, 5: 17} walkable 1248 reached 1248 maximum mm 251
+Original Valdoria walkable cells retained 250 with same height and surface 249 overlapped by new bridge 1
+All 13 required landmarks, upper cloister, three waystones and both docks PASS
+20 16 cells 320 surface counts {0: 126, 2: 194} walkable 194 reached 194 maximum mm 36
+continent_overview_preview.png 1280x720 PASS
+solmere_preview.png 1280x720 PASS
+aethelwood_interior_preview.png 1280x720 PASS
+shrine_interior_preview.png 1280x720 PASS
+[exit 0]
+
+$ shasum -a 256 assets/runtime/*.glb assets/runtime/continent_meta.json
+ec5647a1911167f0b5c8b4407498460140b68611150f740b2949f33d413f5558  assets/runtime/aethelwood_chunk.glb
+43b1f64de2af8ee7c06cad71f1b99fd9073670e7b84a2f85c1356475bbc3131f  assets/runtime/solmere_chunk.glb
+7d6778bc5765559df5242b6ae683286e5e6103300def01ac3fe4bcc314b6af0c  assets/runtime/transit_and_interior.glb
+ef528f2e959d52b7d70cbf012367c0f7cdb57a8085a61ad5c115576d2869e9b5  assets/runtime/valdoria_runtime.glb
+b717b2d06e6da72a5180a92701dc49cdbcd79f5dd99b559e3e98cead65e0b104  assets/runtime/continent_meta.json
+[exit 0]
+
+$ just pr-ready
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (595 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 87 keys each)
+- cargo fmt OK
+[exit 0]
+
+$ just pr-ready
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (794 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 87 keys each)
+- cargo fmt OK
+[exit 0]

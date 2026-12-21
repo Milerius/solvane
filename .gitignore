@@ -1,0 +1,16 @@
+/target
+/tooling/xtask/target
+/dist
+/data/*
+!/data/content/
+!/data/scripts/
+/assets/blender/
+/assets/runtime/audio/voices/*.m4a
+/testing/lean-spec/.lake
+/.ruff_cache
+.DS_Store
+*.log
+*.profraw
+*.profdata
+.env
+.env.*

@@ -1,0 +1,132 @@
+T-026  Wave 6B  worker-6b  2026-12-18T12:42:50Z
+
+Selected terminal output from /Users/s/orca/projects/Gaming. All final gates exited 0.
+
+Raw WASM before combat (T-025 baseline 404249 bytes)
+$ just wasm-build  # Removed the rigid starters
+wasm-build OK (dist/client_web_bg.wasm = 400649 bytes <= 400 KiB)
+$ just wasm-build  # Direct client resource ownership
+wasm-build OK (dist/client_web_bg.wasm = 295676 bytes <= 400 KiB)
+
+$ just pr-ready
+pr-ready PASS (1498 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 224 keys each)
+- cargo fmt OK
+
+$ just check
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 4.84s
+cargo nextest run --workspace
+    Starting 191 tests across 10 binaries
+        PASS [   0.715s] ( 35/191) client-web camera::tests::nine_tile_arena_fits_the_orbit_and_allows_free_zoom
+        PASS [   0.397s] ( 51/191) client-web render3d::hero::tests::patrols_hover_but_combat_models_face_exactly_along_the_cardinal_axes
+        PASS [   0.155s] ( 53/191) client-web world_state::tests::event_positions_follow_push_order_and_public_frames_never_replay_effects
+        PASS [   0.512s] ( 60/191) client-web world_state::tests::challenge_requires_a_free_patrol_in_spherical_reach_on_foot
+        PASS [   0.286s] ( 62/191) client-web world_state::tests::reconnect_and_victory_preserve_receipt_without_replaying_damage
+        PASS [   1.630s] ( 65/191) client-web glb::rig::tests::monsters_are_three_ordered_rigid_roots_with_tangent_space_atlases
+        PASS [   0.420s] ( 69/191) client-web world_state::tests::selection_uses_order_cost_and_does_not_spend_points_on_rejection
+        PASS [   0.403s] (109/191) server-zone::bin/server-zone auth_http::tests::combat::reconnect_and_retry_a_failed_victory_commit_exactly_once
+        PASS [   0.720s] (156/191) sim-core world::combat::tests::preview_matches_room_for_every_cell_and_order
+        PASS [   2.297s] (189/191) sim-core world::combat::tests::preview_obeys_mask_and_bresenham_sight_through_empty_cells
+     Summary [   9.950s] 191 tests run: 191 passed, 0 skipped
+
+An earlier passing run flagged two OAuth tests for leaked handles. The full rerun above had no leak flags.
+
+$ just check-assets
+python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_couture_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_aegiswarden.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_briarhex.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_galeblade.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_golemsmith.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_hearthdruid.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_nextgen.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_riftweaver.glb: 0 coplanar overlapping triangle pairs ===
+=== heroes_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== monsters_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 9.67s
+
+$ just wasm-build
+    Finished `web` profile [optimized] target(s) in 25.08s
+wasm-build OK (dist/client_web_bg.wasm = 323457 bytes <= 400 KiB)
+
+$ just kani
+cargo kani -p sim-math
+Kani Rust Verifier 0.67.0 (cargo plugin)
+Checking harness kani_proofs::proof_manhattan_symmetric...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_bank_ap_reserve_respects_cap...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_transfer_kamas_exact_conservation...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_damage_never_increases_hp_or_shield_and_conserves_absorption...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_appearance_bytes_validation_exact...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_equipment_bytes_bounds...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_lerp_i32_permille_bounds_and_endpoints...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_spatial_bucket_monotonic...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_buckets_within_range_symmetric_and_reflexive...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_facing_multiplier_bounds_and_damage_monotone...
+VERIFICATION:- SUCCESSFUL
+Complete - 10 successfully verified harnesses, 0 failures, 10 total.
+
+$ just lean-check
+PATH="$HOME/.elan/bin:$PATH" lake --dir testing/lean-spec build
+Build completed successfully (9 jobs).
+
+$ wc -c dist/client_web_bg.wasm
+  323457 dist/client_web_bg.wasm
+
+$ shasum -a 256 dist/client_web_bg.wasm
+5a98a019735f1483ccecbd728241dc83a31b96393c2b5997f84fbc986c064a02  dist/client_web_bg.wasm
+
+$ node /tmp/gaming-w6b/static.mjs
+HTML and dist match. Unique IDs: 111 All literal get() targets exist, 4 spell buttons, all asset URLs v10.
+All source and dist GLBs byte-identical. Raw WASM 323457 bytes. Headroom 86143 bytes.
+
+Terminal integration used the optimized WASM and dist page module with real HTTP, WebSocket and server persistence in a temporary account store. The Node harness stubbed DOM, bitmap decoding, WebGL and audio APIs. glslang compiled and linked the emitted shaders. No browser, GPU image review or listening test.
+
+$ cargo build -p server-zone
+    Finished `dev` profile [optimized + debuginfo] target(s) in 33.06s
+$ sh /tmp/gaming-w6b/live.sh
+Glslang Version: 11:16.7.0
+GLSL ES 3.00 compile/link OK sky
+GLSL ES 3.00 compile/link OK world
+GLSL ES 3.00 compile/link OK effects
+GLSL ES 3.00 compile/link OK depth
+GLSL ES 3.00 compile/link OK hero
+GLSL ES 3.00 compile/link OK hero-depth
+Live world.v6 guest, 6 patrols, neutral dyes, matching shadow and color poses, 24 atlas textures OK
+Monster click from spawn sent walk and surfaced Challenge · Valdoria Plaza Patrol
+Live F challenge, 2 enemies, terrain grid, 3 facing rings, hover path, CombatMove and MP debit OK
+Esc, direct challenge, localized HUD, Cross AoE on 5 tiles, shield overlay, floaters and rune burst OK
+Damage, monster hit flash, disabled cards at zero AP, Space, enemy phase and turn refill OK
+Victory, +45 XP, +25 Sunmarks, Valdoria seal, Continue, progression and procedural audio scheduling OK
+Second patrol, end-turn defeat, Return to Plaza and retained balance OK
+Persistent account after both encounters verified { xp: 45, kamas: 25, seals: [ 1, 0, 0 ] }
+
+Loopback preview using a separate save store. curl -fsS and cmp returned 0 for each file.
+Local preview :4206 index.html?v=10 matches dist
+Local preview :4206 client_web_bg.wasm?v=10 matches dist
+Local preview :4206 assets/monsters_pack.glb?v=10 matches dist

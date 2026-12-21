@@ -1,0 +1,133 @@
+import { bus, get, node, sessionState, set } from '../state.js?v=30';
+import { dungeonAccess, itemsById } from '../api.js?v=30';
+import { itemIcon } from './inventory.js?v=30';
+import { syncWallet } from './character.js?v=30';
+import { vitality } from './widgets.js?v=30';
+
+const names=[['Silt Steps','Counterweight Hall','Slack Bell'],['Navigators’ Nave','Pendulum Gallery','Spire Crown']];
+const lore=[
+  ['The drowned kept time by two stripes of light. Step between them.',
+    'Stone coffins break the line of fire. Take shelter behind them.',
+    'When the last bell falls silent, claim the gilded chest before leaving.'],
+  ['The falling bronze sweeps the nave. Move clear of the crimson tiles.',
+    'The pendulum moves a lane at a time. Watch where the next pulse will land.',
+    'Strike the ringing bell to break the Archon’s shield. The gold arch leads home.']
+];
+
+// The receipt is already paid. Preserve decimal sunmarks at full precision.
+export function bossLoot(receipt) {
+  const [header,...items]=receipt.split('\n'), [first,xp,sunmarks]=header.split(' ');
+  const modal=get('boss-loot'), list=get('boss-items');
+  set('boss-title',first==='1'?'Relic Chest opened':'Relic Chest · Already claimed');
+  set('boss-rewards','+'+xp+' XP · +'+sunmarks+' Sunmarks');
+  list.replaceChildren(...items.map(line=>{
+    const [id,count]=line.split(' '), item=itemsById.get(id);
+    const row=node('span','','gate-stack');
+    row.dataset.rarity=item?.rarity ?? 'common';
+    if(item) row.append(itemIcon(item));
+    row.append(node('b',(item?.name ?? id.replaceAll('_',' '))+' ×'+count));
+    return row;
+  }));
+  if(!modal.open) modal.showModal();
+  if(first==='1') bus.emit('AudioCue','quest_complete');
+}
+
+export function dungeonRoom(game,hud) {
+  const panel=get('room-hud'), action=get('room-action'), rest=get('room-tonics');
+  let previous, epoch=0, spent=false, tier, drinking;
+  action.onclick=()=>game.room_interact();
+  const leave=get('leave-run');
+  leave.onclick=()=>{
+    set('stay','Stay');
+    set('retreat-title','Abandon the run? All party members must agree.');
+    set('confirm-retreat','Vote to abandon');
+    get('retreat-modal').showModal();
+  };
+  get('boss-done').onclick=()=>get('boss-loot').close();
+  async function stock(ticket) {
+    try {
+      const {tonics}=await dungeonAccess(sessionState.character.char_id);
+      if(ticket!==epoch) return;
+      rest.replaceChildren(...tonics.map(({item,heal,code,stock})=>{
+        const button=node('button',(itemsById.get(item)?.name ?? item)+' +'+heal+' HP ×'+stock);
+        button.disabled=!stock;
+        button.onclick=()=>{
+          drinking=previous.hp;
+          rest.inert=true;
+          game.use_tonic(code);
+        };
+        return button;
+      }));
+    } catch { if(ticket===epoch) rest.textContent='Tonic stock unavailable.'; }
+  }
+  async function reconcile() {
+    const ticket=epoch;
+    try {
+      const hero=await hud.refresh();
+      if(hero && ticket===epoch) syncWallet(game,hero);
+    } catch(error) {
+      if(ticket!==epoch) return;
+      console.warn('Dungeon refresh failed',error);
+      game.notify(game.online()?'accounts_unavailable':'network_error');
+    }
+  }
+  return (turn,local)=>{
+    const data=game.room_stats?.();
+    const loot=game.take_boss_loot?.();
+    if(loot) bossLoot(loot);
+    const walking=!!data?.length;
+    document.body.classList.toggle('walking',walking);
+    panel.hidden=!walking;
+    if(!walking) {
+      if(previous && !turn) hud.render();
+      if(turn) {
+        const battle=game.dungeon_stats?.();
+        tier=battle?.[2];
+        spent=!!(battle?.[6] & (1<<local));
+      } else {
+        spent=false;
+        tier=undefined;
+      }
+      previous=drinking=undefined;
+      epoch++;
+      return;
+    }
+    const [flags,crossed,near,tower,hp,max,count,pending]=data;
+    const room=flags&3, clear=!!(flags&4), chest=!!(flags&16), opened=!!(flags&32);
+    const entering=previous?.room!==room || previous.clear!==clear;
+    if(!previous) hud.render();
+    leave.disabled=!!pending;
+    leave.hidden=chest;
+    vitality(hp,max);
+    if(entering) {
+      epoch++;
+      get('room-lore').open=false;
+      set('room-inscription',lore[tower][room-1]);
+      set('room-name',room+' / 3 · '+names[tower][room-1]);
+      rest.replaceChildren();
+      if(clear) {
+        bus.emit('AudioCue','ui_bell_confirm');
+        if(chest) void reconcile();
+        else if(hp<max && tier!==0 && !spent) void stock(epoch);
+      }
+    }
+    if(drinking!==undefined && !pending) {
+      if(hp>drinking) {
+        spent=true;
+        void reconcile();
+      }
+      drinking=undefined;
+    }
+    previous={room,clear,hp};
+    rest.inert=!!pending;
+    rest.hidden=!clear || chest || hp===max || spent || tier===0;
+    panel.dataset.seal=clear?'cleared':'sealed';
+    set('seal-state',!clear?'Sealed':chest?'Exit Arch':'Cleared');
+    set('room-hint',flags&8 || crossed && !clear?'Waiting for the party to cross':
+      !clear?'Approach the monster pack · '+count+' waiting':
+      chest && !opened?'Approach the gilded chest':'Walk through the golden arch');
+    action.hidden=!near;
+    action.disabled=!!pending;
+    action.textContent='E / F · '+(near===2?'Open Boss Chest':'Engage Pack');
+  };
+}

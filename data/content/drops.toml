@@ -1,0 +1,135 @@
+# One row per personal item source. 100 basis points equal 1 percent.
+schema = 1
+revision = 1
+
+[[drop]]
+id = 1
+item_id = "mat_meadow_down"
+kind = 7
+encounter_ids = [17]
+mode = "practice"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 2
+item_id = "mat_bridge_bell"
+kind = 7
+encounter_ids = [18]
+mode = "practice"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 3
+item_id = "mat_dew_filament"
+kind = 4
+encounter_ids = [18]
+mode = "practice"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 4
+item_id = "mat_echo_shell"
+kind = 11
+encounter_ids = [14]
+mode = "replay"
+condition = "Final Chest"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 5
+item_id = "mat_tally_brass"
+kind = 0
+encounter_ids = [0, 1]
+mode = "patrol"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 6
+item_id = "mat_muted_bronze"
+kind = 12
+encounter_ids = [16]
+mode = "replay"
+condition = "Final Chest"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 7
+item_id = "mat_reef_thread"
+kind = 1
+encounter_ids = [2, 3]
+mode = "patrol"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 8
+item_id = "mat_sap_braid"
+kind = 2
+encounter_ids = [4, 5]
+mode = "patrol"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 9
+item_id = "token_boss_relic"
+kind = 11
+encounter_ids = [14]
+mode = "replay"
+condition = "Final Chest"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 10
+item_id = "token_boss_relic"
+kind = 12
+encounter_ids = [16]
+mode = "replay"
+condition = "Final Chest"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 11
+item_id = "amulet_unrung_heart"
+kind = 12
+encounter_ids = [16]
+mode = "replay"
+condition = "Tier 3 Unowned"
+qty = 1
+chance_bp = 200
+percent = 2.0
+no_drop_bp = 9800

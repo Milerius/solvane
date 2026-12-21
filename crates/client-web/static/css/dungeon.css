@@ -1,0 +1,31 @@
+body[data-screen="world"] #dungeon-modal{width:min(650px,94vw);gap:12px}
+#dungeon-modal .panel-heading{display:flex;align-items:center;justify-content:space-between}
+#dungeon-modal .panel-heading small{letter-spacing:.18em;color:var(--cyan);font-size:10px;font-weight:800}
+#gate-title{margin:2px 0}
+#gate-rooms{color:#ffdc91;font:600 16px Georgia,serif}
+#gate-party,#gate-stock,#gate-chest,#relic-chest{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gate-stack{display:inline-flex;gap:5px;align-items:center;font-size:12px;text-transform:capitalize}
+.gate-stack .cycles,#tonic-bar .cycles{width:32px;height:32px}
+#gate-tiers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#gate-tiers .tier{display:grid;position:relative;text-align:left;white-space:normal;gap:7px;
+ padding:15px 13px;border-radius:8px;border:1px solid #416968;color:#e3f7f5;
+ background:radial-gradient(ellipse at 9% 0,#23535a,#0d2331 78%)}
+#gate-tiers .tier:not(:disabled):is(:hover,:focus-visible){border-color:#95fce0;box-shadow:inset 0 0 20px #0ae6df40}
+#gate-tiers .tier strong{font:600 17px Georgia,serif;color:#ffdf91;padding-right:60px}
+#gate-tiers .tier b{position:absolute;right:9px;top:15px;color:#92ffdf}
+#gate-tiers .tier:disabled{opacity:.63;filter:saturate(.58)}
+#gate-tiers .tier small{font-size:12px}
+#gate-party input{width:126px;padding:8px;border-radius:5px;border:1px solid #517474;color:white;background:#041727;user-select:text}
+#gate-note,#gate-chest,#relic-chest{font-size:13px;border-top:1px solid #58c4ba4f;padding-top:10px}
+#gate-chest strong,#relic-chest strong{color:var(--gold)}
+#boss-phase{flex-basis:100%;font:700 12px/1.35 system-ui;color:#83fff0;letter-spacing:.025em;user-select:text}
+#boss-phase.pulse{color:#ffb6b2}
+#tonic-bar,#story-steps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;pointer-events:auto}
+#tonic-bar button{padding:2px 7px;font-size:11px}
+body:is(.combat,.fitting) #story-steps,body:has(dialog[open]:not(.atelier-panel),#map.visible) #story-steps{display:none}
+@media(max-width:550px){
+ #gate-tiers{grid-template-columns:1fr}
+ #gate-tiers .tier{gap:4px;padding-block:10px}
+ #boss-phase,#tonic-bar button{font-size:10px}
+ #tonic-bar .cycles{width:21px;height:21px}
+}

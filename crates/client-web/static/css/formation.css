@@ -1,0 +1,59 @@
+#initiative{display:flex;flex:1;min-width:0;gap:4px;pointer-events:auto}
+#initiative>div{flex:1 1 94px;min-width:0;max-width:112px;padding:4px 5px;border:1px solid #ffffff25;
+ border-top:2px solid currentColor;border-radius:4px;background:#020f1aaa;display:grid;align-content:start;gap:3px}
+#initiative b,#initiative small{font:650 11px/1.1 system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#initiative small{font-size:10px;color:var(--ink)}
+#initiative i{height:4px;border-radius:2px;background:linear-gradient(to right,currentColor var(--life),#ffffff16 var(--life))}
+#initiative .chips{max-height:17px;overflow:hidden;flex-wrap:nowrap}
+#initiative .chips:empty{display:none}
+#initiative .acting{border-color:var(--gold);box-shadow:0 0 9px #ffcd6359,inset 0 0 12px #f4bc5730}
+#initiative .acting b{color:var(--gold)}
+.fallen{opacity:.5}
+.friend{color:#7edcff}
+.foe{color:#ff9883}
+#combat-bar:has(#initiative>:nth-child(5)){width:min(980px,calc(100vw - 245px));max-width:calc(100vw - 245px)}
+#deployment-time{color:var(--gold);font:700 16px var(--serif);font-variant-numeric:tabular-nums}
+#preparation{grid-template-columns:1fr auto;align-items:center}
+#prepare-hint{grid-column:1/-1}
+#admission,#fight-bubble{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;pointer-events:auto}
+#admission{flex-basis:100%}
+#admission:empty{display:none}
+#admission :is(button,input,select),#fight-bubble button{font:650 11px system-ui;min-height:26px;padding:3px 9px;border-radius:20px}
+#admission input{width:9em;user-select:text}
+#admission button[aria-pressed=true]{border-color:#6adec6;color:var(--cyan)}
+#fight-bubble{position:fixed;top:17%;left:50%;translate:-50%;max-width:90vw;z-index:4;color:var(--gold);
+ background:var(--glass);padding:8px 14px;border:1px solid var(--bronze);border-radius:12px;box-shadow:0 6px 24px #0006}
+#fight-bubble button:first-of-type{color:var(--cyan)}
+.public-board{flex:0 0 100%;display:grid;grid-template:repeat(13,1fr)/repeat(13,1fr);aspect-ratio:1;
+ background:repeating-linear-gradient(90deg,#6de1de30 0 1px,transparent 1px calc(100%/13)),
+ repeating-linear-gradient(#6de1de30 0 1px,transparent 1px calc(100%/13)),#08161d}
+.public-board b{display:grid;place-items:center;font:700 11px system-ui;border:1px solid;border-radius:50%}
+#patrol-tip{pointer-events:none;border-left:3px solid var(--gold);min-width:190px}
+#patrol-tip.targeted{left:50%!important;top:58%!important;translate:-50% 0}
+#patrol-tip mark,#patrol-tip small{color:#ffda87;background:none}
+#patrol-tip mark{border-block:1px solid #dcb36566;padding:4px 0}
+#patrol-tip span{font-size:12px}
+#cinematic{pointer-events:auto;position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;justify-content:center;align-items:center;
+ color:#ffdf92;text-shadow:0 3px 12px #000;background:linear-gradient(#030709 0 11%,transparent 11% 32%,#03141fc4 50%,transparent 68% 89%,#030709 89%);
+ animation:title-reveal 2.5s ease both;cursor:pointer}
+#cinematic small{letter-spacing:.24em;text-transform:uppercase;font:600 clamp(11px,1.3vw,16px) system-ui}
+#cinematic strong{font:clamp(34px,6vw,78px) var(--serif);letter-spacing:.04em}
+#cinematic span{position:absolute;bottom:4%;right:5%;color:#e6d9bb;font:600 12px system-ui}
+@keyframes title-reveal{0%,100%{opacity:0}15%,80%{opacity:1}}
+body[data-screen="world"] :is(#quest-modal,#npc-modal)[open]{margin:auto auto 5dvh}
+body[data-screen="world"] :is(#quest-modal,#npc-modal)::backdrop{
+ background:radial-gradient(ellipse at 50% 35%,#ffb25113 5%,#38190f59 75%,#140d15aa)}
+@media(max-width:800px){
+ #combat-bar:has(#initiative>:nth-child(5)){max-width:calc(100vw - 16px);width:100%;left:8px;translate:none}
+ #initiative{gap:2px}
+ #initiative>div{padding:3px}
+ #initiative b,#initiative small{font-size:10px}
+ #initiative{flex-basis:100%;justify-content:center}
+ #initiative:has(>:nth-child(5)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ #initiative>div{max-width:none}
+ #admission{gap:3px}
+}
+@media(max-height:560px){
+ #combat-bar.preparing .challenge,#combat-bar.preparing #prepare-hint{display:none}
+}
+@media(prefers-reduced-motion:reduce){#cinematic{animation:none}}

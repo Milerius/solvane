@@ -1,0 +1,465 @@
+{
+  "pack": "equipment_act1_ext_pack.glb",
+  "rig_revision": "couture-24-v1",
+  "bounds_space": "socket-local glTF metres",
+  "atlas": "textures/item_icons_adr27_atlas.png",
+  "grid": [
+    4,
+    8
+  ],
+  "origin": "top_left",
+  "items": {
+    "helm_thistledown": {
+      "node": "head_thistledown_cap",
+      "item_id": "helm_thistledown",
+      "item_code": 21,
+      "display_name": "Thistledown Cap",
+      "socket": "Socket_Head",
+      "rig_socket": "Socket_Head",
+      "slot": "head",
+      "rarity": "common",
+      "atlas_cell": [
+        0,
+        0
+      ],
+      "suppress_hair": true,
+      "coverage_mask": 3,
+      "triangles": 2436,
+      "bounds": {
+        "min": [
+          -0.1684723198413849,
+          -0.04661477357149124,
+          -0.19462193548679352
+        ],
+        "max": [
+          0.16779521107673645,
+          0.16644981503486633,
+          0.2006574273109436
+        ]
+      }
+    },
+    "helm_amber_bough": {
+      "node": "head_amber_bough",
+      "item_id": "helm_amber_bough",
+      "item_code": 42,
+      "display_name": "Amber Bough",
+      "socket": "Socket_Head",
+      "rig_socket": "Socket_Head",
+      "slot": "head",
+      "rarity": "mythic",
+      "atlas_cell": [
+        1,
+        5
+      ],
+      "suppress_hair": true,
+      "coverage_mask": 3,
+      "triangles": 2796,
+      "bounds": {
+        "min": [
+          -0.24640338122844696,
+          -0.12318412959575653,
+          -0.15535999834537506
+        ],
+        "max": [
+          0.24640338122844696,
+          0.2540493905544281,
+          0.2016752064228058
+        ]
+      }
+    },
+    "cloak_wake_silk": {
+      "node": "cloak_wake_silk",
+      "item_id": "cloak_wake_silk",
+      "item_code": 41,
+      "display_name": "Wake Silk",
+      "socket": "Socket_Back",
+      "rig_socket": "Socket_Back",
+      "slot": "cloak",
+      "rarity": "legendary",
+      "atlas_cell": [
+        0,
+        5
+      ],
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "triangles": 2624,
+      "bounds": {
+        "min": [
+          -0.32927998900413513,
+          -0.5640991926193237,
+          -0.5472143888473511
+        ],
+        "max": [
+          0.4435199797153473,
+          0.11856072396039963,
+          0.17396609485149384
+        ]
+      }
+    },
+    "weapon_eddy_crook": {
+      "node": "weapon_eddy_crook",
+      "item_id": "weapon_eddy_crook",
+      "item_code": 37,
+      "display_name": "Eddy Crook",
+      "socket": "Socket_WeaponR",
+      "rig_socket": "Socket_HandR",
+      "slot": "main_hand",
+      "rarity": "rare",
+      "atlas_cell": [
+        0,
+        4
+      ],
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "triangles": 2722,
+      "bounds": {
+        "min": [
+          -0.27025702595710754,
+          -0.4939526319503784,
+          -0.22783294320106506
+        ],
+        "max": [
+          0.5268691182136536,
+          0.7251097559928894,
+          0.3842153251171112
+        ]
+      },
+      "two_handed": false
+    },
+    "weapon_canopy_maul": {
+      "node": "weapon_canopy_maul",
+      "item_id": "weapon_canopy_maul",
+      "item_code": 45,
+      "display_name": "Canopy Maul",
+      "socket": "Socket_WeaponR",
+      "rig_socket": "Socket_HandR",
+      "slot": "main_hand",
+      "rarity": "legendary",
+      "atlas_cell": [
+        0,
+        6
+      ],
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "triangles": 4016,
+      "bounds": {
+        "min": [
+          -0.1560557335615158,
+          -0.2591373920440674,
+          -0.1496584713459015
+        ],
+        "max": [
+          0.517238438129425,
+          0.7190163135528564,
+          0.4742644727230072
+        ]
+      },
+      "two_handed": true,
+      "support_grip": [
+        0.11694809794425964,
+        0.2235083132982254,
+        0.10950876772403717
+      ]
+    },
+    "offhand_bark_sun": {
+      "node": "offhand_bark_sun",
+      "item_id": "offhand_bark_sun",
+      "item_code": 48,
+      "display_name": "Bark Sun",
+      "socket": "Socket_WeaponL",
+      "rig_socket": "Socket_HandL",
+      "slot": "offhand",
+      "rarity": "epic",
+      "atlas_cell": [
+        3,
+        6
+      ],
+      "suppress_hair": false,
+      "coverage_mask": 0,
+      "triangles": 3596,
+      "bounds": {
+        "min": [
+          -0.25668925046920776,
+          -0.2319299876689911,
+          -0.027473147958517075
+        ],
+        "max": [
+          0.23063060641288757,
+          0.2319299578666687,
+          0.2906494438648224
+        ]
+      }
+    }
+  },
+  "coverage": {
+    "bits": {
+      "HAIR_UPPER": 1,
+      "HAIR_SIDE": 2,
+      "COLLAR": 4
+    },
+    "ranges": [
+      "primitive",
+      "first_vertex",
+      "end_exclusive"
+    ],
+    "heroes": {
+      "hero_aegiswarden.glb": {
+        "position_crc32": "3aaa5101",
+        "HAIR_UPPER": [
+          [
+            0,
+            896,
+            1096
+          ],
+          [
+            1,
+            0,
+            317
+          ],
+          [
+            2,
+            0,
+            37
+          ]
+        ],
+        "HAIR_SIDE": [
+          [
+            0,
+            1096,
+            1388
+          ]
+        ]
+      },
+      "hero_briarhex.glb": {
+        "position_crc32": "1b59b0fc",
+        "HAIR_UPPER": [
+          [
+            0,
+            814,
+            872
+          ],
+          [
+            0,
+            960,
+            1042
+          ],
+          [
+            0,
+            1086,
+            1144
+          ],
+          [
+            0,
+            1188,
+            1314
+          ],
+          [
+            0,
+            1358,
+            1776
+          ],
+          [
+            0,
+            1802,
+            2220
+          ],
+          [
+            1,
+            0,
+            172
+          ],
+          [
+            2,
+            0,
+            52
+          ]
+        ],
+        "HAIR_SIDE": [
+          [
+            0,
+            1042,
+            1086
+          ],
+          [
+            0,
+            1314,
+            1358
+          ],
+          [
+            0,
+            1776,
+            1802
+          ],
+          [
+            0,
+            2220,
+            2750
+          ]
+        ]
+      },
+      "hero_galeblade.glb": {
+        "position_crc32": "696d4581",
+        "HAIR_UPPER": [
+          [
+            0,
+            1399,
+            1675
+          ],
+          [
+            1,
+            0,
+            355
+          ]
+        ],
+        "HAIR_SIDE": [
+          [
+            0,
+            1675,
+            2642
+          ],
+          [
+            1,
+            355,
+            407
+          ],
+          [
+            2,
+            0,
+            52
+          ]
+        ]
+      },
+      "hero_golemsmith.glb": {
+        "position_crc32": "60edf92b",
+        "HAIR_UPPER": [
+          [
+            0,
+            750,
+            904
+          ],
+          [
+            0,
+            1706,
+            1983
+          ],
+          [
+            1,
+            104,
+            596
+          ],
+          [
+            2,
+            32,
+            266
+          ]
+        ],
+        "HAIR_SIDE": [
+          [
+            0,
+            1116,
+            1160
+          ],
+          [
+            0,
+            1449,
+            1493
+          ]
+        ]
+      },
+      "hero_hearthdruid.glb": {
+        "position_crc32": "0a1ab16f",
+        "HAIR_UPPER": [
+          [
+            0,
+            750,
+            912
+          ],
+          [
+            0,
+            1250,
+            1353
+          ],
+          [
+            0,
+            1691,
+            1826
+          ],
+          [
+            1,
+            82,
+            214
+          ],
+          [
+            1,
+            244,
+            408
+          ],
+          [
+            2,
+            64,
+            96
+          ]
+        ],
+        "HAIR_SIDE": [
+          [
+            0,
+            912,
+            1250
+          ],
+          [
+            0,
+            1353,
+            1691
+          ],
+          [
+            1,
+            52,
+            82
+          ],
+          [
+            1,
+            214,
+            244
+          ]
+        ]
+      },
+      "hero_riftweaver.glb": {
+        "position_crc32": "1e354445",
+        "HAIR_UPPER": [
+          [
+            0,
+            0,
+            529
+          ],
+          [
+            0,
+            1195,
+            1221
+          ],
+          [
+            1,
+            266,
+            434
+          ],
+          [
+            2,
+            164,
+            190
+          ]
+        ],
+        "HAIR_SIDE": [
+          [
+            0,
+            1221,
+            1641
+          ],
+          [
+            1,
+            434,
+            494
+          ]
+        ]
+      }
+    }
+  }
+}

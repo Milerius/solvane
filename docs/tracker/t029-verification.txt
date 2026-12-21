@@ -1,0 +1,253 @@
+T-029  Wave 9B  worker-9b  2026-12-18T16:08:40Z
+
+Selected terminal output from /Users/s/orca/projects/Gaming. All final commands exited 0.
+
+$ just pr-ready
+pr-ready PASS (2164 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 277 keys each)
+- cargo fmt OK
+
+Longest functions in crates/ by terminal scan of formatted Rust, including signatures and closing braces.
+Regional and species counts from NATURE_INSTANCES in render3d/hero/nature.rs follow the scan.
+[
+  [ 83, 'join', 'crates/server-zone/src/world_room.rs:373' ],
+  [ 81, 'receive', 'crates/client-web/src/world_state.rs:482' ],
+  [ 81, 'reconcile', 'crates/client-web/src/world_state.rs:625' ],
+  [
+    80,
+    'live_bot_controls_share_the_socket_room_and_reject_invalid_counts',
+    'crates/server-zone/src/auth_http.rs:889'
+  ],
+  [ 78, 'predict', 'crates/client-web/src/world_state.rs:356' ]
+]
+Valdoria 34
+Solmere 19
+Aethelwood 21
+Total 74 {"Oak":7,"Boulder":8,"Shrub":16,"Grass":13,"Lily":7,"Reed":11,"Cypress":6,"Maple":6}
+
+$ just check
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.85s
+cargo nextest run --workspace
+    Finished `test` profile [optimized + debuginfo] target(s) in 13.23s
+    Starting 256 tests across 10 binaries
+        PASS [   0.061s] ( 34/256) client-web camera::tests::frustum_keeps_focus_and_rejects_objects_behind_and_off_screen
+        PASS [   0.076s] ( 35/256) client-web camera::tests::frustum_includes_exact_tangency_on_all_six_planes
+        PASS [   0.026s] ( 55/256) client-web hud::tests::lore_requires_a_visible_guide_in_range_and_respects_the_cooldown
+        PASS [   0.042s] ( 56/256) client-web hud::tests::labels_resolve_in_every_locale
+        PASS [   0.125s] ( 59/256) client-web glb::rig::tests::nature_foliage_pack_has_eight_ordered_rigid_atlas_meshes
+        PASS [   0.066s] ( 63/256) client-web render3d::hero::nature::tests::trees_and_boulders_clear_walkable_centers_landmarks_and_patrol_routes
+        PASS [   0.282s] ( 65/256) client-web camera::tests::frustum_measures_sphere_radius_in_world_units_at_each_edge
+        PASS [   0.201s] ( 66/256) client-web glb::rig::tests::four_seamless_clips_animate_joints_and_right_hand_socket
+        PASS [   0.026s] ( 67/256) client-web world_state::tests::a_full_swarm_keeps_offscreen_peers_out_of_rendering_and_in_sync
+        PASS [   0.132s] ( 71/256) client-web render3d::hero::nature::tests::regional_plantings_are_grounded_animated_and_culled
+        PASS [   0.122s] ( 77/256) client-web tests::downlink_counts_complete_windows_including_idle_and_delayed_frames
+        PASS [   0.061s] ( 79/256) client-web world_state::tests::guides_interpolate_twelve_frames_per_tick_and_talk_follows_the_bellkeeper
+        PASS [   0.353s] ( 97/256) client-web hud::tests::hud_element_ids_are_unique_across_overlays
+        PASS [   0.328s] (102/256) client-web render3d::hero::tests::shadow_range_follows_the_orbit_target_in_world_space
+        PASS [   0.100s] (106/256) client-web world_state::tests::walk_and_run_reach_distinct_strides_locally_and_on_peers
+        PASS [   0.106s] (107/256) client-web world_state::tests::wave_uses_server_start_tick_without_restarting_on_each_snapshot
+        PASS [   0.402s] (136/256) client-web world_state::tests::sites_are_walkable_reachable_clear_of_patrols_and_interactive
+        PASS [   0.119s] (147/256) server-zone::bin/server-zone auth_http::tests::combat::crafting_on_connected_sockets_empowers_both_seats_and_shared_forecast
+        PASS [   0.050s] (153/256) server-zone::bin/server-zone auth_http::tests::live_bot_controls_share_the_socket_room_and_reject_invalid_counts
+        PASS [   0.171s] (161/256) server-zone::bin/server-zone auth_http::tests::combat::reconnect_and_retry_a_failed_victory_commit_exactly_once
+        PASS [   0.029s] (184/256) sim-core world::bots::tests::reducing_the_swarm_only_clears_departing_speakers
+        PASS [   0.064s] (187/256) sim-core world::bots::tests::full_crowd_pauses_for_two_to_six_seconds_and_looks_around
+        PASS [   0.064s] (189/256) sim-core world::bots::tests::replay_crosses_both_bridges_changes_gait_and_greets_without_combat
+        PASS [   0.122s] (198/256) sim-core world::bots::tests::resize_preserves_humans_and_existing_adventurers
+        PASS [   0.059s] (220/256) sim-core world::npcs::tests::complete_loops_stay_on_connected_walkable_ground
+        PASS [   0.428s] (235/256) sim-core world::bots::tests::every_stop_is_connected_to_the_plaza_in_both_directions
+     Summary [   1.990s] 256 tests run: 256 passed, 0 skipped
+
+$ cargo test --workspace
+     Running unittests src/lib.rs (target/debug/build/auth/86931336fa5a41ca/out/auth-86931336fa5a41ca)
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running unittests src/lib.rs (target/debug/build/client-web/358be4ffa12492fc/out/client_web-358be4ffa12492fc)
+test result: ok. 71 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+     Running unittests src/lib.rs (target/debug/build/i18n/297a79be623ed9f9/out/i18n-297a79be623ed9f9)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/kernel/2a7f5c0cc6ec043e/out/kernel-2a7f5c0cc6ec043e)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/proto/364fed6cf8eaa25f/out/proto-364fed6cf8eaa25f)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/protocol-models/f825dbd24bc7849f/out/protocol_models-f825dbd24bc7849f)
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+     Running unittests src/bin/statechart.rs (target/debug/build/protocol-models/3e76786f850f265a/out/statechart-3e76786f850f265a)
+     Running unittests src/main.rs (target/debug/build/server-zone/d6dc96c85de79b61/out/server_zone-d6dc96c85de79b61)
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+     Running unittests src/lib.rs (target/debug/build/sim-core/81484343baa07fb0/out/sim_core-81484343baa07fb0)
+test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running unittests src/lib.rs (target/debug/build/sim-math/0c487cd7a164ce50/out/sim_math-0c487cd7a164ce50)
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ just check-assets
+python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_couture_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_aegiswarden.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_briarhex.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_galeblade.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_golemsmith.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_hearthdruid.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_nextgen.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_riftweaver.glb: 0 coplanar overlapping triangle pairs ===
+=== heroes_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== monsters_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== nature_foliage_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+=== world_npcs_and_altars.glb: 0 coplanar overlapping triangle pairs ===
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 1.81s
+
+$ just wasm-build
+    Finished `web` profile [optimized] target(s) in 4.11s
+wasm-build OK (dist/client_web_bg.wasm = 373260 bytes <= 400 KiB)
+HTML and dist match. Unique IDs: 153 All literal get() targets exist, 4 spell buttons, all asset URLs v13.
+All source and dist GLBs byte-identical. Raw WASM 373260 bytes. Headroom 36340 bytes.
+
+$ just kani
+cargo kani -p sim-math
+Kani Rust Verifier 0.67.0 (cargo plugin)
+Checking harness kani_proofs::proof_manhattan_symmetric...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_bank_ap_reserve_respects_cap...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_transfer_kamas_exact_conservation...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_damage_never_increases_hp_or_shield_and_conserves_absorption...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_appearance_bytes_validation_exact...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_equipment_bytes_bounds...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_lerp_i32_permille_bounds_and_endpoints...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_spatial_bucket_monotonic...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_buckets_within_range_symmetric_and_reflexive...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_facing_multiplier_bounds_and_damage_monotone...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_elemental_resist_clamped_and_safe...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_lock_dodge_loss_bounds...
+VERIFICATION:- SUCCESSFUL
+Manual Harness Summary:
+Complete - 12 successfully verified harnesses, 0 failures, 12 total.
+
+$ just lean-check
+PATH="$HOME/.elan/bin:$PATH" lake --dir testing/lean-spec build
+Build completed successfully (11 jobs).
+
+$ cargo bench --no-run
+    Finished `bench` profile [optimized] target(s) in 0.10s
+  Executable benches src/lib.rs (target/release/build/auth/a94929beab814bcb/out/auth-a94929beab814bcb)
+  Executable benches src/lib.rs (target/release/build/i18n/6deb0066f6600ddc/out/i18n-6deb0066f6600ddc)
+  Executable benches src/lib.rs (target/release/build/kernel/d74e4b7640d0d339/out/kernel-d74e4b7640d0d339)
+  Executable benches src/lib.rs (target/release/build/proto/91d7209e51a0b082/out/proto-91d7209e51a0b082)
+  Executable benches src/lib.rs (target/release/build/protocol-models/3409f6f52fcb73c9/out/protocol_models-3409f6f52fcb73c9)
+  Executable benches src/bin/statechart.rs (target/release/build/protocol-models/bc1b7906b95e3230/out/statechart-bc1b7906b95e3230)
+  Executable benches src/main.rs (target/release/build/server-zone/7c88adf24f047231/out/server_zone-7c88adf24f047231)
+  Executable benches/combat_crowd_bench.rs (target/release/build/server-zone/bad94f9981689dd8/out/combat_crowd_bench-bad94f9981689dd8)
+  Executable benches src/lib.rs (target/release/build/sim-core/3a4ec94d94e2c97b/out/sim_core-3a4ec94d94e2c97b)
+  Executable benches src/lib.rs (target/release/build/sim-math/abbbf311f781b989/out/sim_math-abbbf311f781b989)
+
+$ cargo bench -p server-zone --bench combat_crowd_bench
+   Compiling i18n v0.1.0 (/Users/s/orca/projects/Gaming/crates/i18n)
+   Compiling sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+   Compiling proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+   Compiling server-zone v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-zone)
+    Finished `bench` profile [optimized] target(s) in 5.19s
+     Running benches/combat_crowd_bench.rs (target/release/build/server-zone/07ebb3737098681f/out/combat_crowd_bench-07ebb3737098681f)
+200 ticks x 100 ms, 200 walkers, 50 battles, 10000 casts, 9014 AI turns
+Replay PASS: 59014 byte-identical frames
+p50 = 1.056334 ms
+p95 = 1.114583 ms
+p99 = 1.190375 ms
+
+$ cargo run --release -p server-zone --example world_crowd_bench
+   Compiling server-zone v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-zone)
+    Finished `release` profile [optimized] target(s) in 1.22s
+     Running `mbx-launch target/release/examples/world_crowd_bench`
+Valdoria | xorshift64 0x56414c444f524941 | 600 ticks x 100 ms | no pacing
+Inputs + step + snapshot (us), nearest rank; headroom vs 16,000 us p99
+ Bots   Clicks     WASD        p50        p95        p99        max   Headroom
+  100     3359     3378      64.00     119.83     181.79     518.96      88.0x
+  200     6711     6743     117.58     165.83     193.58     376.21      82.7x
+Replay PASS: two independent 200-bot final snapshots are byte-identical.
+
+Snapshot at tick 600, viewer 1 included, 20000 iterations per codec
+Peers     Bytes    Encode (op/s)   Decode (op/s)
+   10       488         1599323         1544103
+   32      1342          648048          569961
+  200      7862          130134           93675
+
+200 viewers, 120000 frames per policy, payload only (no slow tier)
+Policy            total B   mean B/s (room)
+All 200         942764800       15712746.67
+Nearby <=32     161541735        2692362.25
+Payload saved: 82.87%
+
+$ cargo run --release -p server-zone --example wan_jitter_bench
+   Compiling server-zone v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-zone)
+    Finished `release` profile [optimized] target(s) in 1.43s
+     Running `mbx-launch target/release/examples/wan_jitter_bench`
+xorshift64 0x57414e5f54455354 | 100 walkers | 100 ticks x 100 ms | 120 +/- 30 ms RTT, symmetric
+32 nearest at 10 Hz + 67 rotated at 2 Hz | 5397 unchanged records omitted
+60 Hz playout, linear XZ interpolation, hold last pose on underrun
+WebSocket downlink per player, target < 3200 B/s | totals across all viewers
+Entry = v8 welcome or delta bindings + initial poses. Stream = 100 movement messages.
+v8 full | 40379700 stream B + 394100 entry B | mean 40379.700 B/s | max 40379.7 B/s | including entry mean 40773.800 B/s, max 40773.8 B/s
+  Peers     Buffer   Samples    p50    p95    p99  mm
+  all       100 ms   5940000     40    130    173
+  all       120 ms   5940000      0     87    130
+  all       150 ms   5940000      0      0     43
+  Lowest p95 (ties by p99 then latency): 150 ms
+delta | 2891618 stream B + 270000 entry B | mean 2891.618 B/s | max 2906.0 B/s | including entry mean 3161.618 B/s, max 3176.0 B/s
+  Peers     Buffer   Samples    p50    p95    p99  mm
+  all       100 ms   5940000    213   1045   1166
+  all       120 ms   5940000    168    999   1119
+  all       150 ms   5940000    103    922   1038
+  near      100 ms   1920000     35    140    179
+  near      120 ms   1920000      4     92    133
+  near      150 ms   1920000      3     37     53
+  distant   100 ms   4020000    482   1085   1172
+  distant   120 ms   4020000    436   1040   1125
+  distant   150 ms   4020000    376    959   1043
+  Lowest p95 (ties by p99 then latency): 150 ms
+Delta target including entry (worst viewer): PASS
+
+Terminal integration with a temporary local server-zone account, the built page module and WASM.
+The Node harness used live HTTP and WebSocket traffic. DOM, graphics, image decoding and audio were simulated.
+It submitted each #version 300 es vertex and fragment pair to glslang -l -q and checked active uniforms.
+Draw counts describe submitted poses and models. No browser, GPU frame time or pixel output was measured.
+The visible and online counts include the local hero. The server sends at most 32 nearby players per snapshot.
+
+Glslang Version: 11:16.7.0
+GLSL ES 3.00 compile/link OK sky
+GLSL ES 3.00 compile/link OK world
+GLSL ES 3.00 compile/link OK effects
+GLSL ES 3.00 compile/link OK depth
+GLSL ES 3.00 compile/link OK hero
+GLSL ES 3.00 compile/link OK hero-depth
+world.v8 startup passed, 10 packs, 30 atlas textures, neutral dyes and matching depth poses. Visible nature: 44 of 74
+Bot scaler 16 visible/online 12/17 payload 6972 B/s server 71 us
+Bot scaler 0 visible/online 1/1 payload 6972 B/s server 46 us
+Bot scaler 16 visible/online 12/17 payload 6972 B/s server 30 us
+Bot scaler 30 visible/online 22/31 payload 6972 B/s server 146 us
+Bot scaler 60 visible/online 32/61 payload 7553 B/s server 78 us
+Live animation, bot emotes and lore passed. HUD: 32/61 13.2 KB/s 0.1 ms. Lore: Hear the missing beat in the bells?
+Zoom culling passed: 32 to 31 visible skinned poses, drawn in depth and color. Nature 44 to 28

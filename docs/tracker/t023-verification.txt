@@ -1,0 +1,147 @@
+T-023  Wave 5B  2026-12-18T10:57:47Z
+
+Selected terminal output. All commands exited 0.
+
+$ just pr-ready
+pr-ready PASS (527 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 172 keys each)
+- cargo fmt OK
+
+$ just check
+pr-ready PASS (499 ms)
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 4.07s
+cargo nextest run --workspace
+    Finished `test` profile [optimized + debuginfo] target(s) in 24.89s
+    Starting 166 tests across 10 binaries
+        PASS [   0.324s] ( 34/166) client-web camera::tests::fitting_keeps_the_default_orbit_close_and_pulls_back_above_the_staff
+        PASS [   0.245s] ( 39/166) client-web glb::rig::tests::clip_interpolates_at_subframe_times_on_the_short_rotation_arc
+        PASS [   0.069s] ( 44/166) client-web render3d::hero::tests::only_a_streaming_peer_borrows_the_first_loaded_rig_and_pack
+        PASS [   0.566s] ( 46/166) client-web camera::tests::fitting_frames_the_hero_in_free_space_and_returns_to_the_previous_orbit
+        PASS [   0.360s] ( 49/166) client-web glb::rig::tests::four_seamless_clips_animate_joints_and_right_hand_socket
+        PASS [   0.369s] ( 50/166) client-web glb::rig::tests::invalid_joint_and_mismatched_pack_are_rejected
+        PASS [   0.513s] ( 54/166) client-web glb::rig::tests::couture_bind_poses_cancel_only_for_skin
+        PASS [   0.317s] ( 56/166) client-web render3d::scene::tests::each_class_draws_one_rig_and_cairn_orbits_its_parent
+        PASS [   0.956s] ( 61/166) client-web camera::fitting_tests::idle_bodies_and_all_equipment_fit_the_uncovered_canvas_through_a_turn
+        PASS [   1.240s] ( 84/166) client-web glb::rig::tests::all_equipment_roots_are_rigid_and_slot_ordered
+        PASS [   1.062s] ( 90/166) client-web render3d::scene::tests::starter_heroes_have_four_dye_channels_and_keep_fixed_details
+     Summary [   4.262s] 166 tests run: 166 passed, 0 skipped
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 1.46s
+
+Fitting tested all body vertices and all 12 items at their animated sockets.
+6 classes x 4 idle samples x 4 viewport layouts x 4 pitches x 16 yaws = 6144 views.
+Each extent is relative to half the uncovered width and height. Both must stay below 0.94.
+$ cargo test -p client-web --lib -- --nocapture
+ClassId(0) maximum relative extent Vec2(0.7185001, 0.76208764)
+ClassId(1) maximum relative extent Vec2(0.7932588, 0.7558788)
+ClassId(2) maximum relative extent Vec2(0.61586857, 0.74163795)
+ClassId(3) maximum relative extent Vec2(0.80273134, 0.779204)
+ClassId(4) maximum relative extent Vec2(0.80829376, 0.8435471)
+ClassId(6) maximum relative extent Vec2(0.8844387, 0.9115458)
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+
+$ just check-assets
+python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK
+python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_couture_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_aegiswarden.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_briarhex.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_galeblade.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_golemsmith.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_hearthdruid.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_nextgen.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_riftweaver.glb: 0 coplanar overlapping triangle pairs ===
+=== heroes_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+
+$ just kani
+Checking harness kani_proofs::proof_manhattan_symmetric...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_bank_ap_reserve_respects_cap...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_transfer_kamas_exact_conservation...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_damage_never_increases_hp_or_shield_and_conserves_absorption...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_appearance_bytes_validation_exact...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_equipment_bytes_bounds...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_lerp_i32_permille_bounds_and_endpoints...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_spatial_bucket_monotonic...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_buckets_within_range_symmetric_and_reflexive...
+VERIFICATION:- SUCCESSFUL
+Complete - 9 successfully verified harnesses, 0 failures, 9 total.
+
+$ just lean-check
+PATH="$HOME/.elan/bin:$PATH" lake --dir testing/lean-spec build
+✔ [3/9] Built GamingProofs.SimMath (1.9s)
+✔ [5/9] Built GamingProofs.ContinentMath (1.9s)
+✔ [7/9] Built GamingProofs (841ms)
+Build completed successfully (9 jobs).
+
+$ unset CARGO_TARGET_DIR
+$ just wasm-build
+    Finished `web` profile [optimized] target(s) in 4.90s
+wasm-build OK (dist/client_web_bg.wasm = 395924 bytes <= 400 KiB)
+$ wc -c dist/client_web_bg.wasm
+  395924 dist/client_web_bg.wasm
+$ shasum -a 256 dist/client_web_bg.wasm
+b08dad301ce58f82b1e59561c7b67e802e828183d4c324535d832ffbc0b68f67  dist/client_web_bg.wasm
+$ cmp crates/client-web/index.html dist/index.html
+$ for file in assets/runtime/*.glb; do cmp "$file" "dist/assets/${file##*/}" && echo "${file##*/} identical"; done
+aethelwood_chunk.glb identical
+equipment_couture_pack.glb identical
+equipment_pack.glb identical
+hero_aegiswarden.glb identical
+hero_briarhex.glb identical
+hero_galeblade.glb identical
+hero_golemsmith.glb identical
+hero_hearthdruid.glb identical
+hero_nextgen.glb identical
+hero_riftweaver.glb identical
+heroes_pack.glb identical
+solmere_chunk.glb identical
+transit_and_interior.glb identical
+valdoria_runtime.glb identical
+
+Terminal integration checks used the v9 page script, generated bindings, optimized WASM,
+real GLB bytes and a six-player Welcome encoded by the workspace protocol crate.
+Node mocked the DOM, network, ImageBitmap and WebGL calls. No browser or GPU visual review.
+glslang compiled and linked the shader sources emitted by WASM and reflected the active uniforms.
+$ sh /tmp/gaming-w5b/shader-check.sh
+Glslang Version: 11:16.7.0
+First frame uses saved class 0 and couture equipment, Customize enabled before 5 pending rigs
+First frame uses saved class 1 and couture equipment, Customize enabled before 5 pending rigs
+First frame uses saved class 2 and couture equipment, Customize enabled before 5 pending rigs
+First frame uses saved class 3 and couture equipment, Customize enabled before 5 pending rigs
+First frame uses saved class 6 and couture equipment, Customize enabled before 5 pending rigs
+GLSL ES 3.00 compile/link OK sky
+GLSL ES 3.00 compile/link OK world
+GLSL ES 3.00 compile/link OK effects
+GLSL ES 3.00 compile/link OK depth
+GLSL ES 3.00 compile/link OK hero
+GLSL ES 3.00 compile/link OK hero-depth
+First frame uses saved class 4 and couture equipment, Customize enabled before 5 pending rigs
+All 5 remote heroes borrow the only loaded rig on a protocol v5 Welcome
+Delayed fitting, out-of-order clicks, cancellation and remote fallback OK
+All 6 class atlases and unique palettes in one frame, matching depth and color matrices
+All 4 background chunks, 21 PNGs with straight RGBA options, mipmaps and bitmap disposal OK
+All six Order buttons, empty, mixed and all 12 items per class, dyes, Cairn and cancel OK
+Preprocessed world fragment shader identical to prior revision (blank lines ignored)

@@ -1,0 +1,191 @@
+use super::publish::publish_sensory;
+use super::*;
+
+struct Scratch(PathBuf);
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn refreshes_nested_static_files_and_drops_stale_entries_only_in_managed_trees()
+-> Result<(), String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("publish-test-{}", std::process::id()));
+    fs::create_dir(&path).map_err(|e| e.to_string())?;
+    let scratch = Scratch(path);
+    let src = scratch.0.join("crates/client-web");
+    let dist = scratch.0.join("dist");
+    for dir in ["static/js/ui", "static/css"] {
+        fs::create_dir_all(src.join(dir)).map_err(|e| e.to_string())?;
+    }
+    fs::create_dir_all(dist.join("assets")).map_err(|e| e.to_string())?;
+    for file in ["index.html", "static/js/ui/app.js", "static/css/app.css"] {
+        fs::write(src.join(file), file).map_err(|e| e.to_string())?;
+    }
+    assert!(publish_frontend(&scratch.0, &src.join("static")).is_err());
+    publish_frontend(&scratch.0, &dist)?;
+    for file in [
+        "js/ui/old.js",
+        "css/old.css",
+        "assets/keep.glb",
+        "client_web.js",
+    ] {
+        fs::write(dist.join(file), "old").map_err(|e| e.to_string())?;
+    }
+    publish_frontend(&scratch.0, &dist)?;
+    for file in ["js/ui/app.js", "css/app.css"] {
+        assert_eq!(
+            fs::read_to_string(dist.join(file)).map_err(|e| e.to_string())?,
+            format!("static/{file}")
+        );
+    }
+    assert!(dist.join("index.html").is_file());
+    assert!(!dist.join("js/ui/old.js").exists());
+    assert!(!dist.join("css/old.css").exists());
+    assert!(dist.join("assets/keep.glb").is_file());
+    assert!(dist.join("client_web.js").is_file());
+    Ok(())
+}
+
+#[test]
+fn sensory_assets_replace_stale_trees_and_publish_only_runtime_textures() -> std::io::Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("sensory-test-{}", std::process::id()));
+    fs::create_dir(&path)?;
+    let scratch = Scratch(path);
+    let src = scratch.0.join("assets/runtime");
+    let dst = scratch.0.join("dist/assets");
+    for dir in [&src, &dst] {
+        fs::create_dir_all(dir.join("textures"))?;
+        fs::create_dir_all(dir.join("audio/steps"))?;
+    }
+    fs::write(dst.join("audio/old.ogg"), "retired")?;
+    fs::write(dst.join("textures/stale_preview.png"), "old")?;
+    fs::write(src.join("audio/manifest.json"), "{}")?;
+    fs::write(src.join("audio/audio_catalog_v2.json"), "v2")?;
+    fs::create_dir_all(src.join("audio/music"))?;
+    fs::create_dir_all(src.join("audio/monsters"))?;
+    fs::write(src.join("audio/music/theme.ogg"), "loop")?;
+    fs::write(src.join("audio/monsters/boss.ogg"), "hit")?;
+    fs::write(src.join("audio/monsters/preview.wav"), "studio")?;
+    fs::write(src.join("audio/steps/water.ogg"), "water")?;
+    fs::write(src.join("textures/nature_v2_showcase.png"), "studio")?;
+    fs::write(src.join("textures/vfx_preview.png"), "studio")?;
+    let maps = [
+        "terrain_albedo.png",
+        "terrain_normal_ao.png",
+        "cloud_mist.png",
+        "vfx_sprites.png",
+        "foliage_atlas.png",
+        "bark_atlas.png",
+        "item_icons_atlas.png",
+        "monster_portraits_atlas.png",
+        "item_icons_adr27_atlas.png",
+    ];
+    for name in maps {
+        fs::write(src.join("textures").join(name), name)?;
+    }
+    assert!(publish_sensory(&src, &src).is_err());
+    let packs = [
+        "world_dawnbreak_v2.glb",
+        "dawnbreak_v2_foliage.glb",
+        "dawnbreak_v2_meta.json",
+        "equipment_sets_pack.glb",
+        "equipment_sets_meta.json",
+        "equipment_act1_ext_pack.glb",
+        "equipment_act1_ext_meta.json",
+        "item_icons_adr27_meta.json",
+        "monster_portraits_meta.json",
+        "dungeon_belfry.glb",
+        "dungeon_belfry_meta.json",
+        "act1_cast_pack.glb",
+    ];
+    for name in packs {
+        fs::write(src.join(name), name)?;
+    }
+    fs::write(src.join("world_preview.png"), "studio")?;
+    copy_runtime_assets(&scratch.0, &scratch.0.join("dist")).map_err(std::io::Error::other)?;
+    for name in packs {
+        assert_eq!(fs::read_to_string(dst.join(name))?, name);
+    }
+    fs::remove_file(src.join("equipment_act1_ext_meta.json"))?;
+    assert!(copy_runtime_assets(&scratch.0, &scratch.0.join("dist")).is_err());
+    assert!(!dst.join("world_preview.png").exists());
+    assert!(!dst.join("audio/old.ogg").exists());
+    assert_eq!(
+        fs::read_to_string(dst.join("audio/audio_catalog_v2.json"))?,
+        "v2"
+    );
+    assert_eq!(
+        fs::read_to_string(dst.join("audio/music/theme.ogg"))?,
+        "loop"
+    );
+    assert_eq!(
+        fs::read_to_string(dst.join("audio/monsters/boss.ogg"))?,
+        "hit"
+    );
+    assert!(!dst.join("audio/monsters/preview.wav").exists());
+    assert_eq!(
+        fs::read_to_string(dst.join("audio/steps/water.ogg"))?,
+        "water"
+    );
+    assert_eq!(fs::read_to_string(dst.join("audio/manifest.json"))?, "{}");
+    assert_eq!(fs::read_dir(dst.join("textures"))?.count(), maps.len());
+    for name in maps {
+        assert_eq!(fs::read_to_string(dst.join("textures").join(name))?, name);
+    }
+    Ok(())
+}
+
+#[test]
+fn web_catalog_preserves_all_five_languages_and_rejects_mismatched_keys() -> std::io::Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("catalog-test-{}", std::process::id()));
+    fs::create_dir(&path)?;
+    let scratch = Scratch(path);
+    let src = scratch.0.join("crates/i18n/locales");
+    let dst = scratch.0.join("dist");
+    fs::create_dir_all(&src)?;
+    fs::create_dir_all(dst.join("assets"))?;
+    for lang in ["en", "fr", "es", "pt", "ja"] {
+        fs::write(
+            src.join(format!("{lang}.ftl")),
+            format!("z = {lang}\na = 日 = 1\n"),
+        )?;
+    }
+    publish::publish_catalog(&scratch.0, &dst).map_err(std::io::Error::other)?;
+    assert_eq!(
+        fs::read_to_string(dst.join("assets/locales.tsv"))?,
+        "a\t日 = 1\t日 = 1\t日 = 1\t日 = 1\t日 = 1\nz\ten\tfr\tes\tpt\tja\n"
+    );
+    fs::write(src.join("en.ftl"), "z = en\n")?;
+    assert!(publish::publish_catalog(&scratch.0, &dst).is_err());
+    Ok(())
+}
+
+#[test]
+fn renderer_assets_are_required_and_a_republish_replaces_stale_shaders() -> std::io::Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("shader-test-{}", std::process::id()));
+    fs::create_dir(&path)?;
+    let scratch = Scratch(path);
+    let dist = scratch.0.join("dist");
+    fs::create_dir_all(dist.join("assets"))?;
+    let file = dist.join("assets/shaders.bin");
+    fs::write(&file, "stale")?;
+    assert!(publish::publish_shaders(&scratch.0, &dist).is_err());
+    assert!(copy_runtime_assets(&scratch.0, &dist).is_err());
+    publish::publish_shaders(&repo_root(), &dist).map_err(std::io::Error::other)?;
+    let compiled = fs::read(&file)?;
+    assert!(compiled.starts_with(b"#version 300 es"));
+    fs::write(&file, "retired")?;
+    publish::publish_shaders(&repo_root(), &dist).map_err(std::io::Error::other)?;
+    assert_eq!(fs::read(&file)?, compiled);
+    Ok(())
+}

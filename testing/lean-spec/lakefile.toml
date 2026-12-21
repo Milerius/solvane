@@ -1,0 +1,6 @@
+name = "gaming_proofs"
+version = "0.1.0"
+defaultTargets = ["GamingProofs"]
+
+[[lean_lib]]
+name = "GamingProofs"

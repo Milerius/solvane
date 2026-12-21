@@ -1,0 +1,318 @@
+{
+  "clips": [
+    {
+      "id": "music_dawnbreak_dais",
+      "file": "music_dawnbreak_dais.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8
+    },
+    {
+      "id": "music_dawnbreak_explore",
+      "file": "music_dawnbreak_explore.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8
+    },
+    {
+      "id": "music_valdoria_theme",
+      "file": "music_valdoria_theme.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8
+    },
+    {
+      "id": "music_combat_tactical",
+      "file": "music_combat_tactical.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8
+    },
+    {
+      "id": "stinger_victory",
+      "file": "stinger_victory.ogg",
+      "category": "music",
+      "loop": false,
+      "gain": 0.91
+    },
+    {
+      "id": "amb_high_wind",
+      "file": "amb_high_wind.ogg",
+      "category": "ambience",
+      "loop": true,
+      "gain": 0.33
+    },
+    {
+      "id": "amb_waterfall_roar",
+      "file": "amb_waterfall_roar.ogg",
+      "category": "ambience",
+      "loop": true,
+      "gain": 0.47
+    },
+    {
+      "id": "amb_brook_babble",
+      "file": "amb_brook_babble.ogg",
+      "category": "ambience",
+      "loop": true,
+      "gain": 0.48
+    },
+    {
+      "id": "amb_forest_birds",
+      "file": "amb_forest_birds.ogg",
+      "category": "ambience",
+      "loop": true,
+      "gain": 0.39
+    },
+    {
+      "id": "amb_forge_embers",
+      "file": "amb_forge_embers.ogg",
+      "category": "ambience",
+      "loop": true,
+      "gain": 0.51
+    },
+    {
+      "id": "amb_harbor_hearth",
+      "file": "amb_harbor_hearth.ogg",
+      "category": "ambience",
+      "loop": true,
+      "gain": 0.48
+    },
+    {
+      "id": "step_stone_1",
+      "file": "step_stone_1.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_stone_2",
+      "file": "step_stone_2.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_stone_3",
+      "file": "step_stone_3.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_stone_4",
+      "file": "step_stone_4.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_grass_1",
+      "file": "step_grass_1.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_grass_2",
+      "file": "step_grass_2.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_grass_3",
+      "file": "step_grass_3.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_grass_4",
+      "file": "step_grass_4.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_wood_1",
+      "file": "step_wood_1.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_wood_2",
+      "file": "step_wood_2.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_wood_3",
+      "file": "step_wood_3.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_wood_4",
+      "file": "step_wood_4.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_water_1",
+      "file": "step_water_1.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_water_2",
+      "file": "step_water_2.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_water_3",
+      "file": "step_water_3.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "step_water_4",
+      "file": "step_water_4.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.44
+    },
+    {
+      "id": "ui_parchment",
+      "file": "ui_parchment.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.43
+    },
+    {
+      "id": "ui_bell_confirm",
+      "file": "ui_bell_confirm.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.46
+    },
+    {
+      "id": "ui_wood_deny",
+      "file": "ui_wood_deny.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.5
+    },
+    {
+      "id": "spell_cast",
+      "file": "spell_cast.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.59
+    },
+    {
+      "id": "spell_impact",
+      "file": "spell_impact.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.76
+    },
+    {
+      "id": "quest_complete",
+      "file": "quest_complete.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.62
+    }
+  ],
+  "zones": {
+    "Dawnbreak": [
+      {
+        "name": "Dais breeze",
+        "id": "amb_high_wind",
+        "x": -18,
+        "z": 11,
+        "gain": 1
+      },
+      {
+        "name": "Western brook lip",
+        "id": "amb_waterfall_roar",
+        "x": -26.9,
+        "z": -6,
+        "gain": 1
+      },
+      {
+        "name": "Southern cleft",
+        "id": "amb_waterfall_roar",
+        "x": 0.4,
+        "z": 0.01,
+        "gain": 0.82
+      },
+      {
+        "name": "Sun-Dew Brook",
+        "id": "amb_brook_babble",
+        "x": -18,
+        "z": -6,
+        "gain": 1
+      },
+      {
+        "name": "Sun-Dew Meadow",
+        "id": "amb_forest_birds",
+        "x": -20,
+        "z": -1.5,
+        "gain": 1
+      },
+      {
+        "name": "Tally Forge",
+        "id": "amb_forge_embers",
+        "x": 18.75,
+        "z": -10.25,
+        "gain": 1
+      },
+      {
+        "name": "Cedar Jetty",
+        "id": "amb_harbor_hearth",
+        "x": 17.75,
+        "z": 18.75,
+        "gain": 1
+      }
+    ],
+    "Exterior": [
+      {
+        "name": "Valdoria waterfall",
+        "id": "amb_waterfall_roar",
+        "x": 1.48,
+        "z": -3.32,
+        "gain": 0.78
+      },
+      {
+        "name": "Valdoria plaza",
+        "id": "amb_high_wind",
+        "x": 0,
+        "z": 0,
+        "gain": 0.64
+      },
+      {
+        "name": "Solmere surf",
+        "id": "amb_waterfall_roar",
+        "x": 24,
+        "z": 6.73,
+        "gain": 0.86
+      },
+      {
+        "name": "Aethelwood spring",
+        "id": "amb_forest_birds",
+        "x": -0.333,
+        "z": -22.825,
+        "gain": 1
+      }
+    ]
+  }
+}

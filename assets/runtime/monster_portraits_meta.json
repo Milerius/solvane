@@ -1,0 +1,394 @@
+{
+  "0": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 0,
+    "row": 0,
+    "cols": 4,
+    "rows": 6,
+    "name": "Bell-Hound",
+    "family_id": "clockwork",
+    "is_archmonster": false
+  },
+  "1": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 1,
+    "row": 0,
+    "cols": 4,
+    "rows": 6,
+    "name": "Tide-Sentinel",
+    "family_id": "salt_reef",
+    "is_archmonster": false
+  },
+  "2": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 2,
+    "row": 0,
+    "cols": 4,
+    "rows": 6,
+    "name": "Thorn-Wisp",
+    "family_id": "briar_thorn",
+    "is_archmonster": false
+  },
+  "3": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 3,
+    "row": 0,
+    "cols": 4,
+    "rows": 6,
+    "name": "Hollow Echo",
+    "family_id": "hollow",
+    "is_archmonster": false
+  },
+  "4": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 0,
+    "row": 1,
+    "cols": 4,
+    "rows": 6,
+    "name": "Echo Wisp",
+    "family_id": "hollow",
+    "is_archmonster": false
+  },
+  "5": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 1,
+    "row": 1,
+    "cols": 4,
+    "rows": 6,
+    "name": "Thorn Sprout",
+    "family_id": "briar_thorn",
+    "is_archmonster": false
+  },
+  "6": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 2,
+    "row": 1,
+    "cols": 4,
+    "rows": 6,
+    "name": "Briarback",
+    "family_id": "briar_thorn",
+    "is_archmonster": false
+  },
+  "7": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 3,
+    "row": 1,
+    "cols": 4,
+    "rows": 6,
+    "name": "Bell Pup",
+    "family_id": "sun_meadow",
+    "is_archmonster": false
+  },
+  "8": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 0,
+    "row": 2,
+    "cols": 4,
+    "rows": 6,
+    "name": "Wild Bell-Hound",
+    "family_id": "sun_meadow",
+    "is_archmonster": false
+  },
+  "9": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 1,
+    "row": 2,
+    "cols": 4,
+    "rows": 6,
+    "name": "Chalk Beetle",
+    "family_id": "sun_meadow",
+    "is_archmonster": false
+  },
+  "10": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 2,
+    "row": 2,
+    "cols": 4,
+    "rows": 6,
+    "name": "Cloister Sentinel",
+    "family_id": "hollow",
+    "is_archmonster": false
+  },
+  "11": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 3,
+    "row": 2,
+    "cols": 4,
+    "rows": 6,
+    "name": "Latchback",
+    "family_id": "hollow",
+    "is_archmonster": false
+  },
+  "12": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 0,
+    "row": 3,
+    "cols": 4,
+    "rows": 6,
+    "name": "Bell-Archon",
+    "family_id": "clockwork",
+    "is_archmonster": false
+  },
+  "13": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 1,
+    "row": 3,
+    "cols": 4,
+    "rows": 6,
+    "name": "Bronze Sentinel",
+    "family_id": "clockwork",
+    "is_archmonster": false
+  },
+  "14": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 2,
+    "row": 3,
+    "cols": 4,
+    "rows": 6,
+    "name": "Tide Lurker",
+    "family_id": "salt_reef",
+    "is_archmonster": false
+  },
+  "15": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 3,
+    "row": 3,
+    "cols": 4,
+    "rows": 6,
+    "name": "Thorn Stalker",
+    "family_id": "briar_thorn",
+    "is_archmonster": false
+  },
+  "16": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 0,
+    "row": 4,
+    "cols": 4,
+    "rows": 6,
+    "name": "Belfry Echo",
+    "family_id": "clockwork",
+    "is_archmonster": false
+  },
+  "17": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 1,
+    "row": 4,
+    "cols": 4,
+    "rows": 6,
+    "name": "Gildwing the First",
+    "family_id": "sun_meadow",
+    "is_archmonster": true
+  },
+  "18": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 2,
+    "row": 4,
+    "cols": 4,
+    "rows": 6,
+    "name": "Bramblemaw the Untamed",
+    "family_id": "briar_thorn",
+    "is_archmonster": true
+  },
+  "19": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 3,
+    "row": 4,
+    "cols": 4,
+    "rows": 6,
+    "name": "Vesper the Unrung",
+    "family_id": "hollow",
+    "is_archmonster": true
+  },
+  "20": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 0,
+    "row": 5,
+    "cols": 4,
+    "rows": 6,
+    "name": "Pendulum-Seven",
+    "family_id": "clockwork",
+    "is_archmonster": true
+  },
+  "21": {
+    "atlas": "monster_portraits_atlas.png",
+    "col": 1,
+    "row": 5,
+    "cols": 4,
+    "rows": 6,
+    "name": "Skerry the Salt-Crowned",
+    "family_id": "salt_reef",
+    "is_archmonster": true
+  },
+  "by_kind": {
+    "0": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 0,
+      "row": 0,
+      "cols": 4,
+      "rows": 6,
+      "name": "Bell-Hound",
+      "family_id": "clockwork",
+      "is_archmonster": false
+    },
+    "1": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 1,
+      "row": 0,
+      "cols": 4,
+      "rows": 6,
+      "name": "Tide-Sentinel",
+      "family_id": "salt_reef",
+      "is_archmonster": false
+    },
+    "2": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 2,
+      "row": 0,
+      "cols": 4,
+      "rows": 6,
+      "name": "Thorn-Wisp",
+      "family_id": "briar_thorn",
+      "is_archmonster": false
+    },
+    "3": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 3,
+      "row": 0,
+      "cols": 4,
+      "rows": 6,
+      "name": "Hollow Echo",
+      "family_id": "hollow",
+      "is_archmonster": false
+    },
+    "4": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 0,
+      "row": 1,
+      "cols": 4,
+      "rows": 6,
+      "name": "Echo Wisp",
+      "family_id": "hollow",
+      "is_archmonster": false
+    },
+    "5": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 1,
+      "row": 1,
+      "cols": 4,
+      "rows": 6,
+      "name": "Thorn Sprout",
+      "family_id": "briar_thorn",
+      "is_archmonster": false
+    },
+    "6": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 2,
+      "row": 1,
+      "cols": 4,
+      "rows": 6,
+      "name": "Briarback",
+      "family_id": "briar_thorn",
+      "is_archmonster": false
+    },
+    "7": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 3,
+      "row": 1,
+      "cols": 4,
+      "rows": 6,
+      "name": "Bell Pup",
+      "family_id": "sun_meadow",
+      "is_archmonster": false
+    },
+    "8": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 0,
+      "row": 2,
+      "cols": 4,
+      "rows": 6,
+      "name": "Wild Bell-Hound",
+      "family_id": "sun_meadow",
+      "is_archmonster": false
+    },
+    "9": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 1,
+      "row": 2,
+      "cols": 4,
+      "rows": 6,
+      "name": "Chalk Beetle",
+      "family_id": "sun_meadow",
+      "is_archmonster": false
+    },
+    "10": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 2,
+      "row": 2,
+      "cols": 4,
+      "rows": 6,
+      "name": "Cloister Sentinel",
+      "family_id": "hollow",
+      "is_archmonster": false
+    },
+    "11": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 3,
+      "row": 2,
+      "cols": 4,
+      "rows": 6,
+      "name": "Latchback",
+      "family_id": "hollow",
+      "is_archmonster": false
+    },
+    "12": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 0,
+      "row": 3,
+      "cols": 4,
+      "rows": 6,
+      "name": "Bell-Archon",
+      "family_id": "clockwork",
+      "is_archmonster": false
+    },
+    "13": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 1,
+      "row": 3,
+      "cols": 4,
+      "rows": 6,
+      "name": "Bronze Sentinel",
+      "family_id": "clockwork",
+      "is_archmonster": false
+    },
+    "14": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 2,
+      "row": 3,
+      "cols": 4,
+      "rows": 6,
+      "name": "Tide Lurker",
+      "family_id": "salt_reef",
+      "is_archmonster": false
+    },
+    "15": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 3,
+      "row": 3,
+      "cols": 4,
+      "rows": 6,
+      "name": "Thorn Stalker",
+      "family_id": "briar_thorn",
+      "is_archmonster": false
+    },
+    "16": {
+      "atlas": "monster_portraits_atlas.png",
+      "col": 0,
+      "row": 4,
+      "cols": 4,
+      "rows": 6,
+      "name": "Belfry Echo",
+      "family_id": "clockwork",
+      "is_archmonster": false
+    }
+  }
+}

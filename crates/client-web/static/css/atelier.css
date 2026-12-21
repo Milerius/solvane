@@ -1,0 +1,181 @@
+/* Gilded Atelier · only the floating windows and their tools receive pointer events. */
+body:not([data-screen="world"]) #atelier,body:is(.combat,.fitting) #atelier,
+body:has(#combat-result:not([hidden])) #atelier{display:none}
+#atelier{position:fixed;inset:0;pointer-events:none;isolation:isolate;z-index:2;
+ color:var(--ink);font:13px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;
+ --ink:#f8edda;--soft:#b8ced0;--gold:#f6d18b;--green:#99edb0;--coral:#ffa29b;--aqua:#8cf0d7;
+ --base:#0e222c;--deep:#06131c;--accent:#185053;--line:#b39155;--hair:#dabe7d42;
+ --metal:linear-gradient(122deg,#784319 0%,#ffe4a0 13%,#a56628 19%,#ffe7a4 31%,#91612d 55%,#fff0bf 76%,#c88a3c 89%,#643817);
+ --face:Georgia,"Times New Roman",serif;
+}
+#atelier .atelier-panel,#atelier .bezel{pointer-events:auto}
+#atelier :is(.atelier-panel,#comparison){margin:0;inset:auto;transform-origin:top left;scale:var(--ui-scale,1);
+ max-width:var(--fit-width,96vw);max-height:var(--fit-height,86dvh);overflow:visible;
+ clip-path:none;backdrop-filter:none;color:inherit;font:inherit;overflow-wrap:normal}
+#atelier button,#atelier select{min-height:0}
+#atelier button,#atelier input,#atelier select{font:inherit;color:inherit;min-width:0}
+#atelier button,#atelier select{cursor:pointer;white-space:nowrap;user-select:none}
+#atelier button,#atelier select,#atelier input{border-radius:5px;border:1px solid #8a795e;background:linear-gradient(#2c424a,#14232e);box-shadow:inset 0 1px #fff2,0 1px 2px #0008;padding:4px 8px;line-height:1.15}
+#atelier button{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:600;transition:filter .14s,box-shadow .14s}
+#atelier button:hover:not(:disabled),#atelier select:hover{filter:brightness(1.23);border-color:#f6d18b}
+#atelier button:active:not(:disabled){filter:brightness(.91);box-shadow:inset 0 2px 6px #0008}
+#atelier button:disabled{opacity:.55;cursor:default}
+#atelier button:focus-visible,#atelier select:focus-visible,#atelier input:focus-visible,#atelier summary:focus-visible{outline:2px solid #fff3b7;outline-offset:1px;z-index:3}
+#atelier button[aria-pressed=true]:not(.tile){color:var(--aqua);border-color:#68cbb4;background:linear-gradient(#245659,#123338);box-shadow:inset 0 -2px #4fc4ae}
+#atelier option{background:var(--base);color:var(--ink)}
+#atelier h1,#atelier h2,#atelier h3,#atelier p{margin:0}
+#atelier h1,#atelier h2,#atelier h3,#atelier .serif{font-family:var(--face);font-weight:normal}
+#atelier h2{font-size:21px;letter-spacing:.25px;color:#ffe4af;text-shadow:0 2px 3px #000}
+#atelier h3{font-size:18px;line-height:1.15}
+#atelier small{font-size:11px;color:var(--soft)}
+#atelier svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
+#atelier .row,#atelier .line{display:flex;align-items:center;gap:8px}
+#atelier .line{justify-content:space-between}
+#atelier .fill{flex:1;min-width:0}
+#atelier .gold{color:var(--gold)}
+#atelier .mint{color:var(--aqua)}
+#atelier .gain{color:var(--green)}
+#atelier .loss{color:var(--coral)}
+#atelier .overline{font-size:10px;font-weight:bold;letter-spacing:1.6px;text-transform:uppercase;line-height:1.4;color:var(--gold)}
+#atelier .icon{width:26px;height:26px;padding:0;border-color:transparent;background:none;box-shadow:none;color:var(--gold);flex:none}
+#atelier .icon svg{width:16px;height:16px}
+#atelier .plain{background:none;border:0;box-shadow:none;padding:0;color:inherit}
+#atelier .primary{background:linear-gradient(#ffebae,#edc073 48%,#d89b4b 52%,#f3c170);border-color:#ffdc91;box-shadow:0 0 0 1px #58391f,0 2px 3px #0006,inset 0 0 0 2px #8f4e212f;color:#312211;text-shadow:0 1px #fff5}
+#atelier .bezel,#atelier .atelier-panel{position:absolute;border:2px solid transparent;border-radius:11px;background:linear-gradient(var(--base),var(--deep)) padding-box,var(--metal) border-box;box-shadow:0 2px 0 #3f2915,0 0 0 1px #291b12,0 6px 12px #080f17aa,0 19px 36px #07111759,inset 0 0 0 2px #07141c,inset 0 0 0 3px #be904867}
+#atelier #layout-tools{top:15px;right:18px;padding:4px;gap:4px;height:44px;z-index:350;border-radius:8px}
+#atelier #layout-tools button{height:32px;box-shadow:none;font-size:12px;border-color:transparent}
+#atelier #layout-tools button:not([aria-pressed=true]){background:none;color:#f6dfb4}
+#atelier #layout-tools svg{width:16px;height:16px}
+#atelier #layout-tools button:hover{border-color:var(--line)}
+#atelier #layout-guide{position:absolute;inset:0;pointer-events:none;z-index:390;background-image:linear-gradient(#acf9ee38 1px,transparent 1px),linear-gradient(90deg,#acf9ee38 1px,transparent 1px);background-size:24px 24px;box-shadow:inset 0 0 0 12px #4ed9d944;outline:1px dashed #93fae9;outline-offset:-12px}
+#atelier #layout-guide:before,#atelier #layout-guide:after{position:absolute;top:0;bottom:0;left:50%;content:"";border-left:1px dashed #e6fff7}
+#atelier #layout-guide:after{left:0;right:0;top:50%;border-top:1px dashed #e6fff7}
+#atelier #atelier-toast{position:absolute;top:88px;left:50%;transform:translateX(-50%);max-width:470px;padding:10px 18px;font-size:13px;border:1px solid #dcb164;background:#081822fa;text-align:center;border-radius:6px;z-index:500;box-shadow:0 4px 14px #0007;pointer-events:none}
+#atelier .atelier-panel{z-index:10;padding:4px;isolation:isolate;background:radial-gradient(ellipse 96% 33% at 45% 0%,#214752,transparent) padding-box,linear-gradient(145deg,var(--base) 15%,#091821) padding-box,var(--metal) border-box}
+#atelier .atelier-panel:before{content:"";position:absolute;inset:4px;border:1px solid #dbc69435;border-radius:6px;pointer-events:none;z-index:2;background:repeating-linear-gradient(123deg,transparent 0 3px,#edffff03 3px 4px)}
+#atelier .atelier-panel .edge{position:absolute;bottom:-4px;left:-4px;width:45px;height:45px;stroke:none;pointer-events:none;z-index:3;filter:drop-shadow(0 2px 2px #0009)}
+#atelier .atelier-panel .edge.right{left:auto;right:-4px;transform:scaleX(-1)}
+#atelier .atelier-panel.front{box-shadow:0 2px 1px #2c2012,0 0 0 1px #452f1c,0 9px 16px #04101ab3,0 22px 34px #060e1959,inset 0 0 0 2px #07141c,inset 0 0 0 3px #d1a367}
+#atelier .handle{height:45px;padding:0 7px 0 10px;position:relative;display:flex;align-items:center;gap:5px;user-select:none;touch-action:none;cursor:grab;color:#ffe0a6;border-radius:6px 6px 2px 2px;
+ background:linear-gradient(#ffffff12,transparent 48%,#0002 50%,transparent 95%),radial-gradient(ellipse at 42% 0%,#365e62,#142e39 70%);box-shadow:inset 0 1px #fff3,0 2px 3px #010811a1;border-bottom:1px solid #bd9459}
+#atelier .handle:after{position:absolute;content:"";bottom:-2px;left:0;right:0;height:2px;background:linear-gradient(90deg,#815630aa,#ffeeaa 17%,#74502f 38%,#eac58c 56%,#9f6b35 80%,#ffe6a1);pointer-events:none}
+#atelier .handle .badge{margin-right:5px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(#20535a,#081924) padding-box,var(--metal) border-box;border:2px solid transparent;box-shadow:0 0 0 1px #071620,0 2px 5px #0009,inset 0 0 0 1px #ffe9aa48}
+#atelier .badge svg{width:21px;height:21px;filter:drop-shadow(0 2px 1px #000)}
+#atelier .handle h2{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#atelier .handle button{border:1px solid #b49a6775;background:linear-gradient(#2e4145,#0e242e);border-radius:50%;box-shadow:inset 0 1px #fbf3d529,0 1px 3px #0008}
+#atelier .handle button:last-of-type:hover{background:#71392b}
+#atelier .handle .flourish{flex:1 10 18px;max-width:80px;margin:auto;height:22px;stroke-width:1;opacity:.72}
+#atelier .handle:active{cursor:grabbing}
+#atelier .fixed .handle{cursor:default}
+#atelier .shade{height:auto!important}
+#atelier .shade>:not(.handle){display:none!important}
+#atelier #quest-tracker{width:356px;left:18px;top:15px;z-index:30;background:linear-gradient(115deg,#0a1c24ef,#102a2fcb);border:1px solid #ebc786ad;padding:3px 10px 7px 12px;border-radius:8px;box-shadow:0 4px 12px #0006,inset 3px 0 #d9af66;backdrop-filter:blur(8px)}
+#atelier #quest-tracker .handle{height:31px;padding:0;border:0;box-shadow:none;background:none;gap:9px}
+#atelier #quest-tracker .handle:after{opacity:.38;height:1px}
+#atelier #quest-tracker .handle button{width:22px;height:22px;border:none;background:none;box-shadow:none}
+#atelier #quest-tracker .handle span{font-size:11px;font-weight:bold;letter-spacing:1.65px;text-transform:uppercase}
+#atelier #quest-tracker .task{padding-top:7px;gap:6px}
+#atelier .task .plain{text-align:left;justify-content:flex-start;display:block;overflow:hidden;text-overflow:ellipsis}
+#atelier .task .plain small{display:block;margin-top:3px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+#atelier .task .plain:hover{color:var(--aqua)}
+#atelier .task svg{color:var(--gold)}
+#atelier .task .plain b{font:600 15px var(--face);color:#fff1cc}
+#atelier .task .icon{height:25px;width:23px}
+#atelier #quest-tracker p{font-size:12px;padding:7px 0}
+#atelier .tabs{display:flex;gap:2px;padding:2px;background:#0003;border-radius:5px;box-shadow:inset 0 1px 3px #0006}
+#atelier .tabs button{flex:1;padding:3px 4px;font-size:12px;height:29px;box-shadow:none;color:var(--soft);background:none;border:1px solid transparent;border-radius:3px}
+#atelier .tabs button svg{width:16px;height:16px}
+#atelier .tabs button[aria-pressed=true]:not(.tile){box-shadow:inset 0 -2px #65d8c0;background:linear-gradient(#2b5b604a,#1e5352);border-color:#a6ecd93b;color:#edfff8}
+#atelier .well{background:linear-gradient(#030c146e,#10212c44);border:1px solid #9aafab38;box-shadow:inset 0 2px 5px #02070c9e,0 1px #ffffff09;border-radius:6px}
+#atelier .handle h2{letter-spacing:0}
+#atelier dialog.atelier-panel .handle:before{content:"";position:absolute;top:-8px;width:62px;height:7px;left:calc(50% - 31px);background:var(--metal);clip-path:polygon(0 60%,38% 36%,50% 0,62% 36%,100% 60%,60% 83%,50% 100%,40% 83%)}
+#atelier #quest-tracker:has(.task+.task) .task small{display:none}
+#atelier #quest-tracker:has(.task+.task) .task{padding-top:1px}
+#atelier #quest-tracker:has(.task+.task) .task .icon{height:19px}
+#atelier #quest-tracker:has(.task+.task) .task .plain b{font-size:13px}
+#atelier #quest-tracker:has(.task+.task) .handle{height:23px}
+#atelier #quest-tracker:has(.task+.task) .task svg{width:14px;height:14px}
+#atelier #quest-tracker .task .icon:focus-visible{outline-offset:0}
+#atelier #quest-tracker:not(.shade) .task .plain b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#atelier .atelier-panel:not([open]):is(dialog){display:none}
+#atelier dialog.atelier-panel[open]{display:flex;flex-direction:column;gap:0}
+#atelier .handle{flex:none}
+#atelier .handle .badge,#atelier .handle button{flex-shrink:0}
+#atelier .handle .flourish{min-width:0}
+#atelier .handle:focus-visible{outline:2px solid #fff3b7;outline-offset:-2px}
+#atelier .atelier-panel>.handle~:is(.book,.sheet,#paperdoll){min-height:0;overflow:auto;overscroll-behavior:contain}
+#atelier #characteristics{width:356px;height:654px}
+#atelier #quests-modal{width:580px;height:400px}
+#atelier #char-modal{width:436px;height:701px}
+#atelier #quest-tracker{max-height:min(260px,var(--fit-height));overflow:auto;overscroll-behavior:contain}
+#atelier #quest-count,#atelier #journal-count{font:600 11px/1.35 system-ui;color:var(--soft);background:none;box-shadow:none;padding:0}
+#atelier .notice:empty{display:none}
+#atelier .notice{font:600 12px/1.25 system-ui;text-align:center;padding:5px;margin:0}
+#atelier .notice.success{color:var(--aqua);background:#123338}
+#atelier .primary,#atelier #apply-item{background:linear-gradient(#ffebae,#edc073 48%,#d89b4b 52%,#f3c170);
+ border-color:#ffdc91;box-shadow:0 0 0 1px #58391f,0 2px 3px #0006,inset 0 0 0 2px #8f4e212f;color:#312211;text-shadow:0 1px #fff5}
+#atelier #layout-tools button[aria-expanded=true]{color:var(--aqua);box-shadow:inset 0 -2px #4fc4ae}
+#atelier.editing .handle{cursor:grab}
+#atelier.editing .atelier-panel{outline:1px dashed #7deadd;outline-offset:3px}
+#atelier #navigation-note{line-height:1.3}
+#atelier .task .plain{flex:1}
+#atelier .task .plain small{white-space:nowrap}
+#atelier .task .icon:hover{background:#27454c}
+#atelier .task .icon:focus-visible{outline-offset:0}
+#atelier #objectives>p{color:var(--soft)}
+#atelier #story-code{display:none}
+#atelier #quest-tracker .handle{position:sticky;top:0;z-index:1}
+#atelier #quest-tracker.shade{padding-bottom:3px}
+#mmorpg-dock button[aria-expanded=true]{border-color:#7beed8;box-shadow:inset 0 0 9px #3ee2cf88}
+body[data-screen="world"]:not(.combat,.fitting) header{left:min(30vw,396px);right:398px;top:15px;z-index:1}
+body:not(.combat) #location{border:2px solid transparent;border-radius:32px;clip-path:none;min-height:44px;
+ padding:3px 14px;background:linear-gradient(90deg,#0d2429fa,#071e28f2,#0d2429fa) padding-box,var(--metal) border-box}
+body:not(.combat) #location-name{font:19px/1.06 var(--serif);letter-spacing:.5px}
+body:not(.combat) #tools{flex-shrink:0}
+/* The default bag sits over the map. Moving it exposes the camera controls. */
+body:has(#char-modal[open]:not(.shade)) #atlas{top:max(86px,calc(var(--top) + 60px));right:max(28px,var(--edge))}
+body:has(#map.visible) #atelier{visibility:hidden}
+#fitting-note{color:var(--muted)}
+.studio-samples{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;margin:6px 0}
+.studio-samples select{padding:4px 10px;background:#102732;color:#ffe4af;border:1px solid #d5aa62}
+@media(min-width:1280px){
+ #console:has(#chat-panel:not([hidden])){grid-template-columns:minmax(245px,1fr) clamp(232px,18.3vw,263px) minmax(0,2.4fr) 156px;gap:13px}
+ #console:has(#chat-panel:not([hidden])) #action-bar{grid-template-columns:minmax(0,1fr) 140px}
+}
+@media(min-width:985px){
+ #chat-tabs{gap:7px;display:grid;grid-template-columns:repeat(3,minmax(max-content,1fr));padding-right:33px}
+ #chat-tabs button{font:600 12px/1.3 system-ui;min-height:26px;padding:4px 7px;white-space:nowrap}
+}
+@media(max-width:1279px){
+ #atelier #layout-tools button span{display:none}
+ body[data-screen="world"]:not(.combat,.fitting) header{right:225px;left:305px}
+}
+@media(max-width:1110px){
+ body:not(.combat) #surface,body:not(.combat) #gait{display:none}
+ #atelier .handle button{height:30px;width:30px}
+}
+@media(max-width:895px){
+ #atelier #layout-tools .icon{display:none}
+ body[data-screen="world"]:not(.combat,.fitting) header{right:115px}
+ #tools #volume{display:none}
+}
+@media(max-width:710px){
+ body[data-screen="world"]:not(.combat,.fitting) header{right:114px;left:auto;top:10px}
+ body:not(.combat) #location{position:fixed;left:10px;bottom:170px;height:28px;min-height:28px;max-width:60vw}
+ body:not(.combat) #location-name{font-size:13px}
+ #atelier #layout-tools{top:9px;right:9px;height:40px}
+ #atelier #quest-tracker{width:min(356px,calc((100vw - 270px)/.78))}
+ #atelier .handle .flourish{display:none}
+ #atelier .handle h2{margin-right:auto}
+ #atelier #quest-tracker .handle span{font-size:10px}
+ #atelier .task .icon{width:19px}
+}
+@media(max-width:500px){
+ #atelier #quest-tracker{max-width:var(--fit-width);width:280px}
+ #atelier #quest-tracker-handle{height:29px}
+ body:not(.combat) #tools{margin-top:48px;position:fixed;right:8px}
+ body:not(.combat) #atlas{top:114px}
+}
+@media(prefers-reduced-motion:reduce){
+ #atelier *{transition:none!important;animation:none!important}
+}

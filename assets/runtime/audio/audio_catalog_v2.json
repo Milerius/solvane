@@ -1,0 +1,320 @@
+{
+  "version": 2,
+  "sample_rate": 48000,
+  "codec": "opus",
+  "bpm_unit": "quarter",
+  "region_ids": {
+    "0": "valdoria",
+    "1": "solmere",
+    "2": "aethelwood"
+  },
+  "space_ids": {
+    "2": "dawnbreak"
+  },
+  "dungeon_ids": {
+    "14": "silent_crypt",
+    "16": "belfry_boss"
+  },
+  "music": {
+    "dawnbreak": {
+      "id": "music_dawnbreak",
+      "file": "music/music_dawnbreak.ogg",
+      "key": "G Lydian",
+      "bpm": 80,
+      "meter": "3/4",
+      "mood": "Sunlit, weightless, welcoming"
+    },
+    "valdoria": {
+      "id": "music_valdoria",
+      "file": "music/music_valdoria.ogg",
+      "key": "D major",
+      "bpm": 100,
+      "meter": "4/4",
+      "mood": "Brisk, festive, noble"
+    },
+    "solmere": {
+      "id": "music_solmere",
+      "file": "music/music_solmere.ogg",
+      "key": "A Dorian",
+      "bpm": 75,
+      "meter": "6/8",
+      "mood": "Shimmering, tidal, wistful"
+    },
+    "aethelwood": {
+      "id": "music_aethelwood",
+      "file": "music/music_aethelwood.ogg",
+      "key": "E Phrygian/Aeolian",
+      "bpm": 64,
+      "meter": "4/4",
+      "mood": "Hushed, ancient, watchful"
+    },
+    "silent_crypt": {
+      "id": "music_silent_crypt",
+      "file": "music/music_silent_crypt.ogg",
+      "key": "D minor",
+      "bpm": 72,
+      "meter": "4/4",
+      "mood": "Sparse, subterranean, mysterious"
+    },
+    "belfry_boss": {
+      "id": "music_belfry_boss",
+      "file": "music/music_belfry_boss.ogg",
+      "key": "D minor",
+      "bpm": 128,
+      "meter": "4/4",
+      "mood": "Driving, defiant, heroic",
+      "room": 3,
+      "monster_family": "bell_archon_boss",
+      "phase_starts_s": [
+        0,
+        7.5,
+        15
+      ]
+    }
+  },
+  "monster_families": {
+    "hollow_echo": {
+      "attack": "monsters/hollow_echo_attack.ogg",
+      "hit": "monsters/hollow_echo_hit.ogg",
+      "death": "monsters/hollow_echo_death.ogg"
+    },
+    "briar_thorn": {
+      "attack": "monsters/briar_thorn_attack.ogg",
+      "hit": "monsters/briar_thorn_hit.ogg",
+      "death": "monsters/briar_thorn_death.ogg"
+    },
+    "bell_hound": {
+      "attack": "monsters/bell_hound_attack.ogg",
+      "hit": "monsters/bell_hound_hit.ogg",
+      "death": "monsters/bell_hound_death.ogg"
+    },
+    "bronze_sentinel": {
+      "attack": "monsters/bronze_sentinel_attack.ogg",
+      "hit": "monsters/bronze_sentinel_hit.ogg",
+      "death": "monsters/bronze_sentinel_death.ogg"
+    },
+    "tide_lurker": {
+      "attack": "monsters/tide_lurker_attack.ogg",
+      "hit": "monsters/tide_lurker_hit.ogg",
+      "death": "monsters/tide_lurker_death.ogg"
+    },
+    "bell_archon_boss": {
+      "attack": "monsters/bell_archon_boss_attack.ogg",
+      "hit": "monsters/bell_archon_boss_hit.ogg",
+      "death": "monsters/bell_archon_boss_death.ogg"
+    }
+  },
+  "mob_kind_ids": {
+    "3": "hollow_echo",
+    "4": "hollow_echo",
+    "13": "hollow_echo",
+    "2": "briar_thorn",
+    "5": "briar_thorn",
+    "6": "briar_thorn",
+    "15": "briar_thorn",
+    "0": "bell_hound",
+    "7": "bell_hound",
+    "8": "bell_hound",
+    "9": "bronze_sentinel",
+    "10": "bronze_sentinel",
+    "11": "bronze_sentinel",
+    "12": "bronze_sentinel",
+    "1": "tide_lurker",
+    "14": "tide_lurker",
+    "16": "bell_archon_boss"
+  },
+  "clips": [
+    {
+      "id": "music_dawnbreak",
+      "file": "music/music_dawnbreak.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8,
+      "frames": 1296000
+    },
+    {
+      "id": "music_valdoria",
+      "file": "music/music_valdoria.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8,
+      "frames": 1382400
+    },
+    {
+      "id": "music_solmere",
+      "file": "music/music_solmere.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8,
+      "frames": 1382400
+    },
+    {
+      "id": "music_aethelwood",
+      "file": "music/music_aethelwood.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8,
+      "frames": 1440000
+    },
+    {
+      "id": "music_silent_crypt",
+      "file": "music/music_silent_crypt.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8,
+      "frames": 1280000
+    },
+    {
+      "id": "music_belfry_boss",
+      "file": "music/music_belfry_boss.ogg",
+      "category": "music",
+      "loop": true,
+      "gain": 0.8,
+      "frames": 1440000
+    },
+    {
+      "id": "hollow_echo_attack",
+      "file": "monsters/hollow_echo_attack.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 33120
+    },
+    {
+      "id": "hollow_echo_hit",
+      "file": "monsters/hollow_echo_hit.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 22080
+    },
+    {
+      "id": "hollow_echo_death",
+      "file": "monsters/hollow_echo_death.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 48480
+    },
+    {
+      "id": "briar_thorn_attack",
+      "file": "monsters/briar_thorn_attack.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 26880
+    },
+    {
+      "id": "briar_thorn_hit",
+      "file": "monsters/briar_thorn_hit.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 20160
+    },
+    {
+      "id": "briar_thorn_death",
+      "file": "monsters/briar_thorn_death.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 45120
+    },
+    {
+      "id": "bell_hound_attack",
+      "file": "monsters/bell_hound_attack.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 31680
+    },
+    {
+      "id": "bell_hound_hit",
+      "file": "monsters/bell_hound_hit.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 22560
+    },
+    {
+      "id": "bell_hound_death",
+      "file": "monsters/bell_hound_death.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 48960
+    },
+    {
+      "id": "bronze_sentinel_attack",
+      "file": "monsters/bronze_sentinel_attack.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 38880
+    },
+    {
+      "id": "bronze_sentinel_hit",
+      "file": "monsters/bronze_sentinel_hit.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 26880
+    },
+    {
+      "id": "bronze_sentinel_death",
+      "file": "monsters/bronze_sentinel_death.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 51360
+    },
+    {
+      "id": "tide_lurker_attack",
+      "file": "monsters/tide_lurker_attack.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 33120
+    },
+    {
+      "id": "tide_lurker_hit",
+      "file": "monsters/tide_lurker_hit.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 21120
+    },
+    {
+      "id": "tide_lurker_death",
+      "file": "monsters/tide_lurker_death.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 50880
+    },
+    {
+      "id": "bell_archon_boss_attack",
+      "file": "monsters/bell_archon_boss_attack.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 48000
+    },
+    {
+      "id": "bell_archon_boss_hit",
+      "file": "monsters/bell_archon_boss_hit.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 31680
+    },
+    {
+      "id": "bell_archon_boss_death",
+      "file": "monsters/bell_archon_boss_death.ogg",
+      "category": "foley",
+      "loop": false,
+      "gain": 0.58,
+      "frames": 50400
+    }
+  ]
+}

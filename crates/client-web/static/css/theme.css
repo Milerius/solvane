@@ -1,0 +1,54 @@
+:root{color:#203f3a;font:13px/1.35 system-ui,sans-serif;--teal:#14665d;--gold:#af7936;--hair:#af873b50}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#c4e9e2;user-select:none}
+#world-canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none;cursor:crosshair}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.row,button{display:flex;align-items:center;gap:8px}
+button,select{border-radius:17px;border:1px solid var(--hair);min-height:32px;background:#fffff391;
+ font:600 12px/1.15 system-ui;color:var(--teal);padding:6px 11px;cursor:pointer;white-space:nowrap;transition:background .15s,transform .15s}
+:where(body:not([data-screen="world"])) :is(button,select):hover{background:#fff;transform:translateY(-1px)}
+:where(body:not([data-screen="world"])) button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #0e8c82;outline-offset:2px}
+.crest{width:48px;height:48px;color:#f6d179;stroke-width:1.5;filter:drop-shadow(0 2px 1px #49340933)}
+h1{font:600 20px/1.2 Georgia,serif;letter-spacing:-.45px;margin:0 0 5px;white-space:nowrap}
+#sound[aria-pressed=true] .silent,#sound[aria-pressed=false] .waves{display:none}
+input{width:65px;margin:0;accent-color:#197b6b;cursor:pointer}
+#loading{position:fixed;inset:0;background:linear-gradient(#ace1f1,#fff9dc 55%,#abdcd1);display:grid;place-content:center;text-align:center;justify-items:center;gap:14px;font:22px Georgia,serif;transition:opacity .36s;pointer-events:none}
+#loading .crest{width:76px;height:76px;animation:pulse 1s ease-in-out infinite alternate}
+#loading.ready{opacity:0}
+@keyframes pulse{to{transform:translateY(-6px)}}
+@media(max-width:995px){
+ .crest{width:39px;height:39px}h1{font-size:17px}
+}
+@media(max-width:675px){
+ h1{font-size:14px;text-align:center;white-space:normal}
+ button,select{min-width:0;font-size:10px;padding:2px 4px;min-height:26px}
+}
+@media(max-width:365px){h1{font-size:12px}}
+[hidden]{display:none!important}
+@keyframes arrive{from{transform:translateY(7px);opacity:0}}
+#loading{z-index:4}
+.palette{display:grid;gap:5px;grid-template-columns:repeat(8,1fr);align-content:start}
+.medallion{position:relative;display:block;width:52px;height:52px;border-radius:15px;
+ background-image:url('/assets/spells_atlas.webp?v=30');background-size:400% 600%;background-repeat:no-repeat;
+ box-shadow:inset 0 0 0 1px #673c1f,0 2px 6px #54251092}
+.medallion:before{content:'';position:absolute;inset:-3px;border-radius:18px;border:2px solid #e2a543;
+ box-shadow:inset 0 0 0 1px #fff3a1,0 0 0 1px #935c21;border-top-color:#ffda77;border-bottom-color:#be731f}
+.medallion:after{content:'';position:absolute;bottom:-4px;left:calc(50% - 3px);width:6px;height:6px;transform:rotate(45deg);
+ background:#ffdf72;box-shadow:0 0 0 1px #976014,inset 1px 1px #fffbd9}
+.cost{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;letter-spacing:-.15px;font:bold 10px/1.2 system-ui}
+.cost b,.cost small{border-radius:8px;white-space:nowrap;padding:2px 4px;color:#fff;box-shadow:inset 0 1px 2px #28241938}
+.cost b{background:#2059a3}.cost .ley{background:#046776}
+.cost b:before{content:'';display:inline-block;width:6px;height:7px;margin-right:3px;vertical-align:0;
+ background:linear-gradient(120deg,#fff,#8dcaff 48%,#328cff 50%);clip-path:polygon(50% 0,100% 42%,50% 100%,0 42%)}
+.cost .ley:before{background:linear-gradient(120deg,#fff,#82ffff 48%,#14dcfa 50%);height:9px}
+.cost small{background:#ffeebe;color:#694213;font:inherit}
+.cost small:before{content:'◎';margin-right:2px}
+.chips{display:flex;justify-content:center;flex-wrap:wrap;gap:3px}
+.chips:empty{display:none}
+.chips b,.element{display:inline-block;padding:3px 7px;border-radius:11px;background:#aa4022;color:white;font:700 11px/1.15 system-ui;white-space:nowrap}
+.chips b{border:1px solid #fffbdb80}
+.chips .poison,.element[data-element="3"]{background:#396525}
+.chips .root,.element[data-element="2"]{background:#54488a}
+.element[data-element="1"]{background:#166a9d}
+.element{justify-self:center;box-shadow:inset 0 0 0 1px #fff7}

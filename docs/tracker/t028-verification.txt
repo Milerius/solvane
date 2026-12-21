@@ -1,0 +1,175 @@
+T-028  Wave 8B  worker-8b  2026-12-18T15:21:05Z
+
+Selected terminal output from /Users/s/orca/projects/Gaming. All final gates exited 0.
+
+$ just pr-ready
+pr-ready PASS (362 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 269 keys each)
+- cargo fmt OK
+
+Longest functions in crates/ by terminal scan of formatted Rust, including signatures and closing braces
+(82, 'join', 'crates/server-zone/src/world_room.rs:309')
+(81, 'reconcile', 'crates/client-web/src/world_state.rs:560')
+(78, 'predict', 'crates/client-web/src/world_state.rs:304')
+
+$ just check
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 1.41s
+cargo nextest run --workspace
+    Finished `test` profile [optimized + debuginfo] target(s) in 12.61s
+        PASS [   0.059s] ( 52/237) client-web hud::tests::hud_element_ids_are_unique_across_overlays
+        PASS [   0.062s] ( 70/237) client-web world_state::tests::joining_is_offered_only_for_an_open_placement_seat
+        PASS [   0.410s] ( 85/237) client-web glb::rig::tests::world_npcs_and_altars_have_six_rigid_couture_roots
+        PASS [   0.116s] ( 88/237) client-web world_state::tests::sites_are_walkable_reachable_clear_of_patrols_and_interactive
+        PASS [   0.393s] (113/237) client-web world_state::tests::second_hero_places_moves_and_casts_from_their_own_rig
+        PASS [   0.216s] (132/237) server-zone::bin/server-zone auth_http::tests::combat::crafting_on_connected_sockets_empowers_both_seats_and_shared_forecast
+        PASS [   0.479s] (156/237) server-zone::bin/server-zone auth_http::tests::combat::reconnect_and_retry_a_failed_victory_commit_exactly_once
+        PASS [   0.127s] (172/237) server-zone::bin/server-zone world_room::tests::leaving_a_shared_encounter_clears_the_other_socket
+        PASS [   0.182s] (175/237) server-zone::bin/server-zone world_room::tests::both_owners_receive_every_update_and_full_private_receipts
+        PASS [   0.155s] (177/237) server-zone::bin/server-zone world_room::tests::solo_placement_tackle_weakness_status_and_reward
+        PASS [   0.239s] (181/237) server-zone::bin/server-zone world_room::tests::failed_party_commit_rolls_back_both_rewards_before_retry
+     Summary [   2.637s] 237 tests run: 237 passed, 0 skipped
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Checking client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.81s
+
+$ cargo test --workspace
+     Running unittests src/lib.rs (target/debug/build/auth/86931336fa5a41ca/out/auth-86931336fa5a41ca)
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running unittests src/lib.rs (target/debug/build/client-web/358be4ffa12492fc/out/client_web-358be4ffa12492fc)
+test result: ok. 60 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+     Running unittests src/lib.rs (target/debug/build/i18n/297a79be623ed9f9/out/i18n-297a79be623ed9f9)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/kernel/2a7f5c0cc6ec043e/out/kernel-2a7f5c0cc6ec043e)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/proto/364fed6cf8eaa25f/out/proto-364fed6cf8eaa25f)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/protocol-models/f825dbd24bc7849f/out/protocol_models-f825dbd24bc7849f)
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+     Running unittests src/main.rs (target/debug/build/server-zone/d6dc96c85de79b61/out/server_zone-d6dc96c85de79b61)
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+     Running unittests src/lib.rs (target/debug/build/sim-core/81484343baa07fb0/out/sim_core-81484343baa07fb0)
+test result: ok. 48 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running unittests src/lib.rs (target/debug/build/sim-math/0c487cd7a164ce50/out/sim_math-0c487cd7a164ce50)
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ cargo bench --no-run
+    Finished `bench` profile [optimized] target(s) in 15.62s
+  Executable benches/combat_crowd_bench.rs (target/release/build/server-zone/bad94f9981689dd8/out/combat_crowd_bench-bad94f9981689dd8)
+
+$ cargo bench -p server-zone --bench combat_crowd_bench
+200 ticks x 100 ms, 200 walkers, 50 battles, 10000 casts, 9014 AI turns
+Replay PASS: 59014 byte-identical frames
+p50 = 1.078917 ms
+p95 = 1.384209 ms
+p99 = 1.505458 ms
+
+$ just check-assets
+python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_couture_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_aegiswarden.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_briarhex.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_galeblade.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_golemsmith.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_hearthdruid.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_nextgen.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_riftweaver.glb: 0 coplanar overlapping triangle pairs ===
+=== heroes_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== monsters_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+=== world_npcs_and_altars.glb: 0 coplanar overlapping triangle pairs ===
+
+$ just wasm-build
+wasm-build OK (dist/client_web_bg.wasm = 355321 bytes <= 400 KiB)
+$ wc -c dist/client_web_bg.wasm
+  355321 dist/client_web_bg.wasm
+$ shasum -a 256 dist/client_web_bg.wasm dist/assets/world_npcs_and_altars.glb
+d7f5f1a9c51a0332c03dba82e72f38f227b1a2bde220cb7a50a4050f1f8a16ec  dist/client_web_bg.wasm
+5ba220b3631cf11154bc970fb3b4c18b0f8f6a564e8503a2d05d74e41897ec23  dist/assets/world_npcs_and_altars.glb
+
+$ just kani
+cargo kani -p sim-math
+Kani Rust Verifier 0.67.0 (cargo plugin)
+Checking harness kani_proofs::proof_manhattan_symmetric...
+Checking harness kani_proofs::proof_bank_ap_reserve_respects_cap...
+Checking harness kani_proofs::proof_transfer_kamas_exact_conservation...
+Checking harness kani_proofs::proof_damage_never_increases_hp_or_shield_and_conserves_absorption...
+Checking harness kani_proofs::proof_appearance_bytes_validation_exact...
+Checking harness kani_proofs::proof_equipment_bytes_bounds...
+Checking harness kani_proofs::proof_lerp_i32_permille_bounds_and_endpoints...
+Checking harness kani_proofs::proof_spatial_bucket_monotonic...
+Checking harness kani_proofs::proof_buckets_within_range_symmetric_and_reflexive...
+Checking harness kani_proofs::proof_facing_multiplier_bounds_and_damage_monotone...
+Checking harness kani_proofs::proof_elemental_resist_clamped_and_safe...
+Checking harness kani_proofs::proof_lock_dodge_loss_bounds...
+Complete - 12 successfully verified harnesses, 0 failures, 12 total.
+
+$ just lean-check
+PATH="$HOME/.elan/bin:$PATH" lake --dir testing/lean-spec build
+Build completed successfully (11 jobs).
+
+Supplemental terminal checks using temporary scripts
+HTML, asset and WASM validation
+HTML and dist match. Unique IDs: 147 All literal get() targets exist, 4 spell buttons, all asset URLs v12.
+All source and dist GLBs byte-identical. Raw WASM 355321 bytes. Headroom 54279 bytes.
+Verified all 24 unique card positions against Rust spell IDs, 4x6 WebP atlas 512x768, byte-identical copy: 146210 bytes.
+
+Exterior geometry check using continent_meta heights, static exterior triangle bounds above 85 mm and conservative site radii
+Npc_Bellkeeper at (5.75, 0.048, 1.25) m. Radius <= 0.613 m, nearest obstacle >= 1.272 m (Env_Archway)
+Npc_Ferrymaster at (19.75, -0.1, -4.75) m. Radius <= 0.500 m, nearest obstacle >= 1.067 m (Abbey_Masonry)
+Npc_GroveArchivist at (2.25, 0.046, -25.25) m. Radius <= 0.502 m, nearest obstacle >= 0.900 m (Spring_Basin)
+Prop_TallyAltar at (-4.25, 0.0, -2.75) m. Radius <= 0.690 m, nearest obstacle >= 0.760 m (Env_Archway)
+
+Live local Rust server and built v12 WASM in Node. DOM, WebGL and audio APIs were simulated.
+glslang compiled and linked the six shader pairs from runtime submissions. No browser or GPU rendering was used.
+Glslang Version: 11:16.7.0
+GLSL ES 3.00 compile/link OK sky
+GLSL ES 3.00 compile/link OK world
+GLSL ES 3.00 compile/link OK effects
+GLSL ES 3.00 compile/link OK depth
+GLSL ES 3.00 compile/link OK hero
+GLSL ES 3.00 compile/link OK hero-depth
+Live world.v7 guest, 6 patrols, neutral dyes, matching shadow and color poses, 27 atlas textures OK
+Site poses [
+  [ 5.750000476837158, 0.04800000041723251, 1.25 ],
+  [ 19.75, -0.10000000149011612, -4.75 ],
+  [ 2.25, 0.046000003814697266, -25.250001907348633 ],
+  [ -4.25, 0, -2.750000238418579 ]
+]
+Authenticated chat GET, Enter submission, escaped Unicode message, 2.5s polling and collapse OK
+Monster click from spawn sent walk and surfaced Challenge · Valdoria Plaza Patrol
+Placement, 4 cobalt slots, hover pulse, smooth repositioning and Space ready OK
+Movement forecast, changing skeletal palette, intermediate and final model matrices verified
+Live F challenge, 2 enemies, terrain grid, 3 facing rings, hover path, CombatMove and MP debit OK
+Card atlas indices, rich tooltips, non-clickable blue tiles, golden outline and live forecast: Root Bell-Hound Alpha · 28 dmg
+AoE forecast Solar Bell-Hound Alpha · 34 dmg · Resist 15%  /  Bell-Hound Pup · 34 dmg · Resist 15%
+Second click self-cast, core + 6 spark instances, no shield before landing OK
+Esc, direct challenge, localized HUD, Cross AoE on 5 tiles, shield overlay, floaters and rune burst OK
+Damage, monster hit flash, disabled cards at zero AP, Space, enemy phase and turn refill OK
+Victory, +45 XP, +25 Sunmarks, Valdoria seal, Continue, progression and procedural audio scheduling OK
+Bellkeeper proximity, interact button, localized name, region and story OK
+Tally Altar · 6 recipes, craft, Owned, 5 Sunmarks, 0 seals, 1/6 charms confirmed
+Without reconnect, next encounter has 160 HP and 29 base damage
+Persistent account after both encounters verified { xp: 45, kamas: 5, seals: [ 0, 0, 0 ] }
+
+Second run with two authenticated world.v7 sockets
+Floating crossed swords above an occupied patrol, real depth submission and rotation OK
+F Join battle, two class rigs, two enemies, guest placement, leader Ready, Ally’s turn and disabled cards OK
+Guest forecast Tide Bell-Hound Alpha · 25 dmg · Weak! 15%
+Attack forecast Tide Bell-Hound Alpha · 25 dmg · Weak! 15%
+Tide · Weak! 15%, forecast matches landed damage, Poisoned 2, −7 Poison, status FX and audio OK
+Partner retreat outside active turn closed shared encounter

@@ -1,0 +1,146 @@
+T-027  Wave 7  worker-7  2026-12-18T14:44:23Z
+
+Selected terminal output from /Users/s/orca/projects/Gaming. All final gates exited 0.
+
+$ just pr-ready
+pr-ready PASS (315 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 234 keys each)
+- cargo fmt OK
+
+$ just check
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.95s
+cargo nextest run --workspace
+    Starting 201 tests across 10 binaries
+        PASS [   0.182s] ( 49/201) client-web glb::rig::tests::four_seamless_clips_animate_joints_and_right_hand_socket
+        PASS [   0.027s] ( 57/201) client-web world_state::tests::hero_runs_cardinal_segments_and_quick_cast_starts_from_authoritative_tile
+        PASS [   0.091s] ( 62/201) client-web world_state::tests::event_positions_follow_push_order_and_public_frames_never_replay_effects
+        PASS [   0.110s] ( 63/201) client-web world_state::tests::enemy_moves_and_stationary_attacks_play_in_slot_order
+        PASS [   0.056s] ( 66/201) client-web world_state::tests::reconnect_and_victory_preserve_receipt_without_replaying_damage
+        PASS [   0.062s] ( 72/201) client-web world_state::tests::simultaneous_cross_kills_hold_models_until_impact_and_delay_result
+        PASS [   0.226s] ( 74/201) client-web world_state::tests::blink_disappears_before_arrival_and_self_support_shares_one_cast
+        PASS [   0.251s] ( 83/201) client-web world_state::tests::hover_forecasts_clear_blocked_and_legal_tiles_without_sending_invalid_intents
+        PASS [   0.404s] (107/201) client-web world_state::tests::rapid_cast_receipts_land_previous_hit_once_and_keep_the_new_projectile
+        PASS [   0.038s] (146/201) sim-core world::combat::tests::bolt_marks_the_entire_diamond_without_enabling_empty_casts
+        PASS [   0.042s] (151/201) sim-core world::combat::tests::forecast_matches_direction_guard_collision_and_cross_events
+        PASS [   0.051s] (153/201) sim-core world::combat::tests::living_defender_blocks_cast_but_defeated_defender_does_not
+        PASS [   0.055s] (154/201) sim-core world::combat::tests::movement_uses_shortest_unoccupied_path_and_last_step_facing
+        PASS [   0.130s] (156/201) sim-core world::combat::tests::blink_to_backstab_and_flank_use_the_defenders_facing
+        PASS [   0.058s] (157/201) sim-core world::combat::tests::preview_matches_room_for_every_cell_and_order
+        PASS [   0.073s] (158/201) sim-core world::combat::tests::patrols_and_deployments_stay_on_connected_exterior_ground
+        PASS [   0.168s] (159/201) sim-core world::combat::tests::ai_approaches_or_backs_away_and_refreshes_only_the_surviving_hero
+        PASS [   0.105s] (162/201) sim-core world::combat::tests::paths_replay_the_same_detour_as_room_events
+        PASS [   0.159s] (163/201) sim-core world::combat::tests::challenge_is_exclusive_and_disconnect_has_a_finite_grace_period
+        PASS [   0.149s] (164/201) sim-core world::combat::tests::invalid_casts_and_obstructed_sight_do_not_spend_resources
+        PASS [   0.098s] (165/201) sim-core world::combat::tests::victory_locks_the_result_and_respawns_exactly_at_25_seconds
+        PASS [   0.189s] (166/201) sim-core world::combat::tests::cross_aoe_hits_center_and_cardinals_but_not_diagonals
+        PASS [   0.191s] (175/201) sim-core world::combat::tests::push_stops_at_terrain_and_adds_one_collision_hit
+        PASS [   0.251s] (176/201) sim-core world::combat::tests::every_playable_order_has_four_unique_and_castable_spells
+        PASS [   0.287s] (186/201) sim-core world::combat::tests::preview_obeys_mask_and_bresenham_sight_through_empty_cells
+     Summary [   1.761s] 201 tests run: 201 passed, 0 skipped
+
+$ just check-assets
+python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+OK
+python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_couture_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_aegiswarden.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_briarhex.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_galeblade.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_golemsmith.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_hearthdruid.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_nextgen.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_riftweaver.glb: 0 coplanar overlapping triangle pairs ===
+=== heroes_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== monsters_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 1.74s
+
+$ just wasm-build
+    Finished `web` profile [optimized] target(s) in 2.64s
+wasm-build OK (dist/client_web_bg.wasm = 341389 bytes <= 400 KiB)
+
+$ just kani
+Checking harness kani_proofs::proof_manhattan_symmetric...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_bank_ap_reserve_respects_cap...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_transfer_kamas_exact_conservation...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_damage_never_increases_hp_or_shield_and_conserves_absorption...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_appearance_bytes_validation_exact...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_equipment_bytes_bounds...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_lerp_i32_permille_bounds_and_endpoints...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_spatial_bucket_monotonic...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_buckets_within_range_symmetric_and_reflexive...
+VERIFICATION:- SUCCESSFUL
+Checking harness kani_proofs::proof_facing_multiplier_bounds_and_damage_monotone...
+VERIFICATION:- SUCCESSFUL
+Complete - 10 successfully verified harnesses, 0 failures, 10 total.
+
+$ just lean-check
+PATH="$HOME/.elan/bin:$PATH" lake --dir testing/lean-spec build
+Build completed successfully (9 jobs).
+
+The terminal harness ran the optimized dist module against a local world.v6 server and an isolated account store. It captured submitted uniforms, bone palettes, model matrices, HUD text, event timing and sound scheduling. glslang linked the emitted shaders and checked active uniforms. DOM, image decoding, WebGL and audio APIs were simulated. No browser, GPU image review or listening test.
+
+$ sh /tmp/gaming-w7/integration.sh
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.10s
+HTML and dist match. Unique IDs: 117 All literal get() targets exist, 4 spell buttons, all asset URLs v11.
+All source and dist GLBs byte-identical. Raw WASM 341389 bytes. Headroom 68211 bytes.
+Verified all 24 unique card positions against Rust spell IDs, 4x6 WebP atlas 512x768, byte-identical copy: 146210 bytes.
+Glslang Version: 11:16.7.0
+/tmp/gaming-w7/sky.vert
+/tmp/gaming-w7/sky.frag
+GLSL ES 3.00 compile/link OK sky
+/tmp/gaming-w7/world.vert
+/tmp/gaming-w7/world.frag
+GLSL ES 3.00 compile/link OK world
+/tmp/gaming-w7/effects.vert
+/tmp/gaming-w7/effects.frag
+GLSL ES 3.00 compile/link OK effects
+/tmp/gaming-w7/depth.vert
+/tmp/gaming-w7/depth.frag
+GLSL ES 3.00 compile/link OK depth
+/tmp/gaming-w7/hero.vert
+/tmp/gaming-w7/hero.frag
+GLSL ES 3.00 compile/link OK hero
+/tmp/gaming-w7/hero-depth.vert
+/tmp/gaming-w7/hero-depth.frag
+GLSL ES 3.00 compile/link OK hero-depth
+Live world.v6 guest, 6 patrols, neutral dyes, matching shadow and color poses, 24 atlas textures OK
+Monster click from spawn sent walk and surfaced Challenge · Valdoria Plaza Patrol
+Movement forecast, changing skeletal palette, intermediate and final model matrices verified
+Live F challenge, 2 enemies, terrain grid, 3 facing rings, hover path, CombatMove and MP debit OK
+Card atlas indices, rich tooltips, non-clickable blue tiles, golden outline and live forecast: Bell-Hound Alpha · 28 dmg
+AoE forecast Hits 2 foes · 40 dmg each
+Second click self-cast, core + 6 spark instances, no shield before landing OK
+Esc, direct challenge, localized HUD, Cross AoE on 5 tiles, shield overlay, floaters and rune burst OK
+Damage, monster hit flash, disabled cards at zero AP, Space, enemy phase and turn refill OK
+Victory, +45 XP, +25 Sunmarks, Valdoria seal, Continue, progression and procedural audio scheduling OK
+Second patrol, end-turn defeat, Return to Plaza and retained balance OK
+Persistent account after both encounters verified { xp: 45, kamas: 25, seals: [ 1, 0, 0 ] }
+  341389 dist/client_web_bg.wasm
+  146210 dist/assets/spells_atlas.webp
+  487599 total
+944b6502b7064f3dea16238b9a4a00b6a3c985becc39af60d4a49814eb6dc60d  dist/client_web_bg.wasm
+7cf2435962f98fe2c3fb602a7c0fc95895cfd772f304dcbccaa7d31709f74921  dist/assets/spells_atlas.webp
+(82, 'events', 'crates/client-web/src/world_state/tactics/choreography.rs:244')
+(81, 'reconcile', 'crates/client-web/src/world_state.rs:510')

@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Solvane</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./css/theme.css?v=30">
+<link rel="stylesheet" href="./css/auth.css?v=30">
+<link rel="stylesheet" href="./css/hud.css?v=30">
+<link rel="stylesheet" href="./css/combat.css?v=30">
+<link rel="stylesheet" href="./css/modals.css?v=30">
+<link rel="stylesheet" href="./css/atlas.css?v=30">
+<link rel="stylesheet" href="./css/artisan.css?v=30">
+<link rel="stylesheet" href="./css/dungeon.css?v=30">
+<link rel="stylesheet" href="./css/discovery.css?v=30">
+<link rel="stylesheet" href="./css/formation.css?v=30">
+<link rel="stylesheet" href="./css/capstone.css?v=30">
+<link rel="stylesheet" href="./css/encyclopedia.css?v=30">
+<link rel="stylesheet" href="./css/atelier.css?v=30">
+<link rel="stylesheet" href="./css/characteristics.css?v=30">
+<link rel="stylesheet" href="./css/inventory.css?v=30">
+<link rel="stylesheet" href="./css/codex.css?v=30">
+<link rel="stylesheet" href="./css/social_auth.css?v=30">
+</head>
+<body data-screen="auth">
+<template id="slot-symbols"></template>
+<template id="slot-screens"></template>
+<canvas id="world-canvas" tabindex="-1" data-label="world_title"></canvas>
+<div id="bubbles" aria-live="polite"><div id="island-glyphs" aria-hidden="true"></div><div id="ambient" class="bubble" hidden></div></div>
+<div id="zone-arrival" role="status" hidden></div>
+<template id="slot-dialogs"></template>
+<header>
+ <section id="location" class="row">
+  <span id="connection" role="status"></span>
+  <h1 id="location-name"></h1><b id="surface"></b>
+   <button id="gait" data-label="gait_toggle"><kbd data-key="shift"></kbd><span id="gait-label"></span></button>
+ </section>
+ <section class="plate" id="tools">
+  <div id="audio" class="row">
+   <button id="sound" aria-pressed="true">
+    <svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z" fill="currentColor"/><path class="waves" d="M16 8q4 4 0 8M19 4q7 8 0 16"/><path class="silent" d="M16 9l6 6m-6 0 6-6"/></svg>
+    <span id="sound-label"></span>
+   </button>
+   <input type="range" min="0" max="100" value="50" id="volume" data-label="volume">
+  </div>
+  <select id="language" data-label="language">
+   <option value="en">EN</option><option value="fr">FR</option><option value="es">ES</option><option value="pt">PT</option><option value="ja">JA</option>
+  </select>
+  <button id="menu-btn" data-label="menu_button" aria-haspopup="dialog" aria-controls="system-modal">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-key="menu_button"></span>
+  </button>
+ </section>
+ <section id="net-crowd" class="plate" data-label="net_crowd_title" hidden>
+  <div id="fps"></div>
+  <div><span data-key="net_peers_label"></span> <b id="net-peers">-</b> ·
+   <span data-label="net_downlink_label"><b id="net-rate">-</b> KB/s</span> ·
+   <span data-key="net_server_tick_label"></span> <b id="net-tick">-</b> ms</div>
+  <div class="row" role="group" aria-labelledby="bots-label">
+   <span id="bots-label" data-key="net_bots_label"></span>
+   <button value="0" aria-pressed="false">0</button><button value="16" aria-pressed="false">16</button>
+   <button value="30" aria-pressed="false">30</button><button value="60" aria-pressed="false">60</button>
+  </div>
+ </section>
+</header>
+<aside id="map" aria-labelledby="map-title">
+ <div class="panel-heading">
+  <h2 id="map-title"></h2><button id="close" data-label="close">×</button>
+ </div>
+ <div id="map-tabs" role="group" aria-label="Map view" hidden>
+  <button id="local-tab" aria-controls="island-map" aria-pressed="true">Local Map</button>
+  <button id="atlas-tab" aria-controls="map-spread" aria-pressed="false">World Atlas</button>
+ </div>
+ <section id="island-map" aria-label="Dawnbreak Isle" hidden>
+  <svg id="island-chart" viewBox="0 0 1680 1480" role="img" aria-label="Dawnbreak Isle districts, hero and objective">
+   <use href="#isle-art"/>
+   <use id="local-player" href="#player"/>
+   <g transform="translate(840 1280)" stroke="#dab575" fill="#ffe5ae" text-anchor="middle">
+    <path d="M0-76L24 10 0-8 -24 10Z"/><text y="73" font-size="54">N</text>
+   </g>
+   <g id="isle-pack-pin" visibility="hidden" pointer-events="none">
+    <circle r="49" fill="#6a142dcc" stroke="#ffce78" stroke-width="7"/>
+    <path d="M0 -34 12 -11 34 0 12 11 0 34 -12 11 -34 0 -12 -11Z" fill="#ffdf91"/>
+   </g>
+  </svg>
+  <div id="districts">
+   <div id="local-goal" aria-live="polite"></div>
+   <div id="district-list"></div>
+   <p id="district-detail"></p>
+   <div id="isle-legend"><span>● Resident</span><span>◆ Workshop</span><span>• Harvest</span><span>! Quest</span><span>⚓ Pier</span></div>
+  </div>
+ </section>
+ <svg id="shrine-chart" viewBox="930 30 660 570" hidden aria-label="Guild Shrine">
+  <use href="#room"/><use href="#player"/>
+  <g id="shrine-goal" visibility="hidden" pointer-events="none">
+   <circle r="34" fill="#6a142dcc" stroke="#ffce78" stroke-width="5"/>
+   <path d="M0 -25 9 -9 25 0 9 9 0 25 -9 9 -25 0 -9 -9Z" fill="#ffdf91"/>
+  </g>
+ </svg>
+ <div id="map-spread" hidden>
+  <svg id="diamond" viewBox="-130 -145 1940 1330" aria-hidden="true">
+   <path d="M-26 490 840 -54 1706 490 840 1034Z" fill="#06151c" stroke="url(#brass)" stroke-width="9"/>
+   <path d="M-66 490 840 -85 1746 490 840 1065Z" stroke="#53d8c4" stroke-dasharray="3 23" stroke-width="6"/>
+   <use href="#cartography" transform="matrix(.51 .32 -.58 .362 841 -48)"/>
+   <use id="atlas-player" href="#player" transform="matrix(.51 .32 -.58 .362 841 -48)"/>
+   <g stroke="#e8c26b" stroke-width="5">
+    <path d="M420 211H633L741 285M175 705H385L464 611M1516 727H1194L1112 658"/>
+    <g fill="#f4f1e6" stroke="#06141d" stroke-width="16" paint-order="stroke" font-family="Georgia,serif" font-size="66" text-anchor="middle">
+     <text x="482" y="185" data-key="region_aethelwood"/>
+     <text x="258" y="680" data-key="region_valdoria"/>
+     <text x="1396" y="702" data-key="region_solmere"/>
+    </g>
+   </g>
+   <path d="M840 -116l40 56-40 56-40-56ZM840 985l40 56-40 56-40-56Z" fill="url(#ice)" stroke="url(#gilt)" stroke-width="7"/>
+   <g id="atlas-pack-pin" visibility="hidden" pointer-events="none">
+    <circle r="49" fill="#6a142dcc" stroke="#ffce78" stroke-width="7"/>
+    <path d="M0 -34 12 -11 34 0 12 11 0 34 -12 11 -34 0 -12 -11Z" fill="#ffdf91"/>
+   </g>
+  </svg>
+  <section id="routes">
+   <h3 data-key="waystone_travel_title"></h3>
+   <div id="row0" data-region="0"><span data-key="region_valdoria"></span><small id="status0"></small><button hidden id="warp0" data-key="warp"></button></div>
+   <div id="row1" data-region="1"><span data-key="region_solmere"></span><small id="status1"></small><button hidden id="warp1" data-key="warp"></button></div>
+   <div id="row2" data-region="2"><span data-key="region_aethelwood"></span><small id="status2"></small><button hidden id="warp2" data-key="warp"></button></div>
+   <div class="ferry"><span data-key="skiff_title"></span><small id="phase"></small></div>
+   <button id="dawnbreak-route" aria-label="Return to Dawnbreak Isle">◇ Dawnbreak Isle · Sky Sanctuary</button>
+  </section>
+  <section id="frontier" aria-label="Charted islands"></section>
+ </div>
+</aside>
+<section class="plate" id="atlas">
+   <button id="regions" data-label="regions_title" aria-controls="map" aria-expanded="false">
+    <svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg><span id="radar-label">Atlas</span><kbd>M</kbd>
+   </button>
+ <button id="map-view" data-label="continent_map" aria-controls="map">
+ <svg id="minimap" viewBox="0 0 1680 1480" width="168" height="148" aria-hidden="true">
+  <defs>
+   <radialGradient id="ocean"><stop stop-color="#155364"/><stop offset="1" stop-color="#081b29"/></radialGradient>
+   <pattern id="grid" width="168" height="168" patternUnits="userSpaceOnUse"><path d="M168 0H0V168" stroke="#6ad9e438" stroke-width="8"/></pattern>
+   <path id="lands" d="M182 219Q271 79 478 150L589 194Q686 236 662 370L619 486 538 569 426 608 306 568 171 454 147 338Z M293 922L380 873 510 857 609 900 734 874 795 979 770 1106 717 1218 533 1212 365 1231 279 1148Z M998 988L1098 917 1180 931 1188 1127 1143 1260 1046 1231 978 1107Z M1244 934L1324 881 1440 905 1539 984 1508 1199 1370 1260 1320 1168 1359 1044Z"/>
+   <path id="bridges" d="M488 567V903M753 1093H1007M1160 1093H1373M595 477H706M1140 936V859"/>
+  </defs>
+  <g id="continent-radar">
+  <g id="cartography">
+  <rect x="12" y="12" width="1656" height="1456" rx="131" fill="url(#ocean)" stroke="#6a9c97" stroke-width="12"/>
+  <rect width="1680" height="1480" fill="url(#grid)" stroke="none"/>
+  <use href="#lands" stroke="#10847f" stroke-width="76"/>
+  <use href="#lands" stroke="#93f3d9" stroke-width="42"/>
+  <use href="#lands" fill="#2b766c" stroke="#50d2b5" stroke-width="12"/>
+  <path d="M209 260Q311 112 499 217L565 270 433 306 371 493 242 441ZM1023 1052L1116 970 1153 1151 1084 1186ZM1310 954L1452 965 1492 1136 1392 1194 1405 1045Z" fill="#56997e" stroke="none"/>
+  <path d="M253 367l77-122 63 119-37-23-23 23-39-29ZM611 1024l65-107 53 89-50-19Z" fill="#ede8b7" stroke="#937748" stroke-width="10"/>
+  <path d="M528 311q-74 36-35 93t92-1q48-90-57-92M479 1129q42-64 91 0t-91 0" fill="#70b5b1" stroke="#efe7bd" stroke-width="13"/>
+  <use href="#bridges" stroke="#815f3b" stroke-width="55"/>
+  <use href="#bridges" stroke="#f7cf82" stroke-width="29" stroke-dasharray="14 26"/>
+  <path d="M731 485Q772 796 1140 814" stroke="#9ff5ec" stroke-width="13" stroke-dasharray="20 38"/>
+  <g stroke="#865d26" stroke-width="11" transform="translate(1440 240)">
+   <circle r="86"/><path fill="#fffce1" d="M0-137L36-27 119 0 29 27 0 125-27 29-119 0-30-26Z"/>
+   <path fill="#916439" d="M0-134L33-23 0 0Z M-108 0H0L-26 26Z M0 0V119L-28 25Z M0 0L25 25 113 0Z"/>
+  </g>
+  <g id="room" visibility="hidden">
+   <rect x="968" y="69" width="584" height="463" rx="35" stroke="#896139" stroke-width="22" fill="#23566a"/>
+   <path d="M1184 103h152v52h-152ZM1198 260h124v92h-124Z" fill="#b16840" stroke="#624323" stroke-width="12"/>
+   <path d="M1202 526H1318" stroke="#fffacc" stroke-width="40"/>
+  </g>
+  <g stroke-width="19"><circle id="stone0" r="37"/><circle id="stone1" r="37"/><circle id="stone2" r="37"/></g>
+  <g id="boat" stroke="#63321c" stroke-width="14"><path fill="#f38a32" d="M0-80Q64-34 40 54L0 71-40 54Q-64-34 0-80Z"/><path d="M0-28V33" stroke="#fff6d8"/></g>
+
+  </g>
+  <g id="region-labels" stroke="#03141d" stroke-width="26" paint-order="stroke" fill="#fffbed" font-family="Georgia,serif" font-size="111" text-anchor="middle" font-weight="bold">
+   <text x="452" y="540" data-key="region_aethelwood"/>
+   <text x="514" y="1362" data-key="region_valdoria"/>
+   <text x="1257" y="1362" data-key="region_solmere"/>
+  </g>
+  </g>
+  <g id="isle-radar">
+   <g id="isle-art">
+    <rect width="1680" height="1480" fill="url(#ocean)"/>
+    <rect width="1680" height="1480" fill="url(#grid)"/>
+    <g id="isle-terrain" shape-rendering="crispEdges"></g>
+    <g id="isle-sites"></g>
+    <g id="district-pins"></g>
+    <g id="isle-quests"></g>
+    <g id="quest-beacon" visibility="hidden">
+     <circle r="49" fill="#25f5d733" stroke="#75fff0" stroke-width="7"/>
+     <path d="M0-45V0" stroke="#75fff0" stroke-width="6"/>
+     <path d="M0-111L24-79 0-47 -24-79Z" fill="#45ffeb" stroke="#fff9d6" stroke-width="6"/>
+    </g>
+   </g>
+  </g>
+  <g id="player"><circle r="73" fill="#fff8d5" stroke="#195047" stroke-width="10"/><path d="M0-90L54 44 0 24-54 44Z" fill="#107772" stroke="#093938" stroke-width="13"/></g>
+ </svg>
+ </button>
+  <div class="row" id="camera">
+   <button id="left" data-label="cam_rotate_left">Q</button>
+   <button id="right" data-label="cam_rotate_right">E</button>
+   <button id="reset" data-label="cam_reset"><span data-key="reset_view"></span></button>
+   <button id="plus" data-label="cam_zoom_in">+</button>
+   <button id="minus" data-label="cam_zoom_out">−</button>
+  </div>
+</section>
+<template id="slot-atelier"></template>
+<template id="slot-ledgers"></template>
+<template id="slot-battle"></template>
+<footer>
+ <aside id="target-inspector" hidden>
+  <strong id="target-name"></strong><span id="target-stats"></span>
+  <div id="target-resists"></div><div class="chips" id="target-status"></div><div id="threat-key" hidden></div>
+ </aside>
+ <div id="prompts">
+ <div id="toast" role="status" hidden></div>
+ <div id="story-steps" hidden></div>
+ <button id="interact" hidden><kbd>E / F</kbd><span id="action-label"></span></button>
+  <div id="spell-inspect">
+ <div id="spell-tip" role="tooltip" hidden>
+  <strong id="tip-name"></strong><span class="element" id="tip-element"></span><span id="tip-cost"></span><b id="tip-power"></b><span id="tip-special"></span>
+ </div>
+  </div>
+ </div>
+ <div id="console">
+<div id="social">
+ <section id="chat-panel" class="plate" data-label="chat_title" hidden>
+  <div id="chat-tabs" role="group" data-label="chat_title">
+   <button id="chat-title" data-key="hud_chat_world" aria-pressed="true"></button>
+   <button data-key="hud_chat_region" aria-pressed="false"></button>
+   <button data-key="hud_chat_combat" aria-pressed="false"></button>
+  </div>
+  <div id="chat-log" role="log" aria-live="polite"></div>
+  <form id="chat-form" class="row">
+   <input id="chat-input" data-label="chat_placeholder" autocomplete="off" maxlength="140" required>
+   <button type="submit" data-key="chat_send"></button>
+  </form>
+  <span role="status" id="chat-note"></span>
+ </section>
+  <button id="chat-toggle" aria-controls="chat-panel" aria-expanded="false" data-label="chat_title"><svg viewBox="0 0 24 24"><path d="M3 4h18v13H9l-5 4v-4H3zM7 9h10M7 13h6"/></svg><span id="chat-label">Chat</span></button>
+ </div>
+ <section id="hero-frame">
+  <div id="identity">
+  <button id="portrait" data-label="hud_character" aria-controls="characteristics" aria-haspopup="dialog">
+   <span class="order-seal" id="hero-crest"></span><b id="hero-level"></b>
+  </button>
+   <button id="hero-name" aria-controls="characteristics" aria-haspopup="dialog"></button>
+   <span id="class"></span>
+  </div>
+  <div id="vitals">
+      <svg id="heart" role="img" viewBox="0 0 262 219">
+        <defs>
+          <linearGradient id="cast" x1="0" x2="0" y2="1">
+            <stop stop-color="#fff5c3"/><stop offset=".12" stop-color="#e4b45c"/><stop offset=".31" stop-color="#72401c"/><stop offset=".51" stop-color="#eec475"/><stop offset=".78" stop-color="#935021"/><stop offset=".94" stop-color="#ffe4a3"/><stop offset="1" stop-color="#ad7134"/>
+          </linearGradient>
+          <radialGradient id="wine" cx=".49" cy=".45" r=".59">
+            <stop stop-color="#ff5268"/><stop offset=".4" stop-color="#e90938"/><stop offset=".72" stop-color="#a0032b"/><stop offset=".92" stop-color="#500922"/><stop offset="1" stop-color="#1b0c1a"/>
+          </radialGradient>
+          <radialGradient id="nectar" cx=".51" cy=".82" r=".7">
+            <stop stop-color="#ff997e"/><stop offset=".28" stop-color="#ff3346"/><stop offset=".59" stop-color="#cb0026"/><stop offset=".86" stop-color="#9f0028"/><stop offset="1" stop-color="#ff2e52"/>
+          </radialGradient>
+          <linearGradient id="gleam" x2=".25" y2=".88">
+            <stop stop-color="#fffdf1" stop-opacity=".95"/><stop offset=".32" stop-color="#ffc0c9" stop-opacity=".46"/><stop offset="1" stop-color="#ff457f" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="ripple" x2="1" y2=".25">
+            <stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+          <path id="vessel" d="M131 164C116 148 53 112 53 69C53 34 93 16 119 39Q127 46 131 53Q135 46 143 39C169 16 209 34 209 69C209 112 146 148 131 164Z"/>
+          <clipPath id="inside"><use href="#vessel"/></clipPath>
+          <g id="flourish" stroke-linejoin="round">
+            <path d="M131 187Q104 154 70 151Q20 145 22 107L6 71Q29 88 45 86L34 42 46 51 52 22 81 16 67 74Q73 105 131 143Z" fill="#131620" stroke="#29170c" stroke-width="5"/>
+            <path d="M131 187Q102 153 67 150 23 146 23 107L6 71Q29 88 45 86L34 42 46 51 52 22 81 16 67 74Q73 105 131 143Z" fill="#132634" stroke="url(#cast)" stroke-width="3"/>
+            <path d="M86 147Q45 125 38 73L22 51Q23 77 35 92L8 74Q24 108 49 117L24 114Q44 145 86 147Z" fill="url(#cast)" stroke="#4c3019" stroke-width="1.5"/>
+            <path d="M16 84 46 106 54 116Q37 111 16 84M35 122Q53 135 67 138L59 130Z" fill="#542d1d"/>
+            <path d="M19 97Q36 125 69 125M39 82Q40 52 58 34" stroke="#ffdc8c" fill="none" stroke-width="1.5"/>
+            <path d="M119 169Q112 141 75 139T42 111Q35 134 64 135T119 169Z" fill="#ffe395"/>
+            <path d="m88 143-24-9-23 4 24 5Z" fill="url(#brass)" stroke="#895023"/>
+            <path d="m66 132 6 7-6 7-6-7Z" stroke="#ffd679" fill="url(#ice)" stroke-width="1.5"/>
+          </g>
+        </defs>
+        <use href="#flourish"/><use href="#flourish" transform="translate(262) scale(-1 1)"/>
+        <path d="m131 4 10 18 26-10-8 26-28 33-28-33-8-26 26 10Z" fill="url(#brass)" stroke="#392012" stroke-width="2"/>
+        <use href="#vessel" fill="#200e19" stroke="#191015" stroke-width="22"/>
+        <use href="#vessel" stroke="url(#cast)" stroke-width="17" stroke-linejoin="round"/>
+        <use href="#vessel" stroke="#64311e" stroke-width="10"/>
+        <use href="#vessel" stroke="#ffdf91" stroke-width="7"/>
+        <use href="#vessel" fill="#370f20" stroke="#350c19" stroke-width="4"/>
+        <g clip-path="url(#inside)">
+          <g id="heart-fill">
+           <rect width="262" height="180" y="21" fill="url(#wine)"/>
+           <path class="liquid" d="M0 64Q43 48 95 60T181 57 269 56V180H0Z" fill="url(#nectar)" stroke="#ff7f8e" stroke-width="1.8"/>
+          </g>
+          <path d="M54 61Q66 104 131 147 197 105 209 60L225 119 131 187 38 130Z" fill="#560120" opacity=".48"/>
+          <path d="M56 77C52 28 106 18 126 55Q76 40 56 77ZM135 57Q172 10 204 60Q173 44 135 57Z" fill="url(#gleam)"/>
+          <path d="M57 71C60 37 91 27 109 40Q79 28 62 69Z" fill="#fff6ef" opacity=".88"/>
+          <path d="M158 39Q177 29 193 48M66 79l1 5" fill="none" stroke="#fff4e8" stroke-linecap="round" stroke-width="4" opacity=".92"/>
+          <path d="M79 114Q93 130 131 155Q174 125 192 102" fill="none" stroke="#ffbe9d" stroke-width="2.5" class="spark"/>
+          <path d="M81 22H122L68 168H27Z" fill="url(#ripple)" class="shine"/>
+          <g fill="#ffc5b0" class="spark"><circle cx="109" cy="119" r="2"/><circle cx="166" cy="106" r="1.6"/><circle cx="91" cy="72" r="2"/><circle cx="125" cy="128" r="1.4"/><circle cx="185" cy="61" r="1.5"/></g>
+        </g>
+        <path d="m131 8 9 16-9 16-9-16Z" stroke="#ffdd89" stroke-width="2" fill="#4a2118"/><path d="m131 13 5 11-5 11-5-11Z" fill="url(#ice)"/>
+        <text id="hero-hp" x="131" y="99" text-anchor="middle" fill="#fffbea" stroke="#61051a" stroke-width="3.5" paint-order="stroke" font-family="Georgia,serif" font-weight="bold" font-size="29" style="filter:drop-shadow(0 2px 2px #4e0016)"></text>
+        <path d="m112 111 15 1 4-4 4 4 15-1-15 3-4 4-4-4Z" fill="#ffc19e"/>
+      </svg>
+   <div id="orbs">
+    <div class="orb"><svg aria-hidden="true"><use href="#star"/></svg><span data-key="combat_ap"></span><b id="ap"></b></div>
+    <div class="orb"><svg aria-hidden="true"><use href="#boot"/></svg><span data-key="combat_mp"></span><b id="mp"></b></div>
+    <div class="orb"><svg aria-hidden="true"><use href="#crystal"/></svg><span data-key="combat_lp"></span><b id="lp"></b></div>
+   </div>
+  </div>
+ </section>
+ <section id="action-bar">
+  <div id="spells" role="group" data-label="hud_spells">
+   <button class="spell"></button><button class="spell"></button>
+   <button class="spell"></button><button class="spell"></button>
+   <button class="spell"></button><button class="spell"></button>
+   <button class="spell"></button><button class="spell"></button>
+   <button class="spell"></button><button class="spell"></button>
+  </div>
+  <div id="field-actions">
+   <button id="hero" disabled aria-controls="fitting" aria-expanded="false" data-label="fitting_title">
+    <svg aria-hidden="true"><use href="#palette-icon"/></svg>
+    <span data-key="fitting_open"></span>
+   </button>
+   <button id="sprint" data-label="gait_toggle"><svg aria-hidden="true"><use href="#boot"/></svg><span></span></button>
+  </div>
+  <div id="turn-actions">
+   <button id="tactical" aria-pressed="false" aria-keyshortcuts="T">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12 12 4l10 8-10 8ZM7 8l10 8M7 16 17 8"/></svg><kbd>T</kbd>
+   </button>
+   <div id="facing-compass" role="group" hidden></div>
+   <button id="end-turn" aria-keyshortcuts="Space"><span id="turn-label"></span><kbd>Space</kbd></button>
+   <button id="retreat" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3m0 1c6-5 8 5 15 0v10c-7 5-9-5-15 0"/></svg></button>
+  </div>
+ <div class="plate" id="emotes">
+  <button id="wave" data-label="emote_wave"><kbd>1</kbd><svg viewBox="0 0 24 24"><path d="m8 13-4-7q0-2 2-1l4 5-2-7q1-2 2-1l3 7-1-6q1-2 2 0l2 7V6q1-2 2 0l1 8q0 8-7 8-4 0-9-8-1-4 5-1Zm12-11 2 3M2 18l3 4"/></svg></button>
+  <button id="bow" data-label="emote_bow"><kbd>2</kbd><svg viewBox="0 0 24 24"><circle cx="7" cy="12" r="3"/><path d="m4 8 2-4 3 2M11 9q8-5 9 5v6M13 11l-2 9m2-6 5 1M4 20h4"/></svg></button>
+  <button id="over-here" data-label="emote_over_here"><kbd>3</kbd><svg viewBox="0 0 24 24"><path d="M3 9h5l11-6v15L8 13H3Zm5 5 2 6H6l-2-6m17-6q3 2 0 5"/></svg></button>
+  <button id="greeting" data-label="emote_greeting"><kbd>4</kbd><svg viewBox="0 0 24 24"><path fill="#f3cf71" d="m12 1 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/><path d="m4 4 2 2m12 12 2 2M20 4l-2 2M6 18l-2 2"/></svg></button>
+ </div>
+  <div id="shortcuts">
+   <button data-label="hud_map" aria-controls="map"><svg><use href="#map-icon"/></svg></button>
+   <button data-label="hud_quests_title" aria-controls="quests-modal"><svg><use href="#scroll"/></svg></button>
+   <button data-label="altar_title" aria-controls="altar-modal"><svg><use href="#sun"/></svg></button>
+  </div>
+  <div id="forecast-pill"><div id="combat-forecast" role="status" hidden></div></div>
+  <div id="combat-life">
+   <div id="health" class="meter"><i></i><em></em><b></b></div>
+   <div class="chips" id="unit-status0"></div>
+  </div>
+ </section>
+<nav class="plate" id="mmorpg-dock">
+ <button id="char-button" data-label="hud_character" aria-controls="characteristics" aria-haspopup="dialog">
+  <svg aria-hidden="true"><use href="#person"/></svg><kbd>C</kbd><b id="point-badge" hidden></b>
+ </button>
+ <button data-label="hud_inventory" aria-controls="char-modal" data-bag aria-haspopup="dialog">
+  <svg aria-hidden="true"><use href="#pack"/></svg><kbd>I</kbd>
+ </button>
+ <button data-label="hud_spells" aria-controls="spells-modal" aria-haspopup="dialog">
+  <svg aria-hidden="true"><use href="#book"/></svg><kbd>K</kbd>
+ </button>
+ <button data-label="hud_quests" aria-controls="quests-modal" aria-haspopup="dialog">
+  <svg aria-hidden="true"><use href="#scroll"/></svg><kbd>J</kbd>
+ </button>
+ <button data-label="hud_map" aria-controls="map">
+  <svg aria-hidden="true"><use href="#map-icon"/></svg><kbd>M</kbd>
+ </button>
+ <button title="Encyclopedia [B]" aria-label="Encyclopedia" aria-keyshortcuts="B" aria-controls="encyclopedia-modal" aria-haspopup="dialog">
+  <svg aria-hidden="true"><use href="#bestiary"/></svg><kbd>B</kbd>
+ </button>
+ <button title="Successes [U]" aria-label="Successes" aria-keyshortcuts="U" aria-controls="achievements-modal" aria-haspopup="dialog">
+  <svg aria-hidden="true"><use href="#trophy"/></svg><kbd>U</kbd>
+ </button>
+ <button data-label="menu_button" aria-controls="system-modal" aria-haspopup="dialog">
+  <svg aria-hidden="true"><use href="#gear"/></svg><kbd>ESC</kbd>
+ </button>
+</nav>
+ <div id="hero-xp" class="gauge" role="progressbar" data-label="hud_xp"><i></i><span data-key="hud_xp"></span><b></b></div>
+ </div>
+</footer>
+<div id="stream-error" class="plate" data-key="stream_error" role="alert" hidden></div>
+<div id="loading" role="status"><svg class="crest"><use href="#sun"/></svg><span>Solvane</span></div>
+<script type="module" src="./js/main.js?v=30"></script>
+</body>
+</html>

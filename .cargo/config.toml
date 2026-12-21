@@ -1,0 +1,18 @@
+# Fast compile & link hygiene inspired by triple-a-rust.
+# macOS keeps Apple's native ld-prime (faster than ld64.lld on Apple Silicon).
+# Linux CI uses clang + mold.
+
+[net]
+git-fetch-with-cli = true
+retry = 10
+
+[target.x86_64-unknown-linux-gnu]
+linker = "clang"
+rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+
+[target.aarch64-unknown-linux-gnu]
+linker = "clang"
+rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+
+[env]
+RUST_MIN_STACK = "8388608"

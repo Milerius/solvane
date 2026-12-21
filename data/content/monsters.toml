@@ -1,0 +1,277 @@
+# Bestiary by species. Champion variants inherit the species kit and lore.
+schema = 1
+revision = 1
+
+[[monster]]
+id = 0
+name = "Bell-Hound"
+family_id = "clockwork"
+zone_id = "valdoria"
+level_range = [15, 25]
+hp = 72
+follower_hp = 48
+ai_archetype = "Pursuer"
+lore = "The Archon wound its sentries to keep time after the Broken Chorus fell silent."
+drop_ids = [5]
+spells = [
+  { ap_cost = 1, effect = "Bites an adjacent hero. Followers have 13 base power.", element = "Neutral", is_boss_mechanic = false, name = "Bell Bite", power = 18, range = "1" },
+  { ap_cost = 0, effect = "Spends MP to approach a clear attack tile. Prefers a rear strike over a frontal hit.", element = "Movement", is_boss_mechanic = false, name = "Pack Pursuit", power = 0, range = "Self" },
+]
+
+[[monster]]
+id = 1
+name = "Tide-Sentinel"
+family_id = "salt_reef"
+zone_id = "solmere"
+level_range = [25, 35]
+hp = 82
+follower_hp = 82
+ai_archetype = "Skirmisher"
+lore = "At low tide, the reef repeats the drowned voices of the Broken Chorus."
+drop_ids = [7]
+spells = [
+  { ap_cost = 1, effect = "Fires along a clear line. Prefers to shoot before moving.", element = "Neutral", is_boss_mechanic = false, name = "Undertow Surge", power = 17, range = "2-4" },
+  { ap_cost = 0, effect = "Spends remaining MP after firing to retreat toward maximum range.", element = "Movement", is_boss_mechanic = false, name = "Receding Tide", power = 0, range = "Self" },
+]
+
+[[monster]]
+id = 2
+name = "Thorn-Wisp"
+family_id = "briar_thorn"
+zone_id = "aethelwood"
+level_range = [35, 45]
+hp = 68
+follower_hp = 68
+ai_archetype = "Controller"
+lore = "Roots carry a splinter of the Broken Chorus from the grove to the canopy."
+drop_ids = [8]
+spells = [
+  { ap_cost = 1, effect = "Hits a visible hero and controls the survivor's position.", element = "Neutral", is_boss_mechanic = false, name = "Thorn Lash", power = 16, range = "1-2" },
+  { ap_cost = 0, effect = "On hit, roots and wets the target or consumes Wet to weaken it. Pushes or pulls one tile.", element = "Control", is_boss_mechanic = false, name = "Briar Snare", power = 1, range = "1-2" },
+]
+
+[[monster]]
+id = 3
+name = "Hollow Echo"
+family_id = "hollow"
+zone_id = "dawnbreak"
+level_range = [6, 14]
+hp = 42
+follower_hp = 42
+ai_archetype = "Pursuer"
+lore = "The mute cloister holds a note the Broken Chorus could never finish."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Strikes from its starting tile. Break line of sight to avoid the pulse.", element = "Neutral", is_boss_mechanic = false, name = "Mute Pulse", power = 6, range = "1-2" },
+  { ap_cost = 0, effect = "Holds its ground even when no hero is in reach. Use the ring to practice positioning.", element = "Stance", is_boss_mechanic = false, name = "Resonant Phase", power = 0, range = "Self" },
+]
+
+[[monster]]
+id = 4
+name = "Echo Wisp"
+family_id = "hollow"
+zone_id = "dawnbreak"
+level_range = [6, 14]
+hp = 54
+follower_hp = 54
+ai_archetype = "Skirmisher"
+lore = "The mute cloister holds a note the Broken Chorus could never finish."
+drop_ids = [3]
+spells = [
+  { ap_cost = 1, effect = "Fires along a clear line. Prefers to shoot before moving.", element = "Neutral", is_boss_mechanic = false, name = "Echo Dart", power = 10, range = "1-4" },
+  { ap_cost = 0, effect = "Spends remaining MP after firing to retreat toward maximum range.", element = "Movement", is_boss_mechanic = false, name = "Fading Note", power = 0, range = "Self" },
+]
+
+[[monster]]
+id = 5
+name = "Thorn Sprout"
+family_id = "briar_thorn"
+zone_id = "dawnbreak"
+level_range = [4, 12]
+hp = 62
+follower_hp = 62
+ai_archetype = "Controller"
+lore = "Roots carry a splinter of the Broken Chorus from the grove to the canopy."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Strikes from a fixed position. Stay outside five tiles or behind cover.", element = "Neutral", is_boss_mechanic = false, name = "Root Lance", power = 12, range = "1-5" },
+  { ap_cost = 0, effect = "On hit, roots and wets the target or consumes Wet to weaken it. Pushes or pulls one tile.", element = "Control", is_boss_mechanic = false, name = "Tangled Roots", power = 1, range = "1-5" },
+]
+
+[[monster]]
+id = 6
+name = "Briarback"
+family_id = "briar_thorn"
+zone_id = "dawnbreak"
+level_range = [4, 12]
+hp = 92
+follower_hp = 92
+ai_archetype = "Protector"
+lore = "Roots carry a splinter of the Broken Chorus from the grove to the canopy."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Attacks a visible hero when it has no wounded ally to protect.", element = "Neutral", is_boss_mechanic = false, name = "Briar Bash", power = 15, range = "1-2" },
+  { ap_cost = 1, effect = "Shields a wounded, unshielded ally. Prefers to stand between the ally and a hero.", element = "Guard", is_boss_mechanic = false, name = "Bark Guard", power = 18, range = "1-2" },
+]
+
+[[monster]]
+id = 7
+name = "Bell Pup"
+family_id = "sun_meadow"
+zone_id = "dawnbreak"
+level_range = [1, 6]
+hp = 46
+follower_hp = 46
+ai_archetype = "Pursuer"
+lore = "Meadow bells taught the first pack to track the missing beat of the Broken Chorus."
+drop_ids = [1, 2]
+spells = [
+  { ap_cost = 1, effect = "Closes in for a directional hit. Keep your back away from the pack.", element = "Neutral", is_boss_mechanic = false, name = "Brass Snap", power = 8, range = "1" },
+  { ap_cost = 0, effect = "Spends MP to approach a clear attack tile. Prefers a rear strike over a frontal hit.", element = "Movement", is_boss_mechanic = false, name = "Pack Rush", power = 0, range = "Self" },
+]
+
+[[monster]]
+id = 8
+name = "Wild Bell-Hound"
+family_id = "sun_meadow"
+zone_id = "dawnbreak"
+level_range = [1, 6]
+hp = 84
+follower_hp = 84
+ai_archetype = "Pursuer"
+lore = "Meadow bells taught the first pack to track the missing beat of the Broken Chorus."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Closes in for a directional hit. Keep your back away from the pack.", element = "Neutral", is_boss_mechanic = false, name = "Wild Fang", power = 16, range = "1" },
+  { ap_cost = 0, effect = "Spends MP to approach a clear attack tile. Prefers a rear strike over a frontal hit.", element = "Movement", is_boss_mechanic = false, name = "Hunting Rush", power = 0, range = "Self" },
+]
+
+[[monster]]
+id = 9
+name = "Chalk Beetle"
+family_id = "sun_meadow"
+zone_id = "dawnbreak"
+level_range = [1, 6]
+hp = 88
+follower_hp = 88
+ai_archetype = "Protector"
+lore = "Meadow bells taught the first pack to track the missing beat of the Broken Chorus."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Attacks a visible hero when it has no wounded ally to protect.", element = "Neutral", is_boss_mechanic = false, name = "Chalk Crush", power = 14, range = "1" },
+  { ap_cost = 1, effect = "Shields a wounded, unshielded ally. Prefers to stand between the ally and a hero.", element = "Guard", is_boss_mechanic = false, name = "Shell Guard", power = 18, range = "1-2" },
+]
+
+[[monster]]
+id = 10
+name = "Cloister Sentinel"
+family_id = "hollow"
+zone_id = "dawnbreak"
+level_range = [6, 14]
+hp = 105
+follower_hp = 105
+ai_archetype = "Protector"
+lore = "The mute cloister holds a note the Broken Chorus could never finish."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Attacks a visible hero when it has no wounded ally to protect.", element = "Neutral", is_boss_mechanic = false, name = "Cloister Toll", power = 18, range = "1-3" },
+  { ap_cost = 1, effect = "Shields a wounded, unshielded ally. Prefers to stand between the ally and a hero.", element = "Guard", is_boss_mechanic = false, name = "Stone Ward", power = 18, range = "1-2" },
+]
+
+[[monster]]
+id = 11
+name = "Latchback"
+family_id = "hollow"
+zone_id = "dawnbreak"
+level_range = [6, 14]
+hp = 190
+follower_hp = 190
+ai_archetype = "Controller"
+lore = "The mute cloister holds a note the Broken Chorus could never finish."
+drop_ids = [4, 9]
+spells = [
+  { ap_cost = 1, effect = "Hits a visible hero and controls the survivor's position.", element = "Neutral", is_boss_mechanic = true, name = "Vault Slam", power = 23, range = "1-3" },
+  { ap_cost = 0, effect = "On hit, roots and wets the target or consumes Wet to weaken it. Pushes or pulls one tile.", element = "Control", is_boss_mechanic = true, name = "Crypt Lock", power = 1, range = "1-3" },
+  { ap_cost = 0, effect = "In the final crypt room the danger stripe alternates direction. If everyone dodges, Latchback takes 12 damage.", element = "Neutral", is_boss_mechanic = true, name = "Slack Bell", power = 24, range = "Lane" },
+]
+
+[[monster]]
+id = 12
+name = "Bell-Archon"
+family_id = "clockwork"
+zone_id = "valdoria"
+level_range = [20, 25]
+hp = 360
+follower_hp = 360
+ai_archetype = "Controller"
+lore = "The Archon wound its sentries to keep time after the Broken Chorus fell silent."
+drop_ids = [6, 10, 11]
+spells = [
+  { ap_cost = 0, effect = "The marked lane hits at round end. The Archon gains 12 shield if unshielded.", element = "Neutral", is_boss_mechanic = true, name = "Chime Cleave", power = 28, range = "Lane" },
+  { ap_cost = 0, effect = "Below 65% HP a second lane can appear. Below 30%, a cross hits for 44.", element = "Neutral", is_boss_mechanic = true, name = "Belfry Sweep", power = 36, range = "Lanes" },
+  { ap_cost = 0, effect = "In phase two, strike the ringing bell or step on its pad to cancel the pulse and expose the Archon for two rounds.", element = "Guard", is_boss_mechanic = true, name = "Chime Shield", power = 0, range = "Self" },
+]
+
+[[monster]]
+id = 13
+name = "Bronze Sentinel"
+family_id = "clockwork"
+zone_id = "valdoria"
+level_range = [20, 25]
+hp = 72
+follower_hp = 72
+ai_archetype = "Protector"
+lore = "The Archon wound its sentries to keep time after the Broken Chorus fell silent."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Attacks a visible hero when it has no wounded ally to protect.", element = "Neutral", is_boss_mechanic = false, name = "Bronze Toll", power = 18, range = "1-3" },
+  { ap_cost = 1, effect = "Shields a wounded, unshielded ally. Prefers to stand between the ally and a hero.", element = "Guard", is_boss_mechanic = false, name = "Bronze Ward", power = 18, range = "1-2" },
+]
+
+[[monster]]
+id = 14
+name = "Tide Lurker"
+family_id = "salt_reef"
+zone_id = "valdoria"
+level_range = [20, 25]
+hp = 82
+follower_hp = 82
+ai_archetype = "Controller"
+lore = "At low tide, the reef repeats the drowned voices of the Broken Chorus."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Hits a visible hero and controls the survivor's position.", element = "Neutral", is_boss_mechanic = false, name = "Riptide", power = 17, range = "1-3" },
+  { ap_cost = 0, effect = "On hit, roots and wets the target or consumes Wet to weaken it. Pushes or pulls one tile.", element = "Control", is_boss_mechanic = false, name = "Undertow", power = 1, range = "1-3" },
+]
+
+[[monster]]
+id = 15
+name = "Thorn Stalker"
+family_id = "briar_thorn"
+zone_id = "valdoria"
+level_range = [20, 25]
+hp = 68
+follower_hp = 68
+ai_archetype = "Pursuer"
+lore = "Roots carry a splinter of the Broken Chorus from the grove to the canopy."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Closes in for a directional hit. Keep your back away from the pack.", element = "Neutral", is_boss_mechanic = false, name = "Thorn Pounce", power = 16, range = "1" },
+  { ap_cost = 0, effect = "Spends MP to approach a clear attack tile. Prefers a rear strike over a frontal hit.", element = "Movement", is_boss_mechanic = false, name = "Flanking Hunt", power = 0, range = "Self" },
+]
+
+[[monster]]
+id = 16
+name = "Belfry Echo"
+family_id = "clockwork"
+zone_id = "valdoria"
+level_range = [20, 25]
+hp = 48
+follower_hp = 48
+ai_archetype = "Skirmisher"
+lore = "The Archon wound its sentries to keep time after the Broken Chorus fell silent."
+drop_ids = []
+spells = [
+  { ap_cost = 1, effect = "Fires along a clear line. Prefers to shoot before moving.", element = "Neutral", is_boss_mechanic = false, name = "Overtone", power = 13, range = "1-4" },
+  { ap_cost = 0, effect = "Spends remaining MP after firing to retreat toward maximum range.", element = "Movement", is_boss_mechanic = false, name = "Reverberation", power = 0, range = "Self" },
+]

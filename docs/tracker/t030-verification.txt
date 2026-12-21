@@ -1,0 +1,95 @@
+T-030  ADR-0022  worker-18c  2026-12-19T10:08:26Z
+
+The original cargo test inventory listed 185 tests. All 185 passed after the split.
+The sorted test function names matched, including duplicates. 55 tests changed
+module paths. The longest function in the five owned Rust trees spanned 85 lines
+including the signature and closing brace (live_bot_controls_share_the_socket_room_and_reject_invalid_counts).
+
+Selected command output
+
+$ cargo test -p auth -p server-db -p server-zone -p proto -p sim-math -p i18n -p protocol-models
+    Finished `test` profile [optimized + debuginfo] target(s) in 26.42s
+     Running unittests src/lib.rs (target/debug/build/auth/fbd061d06b0366fe/out/auth-fbd061d06b0366fe)
+test result: ok. 51 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+     Running tests/items.rs (target/debug/build/auth/488c587e32d9eb0b/out/items-488c587e32d9eb0b)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/i18n/6abc29a6b47c2963/out/i18n-6abc29a6b47c2963)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/proto/af1e1793ffc9952d/out/proto-af1e1793ffc9952d)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/protocol-models/dc0fe3fe7f2aac98/out/protocol_models-dc0fe3fe7f2aac98)
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+     Running unittests src/bin/statechart.rs (target/debug/build/protocol-models/02243f1dd2173046/out/statechart-02243f1dd2173046)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (target/debug/build/server-db/a2de9f6aa42eb55a/out/server_db-a2de9f6aa42eb55a)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/gameplay.rs (target/debug/build/server-db/1af9f5788a144527/out/gameplay-1af9f5788a144527)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/persistence.rs (target/debug/build/server-db/43d73d5601abb334/out/persistence-43d73d5601abb334)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+     Running tests/throughput.rs (target/debug/build/server-db/8e7e2c79b1bee408/out/throughput-8e7e2c79b1bee408)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+     Running unittests src/main.rs (target/debug/build/server-zone/c14699d846d930d0/out/server_zone-c14699d846d930d0)
+test result: ok. 70 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+     Running unittests src/lib.rs (target/debug/build/sim-math/0c487cd7a164ce50/out/sim_math-0c487cd7a164ce50)
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests auth
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests i18n
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests proto
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests protocol_models
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests server_db
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests sim_math
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+[exit 0]
+
+$ cargo clippy -p auth -p server-db -p server-zone -p proto -p sim-math -p i18n -p protocol-models --all-targets -- -D warnings
+    Checking auth v0.1.0 (/Users/s/orca/projects/Gaming/crates/auth)
+    Checking server-db v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-db)
+    Checking server-zone v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-zone)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 8.25s
+[exit 0]
+
+$ cargo fmt -p auth -p server-db -p server-zone -p proto -p sim-math -p i18n -p protocol-models -- --check
+[exit 0]
+
+$ cargo run -p server-zone --example wan_jitter_bench
+     Running `mbx-launch target/debug/examples/wan_jitter_bench`
+WebSocket downlink per player, target < 3200 B/s | totals across all viewers
+delta | 2891498 stream B + 270000 entry B | mean 2891.498 B/s | max 2906.0 B/s | including entry mean 3161.498 B/s, max 3176.0 B/s
+Delta target including entry (worst viewer): PASS
+[exit 0]
+
+$ python3 - <<'PY'
+from pathlib import Path
+owned = ["crates/auth", "crates/server-zone", "crates/proto", "crates/sim-math", "testing/protocol-models"]
+roots = owned[:-1] + ["crates/server-db", "crates/kernel", "crates/i18n", "testing"]
+def scan(label, dirs):
+    lengths = {f:len(f.read_text().splitlines()) for d in dirs for f in Path(d).rglob("*.rs") if f.is_file()}
+    biggest = max(lengths, key=lengths.get)
+    excess = [f for f, lines in lengths.items() if lines > 500]
+    print(f"{label}: {len(lengths)} Rust files, {len(excess)} over 500 lines, max {lengths[biggest]} ({biggest})")
+    assert not excess, excess
+for d in roots:
+    scan(d, [d])
+scan("Owned Rust trees", owned)
+scan("All requested trees", roots)
+PY
+crates/auth: 22 Rust files, 0 over 500 lines, max 454 (crates/auth/src/crypto.rs)
+crates/server-zone: 36 Rust files, 0 over 500 lines, max 434 (crates/server-zone/src/auth_http.rs)
+crates/proto: 4 Rust files, 0 over 500 lines, max 376 (crates/proto/src/delta.rs)
+crates/sim-math: 2 Rust files, 0 over 500 lines, max 393 (crates/sim-math/src/lib.rs)
+crates/server-db: 10 Rust files, 0 over 500 lines, max 421 (crates/server-db/src/repository.rs)
+crates/kernel: 2 Rust files, 0 over 500 lines, max 423 (crates/kernel/src/lib.rs)
+crates/i18n: 2 Rust files, 0 over 500 lines, max 116 (crates/i18n/src/lib.rs)
+testing: 7 Rust files, 0 over 500 lines, max 415 (testing/protocol-models/src/zone_handoff.rs)
+Owned Rust trees: 71 Rust files, 0 over 500 lines, max 454 (crates/auth/src/crypto.rs)
+All requested trees: 85 Rust files, 0 over 500 lines, max 454 (crates/auth/src/crypto.rs)
+[exit 0]
+
+$ rg -n '\x{2014}|\x{2013}' crates/i18n docs/ tools/
+[exit 1, no matches]

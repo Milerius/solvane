@@ -1,0 +1,94 @@
+import { loadIslandMeta, storySteps, workshops } from '../api.js?v=30';
+import { bus, fighting, get, inWorld, sessionState } from '../state.js?v=30';
+import { available, harvestStop, humanize } from './island.js?v=30';
+
+// The step catalog supplies all interaction stands. Only travel links and patrol
+// objectives have no story step, since the room records their evidence itself.
+const waypoint=(name,x,z)=>({name,x,z});
+const bridge=waypoint('Dawn-Skiff · Valdoria bridge',-3.75,.75);
+const shrineDoor=waypoint('Enter the shrine · inspect the map',5.25,-.25);
+const exit=waypoint('Exit the shrine',0,3.818);
+const hatch=waypoint('Valdoria Waystone · Belfry hatch',-1.75,-4.68);
+const cove=waypoint('Board at Aethelwood · sail to Solmere',4.75,-18.75);
+const packs={ring:6,echo_wisp:7,span_patrol_won:1,tide_patrol_won:3,root_patrol_won:4};
+const missing=(q,m)=>q.evidence?.find(([key,n])=>(m[key]??0)<n)?.[0];
+
+export function nextSite(q,hero,site) {
+  const m=hero.milestones, key=missing(q,m);
+  const station=workshops.find(w=>w.milestone_id===key);
+  if(station) return station.key;
+  if(key==='dawnbreak_echo_wisp') return 'echo_wisp';
+  if(!q.chapter) return site;
+  if(key==='span_patch_count' && !m.span_patch_accepted) return 'span_patch_accepted';
+  if(key==='span_patch_shape') return 'span_patch_round';
+  if(key==='span_place_mask') return ['span_place_left','span_place_right','span_place_glove']
+    .find((_,i)=>!(m.span_place_mask & (1<<i)));
+  if(key==='root_span_crossed' && !m.root_span_south) return 'root_span_south';
+  if(key) return key;
+  // Turn in at an acknowledged stand. The Keeper also collects both errands.
+  if(site==='bellkeeper') return 'span_map_talk';
+  return q.evidence?.at(-1)?.[0] ?? site;
+}
+
+function islandPoint(meta,site,hero) {
+  const harvest=harvestStop(meta,site,hero);
+  if(harvest) return {name:'Gather '+humanize(harvest.resource),...harvest.stand};
+  if(site==='dawn_skiff') return {name:'Dawn-Skiff · Sky Pier',...meta.dawn_skiff_pier.stand};
+  const key=({tally_forge:'tally_bowl',ring:'hollow_echo',silent_crypt:'crypt_gate'})[site] ?? site;
+  const target=[...meta.npcs,...meta.workshops,...meta.fixtures,...meta.monster_patrol_anchors].find(n=>n.key===key);
+  if(target) return {name:humanize(key),...target.stand};
+}
+
+export async function destination(game,q,site,hero) {
+  const space=game.space();
+  const island=q.chapter===0;
+  if(space===2 && !island) return islandPoint(await loadIslandMeta(),'dawn_skiff',hero);
+  const step=storySteps.find(s=>s.key===site);
+  if(space===1 && step?.space_id!==1) return exit;
+  if(space!==2 && island) return bridge;
+  if(space===0 && step?.space_id===1) return shrineDoor;
+  if(site in packs) {
+    const [x,z]=game.patrol_position?.(packs[site]) ?? [];
+    if(x!=null) return waypoint('Pack · '+game.patrol_info(packs[site]).split('\n')[0],x,z);
+  }
+  if(island) return islandPoint(await loadIslandMeta(),site,hero);
+  if(step) return waypoint(humanize(site),step.x_mm/1000,step.z_mm/1000);
+  if(site==='tide_cove_boarded' || site==='tide_quay_arrived') return cove;
+  if(site==='span_patch_count') {
+    const [x,z]=[[-6.25,-2.75],[-.75,-2.25],[2.75,-.25]][hero.milestones.span_patch_count??0];
+    return waypoint('Gather Ley Herb',x,z);
+  }
+  if(q.id==='Q3.1') return hatch;
+}
+
+export function questNavigation(game,locate) {
+  let revision=0;
+  const note=get('navigation-note');
+  function reset() {
+    revision++;
+    note.hidden=true;
+  }
+  async function visit(q,site,walk) {
+    const ticket=++revision,hero=sessionState.character,space=game.space();
+    const current=()=>ticket===revision && inWorld() && hero===sessionState.character && available(q,hero) &&
+      !fighting() && !document.body.matches('.fitting,.walking') && get('combat-result').hidden &&
+      game.space()===space && !document.querySelector('dialog[open]:not(.atelier-panel)');
+    if(!current()) return;
+    let goal;
+    try { goal=await destination(game,q,site,hero); }
+    catch { goal=undefined; }
+    if(!current()) return;
+    let ok=false;
+    if(goal && Number.isFinite(goal.x) && Number.isFinite(goal.z)) {
+      try {
+        if(walk) ok=game.online() && game.walk_to_world(goal.x,goal.z);
+        else { locate(goal); ok=true; }
+      } catch { ok=false; }
+    }
+    note.hidden=false;
+    note.textContent=ok?'◇ '+goal.name:goal?'Route unavailable here · '+goal.name:'Target unavailable. Try again shortly.';
+    bus.emit('AudioCue',ok?'ui_bell_confirm':'ui_wood_deny');
+  }
+  bus.on('ZoneChanged',reset);
+  return {reset,visit};
+}

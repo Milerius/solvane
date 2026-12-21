@@ -1,0 +1,26 @@
+# Stub crate manifests for proto, server-zone, and client-web so workspace checks pass
+# before Codex implements the full multiplayer wire protocol, headless server, and WASM UI.
+sync_commit: initial
+proofs:
+  - name: combat_turn_protocol
+    tool: stateright
+    command: just statechart combat_turn /tmp/gaming-statechart
+    bounds: max_seq=3, hero_ap=0..=6, 1 hero vs enemy phase
+    covered_files:
+      - crates/sim-core/src/lib.rs::apply_command
+  - name: sim_math_kani
+    tool: kani
+    command: just kani
+    bounds: full u16/u32/u64/i16 bit-precise scalar domains
+    covered_files:
+      - crates/sim-math/src/lib.rs::apply_damage
+      - crates/sim-math/src/lib.rs::transfer_kamas
+      - crates/sim-math/src/lib.rs::bank_ap_reserve
+      - crates/sim-math/src/lib.rs::manhattan_distance
+  - name: sim_math_lean4
+    tool: lean4
+    command: just lean-check
+    bounds: unbounded Nat arithmetic (pairs with google/anneal Profile v1 target crates/sim-math)
+    covered_files:
+      - crates/sim-math/src/lib.rs
+      - testing/lean-spec/GamingProofs/SimMath.lean

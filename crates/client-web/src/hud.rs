@@ -1,0 +1,397 @@
+//! Parchment HUD. Static strings change only when the language changes.
+use crate::locales::translate;
+use crate::world_state::position;
+use crate::{
+    JsResult,
+    world_state::{Poi, State},
+};
+use bevy_math::{Mat4, Vec3};
+use i18n::Locale;
+use kernel::{ClassId, SkiffPhase, SurfaceKind};
+use sim_core::{ActiveEmote, EmoteKind};
+use std::fmt::Write;
+use wasm_bindgen::JsCast;
+use web_sys::{Document, Element, HtmlCanvasElement, HtmlInputElement, HtmlSelectElement};
+
+fn hero_key(class: ClassId) -> &'static str {
+    match class {
+        ClassId::AEGISWARDEN => "hero_aegiswarden",
+        ClassId::RIFTWEAVER => "hero_riftweaver",
+        ClassId::HEARTHDRUID => "hero_hearthdruid",
+        ClassId::GOLEMSMITH => "hero_golemsmith",
+        ClassId::BRIARHEX => "hero_briarhex",
+        ClassId::GALEBLADE => "hero_galeblade",
+        _ => "hero",
+    }
+}
+
+struct Bubble {
+    element: Element,
+    phrase: Option<(ActiveEmote, ClassId, Locale)>,
+}
+
+fn bubble_label(mut text: &str, class: &str) -> String {
+    const TOKEN: &str = "{class}";
+    let mut label = String::new();
+    while let Some(i) = crate::marker(text, TOKEN) {
+        label.push_str(&text[..i]);
+        label.push_str(class);
+        text = &text[i + TOKEN.len()..];
+    }
+    label.push_str(text);
+    label
+}
+
+fn bubble_style(style: &mut String, x: i32, y: i32) -> &str {
+    style.clear();
+    let _ = write!(
+        style,
+        "transform:translate({x}px,{y}px) translate(-50%,-100%)"
+    );
+    style
+}
+
+const LORE: [&str; sim_core::NPC_COUNT] = [
+    "npc_ambient_bellkeeper",
+    "npc_ambient_ferrymaster",
+    "npc_ambient_archivist",
+];
+
+#[derive(Default)]
+struct Ambient {
+    last: Option<(usize, f32)>,
+    showing: bool,
+}
+
+impl Ambient {
+    fn speaker(&mut self, s: &State, vp: Mat4, t: f32) -> Option<(usize, Vec3)> {
+        if !s.net.online
+            || !crate::zone_view::mainland(s.zone.space)
+            || s.combat.battle.is_some()
+            || s.hero.preview.is_some()
+        {
+            return None;
+        }
+        if self
+            .last
+            .is_some_and(|(_, start)| (4.0..30.).contains(&(t - start)))
+        {
+            return None;
+        }
+        for (id, pos, _, _) in s.sites().take(LORE.len()) {
+            let id = usize::from(id);
+            if pos.distance_squared(s.hero.local.pos) > 64.
+                || !crate::camera::in_frustum(vp, pos + Vec3::Y * 1.8, 0.)
+            {
+                continue;
+            }
+            if let Some((previous, start)) = self.last
+                && t - start < 4.
+            {
+                return (id == previous).then_some((id, pos));
+            }
+            self.last = Some((id, t));
+            return Some((id, pos));
+        }
+        None
+    }
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    reason = "Visible coordinates are bounded by the CSS viewport"
+)]
+pub(super) fn head_pixel(vp: Mat4, pos: Vec3, width: i32, height: i32) -> Option<(i32, i32)> {
+    let clip = vp * (pos + Vec3::Y * 1.45).extend(1.);
+    if clip.w <= 0. || clip.truncate().abs().max_element() > clip.w {
+        return None;
+    }
+    let x = f32::midpoint(1., clip.x / clip.w) * width as f32;
+    let y = f32::midpoint(1., -clip.y / clip.w) * height as f32;
+    Some((x.round() as i32, y.round() as i32))
+}
+
+// Preview anchors share the live floaters' projection. Kind 14 identifies
+// a recipient and 15 a stop, both keyed by stable unit ID.
+pub(super) fn forecast_anchors(s: &State, vp: Mat4, w: i32, h: i32, out: &mut Vec<i32>) {
+    let Some(b) = &s.combat.battle else { return };
+    for hit in &s.combat.tactics.hits {
+        let pos = s.combat.tactics.visual[usize::from(hit.unit)].pos;
+        if let Some((x, y)) = head_pixel(vp, pos, w, h) {
+            out.extend([x, y, 14, hit.unit.into(), 0]);
+        }
+        if let Some(p) = hit.landing
+            && let Some((x, y)) =
+                head_pixel(vp, crate::world_state::tile(b, p) - Vec3::Y * 1.35, w, h)
+        {
+            out.extend([x, y, 15, hit.unit.into(), 0]);
+        }
+    }
+}
+
+pub struct Hud {
+    bubbles: Vec<Bubble>,
+    ambient: Ambient,
+    document: Document,
+    pub canvas: HtmlCanvasElement,
+    pub language: HtmlSelectElement,
+    pub volume: HtmlInputElement,
+}
+
+impl Hud {
+    pub fn new(document: Document) -> JsResult<Self> {
+        let get = |id| document.get_element_by_id(id).ok_or("missing HUD");
+        Ok(Self {
+            bubbles: vec![],
+            ambient: Ambient::default(),
+            canvas: get("world-canvas")?.dyn_into()?,
+            language: get("language")?.dyn_into()?,
+            volume: get("volume")?.dyn_into()?,
+            document,
+        })
+    }
+
+    pub fn element(&self, id: &str) -> JsResult<Element> {
+        self.document.get_element_by_id(id).ok_or_else(|| id.into())
+    }
+
+    fn attr(&self, id: &str, name: &str, value: &str) -> JsResult {
+        let e = self.element(id)?;
+        if e.get_attribute(name).as_deref() != Some(value) {
+            e.set_attribute(name, value)?;
+        }
+        Ok(())
+    }
+
+    fn class(&self, id: &str, value: &str) -> JsResult {
+        let e = self.element(id)?;
+        if e.class_name() != value {
+            e.set_class_name(value);
+        }
+        Ok(())
+    }
+
+    fn text(&self, id: &str, value: &str) -> JsResult {
+        let e = self.element(id)?;
+        if e.text_content().as_deref() != Some(value) {
+            e.set_text_content(Some(value));
+        }
+        Ok(())
+    }
+
+    pub fn localize(&self, locale: Locale) -> JsResult {
+        self.language.set_value(locale.code());
+        let items = self
+            .document
+            .query_selector_all("[data-key],[data-label]")?;
+        for i in 0..items.length() {
+            let e = items.item(i).ok_or("HUD")?.dyn_into::<Element>()?;
+            if let Some(key) = e.get_attribute("data-key") {
+                e.set_text_content(Some(translate(locale, &key)));
+            }
+            if let Some(key) = e.get_attribute("data-label") {
+                let label = translate(locale, &key);
+                if e.id() != "world-canvas" {
+                    e.set_attribute("title", label)?;
+                }
+                e.set_attribute("aria-label", label)?;
+            }
+        }
+        self.document.set_title(translate(locale, "world_title"));
+        if let Some(root) = self.document.document_element() {
+            root.set_attribute("lang", locale.code())?;
+        }
+        Ok(())
+    }
+
+    pub fn render(&self, s: &State) -> JsResult {
+        let tr = |key| translate(s.ui.locale, key);
+        self.text("class", tr(hero_key(s.hero.local.class)))?;
+        let mut label = String::new();
+        for (id, count) in ["herbs", "pearls", "shards"]
+            .into_iter()
+            .zip(s.hero.satchel)
+        {
+            label.clear();
+            let _ = write!(label, "{count}");
+            self.text(id, &label)?;
+        }
+        if s.net.online {
+            label.clear();
+            let _ = write!(label, "{} · {} ms", tr("world_online"), s.net.rtt);
+            self.text("connection", &label)?;
+        } else {
+            self.text("connection", tr(&s.net.status))?;
+        }
+        self.class("connection", if s.net.online { "online" } else { "" })?;
+        label.clear();
+        let _ = write!(label, "{} {}", s.ui.fps, tr("fps"));
+        self.text("fps", &label)?;
+        self.text(
+            "surface",
+            tr(match s.zone.surface {
+                SurfaceKind::Wood => "surface_wood",
+                SurfaceKind::Grass => "surface_grass",
+                SurfaceKind::Bridge => "surface_bridge",
+                _ => "surface_stone",
+            }),
+        )?;
+        self.text(
+            "sound-label",
+            tr(if s.ui.muted {
+                "audio_muted"
+            } else {
+                "audio_on"
+            }),
+        )?;
+        self.attr(
+            "sound",
+            "aria-pressed",
+            if s.ui.muted { "false" } else { "true" },
+        )?;
+        let inside = crate::zone_view::interior(s.zone.space);
+        self.text(
+            "location-name",
+            crate::zone_view::location(s.zone.space, s.zone.region, s.ui.locale),
+        )?;
+        self.text(
+            "gait-label",
+            tr(if s.motion.run {
+                "gait_run"
+            } else {
+                "gait_walk"
+            }),
+        )?;
+        self.attr(
+            "gait",
+            "aria-pressed",
+            if s.motion.run { "true" } else { "false" },
+        )?;
+        self.action(s, inside, &mut label)?;
+        let toast = if let Some((key, _)) = &s.ui.toast {
+            key.as_str()
+        } else {
+            match s.zone.poi {
+                Some(Poi::AncientOak) => "poi_oak_title",
+                Some(Poi::Waterfall) => "poi_waterfall_title",
+                _ => "",
+            }
+        };
+        self.text("toast", tr(toast))?;
+        self.visible("toast", !toast.is_empty())?;
+        self.travel(s, &mut label)
+    }
+
+    pub fn clear_bubbles(&mut self) -> JsResult {
+        self.trim_bubbles(0);
+        self.ambient = Ambient::default();
+        self.visible("ambient", false)
+    }
+
+    fn trim_bubbles(&mut self, used: usize) {
+        for bubble in self.bubbles.drain(used..) {
+            bubble.element.remove();
+        }
+    }
+
+    pub fn bubbles(&mut self, s: &State, aspect: f32, t: f32) -> JsResult {
+        let vp = s.camera.view_proj(aspect);
+        let speaker = self.ambient.speaker(s, vp, t);
+        if self.ambient.showing != speaker.is_some() {
+            self.visible("ambient", speaker.is_some())?;
+            self.ambient.showing = speaker.is_some();
+        }
+        if speaker.is_none() && s.peers.emotes.is_empty() && self.bubbles.is_empty() {
+            return Ok(());
+        }
+        let mut used = 0;
+        let mut style = String::new();
+        let (width, height) = (self.canvas.client_width(), self.canvas.client_height());
+        let project = |pos| head_pixel(vp, pos + Vec3::Y * 0.35, width, height);
+        if let Some((id, pos)) = speaker
+            && let Some((x, y)) = project(pos)
+        {
+            self.text("ambient", translate(s.ui.locale, LORE[id]))?;
+            self.attr("ambient", "style", bubble_style(&mut style, x, y))?;
+        }
+        for &emote in &s.peers.emotes {
+            let Some(hero) = s.heroes().find(|h| h.id == emote.char_id) else {
+                continue;
+            };
+            let Some((x, y)) = project(hero.pos) else {
+                continue;
+            };
+            if used == self.bubbles.len() {
+                let element = self.document.create_element("div")?;
+                element.set_class_name("bubble");
+                self.element("bubbles")?.append_child(&element)?;
+                self.bubbles.push(Bubble {
+                    element,
+                    phrase: None,
+                });
+            }
+            let bubble = &mut self.bubbles[used];
+            let phrase = (emote, hero.class, s.ui.locale);
+            if bubble.phrase != Some(phrase) {
+                let key = match emote.emote {
+                    EmoteKind::Wave => "bubble_wave",
+                    EmoteKind::Bow => "bubble_bow",
+                    EmoteKind::OverHere => "bubble_over_here",
+                    EmoteKind::ClassGreeting => "bubble_greeting",
+                };
+                let label = bubble_label(
+                    translate(s.ui.locale, key),
+                    translate(s.ui.locale, hero_key(hero.class)),
+                );
+                bubble.element.set_text_content(Some(&label));
+                bubble.phrase = Some(phrase);
+            }
+            bubble
+                .element
+                .set_attribute("style", bubble_style(&mut style, x, y))?;
+            used += 1;
+        }
+        self.trim_bubbles(used);
+        Ok(())
+    }
+
+    fn visible(&self, id: &str, show: bool) -> JsResult {
+        let el = self.element(id)?;
+        let hidden = el.has_attribute("hidden");
+        if show && hidden {
+            el.remove_attribute("hidden")
+        } else if !show && !hidden {
+            el.set_attribute("hidden", "")
+        } else {
+            Ok(())
+        }
+    }
+}
+mod action;
+mod map;
+impl Hud {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "Positive canvas dimensions are bounded by the browser viewport"
+    )]
+    pub fn resize(&self, dpr: f64) -> f32 {
+        let c = &self.canvas;
+        let width = f64::from(c.client_width().max(1));
+        let height = f64::from(c.client_height().max(1));
+        let scale = dpr.min(2.).min((4_000_000. / (width * height)).sqrt());
+        let (w, h) = (
+            (width * scale).round() as u32,
+            (height * scale).round() as u32,
+        );
+        if (c.width(), c.height()) != (w, h) {
+            c.set_width(w);
+            c.set_height(h);
+        }
+        (width / height) as f32
+    }
+}
+
+#[cfg(test)]
+mod tests;

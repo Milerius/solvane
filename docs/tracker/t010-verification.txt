@@ -1,0 +1,134 @@
+$ shasum -a 256 assets/runtime/valdoria_meta.json crates/sim-core/src/valdoria_map.rs
+00de6f83984123d7ee8992ed4577b6698a607b3d7020452f9635a1108103d1bd  assets/runtime/valdoria_meta.json
+c6bff0838eff676d0b92b08da3a7d10fbf6b99c0032647c39cc062db17d6b4ae  crates/sim-core/src/valdoria_map.rs
+$ cp crates/sim-core/src/valdoria_map.rs /tmp/gaming-t010-map.rs
+$ python3 tooling/generate_valdoria_map.py
+$ cmp /tmp/gaming-t010-map.rs crates/sim-core/src/valdoria_map.rs
+[exit 0]
+
+$ just pr-ready && just check
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (167 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 79 keys each)
+- cargo fmt OK
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (158 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 79 keys each)
+- cargo fmt OK
+cargo clippy --workspace --exclude client-web --all-targets -- -D warnings
+    Checking sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+    Checking proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+    Checking protocol-models v0.1.0 (/Users/s/orca/projects/Gaming/testing/protocol-models)
+    Checking server-zone v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-zone)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.62s
+cargo nextest run --workspace --exclude client-web
+   Compiling sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+   Compiling proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+   Compiling protocol-models v0.1.0 (/Users/s/orca/projects/Gaming/testing/protocol-models)
+   Compiling server-zone v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-zone)
+    Finished `test` profile [optimized + debuginfo] target(s) in 3.47s
+────────────
+ Nextest run ID 50adeb7d-f151-4070-986e-6ed8303ad8f7 with nextest profile: default
+    Starting 36 tests across 8 binaries
+        PASS [   0.023s] ( 1/36) server-zone::bin/server-zone room::tests::combat_retry_enemy_phase_and_reset
+        PASS [   0.030s] ( 2/36) kernel tests::cell_coord_equality_and_copy
+        PASS [   0.035s] ( 3/36) protocol-models tests::free_world_session_invariants
+        PASS [   0.041s] ( 4/36) proto tests::every_reply_round_trips
+        PASS [   0.046s] ( 5/36) kernel tests::appearance_round_trips_in_twelve_bytes
+        PASS [   0.051s] ( 6/36) proto world::tests::world_client_round_trips_and_rejects_suffixes
+        PASS [   0.057s] ( 7/36) proto world::tests::appearance_postcard_is_twelve_validated_bytes
+        PASS [   0.064s] ( 8/36) proto tests::each_frame_must_contain_one_complete_envelope
+        PASS [   0.079s] ( 9/36) kernel tests::every_catalog_boundary_is_enforced
+        PASS [   0.052s] (10/36) server-zone::bin/server-zone tests::world_move_across_bridge_then_idle_keepalive
+        PASS [   0.068s] (11/36) server-zone::bin/server-zone tests::binary_upgrade_rejects_malformed_frames_and_accepts_join
+        PASS [   0.045s] (12/36) server-zone::bin/server-zone world_room::tests::capacity_is_reclaimed_when_a_stalled_reader_is_evicted
+        PASS [   0.103s] (13/36) protocol-models tests::combat_turn_protocol_passes_exhaustively
+        PASS [   0.046s] (14/36) sim-core tests::pillar_blocks_line_of_sight
+        PASS [   0.070s] (15/36) server-zone::bin/server-zone tests::world_tabs_steer_switch_reject_retries_and_leave_independently
+        PASS [   0.082s] (16/36) server-zone::bin/server-zone tests::world_rejects_invalid_inputs_without_creating_or_mutating_players
+        PASS [   0.040s] (17/36) sim-core world::tests::bridge_is_continuous_at_ramps_and_rails
+        PASS [   0.134s] (18/36) server-zone::bin/server-zone room::tests::only_joined_sessions_can_control_the_hero_or_receive_state
+        PASS [   0.139s] (19/36) i18n tests::all_five_locales_resolve_core_keys
+        PASS [   0.146s] (20/36) proto world::tests::combat_version_is_rejected_in_both_directions
+        PASS [   0.152s] (21/36) protocol-models tests::free_world_break_the_fix_finds_each_counterexample
+        PASS [   0.037s] (22/36) sim-core world::tests::steering_slides_along_rail_and_cannot_tunnel_under_large_steps
+        PASS [   0.035s] (23/36) sim-core world::tests::steering_speed_is_independent_of_stick_magnitude
+        PASS [   0.107s] (24/36) sim-core tests::deterministic_replay_matches_byte_for_byte
+        PASS [   0.061s] (25/36) sim-core world::tests::spawn_is_grounded_and_ids_are_unique
+        PASS [   0.180s] (26/36) proto world::tests::world_server_round_trips_and_rejects_suffixes
+        PASS [   0.157s] (27/36) server-zone::bin/server-zone tests::health_reports_wire_version
+        PASS [   0.058s] (28/36) sim-math tests::transfer_conserves_supply_and_rejects_overdraft
+        PASS [   0.121s] (29/36) sim-core world::tests::all_walkable_centers_are_connected_without_cutting_corners
+        PASS [   0.204s] (30/36) proto tests::every_intent_round_trips
+        PASS [   0.081s] (31/36) sim-math tests::damage_absorbs_shield_before_hp
+        PASS [   0.118s] (32/36) sim-core world::tests::edges_are_half_open_and_invalid_inputs_are_solid
+        PASS [   0.221s] (33/36) protocol-models tests::break_the_fix_dropping_idempotency_guard_fails_loud
+        PASS [   0.124s] (34/36) sim-core world::tests::replay_is_identical_across_ecs_insertion_orders
+        PASS [   0.141s] (35/36) sim-core world::tests::click_routes_reach_bridge_arch_shrine_and_oak_meadow
+        PASS [   0.237s] (36/36) proto tests::incompatible_versions_fail_in_both_directions
+────────────
+     Summary [   0.238s] 36 tests run: 36 passed, 0 skipped
+[exit 0]
+
+$ cargo test -p protocol-models free_world -- --nocapture
+   Compiling sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+   Compiling protocol-models v0.1.0 (/Users/s/orca/projects/Gaming/testing/protocol-models)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1.18s
+     Running unittests src/lib.rs (target/debug/build/protocol-models/16cee93d44c83118/out/protocol_models-16cee93d44c83118)
+
+running 2 tests
+Valdoria session states explored: 742
+test tests::free_world_session_invariants ... ok
+test tests::free_world_break_the_fix_finds_each_counterexample ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.08s
+
+     Running unittests src/bin/statechart.rs (target/debug/build/protocol-models/a2bff101c6374a1f/out/statechart-a2bff101c6374a1f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[exit 0]
+
+$ cargo test -p client-web
+   Compiling sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+   Compiling proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+   Compiling client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `test` profile [optimized + debuginfo] target(s) in 1.15s
+     Running unittests src/lib.rs (target/debug/build/client-web/cdc8da20856f01d3/out/client_web-cdc8da20856f01d3)
+
+running 2 tests
+test board::tests::every_diamond_is_pickable_and_margins_are_not ... ok
+test state::tests::previews_match_simulation_on_every_starter_cell ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests client_web
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[exit 0]
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Checking sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+    Checking proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+    Checking client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.54s
+[exit 0]
+
+$ shasum -c /tmp/gaming-t010-client-start.sha
+crates/client-web/Cargo.toml: OK
+crates/client-web/index.html: OK
+crates/client-web/src/lib.rs: OK
+crates/client-web/src/board.rs: OK
+crates/client-web/src/state.rs: OK
+crates/client-web/src/hud.rs: OK
+[exit 0]

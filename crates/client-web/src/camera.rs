@@ -1,0 +1,353 @@
+//! Orbit and projection share the same basis as steering and pointer picking.
+
+use bevy_math::{Mat4, Vec2, Vec3};
+use kernel::SpaceId;
+use sim_core::FreeWorldMap as Map;
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
+
+// Center the adult silhouettes between their boots and the tallest antlers.
+pub const FIT_HEIGHT: f32 = 0.86;
+const FIT_PITCH: f32 = 0.19;
+const STUDIO_FAR: f32 = 5.2;
+const ARENA_PITCH: f32 = 46_f32.to_radians();
+const ARENA_DISTANCE: f32 = 40.;
+
+// Deployment is immutable across placement edits. Active reconnects use the
+// leader's fixed opening tile instead of following moving or defeated enemies.
+pub fn battle_yaw(b: &proto::BattleSnapshot) -> f32 {
+    let point = |p: kernel::CellCoord| Vec2::new(f32::from(p.x), f32::from(p.y));
+    let delta = (b.placement_slots.map(point).into_iter().sum::<Vec2>()
+        - b.red_slots.map(point).into_iter().sum::<Vec2>())
+        / 6.;
+    // Snap to eighth-turn diagonals, retaining a half-step bevel on axial approaches.
+    let angle = delta.x.atan2(delta.y);
+    let axis = (angle / FRAC_PI_2).round() * FRAC_PI_2;
+    let bevel = (angle - axis) / FRAC_PI_4;
+    axis + FRAC_PI_4 * (if bevel.abs() < 0.75 { 0.5_f32 } else { 1. }).copysign(bevel)
+}
+
+#[derive(bevy_ecs::prelude::Resource)]
+pub struct Camera {
+    pub target: Vec3,
+    pub yaw: f32,
+    pitch: f32,
+    distance: f32,
+    target_yaw: f32,
+    home_yaw: f32,
+    target_pitch: f32,
+    target_distance: f32,
+    exploration: Option<[f32; 3]>,
+    opening: f32,
+    return_view: Option<[f32; 3]>,
+    offset: Vec2,
+    target_offset: Vec2,
+    speaker: Option<Vec3>,
+}
+
+impl Camera {
+    pub fn new(target: Vec3) -> Self {
+        let yaw = crate::zone_view::yaw(crate::zone_view::MAINLAND);
+        let pitch = 35.3_f32.to_radians();
+        Self {
+            target,
+            yaw,
+            home_yaw: yaw,
+            pitch,
+            distance: 15.5,
+            target_yaw: yaw,
+            target_pitch: pitch,
+            target_distance: 15.5,
+            exploration: None,
+            opening: 0.,
+            return_view: None,
+            offset: Vec2::ZERO,
+            target_offset: Vec2::ZERO,
+            speaker: None,
+        }
+    }
+
+    /// Center the arrival pose on the dais facing the Elder.
+    pub fn frame_spawn(&mut self, space: SpaceId, pos: kernel::WorldPos) {
+        self.home_yaw = crate::zone_view::yaw(space);
+        let zone = crate::zone_view::descriptor(space);
+        if pos == zone.default_spawn && self.exploration.is_none() {
+            self.yaw = self.home_yaw;
+            self.target_yaw = self.yaw;
+        }
+    }
+
+    pub fn follow(&mut self, target: Vec3, dt: f32) {
+        let k = 1.0 - (-if self.speaker.is_some() { 4.5 } else { 8.0 } * dt).exp();
+        let target = self.speaker.unwrap_or(target);
+        self.target = self.target.lerp(target, k);
+        self.offset = self.offset.lerp(self.target_offset, k);
+        self.yaw += (self.target_yaw - self.yaw) * k;
+        self.pitch += (self.target_pitch - self.pitch) * k;
+        // A high orbit brings the tip of a forward-pointing staff toward the eye.
+        let mut distance = self.target_distance;
+        if self.return_view.is_some() {
+            distance *= 1. + 0.12 * (self.target_pitch - FIT_PITCH).max(0.);
+        }
+        self.distance += (distance - self.distance) * k;
+    }
+
+    /// Circle the plaza and falls, limiting jumps when a hidden tab resumes.
+    pub fn backdrop_orbit(&mut self, elapsed: f32) {
+        let plaza = crate::world_state::position(sim_core::SPAWN_POS);
+        let falls = crate::world_state::position(sim_core::WATERFALL_POS);
+        self.target = (plaza + falls) * 0.5 + Vec3::Y * 0.3;
+        self.yaw = (self.yaw + elapsed.clamp(0., 0.1) * 0.032) % TAU;
+        self.pitch = 32_f32.to_radians();
+        self.distance = 24.5;
+        self.offset = Vec2::ZERO;
+    }
+
+    pub fn studio_fit(&mut self, x: f32, aspect: f32, empty: bool) {
+        if self.return_view.is_none() {
+            self.target_yaw = self.yaw;
+            self.fit(0., Vec2::new(x, 0.), aspect);
+            self.target_distance = self.target_distance.min(STUDIO_FAR);
+        }
+        self.target_offset.x = x;
+        self.target_pitch = if empty { 0.55 } else { FIT_PITCH };
+    }
+
+    pub fn studio_zoom(&mut self, delta: f32) {
+        self.target_distance = (self.target_distance + delta * 0.35).clamp(2.4, STUDIO_FAR);
+    }
+
+    pub fn studio_follow(&mut self, pos: Vec3, dt: f32, empty: bool) {
+        // Raise the focus towards the face as the camera moves in.
+        let height = if empty {
+            0.1
+        } else {
+            FIT_HEIGHT + (4. - self.target_distance).max(0.) * 0.3
+        };
+        self.follow(pos + Vec3::Y * height, dt);
+    }
+
+    pub fn resume_backdrop(&mut self) {
+        self.unfit();
+        self.yaw = self.target_yaw;
+        self.backdrop_orbit(0.);
+    }
+
+    pub fn reframing(&self) -> bool {
+        self.exploration.is_some()
+            && ((self.yaw - self.target_yaw).abs() > 0.08
+                || (self.distance - self.target_distance).abs() > 0.55)
+    }
+
+    pub fn battle(&mut self, view: Option<f32>) {
+        if let Some(yaw) = view {
+            self.unfit();
+            self.exploration = Some([self.target_yaw, self.target_pitch, self.target_distance]);
+            self.opening = yaw;
+            self.aim(yaw);
+            self.target_pitch = ARENA_PITCH;
+            self.target_distance = ARENA_DISTANCE;
+            self.target_offset.y = 0.10;
+        } else if let Some([yaw, pitch, distance]) = self.exploration.take() {
+            self.aim(yaw);
+            self.target_pitch = pitch;
+            self.target_distance = distance;
+            self.target_offset = Vec2::ZERO;
+        }
+    }
+
+    pub(crate) fn aim(&mut self, yaw: f32) {
+        let (sin, cos) = (yaw - self.yaw).sin_cos();
+        self.target_yaw = self.yaw + sin.atan2(cos);
+    }
+
+    pub fn fit(&mut self, yaw: f32, offset: Vec2, aspect: f32) {
+        if self.return_view.is_none() {
+            self.return_view = Some([self.target_yaw, self.target_pitch, self.target_distance]);
+            self.aim(yaw);
+            self.target_pitch = FIT_PITCH;
+        }
+        self.target_offset = offset;
+        // At 34 degrees vertical FOV, leave room for the forked staff
+        // to swing across the free width of a narrow fitting viewport.
+        let height = (1. - offset.y).max(0.1);
+        let width = ((1. + offset.x) * aspect).max(0.1);
+        self.target_distance = (4.0 / height).max(3.94 / width);
+    }
+
+    pub fn dialogue(&mut self, speaker: Option<Vec3>) {
+        if let Some(pos) = speaker {
+            self.fit(self.yaw, Vec2::new(0., 0.22), 1.);
+            self.target_distance = 5.1;
+            self.target_pitch = 0.27;
+            self.speaker = Some(pos + Vec3::Y * 1.1);
+        } else if self.speaker.is_some() {
+            self.unfit();
+        }
+    }
+
+    pub fn unfit(&mut self) {
+        self.speaker = None;
+        if let Some([yaw, pitch, distance]) = self.return_view.take() {
+            self.aim(yaw);
+            self.target_pitch = pitch;
+            self.target_distance = distance;
+            self.target_offset = Vec2::ZERO;
+        }
+    }
+
+    pub fn turn(&mut self, direction: f32) {
+        self.target_yaw += direction * FRAC_PI_2;
+    }
+
+    pub fn orbit(&mut self, dx: f32, dy: f32) {
+        self.target_yaw -= dx * 0.007;
+        let min = if self.return_view.is_some() {
+            0.04
+        } else {
+            22_f32.to_radians()
+        };
+        self.target_pitch = (self.target_pitch + dy * 0.006).clamp(min, 62_f32.to_radians());
+    }
+
+    pub fn reset(&mut self) {
+        let defaults = Self::new(self.target);
+        self.aim(if self.exploration.is_some() {
+            self.opening
+        } else {
+            self.home_yaw
+        });
+        self.target_pitch = defaults.pitch;
+        self.target_distance = defaults.distance;
+        if self.exploration.is_some() {
+            self.target_pitch = ARENA_PITCH;
+            self.target_distance = ARENA_DISTANCE;
+        }
+    }
+
+    pub fn zoom(&mut self, delta: f32) {
+        if self.return_view.is_none() {
+            self.target_distance = (self.target_distance + delta)
+                .clamp(7.5, if self.exploration.is_some() { 47. } else { 25. });
+        }
+    }
+
+    pub fn eye(&self) -> Vec3 {
+        let (s, c) = self.yaw.sin_cos();
+        let (up, out) = self.pitch.sin_cos();
+        self.target + Vec3::new(s * out, up, c * out) * self.distance
+    }
+
+    pub fn view_proj(&self, aspect: f32) -> Mat4 {
+        // Keep projecting the antlers and held gear at bust distance.
+        let near = (self.distance - 1.8).clamp(0.5, 1.5);
+        let mut projection =
+            glam::camera::rh::proj::opengl::perspective(34_f32.to_radians(), aspect, near, 95.0);
+        if self.exploration.is_some() {
+            let scale = aspect.min(1.);
+            projection.x_axis.x *= scale;
+            projection.y_axis.y *= scale;
+        }
+        // Keep the hero centered in the uncovered part of the canvas.
+        projection.z_axis.x -= self.offset.x;
+        projection.z_axis.y -= self.offset.y;
+        projection * glam::camera::rh::view::look_at_mat4(self.eye(), self.target, Vec3::Y)
+    }
+
+    pub fn screen_ray(&self, ndc_x: f32, ndc_y: f32, aspect: f32) -> (Vec3, Vec3) {
+        let inv = self.view_proj(aspect).inverse();
+        let point = inv.project_point3(Vec3::new(ndc_x, ndc_y, 0.98));
+        let eye = self.eye();
+        (eye, (point - eye).normalize())
+    }
+}
+
+/// The same standing bounds cover gear, markers and rigid town characters.
+pub fn actor_visible(vp: Mat4, pos: Vec3) -> bool {
+    in_frustum(vp, pos + Vec3::Y * 0.9, 1.35)
+}
+
+/// Keep a world-space sphere unless it lies wholly outside an OpenGL clip plane.
+pub fn in_frustum(vp: Mat4, center: Vec3, radius: f32) -> bool {
+    // Gribb-Hartmann: -w <= x,y,z <= w, including the OpenGL near plane.
+    let rows = vp.transpose();
+    let w = rows.w_axis;
+    let point = center.extend(1.);
+    [rows.x_axis, rows.y_axis, rows.z_axis]
+        .into_iter()
+        .all(|axis| {
+            [w + axis, w - axis].into_iter().all(|plane| {
+                let unit = plane / plane.truncate().length();
+                unit.dot(point) >= -radius
+            })
+        })
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "World coordinates are within the continent"
+)]
+pub fn millimeters(m: f32) -> i32 {
+    (m * 1000.0).round() as i32
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Continent millimetres fit in 24 bits"
+)]
+pub fn meters(mm: i32) -> f32 {
+    mm as f32 * 0.001
+}
+
+pub fn pick_terrain(space: SpaceId, origin: Vec3, dir: Vec3) -> Option<(i32, i32)> {
+    if dir.y >= -0.001 {
+        return None;
+    }
+    // Bound the search to the elevation band of the walk grid, then bisect
+    // the first crossing. Several samples per cell catch the bridge crest.
+    let ceiling = if crate::zone_view::island(space) {
+        10.
+    } else {
+        2.6
+    };
+    let mut low = ((ceiling - origin.y) / dir.y).max(0.0);
+    let end = ((-0.5 - origin.y) / dir.y).min(80.0);
+    let point = |t| {
+        let p: Vec3 = origin + dir * t;
+        let (x, z) = (millimeters(p.x), millimeters(p.z));
+        (x, z, p.y - meters(Map::sample_height_mm(space, x, z)))
+    };
+    while low < end {
+        let mut high = low + 0.06;
+        if point(high).2 <= 0.0 {
+            for _ in 0..10 {
+                let mid = f32::midpoint(low, high);
+                if point(mid).2 > 0.0 {
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+            }
+            let (x, z, _) = point(high);
+            return Map::world_to_cell(space, x, z).map(|_| (x, z));
+        }
+        low = high;
+    }
+    None
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Normalized direction scaled to ±100"
+)]
+pub fn wasd_to_world_steer(forward_back: f32, right_left: f32, yaw: f32) -> (i8, i8) {
+    let (s, c) = yaw.sin_cos();
+    let v = Vec2::new(
+        c * right_left - s * forward_back,
+        -s * right_left - c * forward_back,
+    );
+    let v = v.normalize_or_zero() * 100.0;
+    (v.x.round() as i8, v.y.round() as i8)
+}
+
+#[cfg(test)]
+mod tests;

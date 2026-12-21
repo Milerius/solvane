@@ -1,0 +1,175 @@
+//! Copy managed static files and allowlisted runtime assets into the WASM bundle.
+use std::{fs, path::Path};
+#[path = "../../../crates/client-web/shader_bundle.rs"]
+mod shader_bundle;
+
+pub(super) fn publish_shaders(root: &Path, dist: &Path) -> Result<(), String> {
+    let source = shader_bundle::sources(&root.join("crates/client-web/src/render3d"))
+        .map_err(|e| format!("assemble shaders: {e}"))?;
+    fs::write(
+        dist.join("assets/shaders.bin"),
+        shader_bundle::pack(source.as_bytes()),
+    )
+    .map_err(|e| format!("publish shaders: {e}"))
+}
+
+pub(super) fn publish_frontend(root: &Path, dist: &Path) -> Result<(), String> {
+    let source = root.join("crates/client-web");
+    let frontend = source
+        .join("static")
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
+    let parent = dist.canonicalize().map_err(|e| e.to_string())?;
+    if parent.starts_with(&frontend) || frontend.parent() == Some(&parent) {
+        return Err("frontend output overlaps client source".into());
+    }
+    for name in ["css", "js"] {
+        let input = frontend.join(name);
+        let output = dist.join(name);
+        if !input.is_dir() {
+            return Err(format!("missing static/{name}"));
+        }
+        if output.try_exists().map_err(|e| e.to_string())? {
+            fs::remove_dir_all(&output).map_err(|e| format!("clean {}: {e}", output.display()))?;
+        }
+        copy_tree(&input, &output).map_err(|e| format!("publish {name}: {e}"))?;
+    }
+    fs::copy(source.join("index.html"), dist.join("index.html"))
+        .map_err(|e| format!("copy index.html: {e}"))?;
+    Ok(())
+}
+
+fn copy_tree(input: &Path, output: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(output)?;
+    for item in fs::read_dir(input)? {
+        let item = item?;
+        let kind = item.file_type()?;
+        let target = output.join(item.file_name());
+        if kind.is_dir() {
+            copy_tree(&item.path(), &target)?;
+        } else if kind.is_file() {
+            fs::copy(item.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+// Both files are required at bootstrap. Never let a retired copy mask an
+// incomplete export, even when building over an existing dist directory.
+const ACT_ONE: [&str; 2] = [
+    "equipment_act1_ext_pack.glb",
+    "equipment_act1_ext_meta.json",
+];
+
+pub(super) fn copy_runtime_assets(root: &Path, dist: &Path) -> Result<(), String> {
+    let src_dir = root.join("assets/runtime");
+    if !src_dir.is_dir() {
+        return Err("missing assets/runtime".to_owned());
+    }
+    let dst_dir = dist.join("assets");
+    fs::create_dir_all(&dst_dir).map_err(|e| format!("mkdir dist/assets: {e}"))?;
+    publish_sensory(&src_dir, &dst_dir).map_err(|e| format!("publish audio and textures: {e}"))?;
+    for name in ACT_ONE {
+        fs::copy(src_dir.join(name), dst_dir.join(name))
+            .map_err(|e| format!("publish {name}: {e}"))?;
+    }
+    for entry in fs::read_dir(&src_dir).map_err(|e| format!("read assets/runtime: {e}"))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        let ext = path.extension().and_then(|e| e.to_str());
+        if matches!(ext, Some("glb" | "json" | "webp"))
+            && let Some(name) = path.file_name()
+            && !ACT_ONE.iter().any(|file| name == *file)
+        {
+            fs::copy(&path, dst_dir.join(name))
+                .map_err(|e| format!("copy {}: {e}", path.display()))?;
+        }
+    }
+    Ok(())
+}
+
+fn publish_clips(src: &Path, dst: &Path) -> std::io::Result<()> {
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let target = dst.join(entry.file_name());
+        if kind.is_dir() {
+            fs::create_dir_all(&target)?;
+            publish_clips(&entry.path(), &target)?;
+        } else if kind.is_file() && entry.path().extension().is_some_and(|ext| ext == "ogg") {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn publish_sensory(src: &Path, dst: &Path) -> std::io::Result<()> {
+    let source = src.canonicalize()?;
+    let output = dst.canonicalize()?;
+    if output.starts_with(&source) || source.starts_with(&output) {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    }
+    // Replace both managed trees so stale preview sheets and retired clips disappear.
+    for name in ["audio", "textures"] {
+        let target = dst.join(name);
+        if target.try_exists()? {
+            fs::remove_dir_all(&target)?;
+        }
+    }
+    let audio = src.join("audio");
+    let output = dst.join("audio");
+    fs::create_dir_all(&output)?;
+    for index in ["manifest.json", "audio_catalog_v2.json"] {
+        fs::copy(audio.join(index), output.join(index))?;
+    }
+    publish_clips(&audio, &output)?;
+    let textures = dst.join("textures");
+    fs::create_dir_all(&textures)?;
+    for file in [
+        "terrain_albedo.png",
+        "terrain_normal_ao.png",
+        "cloud_mist.png",
+        "vfx_sprites.png",
+        "foliage_atlas.png",
+        "bark_atlas.png",
+        "item_icons_atlas.png",
+        "monster_portraits_atlas.png",
+    ] {
+        fs::copy(src.join("textures").join(file), textures.join(file))?;
+    }
+    let icons = "item_icons_adr27_atlas.png";
+    if src.join("item_icons_adr27_meta.json").try_exists()? {
+        fs::copy(src.join("textures").join(icons), textures.join(icons))?;
+    }
+    Ok(())
+}
+
+// Share each key across the five columns. The web client indexes slices into
+// this file once, before the first HUD label or language switch.
+pub(super) fn publish_catalog(root: &Path, dist: &Path) -> Result<(), String> {
+    let mut rows = std::collections::BTreeMap::<String, [String; 5]>::new();
+    for (column, lang) in ["en", "fr", "es", "pt", "ja"].into_iter().enumerate() {
+        let path = root.join(format!("crates/i18n/locales/{lang}.ftl"));
+        for line in fs::read_to_string(path).map_err(|e| e.to_string())?.lines() {
+            if let Some((key, value)) = line.split_once('=') {
+                let row = rows.entry(key.trim().to_owned()).or_default();
+                if !row[column].is_empty() || line.contains('\t') {
+                    return Err(format!("invalid {lang} entry {key}"));
+                }
+                value.trim().clone_into(&mut row[column]);
+            }
+        }
+    }
+    let mut catalog = String::new();
+    for (key, values) in rows {
+        if values.iter().any(String::is_empty) {
+            return Err(format!("missing translation for {key}"));
+        }
+        catalog.push_str(&key);
+        for value in values {
+            catalog.push('\t');
+            catalog.push_str(&value);
+        }
+        catalog.push('\n');
+    }
+    fs::write(dist.join("assets/locales.tsv"), catalog).map_err(|e| e.to_string())
+}

@@ -1,0 +1,233 @@
+T-017  Runtime geometry QA  2026-12-18T07:46:44Z
+
+Original check on the supplied GLBs. The initial direct Python scan and just check-assets both exited 1.
+
+$ just check-assets
+python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 216 coplanar overlapping triangle pairs ===
+  Aethelwood_Waystone_Arch <-> Aethelwood_Waystone_Arch: 103 pairs (max_area=0.0516 m^2, sample=(-0.4, 2.41, -26.09), norm=(0.19, 0.0, 0.98))
+  Watchtower_Terrace <-> Watchtower_Terrace: 72 pairs (max_area=1.0043 m^2, sample=(-8.01, 0.07, -24.12), norm=(0.16, 0.0, 0.99))
+  Anim_Aethel_Monolith_1 <-> Anim_Aethel_Monolith_1: 30 pairs (max_area=0.1531 m^2, sample=(0.69, 1.84, -22.89), norm=(0.22, 0.0, -0.98))
+  Anim_Aethel_Monolith_0 <-> Anim_Aethel_Monolith_0: 6 pairs (max_area=0.0004 m^2, sample=(-1.04, 1.53, -22.68), norm=(0.84, -0.1, 0.53))
+  Forest_Floor <-> Forest_Floor: 5 pairs (max_area=0.0029 m^2, sample=(-3.35, 0.18, -20.03), norm=(0.31, 0.07, -0.95))
+=== solmere_chunk.glb: 111 coplanar overlapping triangle pairs ===
+  Solmere_Waystone_Arch <-> Solmere_Waystone_Arch: 102 pairs (max_area=0.0516 m^2, sample=(15.77, 2.55, -0.76), norm=(0.2, 0.0, -0.98))
+  Abbey_Masonry <-> Abbey_Masonry: 8 pairs (max_area=0.0536 m^2, sample=(24.16, 0.47, 2.92), norm=(1.0, -0.08, -0.0))
+  Anim_Solmere_Foliage <-> Anim_Solmere_Foliage: 1 pairs (max_area=0.0094 m^2, sample=(16.53, 1.03, 3.97), norm=(0.69, -0.24, 0.69))
+=== transit_and_interior.glb: 19 coplanar overlapping triangle pairs ===
+  Guild_Hall <-> Guild_Hall: 16 pairs (max_area=0.0887 m^2, sample=(0.93, 1.79, -2.86), norm=(0.46, -0.89, -0.0))
+  Anim_Interior_Fire <-> Anim_Interior_Fire: 3 pairs (max_area=0.0048 m^2, sample=(0.38, 0.47, -2.84), norm=(0.31, 0.03, 0.95))
+=== valdoria_runtime.glb: 138 coplanar overlapping triangle pairs ===
+  Env_Bridge <-> Env_Bridge: 96 pairs (max_area=0.0068 m^2, sample=(-1.76, 0.14, 1.94), norm=(0.97, 0.26, 0.0))
+  Env_Island <-> Env_Island: 28 pairs (max_area=0.1206 m^2, sample=(2.91, -1.11, 6.18), norm=(0.23, -0.0, 0.97))
+  Env_Shrine <-> Env_Shrine: 8 pairs (max_area=0.0098 m^2, sample=(5.04, 4.8, -0.82), norm=(0.62, 0.78, -0.0))
+  Env_Archway <-> Env_Archway: 6 pairs (max_area=0.0006 m^2, sample=(-3.1, 2.6, -4.43), norm=(0.29, 0.96, 0.0))
+error: recipe `check-assets` failed on line 37 with exit code 1
+
+Strengthened check on the same saved input GLBs, including axis-aligned faces and joints spanning plane-distance rounding boundaries. Thresholds remain 3 mm and 1 cm².
+=== aethelwood_chunk.glb: 1440 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 1921 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 2378 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 2619 coplanar overlapping triangle pairs ===
+
+Final Blender 5.3.1 exports and re-imports. Repetitive glTF import progress omitted.
+
+$ blender --background --factory-startup --python-exit-code 1 --python assets/blender/export_valdoria_runtime.py
+Evaluated 41,509 triangles
+Blender 5.3.1 BLENDER_EEVEE SW 1280x720
+00:03.517  render           | Saved: '/Users/s/orca/projects/Gaming/assets/runtime/valdoria_runtime_preview.png'
+Nodes 30 / 30 | roots, rigid hierarchy and feet PASS
+GLB 41,509 triangles | 2,664,696 bytes | 2.541 MiB
+BFS bridge glTF XZ (0.25, 0.75) True
+BFS rune arch glTF XZ (-1.75, -4.68) True
+BFS oak meadow glTF XZ (-6.75, 1.75) True
+BFS shrine forecourt glTF XZ (5.25, -0.25) True
+BFS waterfall bank glTF XZ (-0.75, -2.25) True
+Walkable 250 / 1008 | BFS all reachable
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+
+Blender quit
+
+$ blender --background --factory-startup --python-exit-code 1 --python assets/blender/export_valdoria_runtime.py -- --verify-glb
+Nodes 30 / 30 | roots, rigid hierarchy and feet PASS
+GLB 41,509 triangles | 2,664,696 bytes | 2.541 MiB
+BFS bridge glTF XZ (0.25, 0.75) True
+BFS rune arch glTF XZ (-1.75, -4.68) True
+BFS oak meadow glTF XZ (-6.75, 1.75) True
+BFS shrine forecourt glTF XZ (5.25, -0.25) True
+BFS waterfall bank glTF XZ (-0.75, -2.25) True
+Walkable 250 / 1008 | BFS all reachable
+Re-import PASS | 250 walkable heights match to nearest mm | maximum step 134 mm
+Re-import PASS | canopy, waterfall, koi, hip, shoulder and cloak pivots
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+
+Blender quit
+
+$ blender --background --factory-startup --python-exit-code 1 --python assets/blender/export_continent_runtime.py
+solmere_chunk.glb 34244 triangles
+solmere_chunk.glb 2242308 bytes
+aethelwood_chunk.glb 31998 triangles
+aethelwood_chunk.glb 1998760 bytes
+transit_and_interior.glb 22372 triangles
+transit_and_interior.glb 1345132 bytes
+solmere_chunk.glb | 34,244 triangles | 2,242,308 bytes | 2.138 MiB
+Packed attributes and required nodes PASS | Anim_Solmere_Lanterns, Anim_Solmere_Runes, Anim_Solmere_Water, Anim_Solmere_Foliage, Solmere_Waystone_Arch, Ferry_Quay, Sea_Arch_Bridge, Abbey_Terrace, Bell_Tower
+aethelwood_chunk.glb | 31,998 triangles | 1,998,760 bytes | 1.906 MiB
+Packed attributes and required nodes PASS | Anim_Aethel_Lanterns, Anim_Aethel_Runes, Anim_Aethel_Spring, Anim_Aethel_Canopy, Anim_Aethel_Monolith_0, Anim_Aethel_Monolith_1, Aethelwood_Waystone_Arch, Eastern_Cove_Timber_Pier, Watchtower_Terrace, Ritual_Circle
+transit_and_interior.glb | 22,372 triangles | 1,345,132 bytes | 1.283 MiB
+Packed attributes and required nodes PASS | Bridge_Valdoria_Solmere, Bridge_Valdoria_Aethelwood, Anim_Skiff, Interior_Shrine, Anim_Interior_Fire, Continent_Map_Table, Suntide_Bay
+Local pivots and skiff deck PASS | bow +Z | floor 250 mm
+Walkable 1248 / 8064 | BFS 1248 | maximum step 251 mm
+BFS valdoria_bridge {'x': 0.25, 'y': 0.366, 'z': 0.75} edges 8
+BFS valdoria_waystone_arch {'x': -1.75, 'y': 0.0, 'z': -4.68} edges 15
+BFS valdoria_guild_shrine_door {'x': 5.25, 'y': 0.088, 'z': -0.25} edges 20
+BFS Bridge_Valdoria_Solmere {'x': 11.5, 'y': 0.487, 'z': 1.75} edges 33
+BFS solmere_abbey_terrace {'x': 18.25, 'y': 0.201, 'z': 1.75} edges 46
+BFS solmere_sea_arch_bridge {'x': 24.25, 'y': 0.934, 'z': 1.75} edges 58
+BFS solmere_waystone_arch {'x': 17.05, 'y': 0.2, 'z': -0.87} edges 47
+BFS solmere_ferry_quay {'x': 20.25, 'y': -0.1, 'z': -5.75} edges 63
+BFS Bridge_Valdoria_Aethelwood {'x': -1.75, 'y': -0.095, 'z': -10.25} edges 26
+BFS aethelwood_ritual_circle {'x': -5.75, 'y': 0.121, 'z': -18.75} edges 51
+BFS aethelwood_watchtower_terrace {'x': -3.25, 'y': 2.511, 'z': -24.75} edges 86
+BFS aethelwood_waystone_arch {'x': 0.85, 'y': 0.079, 'z': -26.7} edges 72
+BFS aethelwood_cove_pier {'x': 4.75, 'y': -0.1, 'z': -18.75} edges 56
+BFS solmere_upper_cloister {'x': 29.25, 'y': 1.38, 'z': -0.75} edges 79
+Landing Valdoria east PASS | 3 lanes | no gaps | maximum 124 mm
+Landing Solmere west PASS | 5 lanes | no gaps | maximum 73 mm
+Landing Valdoria north PASS | 3 lanes | no gaps | maximum 98 mm
+Landing Aethelwood south PASS | 5 lanes | no gaps | maximum 52 mm
+Both connecting decks PASS | five continuous lanes of 0.5 m
+Skiff PASS | 701 spline poses + 2 dock poses | no mesh intersections | level boarding
+Walkable 194 / 320 | BFS 194 | maximum step 32 mm
+BFS exit {'x': 0.0, 'y': 0.031, 'z': 3.818} edges 1
+BFS map table approach {'x': 0.25, 'y': 0.016, 'z': 1.75} edges 3
+BFS hearth approach {'x': 0.25, 'y': 0.016, 'z': -1.75} edges 18
+Region 0 | 344 walkable cells | 12 lanterns
+Region 1 | 309 walkable cells | 6 lanterns
+Region 2 | 595 walkable cells | 10 lanterns
+continent_meta.json | 74,642 bytes
+5.3.1 BLENDER_EEVEE solmere
+00:06.408  render           | Saved: '/Users/s/orca/projects/Gaming/assets/runtime/solmere_preview.png'
+5.3.1 BLENDER_EEVEE aethelwood_interior
+00:07.468  render           | Saved: '/Users/s/orca/projects/Gaming/assets/runtime/aethelwood_interior_preview.png'
+5.3.1 BLENDER_EEVEE continent_overview
+00:09.411  render           | Saved: '/Users/s/orca/projects/Gaming/assets/runtime/continent_overview_preview.png'
+5.3.1 BLENDER_EEVEE shrine_interior
+00:11.061  render           | Saved: '/Users/s/orca/projects/Gaming/assets/runtime/shrine_interior_preview.png'
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+
+Blender quit
+
+$ blender --background --factory-startup --python-exit-code 1 --python assets/blender/export_continent_runtime.py -- --verify-glb
+solmere_chunk.glb | 34,244 triangles | 2,242,308 bytes | 2.138 MiB
+Packed attributes and required nodes PASS | Anim_Solmere_Lanterns, Anim_Solmere_Runes, Anim_Solmere_Water, Anim_Solmere_Foliage, Solmere_Waystone_Arch, Ferry_Quay, Sea_Arch_Bridge, Abbey_Terrace, Bell_Tower
+aethelwood_chunk.glb | 31,998 triangles | 1,998,760 bytes | 1.906 MiB
+Packed attributes and required nodes PASS | Anim_Aethel_Lanterns, Anim_Aethel_Runes, Anim_Aethel_Spring, Anim_Aethel_Canopy, Anim_Aethel_Monolith_0, Anim_Aethel_Monolith_1, Aethelwood_Waystone_Arch, Eastern_Cove_Timber_Pier, Watchtower_Terrace, Ritual_Circle
+transit_and_interior.glb | 22,372 triangles | 1,345,132 bytes | 1.283 MiB
+Packed attributes and required nodes PASS | Bridge_Valdoria_Solmere, Bridge_Valdoria_Aethelwood, Anim_Skiff, Interior_Shrine, Anim_Interior_Fire, Continent_Map_Table, Suntide_Bay
+Local pivots and skiff deck PASS | bow +Z | floor 250 mm
+Walkable 1248 / 8064 | BFS 1248 | maximum step 251 mm
+BFS valdoria_bridge {'x': 0.25, 'y': 0.366, 'z': 0.75} edges 8
+BFS valdoria_waystone_arch {'x': -1.75, 'y': 0.0, 'z': -4.68} edges 15
+BFS valdoria_guild_shrine_door {'x': 5.25, 'y': 0.088, 'z': -0.25} edges 20
+BFS Bridge_Valdoria_Solmere {'x': 11.5, 'y': 0.487, 'z': 1.75} edges 33
+BFS solmere_abbey_terrace {'x': 18.25, 'y': 0.201, 'z': 1.75} edges 46
+BFS solmere_sea_arch_bridge {'x': 24.25, 'y': 0.934, 'z': 1.75} edges 58
+BFS solmere_waystone_arch {'x': 17.05, 'y': 0.2, 'z': -0.87} edges 47
+BFS solmere_ferry_quay {'x': 20.25, 'y': -0.1, 'z': -5.75} edges 63
+BFS Bridge_Valdoria_Aethelwood {'x': -1.75, 'y': -0.095, 'z': -10.25} edges 26
+BFS aethelwood_ritual_circle {'x': -5.75, 'y': 0.121, 'z': -18.75} edges 51
+BFS aethelwood_watchtower_terrace {'x': -3.25, 'y': 2.511, 'z': -24.75} edges 86
+BFS aethelwood_waystone_arch {'x': 0.85, 'y': 0.079, 'z': -26.7} edges 72
+BFS aethelwood_cove_pier {'x': 4.75, 'y': -0.1, 'z': -18.75} edges 56
+BFS solmere_upper_cloister {'x': 29.25, 'y': 1.38, 'z': -0.75} edges 79
+Landing Valdoria east PASS | 3 lanes | no gaps | maximum 124 mm
+Landing Solmere west PASS | 5 lanes | no gaps | maximum 73 mm
+Landing Valdoria north PASS | 3 lanes | no gaps | maximum 98 mm
+Landing Aethelwood south PASS | 5 lanes | no gaps | maximum 52 mm
+Both connecting decks PASS | five continuous lanes of 0.5 m
+Skiff PASS | 701 spline poses + 2 dock poses | no mesh intersections | level boarding
+Walkable 194 / 320 | BFS 194 | maximum step 32 mm
+BFS exit {'x': 0.0, 'y': 0.031, 'z': 3.818} edges 1
+BFS map table approach {'x': 0.25, 'y': 0.016, 'z': 1.75} edges 3
+BFS hearth approach {'x': 0.25, 'y': 0.016, 'z': -1.75} edges 18
+Region 0 | 344 walkable cells | 12 lanterns
+Region 1 | 309 walkable cells | 6 lanterns
+Region 2 | 595 walkable cells | 10 lanterns
+Fresh re-import matches continent_meta.json PASS
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+
+Blender quit
+
+$ python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+Original checker against final assets
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+$ python3 tooling/generate_continent_map.py && python3 tooling/generate_valdoria_map.py
+EXTERIOR 96x84, 1248 walkable, 6366 bytes
+SHRINE_ 20x16, 194 walkable, 678 bytes
+Static data upper bound including landmarks: 8212 bytes
+EXTERIOR 96x84, 1248 walkable, 6366 bytes
+SHRINE_ 20x16, 194 walkable, 678 bytes
+Static data upper bound including landmarks: 8212 bytes
+crates/sim-core/src/continent_map.rs: OK
+crates/sim-core/src/valdoria_map.rs: OK
+4879434929446d90f8b3f056aabe213fc5f81434bb1ab7ca82800a4e9adfa9a9  crates/sim-core/src/continent_map.rs
+46d57679768974b897246d097f20ebc1b4af8630db8eeffffeb46d697136a4a2  crates/sim-core/src/valdoria_map.rs
+$ cp assets/runtime/*.glb dist/assets/
+
+An earlier workspace run reported a leaky auth test. Its isolated rerun and the final full run passed cleanly.
+        LEAK [   0.235s] ( 23/104) auth oauth::tests::expiry_consumes_state_and_invalid_deadlines_fail_closed
+        PASS [   0.026s] (1/1) auth oauth::tests::expiry_consumes_state_and_invalid_deadlines_fail_closed
+
+$ just pr-ready && just check && just check-assets && just wasm-build
+pr-ready PASS (216 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 115 keys each)
+- cargo fmt OK
+pr-ready PASS (203 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 115 keys each)
+- cargo fmt OK
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 1.62s
+cargo nextest run --workspace
+    Finished `test` profile [optimized + debuginfo] target(s) in 11.90s
+────────────
+ Nextest run ID 18bc5cad-6e37-4e4f-934f-fdd3642199ff with nextest profile: default
+    Starting 104 tests across 10 binaries
+────────────
+     Summary [   1.322s] 104 tests run: 104 passed, 0 skipped
+python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+    Finished `web` profile [optimized] target(s) in 4.06s
+wasm-build OK (dist/client_web_bg.wasm = 346 KiB <= 400 KiB)
+[exit 0]
+
+Byte comparisons and independent budget checks
+aethelwood_chunk.glb | triangles 32048 -> 31998 | nodes and materials unchanged | dist byte match | SHA256 a5127d4da547e41bf988ff33534954fd74eb1be2d561ec64cfb6ce4166d06d6b
+solmere_chunk.glb | triangles 34318 -> 34244 | nodes and materials unchanged | dist byte match | SHA256 5597ae50385a5a06f82b73b69de94005c6499277525790f413881196580a2b8f
+transit_and_interior.glb | triangles 22398 -> 22372 | nodes and materials unchanged | dist byte match | SHA256 75aa245e0aa3ce008bd3561cf640264423414b789435209a2548503e946ea463
+valdoria_runtime.glb | triangles 41845 -> 41509 | nodes and materials unchanged | dist byte match | SHA256 5d22a11560fc6ada0a57368d1c02859ede2481d41164cd759877188d818b0500
+continent_meta.json | dist byte match | surface grid unchanged | maximum height change 17 mm
+Shrine surface grid unchanged
+valdoria_meta.json | dist byte match | surface grid unchanged | maximum height change 17 mm
+dist/index.html byte match | 3 cache references at v6
+dist/client_web_bg.wasm = 355056 bytes (346.734 KiB) <= 409600 bytes

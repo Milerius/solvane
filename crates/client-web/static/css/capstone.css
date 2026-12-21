@@ -1,0 +1,123 @@
+/* Each Way has a bright outer rim and a darker inset. */
+[data-element="0"]{--tone:#ffb75a;--shade:#f26650}
+[data-element="1"]{--tone:#59dcf5;--shade:#3473ed}
+[data-element="2"]{--tone:#76f6c3;--shade:#11a979}
+[data-element="3"]{--tone:#dec768;--shade:#719b38}
+[data-element="4"]{--tone:#f7d392;--shade:#b37344}
+#spells,#deck-slots{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+#spells button,#deck-slots button{
+ display:block;position:relative;min-width:0;padding:0;border:2px solid transparent;
+ background:linear-gradient(#142c35,#06131d) padding-box,
+ linear-gradient(140deg,var(--tone,#718787),var(--shade,#345459) 58%,var(--tone,#718787)) border-box;
+ box-shadow:0 1px 3px #010811,inset 0 0 8px #000b}
+#spells button[data-spell="255"],#deck-slots button[data-spell="255"]{
+ border:1px dashed #55767e;background:#06162096}
+.spell[data-spell="255"]:after{
+ content:'◇';inset:50% auto auto 50%;translate:-50% -50%;height:auto;
+ background:none;color:#658990;font-size:17px;box-shadow:none}
+.spell .cost{flex-wrap:nowrap;bottom:0}
+.spell .cost b{width:16px;height:17px;font-size:11px;text-shadow:0 1px 2px #151319}
+.spell .cost .move{background:linear-gradient(155deg,#bdfa99,#258158 44%,#103422)}
+.spell em{position:absolute;inset:1px 1px auto auto;min-width:17px;padding:1px 3px;
+ border-radius:4px;color:#ffe7c0;background:#5b2426;font:800 12px system-ui;box-shadow:0 0 0 1px #ffae83}
+#spells button[aria-pressed=true],#deck-slots button[aria-pressed=true]{
+ border-color:#ffea9b;box-shadow:0 0 0 1px #ffbf38,0 0 12px #ffb13e}
+#spell-tip{max-width:min(580px,94vw);overflow-wrap:anywhere}
+#tip-special{color:#ffd593;font-size:12px}
+@media(min-width:1280px){
+ footer{width:1352px}
+ #console{grid-template-columns:minmax(0,1fr) 267px 625px 166px;gap:16px}
+ #console:has(#chat-panel[hidden]){--inset:max(0px,calc(100% - 1220px))}
+ #console #action-bar{grid-template-columns:minmax(0,1fr) 145px}
+ #emotes{width:100%;gap:5px}
+}
+@media(max-width:1279px){
+ #console #action-bar,#console #action-bar:has(#facing-compass:not([hidden])){
+  grid-template-columns:minmax(0,1fr) clamp(109px,37%,140px);
+  grid-template-rows:repeat(3,minmax(0,1fr));gap:3px 6px}
+ #spells{grid-area:1/1/-1/2;grid-template:repeat(2,minmax(0,1fr))/repeat(5,minmax(0,1fr));gap:3px}
+ #spells .cost b{width:13px;font-size:10px;height:15px}
+ #console #field-actions span,#console #emotes kbd{display:none}
+ #console :is(#shortcuts,#field-actions,#emotes) svg{width:18px;height:18px}
+ #emotes,#field-actions,#shortcuts{gap:3px}
+ #console #turn-actions{grid-area:1/2/3/3}
+ #combat-life{grid-area:3/2/4/3;position:relative;padding:0}
+ #unit-status0{position:absolute;right:0;bottom:calc(100% + 66px);width:max-content;max-width:260px}
+ #forecast-pill{position:absolute;inset:auto 0 calc(100% + 12px);z-index:2}
+ #action-bar:has(#combat-forecast:not([hidden])) #combat-life{display:flex}
+ #action-bar:has(#combat-forecast:not([hidden])) #unit-status0{display:none}
+}
+
+/* Elemental spellbook */
+body[data-screen="world"] #spells-modal{width:min(920px,94vw)}
+#way-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#way-tabs button{min-height:40px;color:var(--tone);border-bottom:2px solid var(--shade);white-space:normal}
+#way-tabs [aria-pressed=true],#spell-cards button[aria-pressed=true]{
+ border-color:var(--tone);background:linear-gradient(135deg,color-mix(in srgb,var(--shade) 28%,#102631),#0a1c25);
+ box-shadow:inset 0 -2px var(--tone),0 0 12px color-mix(in srgb,var(--tone) 18%,transparent)}
+#spell-cards{align-content:start;max-height:47dvh;overflow:auto;padding:4px;gap:9px}
+#spell-cards .way-entry{display:grid;grid-template-columns:56px minmax(0,1fr);gap:16px;align-items:center;
+ padding:13px 15px;white-space:normal;text-align:left;overflow-wrap:anywhere;border-left:3px solid var(--shade);
+ background:radial-gradient(ellipse at 0 25%,#20444a,#0a1c27 80%);box-shadow:var(--recess)}
+#spell-cards .medallion,.passive-mark{width:54px;height:54px;grid-row:auto}
+#spell-cards .medallion:before{border-color:var(--tone);box-shadow:0 0 9px var(--shade)}
+.passive-mark{display:grid;place-items:center;font-size:30px;color:var(--tone);border:1px solid;
+ border-radius:50%;background:radial-gradient(#9b613a,#381e18)}
+.way-body{display:grid;gap:4px;font:500 12px/1.35 system-ui;color:var(--muted)}
+.way-body b{color:var(--ink);font-weight:550}
+.way-body strong{color:var(--tone);font:600 17px var(--serif)}
+.way-body small{font-size:11px;color:#e5ca93}
+.way-entry:disabled .medallion{filter:saturate(.22)}
+.way-entry:disabled{background-image:repeating-linear-gradient(45deg,#03131e80 0 2px,transparent 2px 6px)}
+.passive-help,#deck-note{color:var(--gold);text-align:center;grid-column:1/-1;font-size:13px}
+#deck-slots{grid-auto-rows:60px;gap:8px;margin-inline:auto;width:min(720px,100%)}
+#deck-slots kbd{display:block}
+@media(max-width:760px){
+ #way-tabs{grid-template-columns:repeat(2,1fr)}
+ #way-tabs button{min-height:33px;padding:5px 3px;font-size:12px}
+ #deck-slots{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:47px;width:min(350px,100%)}
+ #book-lore{display:none}
+}
+
+#chase-limits b,.chase{font-size:11px;color:var(--quality);border:1px solid;
+ border-radius:12px;background:#0b1722;padding:3px 10px}
+:is(.tiles,.socket) button[data-rarity],:is(.order,.folio-card,.gate-stack)[data-rarity]{
+ border-color:var(--quality);box-shadow:inset 0 0 15px color-mix(in srgb,var(--quality) 19%,transparent)}
+:is(.tiles,.socket) button[data-rarity=relic],.folio-card[data-rarity=relic],#chase-limits [data-rarity=relic]{
+ box-shadow:inset 0 1px 2px #ffe4a5,inset 0 -3px 14px #9f53e959,0 0 7px #c084fc66}
+body[data-screen="world"] dialog :is(#compare-body,.folio-card,.order)[data-rarity] :is(h3,strong),
+.order[data-rarity] .row>b,#boss-items [data-rarity]{color:var(--quality)}
+#panoply-list{border-top:1px solid var(--hair);padding:9px 3px;font-size:13px}
+#panoply-list summary,#room-lore summary{color:var(--gold);cursor:pointer}
+#panoply-tiers{display:grid;gap:8px;margin-top:8px;max-height:215px;overflow:auto}
+.set-bonus [data-active=true]{color:#ffe487;background:#a86f2126}
+/* Private chamber and server-paid receipt */
+body.walking :is(#atlas,#quest-tracker,#location),body:not([data-screen="world"]) #room-hud,
+body.fitting #room-hud{display:none}
+#room-hud{position:fixed;top:var(--top);left:50%;translate:-50%;display:grid;gap:6px;
+ width:min(340px,96vw);padding:12px 18px;clip-path:var(--bevel);text-align:center;
+ background:radial-gradient(ellipse at 50% 0,#294958,transparent 80%),var(--glass);
+ border-block:2px solid var(--bronze);box-shadow:var(--recess);backdrop-filter:blur(8px)}
+#room-hud .row{justify-content:space-between}
+#room-name{font:600 17px var(--serif);color:#ffeab3}
+#seal-state{color:#ff988b;text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+[data-seal=cleared] #seal-state{color:#ffdf80;text-shadow:0 0 9px #ffaa23}
+#room-hint{color:#b6efea}
+#room-inscription{margin:6px 0;font:italic 15px/1.35 var(--serif)}
+#room-tonics,#boss-items{display:grid;gap:6px}
+#boss-loot{text-align:center}
+#boss-loot .crest{margin:auto;width:80px;height:80px;filter:drop-shadow(0 0 13px #ffb43899)}
+#boss-loot .panel-heading{display:flex}
+#boss-rewards{font:600 22px var(--serif);color:#ffe39c;text-shadow:0 0 12px #e6a54380}
+#boss-items .gate-stack{padding:7px 12px;background:#05151e;border:1px solid var(--quality);border-radius:6px}
+@media(prefers-reduced-motion:no-preference){
+ #boss-loot[open] .crest{animation:unseal .75s ease-out}
+ @keyframes unseal{from{transform:scale(.3) rotate(-60deg);opacity:.2}65%{transform:scale(1.16)}}
+}
+@media(max-width:760px){
+ #room-hud{left:var(--edge);translate:none;width:min(320px,74vw);padding:9px;font-size:12px}
+ #room-name{font-size:14px}
+}
+#leave-run{margin:8px auto 0;color:#ffbeaa;border-color:#985e51}
+#fitting button[data-rarity],.gate-stack[data-rarity]{border-color:var(--quality)}
+body.walking #zone-arrival{display:none}

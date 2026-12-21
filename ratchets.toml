@@ -1,0 +1,25 @@
+# One-way engineering ratchets (enforced by `just check-ratchets` via `tooling/xtask`).
+# Ceilings move DOWN only. Never bump a ceiling to silence a feature PR.
+
+[ratchets]
+legacy_long_fns_max = 0
+bare_allow_max = 0
+unwrap_in_prod_max = 0
+just_long_recipes_max = 0
+test_sleep_calls_max = 0
+root_agent_bytes_max = 4096
+i18n_missing_keys_max = 0
+sim_core_banned_imports_max = 0
+# Historical key, measured on the raw optimized WASM (ADR-0022).
+wasm_gzip_kib_max = 768
+
+# ADR-0022 source budgets.
+max_rust_file_lines = 500
+sim_core_max_file_lines = 500
+max_frontend_file_lines = 450
+sim_core_max_ecs_struct_fields = 14
+forbidden_dashes_max = 0
+ecs_schedule_and_bus_required = 1
+sim_core_zone_leak_matches_max = 0
+client_web_max_ecs_struct_fields = 14
+client_web_zone_leak_matches_max = 0

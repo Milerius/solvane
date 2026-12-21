@@ -1,0 +1,232 @@
+use super::fixtures::{HEROES, PACK};
+use super::*;
+use crate::glb::{Scene, load};
+
+fn triangles(scene: &Scene) -> i32 {
+    scene.meshes.iter().flatten().map(|p| p.count / 3).sum()
+}
+
+#[test]
+fn couture_bind_poses_cancel_only_for_skin() -> Result<()> {
+    for (hero, count) in HEROES {
+        let scene = load(hero, Layout::Skinned)?;
+        assert_eq!(triangles(&scene), count);
+        check_bind_pose(&scene)?;
+    }
+    Ok(())
+}
+
+fn check_bind_pose(scene: &Scene) -> Result<()> {
+    assert_eq!(scene.nodes.len(), 29);
+    assert_eq!(scene.materials[2].emission, [0.17, 0.9, 0.95]);
+    assert!(
+        scene.meshes[0]
+            .iter()
+            .all(|p| p.attributes.iter().all(|b| !b.is_empty()))
+    );
+    let rig = scene.rig.as_ref().ok_or("skin")?;
+    assert_eq!(rig.inverse.len(), 24);
+    let bind = rig.evaluate(&Frame {
+        hips: rig.rest[1].w_axis.truncate(),
+        ..Frame::default()
+    });
+    for matrix in bind.bones {
+        assert!(Mat4::from_cols_array(&matrix).abs_diff_eq(Mat4::IDENTITY, 1e-6));
+    }
+    assert_eq!(bind.sockets.len(), 4);
+    for (i, socket) in bind.sockets.iter().enumerate() {
+        let parent = rig.parent[BONES + i];
+        let rest = rig.inverse[parent].inverse() * scene.nodes[BONES + i].transform;
+        assert!(socket.abs_diff_eq(rest, 1e-6));
+    }
+    assert!(bind.sockets[0].w_axis.y > 1.3);
+    assert!(bind.sockets[1].w_axis.x < 0. && bind.sockets[2].w_axis.x > 0.);
+    assert!(bind.sockets[1].transform_vector3(Vec3::Y).distance(Vec3::Y) > 0.15);
+    assert!(bind.sockets[3].w_axis.z < 0.);
+    Ok(())
+}
+
+#[test]
+fn monsters_are_three_ordered_rigid_roots_with_tangent_space_atlases() -> Result<()> {
+    let bytes = include_bytes!("../../../../../assets/runtime/monsters_pack.glb");
+    let pack = load(bytes, Layout::Monsters)?;
+    assert!(pack.rig.is_none());
+    assert_eq!(pack.roots, [0, 1, 2]);
+    for (i, name) in MONSTERS.into_iter().enumerate() {
+        assert_eq!(pack.nodes[i].name, name);
+        assert_eq!(pack.nodes[i].transform, Mat4::IDENTITY);
+        assert_eq!(pack.meshes[i].len(), 3);
+        for p in &pack.meshes[i] {
+            assert!(p.attributes[..4].iter().all(|b| !b.is_empty()));
+            assert!(p.attributes[4..].iter().all(|b| b.is_empty()));
+        }
+    }
+    assert!(load(bytes, Layout::Textured).is_err());
+    assert!(load(PACK, Layout::Monsters).is_err());
+    Ok(())
+}
+
+#[test]
+fn world_npcs_and_altars_have_six_rigid_couture_roots() -> Result<()> {
+    let bytes = include_bytes!("../../../../../assets/runtime/world_npcs_and_altars.glb");
+    let pack = load(bytes, Layout::WorldProps)?;
+    assert!(pack.rig.is_none());
+    assert_eq!(pack.roots, [0, 1, 2, 3, 4, 5]);
+    for (i, name) in WORLD_PROPS.into_iter().enumerate() {
+        assert_eq!(pack.nodes[i].name, name);
+        assert_eq!(pack.nodes[i].transform, Mat4::IDENTITY);
+        assert_eq!(pack.meshes[i].len(), 3);
+        for p in &pack.meshes[i] {
+            assert!(p.attributes[..4].iter().all(|b| !b.is_empty()));
+            assert!(p.attributes[4..].iter().all(|b| b.is_empty()));
+        }
+    }
+    assert!(load(bytes, Layout::Monsters).is_err());
+    assert!(load(PACK, Layout::WorldProps).is_err());
+    Ok(())
+}
+
+#[test]
+fn nature_foliage_pack_has_eight_ordered_rigid_atlas_meshes() -> Result<()> {
+    let bytes = include_bytes!("../../../../../assets/runtime/nature_foliage_pack.glb");
+    let pack = load(bytes, Layout::Nature)?;
+    assert!(pack.rig.is_none());
+    assert_eq!(pack.roots, [0, 1, 2, 3, 4, 5, 6, 7]);
+    for (i, name) in NATURE.into_iter().enumerate() {
+        assert_eq!(pack.nodes[i].name, name);
+        assert_eq!(pack.nodes[i].transform, Mat4::IDENTITY);
+        assert_eq!(pack.meshes[i].len(), 3);
+        for p in &pack.meshes[i] {
+            assert!(p.attributes[..4].iter().all(|b| !b.is_empty()));
+            assert!(p.attributes[4..].iter().all(|b| b.is_empty()));
+        }
+    }
+    assert!(load(bytes, Layout::WorldProps).is_err());
+    assert!(load(PACK, Layout::Nature).is_err());
+    Ok(())
+}
+
+#[test]
+fn all_equipment_roots_are_rigid_and_slot_ordered() -> Result<()> {
+    let pack = load(PACK, Layout::Textured)?;
+    assert_eq!(pack.roots.len(), 16);
+    assert_eq!(triangles(&pack), 31_550);
+    assert!(pack.rig.is_none());
+    for (slot, kind) in ["Helm", "Weapon", "Offhand", "Cloak"]
+        .into_iter()
+        .enumerate()
+    {
+        for item in 1..=3 {
+            let i = slot * 3 + item - 1;
+            let node = &pack.nodes[pack.roots[i]];
+            assert_eq!(node.name, format!("Equip_{kind}_{item}"));
+            assert_eq!(node.mesh, Some(i));
+            assert!(!pack.meshes[i].is_empty());
+            for p in &pack.meshes[i] {
+                assert!(p.attributes[4..].iter().all(|b| b.is_empty()));
+                assert_eq!(p.attributes[2].len(), 2 * p.attributes[3].len());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn four_seamless_clips_animate_joints_and_right_hand_socket() -> Result<()> {
+    for (hero, _) in HEROES {
+        let rig = load(hero, Layout::Skinned)?.rig.ok_or("skin")?;
+        check_clips(&rig);
+    }
+    Ok(())
+}
+
+fn check_clips(rig: &Rig) {
+    assert_eq!(rig.clips.len(), 4);
+    for (clip, duration) in rig.clips.iter().zip([2.4, 0.8, 0.55, WAVE_SECONDS]) {
+        assert!((clip.duration() - duration).abs() < 1e-6);
+        let start = rig.evaluate(&clip.sample(0.));
+        let end = rig.evaluate(&clip.sample(duration));
+        let middle = rig.evaluate(&clip.sample(duration * 0.25));
+        assert_eq!(start.bones, end.bones);
+        assert_eq!(start.sockets, end.sockets);
+        assert_ne!(start.sockets, middle.sockets);
+        assert!(middle.bones.as_flattened().iter().all(|v| v.is_finite()));
+    }
+    let idle = rig.sample(0., 0., 0., None);
+    assert_eq!(rig.cast(0., 0.).bones, idle.bones);
+    assert!(rig.cast(0., 0.22).sockets[1].w_axis.y > idle.sockets[1].w_axis.y + 0.3);
+    assert_eq!(rig.cast(0., 0.38).bones, idle.bones);
+    let wave = rig.sample(0., 0., 0., Some(0.7));
+    assert!(wave.sockets[1].w_axis.y > idle.sockets[1].w_axis.y + 0.3);
+    assert_eq!(idle.bones, rig.sample(0., 0., 0., Some(1.5)).bones);
+    let walk = rig.sample(0., 0., 0.55, None);
+    let run = rig.sample(0., 0., 1., None);
+    assert_ne!(walk.bones, run.bones);
+    let blend = rig.sample(0., 0., 0.65, None);
+    for value in [walk, run] {
+        assert_ne!(blend.bones, value.bones);
+    }
+}
+
+#[test]
+fn clip_interpolates_at_subframe_times_on_the_short_rotation_arc() {
+    let end = Frame {
+        hips: Vec3::Y,
+        rotations: [-Quat::from_rotation_x(TAU / 4.); BONES],
+        ..Frame::default()
+    };
+    let clip = Clip {
+        times: vec![0., 0.3, 0.7],
+        frames: vec![Frame::default(), Frame::default(), end],
+    };
+    let pose = clip.sample(0.4);
+    assert!(pose.hips.abs_diff_eq(Vec3::Y * 0.25, 1e-6));
+    assert!(pose.rotations[1].abs_diff_eq(Quat::from_rotation_x(TAU / 16.), 1e-5));
+}
+
+#[test]
+fn invalid_joint_and_mismatched_pack_are_rejected() -> Result<()> {
+    let hero = HEROES[0].0;
+    let scene = load(hero, Layout::Skinned)?;
+    let offset = scene.meshes[0][0].attributes[4].as_ptr() as usize - hero.as_ptr() as usize;
+    let mut bad = hero.to_vec();
+    bad[offset] = 24;
+    assert!(load(&bad, Layout::Skinned).is_err());
+    assert!(load(PACK, Layout::Skinned).is_err());
+    assert!(load(hero, Layout::Textured).is_err());
+    Ok(())
+}
+
+#[test]
+fn every_order_locks_both_ankles_through_support_even_while_waving() -> Result<()> {
+    for (hero, _) in HEROES {
+        let rig = load(hero, Layout::Skinned)?.rig.ok_or("skin")?;
+        for (foot, phase) in [(rig.left_thigh + 2, 0.), (20, TAU * 0.5)] {
+            let pivot = rig.inverse[foot].inverse().w_axis.truncate();
+            for stride in [0.55, 1.] {
+                let step = crate::world_state::step_length(stride);
+                let ankle = |travel: f32| {
+                    let pose = rig.travelling(
+                        0.7,
+                        phase + travel * TAU / (2. * step),
+                        stride,
+                        Some(0.7),
+                        0.3,
+                    );
+                    Mat4::from_cols_array(&pose.bones[foot]).transform_point3(pivot)
+                        + Vec3::Z * travel
+                };
+                let landing = ankle(0.);
+                assert!((landing.y - pivot.y).abs() < 0.0001);
+                for i in 1..=8_u8 {
+                    let current = ankle(f32::from(i) * 0.05);
+                    assert!(
+                        current.abs_diff_eq(landing, 0.0001),
+                        "{landing:?} -> {current:?}"
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
+}

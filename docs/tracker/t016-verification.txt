@@ -1,0 +1,193 @@
+$ python3 tooling/generate_continent_map.py
+EXTERIOR 96x84, 1248 walkable, 6366 bytes
+SHRINE_ 20x16, 194 walkable, 678 bytes
+Static data upper bound including landmarks: 8212 bytes
+Regeneration byte-identical: a0847cb2e3f59c08d0acac09b6e2ce8926f5d000d32636cd0aedfc04edc2c9ba  crates/sim-core/src/continent_map.rs
+[exit 0]
+
+$ just pr-ready && just check && just wasm-check
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (557 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 108 keys each)
+- cargo fmt OK
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (5678 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 108 keys each)
+- cargo fmt OK
+cargo clippy --workspace --all-targets -- -D warnings
+    Checking sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+    Checking proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+    Checking protocol-models v0.1.0 (/Users/s/orca/projects/Gaming/testing/protocol-models)
+    Checking server-zone v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-zone)
+    Checking client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 5.83s
+mbx[cache]: 11 hits, 1 misses; 0 B downloaded, 0 B uploaded, 6.9 KiB stored locally
+mbx[savings]: 472743 compilations served. the monocle stays on.
+cargo nextest run --workspace
+   Compiling sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+   Compiling proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+   Compiling protocol-models v0.1.0 (/Users/s/orca/projects/Gaming/testing/protocol-models)
+   Compiling client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+   Compiling server-zone v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-zone)
+    Finished `test` profile [optimized + debuginfo] target(s) in 21.44s
+────────────
+ Nextest run ID 22a534d8-b886-47e6-b446-a9265391e86f with nextest profile: default
+    Starting 95 tests across 10 binaries
+        PASS [   0.378s] ( 1/95) auth oauth::tests::verifies_original_jws_input_and_recovers_profile
+        PASS [   0.446s] ( 2/95) auth oauth::tests::invalid_signature_or_malformed_jws_never_authenticates
+        PASS [   0.628s] ( 3/95) auth oauth::tests::accepts_google_legacy_issuer_and_absent_profile
+        PASS [   0.660s] ( 4/95) auth crypto::tests::sha256_empty_and_million_a
+        PASS [   0.657s] ( 5/95) auth oauth::tests::unknown_wrong_browser_and_replayed_state_fail
+        PASS [   0.693s] ( 6/95) auth crypto::tests::rfc4231_hmac_sha256_cases_1_2_and_6
+        PASS [   0.712s] ( 7/95) auth crypto::tests::base64url_round_trips_all_byte_values_and_lengths
+        PASS [   0.713s] ( 8/95) auth oauth::tests::rejects_incorrect_or_missing_claims
+        PASS [   0.735s] ( 9/95) auth oauth::tests::expiry_consumes_state_and_invalid_deadlines_fail_closed
+        PASS [   0.746s] (10/95) auth session::tests::fresh_signer_recovers_claims_until_exact_expiry
+        PASS [   0.769s] (11/95) auth crypto::tests::base64url_rejects_noncanonical_encodings
+        PASS [   0.778s] (12/95) auth oauth::tests::redirect_encodes_parameters_and_keeps_verifier_secret
+        PASS [   0.804s] (13/95) auth oauth::tests::callback_links_the_signed_in_guest_and_recovers_their_character
+        PASS [   0.836s] (14/95) auth oauth::tests::os_random_flows_are_independent
+        PASS [   0.276s] (15/95) auth store::tests::creation_and_rename_enforce_scalar_count_and_controls
+        PASS [   0.571s] (16/95) auth session::tests::tampering_any_byte_fails_before_expiry_check
+        PASS [   0.507s] (17/95) auth session::tests::wrong_key_and_malformed_tokens_fail
+        PASS [   0.262s] (18/95) auth store::tests::failed_rename_preserves_destination_and_cleans_temporary_file
+        PASS [   0.298s] (19/95) auth store::tests::creation_retries_are_account_scoped_and_preserve_edits
+        PASS [   1.018s] (20/95) auth oauth::tests::nonce_deadline_survives_consumption_during_slow_exchange
+        PASS [   0.309s] (21/95) client-web camera::tests::steering_uses_camera_axes
+        PASS [   0.508s] (22/95) auth store::tests::atomic_replacement_restores_exact_store_and_allocation_state
+        PASS [   1.172s] (23/95) auth crypto::tests::nist_sha256_one_and_two_block_examples
+        PASS [   0.418s] (24/95) client-web camera::tests::rays_recover_plaza_bridge_and_meadow
+        PASS [   1.519s] (25/95) auth crypto::tests::verifies_the_entire_tag
+        PASS [   0.996s] (26/95) auth store::tests::guest_retries_upgrades_and_signs_in_with_the_same_roster
+        PASS [   1.014s] (27/95) client-web camera::tests::zoom_and_pitch_stay_in_bounds
+        PASS [   1.275s] (28/95) auth store::tests::corrupted_snapshots_fail_before_becoming_live
+        PASS [   0.951s] (29/95) client-web world_state::tests::peers_interpolate_and_leave
+        PASS [   0.891s] (30/95) client-web world_state::tests::route_tracks_ten_hz_server_and_finishes_at_shrine
+        PASS [   1.340s] (31/95) auth store::tests::subject_and_account_conflicts_leave_all_indexes_intact
+        PASS [   0.960s] (32/95) i18n tests::all_five_locales_resolve_core_keys
+        PASS [   0.239s] (33/95) proto tests::every_reply_round_trips
+        PASS [   2.296s] (34/95) auth oauth::tests::rfc7636_appendix_b
+        PASS [   0.909s] (35/95) kernel tests::cell_coord_equality_and_copy
+        PASS [   0.504s] (36/95) proto tests::incompatible_versions_fail_in_both_directions
+        PASS [   1.662s] (37/95) client-web combat::tests::every_diamond_is_pickable_and_margins_are_not
+        PASS [   1.634s] (38/95) client-web glb::tests::rejects_corrupt_headers_chunks_and_indices
+        PASS [   1.755s] (39/95) client-web combat::tests::previews_match_simulation_on_every_starter_cell
+        PASS [   0.993s] (40/95) kernel tests::every_catalog_boundary_is_enforced
+        PASS [   1.984s] (41/95) auth store::tests::invalid_appearance_and_foreign_edits_cannot_modify_state
+        PASS [   0.236s] (42/95) protocol-models continent_model::tests::break_the_fix_skiff_docked_boarding
+        PASS [   0.540s] (43/95) proto world::tests::world_server_round_trips_and_rejects_suffixes
+        PASS [   0.774s] (44/95) proto world::tests::appearance_postcard_is_twelve_validated_bytes
+        PASS [   0.458s] (45/95) protocol-models continent_model::tests::break_the_fix_interior_isolation
+        PASS [   1.957s] (46/95) client-web glb::tests::accessor_offsets_and_bounds
+        PASS [   0.718s] (47/95) proto world::tests::world_client_round_trips_and_rejects_suffixes
+        PASS [   1.029s] (48/95) proto tests::every_intent_round_trips
+        PASS [   0.381s] (49/95) protocol-models continent_model::tests::break_the_fix_waystone_attunement
+        PASS [   1.831s] (50/95) kernel tests::appearance_round_trips_in_twelve_bytes
+        PASS [   0.307s] (51/95) protocol-models tests::free_world_session_invariants
+        PASS [   0.404s] (52/95) server-zone::bin/server-zone room::tests::only_joined_sessions_can_control_the_hero_or_receive_state
+        PASS [   0.480s] (53/95) server-zone::bin/server-zone tests::binary_upgrade_rejects_malformed_frames_and_accepts_join
+        PASS [   0.555s] (54/95) server-zone::bin/server-zone tests::health_reports_wire_version
+        PASS [   0.675s] (55/95) server-zone::bin/server-zone tests::exterior_peers_leave_the_window_and_reappear_after_warp
+        PASS [   0.909s] (56/95) protocol-models tests::break_the_fix_dropping_idempotency_guard_fails_loud
+        PASS [   0.664s] (57/95) server-zone::bin/server-zone tests::shrine_separates_both_views_and_restores_exact_doorstep
+        PASS [   0.678s] (58/95) server-zone::bin/server-zone tests::skiff_broadcasts_symmetric_crossings_with_opposite_headings
+        PASS [   1.123s] (59/95) protocol-models tests::combat_turn_protocol_passes_exhaustively
+        PASS [   2.952s] (60/95) client-web glb::tests::exported_sanctuary
+        PASS [   0.677s] (61/95) server-zone::bin/server-zone tests::walk_causeway_attune_solmere_and_warp_back
+        PASS [   0.536s] (62/95) server-zone::bin/server-zone tests::world_rejects_invalid_inputs_without_creating_or_mutating_players
+        PASS [   0.484s] (63/95) server-zone::bin/server-zone tests::world_tabs_steer_switch_reject_retries_and_leave_independently
+        PASS [   3.390s] (64/95) client-web camera::tests::quarter_turn_eases_as_a_function_of_elapsed_time
+        PASS [   0.286s] (65/95) sim-core world::tests::bridge_is_continuous_at_ramps_and_rails
+        PASS [   0.286s] (66/95) sim-core world::tests::bucket_boundaries_are_inclusive_with_negative_coordinates_and_space_isolation
+        PASS [   1.540s] (67/95) protocol-models tests::free_world_break_the_fix_finds_each_counterexample
+        PASS [   0.478s] (68/95) sim-core world::tests::all_walkable_centers_are_connected_without_cutting_corners
+        PASS [   2.470s] (69/95) proto tests::each_frame_must_contain_one_complete_envelope
+        PASS [   1.344s] (70/95) server-zone::bin/server-zone tests::ride_suntide_skiff_between_piers_and_reject_midsea_toggles
+        PASS [   1.516s] (71/95) server-zone::bin/server-zone room::tests::combat_retry_enemy_phase_and_reset
+        PASS [   2.273s] (72/95) proto world::tests::combat_and_legacy_world_versions_are_rejected_in_both_directions
+        PASS [   0.371s] (73/95) sim-core world::tests::click_routes_reach_bridge_arch_shrine_and_oak_meadow
+        PASS [   0.384s] (74/95) sim-core world::tests::northern_bridge_attunes_aethelwood_and_fast_travel_clears_steering
+        PASS [   0.996s] (75/95) server-zone::bin/server-zone world_room::tests::capacity_is_reclaimed_when_a_stalled_reader_is_evicted
+        PASS [   0.561s] (76/95) sim-core world::tests::crowded_bucket_keeps_the_viewer_and_nearest_peers_in_stable_order
+        PASS [   0.301s] (77/95) sim-core world::tests::steering_slides_along_rail_and_cannot_tunnel_under_large_steps
+        PASS [   1.335s] (78/95) server-zone::bin/server-zone tests::world_move_across_bridge_then_idle_keepalive
+        PASS [   0.489s] (79/95) sim-core world::tests::replay_is_identical_across_ecs_insertion_orders
+        PASS [   0.354s] (80/95) sim-math tests::buckets_floor_across_the_origin_and_cover_extreme_distances
+        PASS [   2.172s] (81/95) protocol-models continent_model::tests::continent_safety_exhaustive
+        PASS [   0.228s] (82/95) sim-math tests::catalog_rejects_each_first_out_of_range_value
+        PASS [   0.169s] (83/95) sim-math tests::transfer_conserves_supply_and_rejects_overdraft
+        PASS [   1.276s] (84/95) sim-core tests::deterministic_replay_matches_byte_for_byte
+        PASS [   0.371s] (85/95) sim-math tests::damage_absorbs_shield_before_hp
+        PASS [   3.941s] (86/95) client-web world_state::tests::stale_snapshot_does_not_cancel_new_motion_or_class
+        PASS [   0.775s] (87/95) sim-core world::tests::skiff_retraces_the_water_route_and_handles_whole_cycles
+        PASS [   0.966s] (88/95) sim-core world::tests::edges_are_half_open_and_invalid_inputs_are_solid
+        PASS [   0.868s] (89/95) sim-core world::tests::return_crossing_cancels_the_route_and_lands_at_solmere
+        PASS [   1.352s] (90/95) sim-core tests::pillar_blocks_line_of_sight
+        PASS [   0.914s] (91/95) sim-core world::tests::spawn_is_grounded_and_ids_are_unique
+        PASS [   0.952s] (92/95) sim-core world::tests::shrine_routes_stay_inside_and_exit_requires_approaching_the_door
+        PASS [   0.647s] (93/95) sim-math tests::skiff_truncates_displacement_towards_departure_in_both_directions
+        PASS [   0.938s] (94/95) sim-core world::tests::steering_speed_is_independent_of_stick_magnitude
+        PASS [   2.656s] (95/95) protocol-models continent_model::tests::round_trip_reaches_both_piers_and_attunes_all_three_regions
+────────────
+     Summary [   5.361s] 95 tests run: 95 passed, 0 skipped
+mbx[cache]: 8 hits, 2 misses, 1 bypassed; 0 B downloaded, 0 B uploaded, 7.5 MiB stored locally
+mbx[savings]: escorted 6.8 TiB logical of ownerless outputs off the premises.
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Checking sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+    Checking proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+    Checking client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.70s
+mbx[cache]: 3 hits, 0 misses; 0 B downloaded, 0 B uploaded, 0 B stored locally
+mbx[savings]: 716.0 GiB on loan to every checkout simultaneously. the paperwork is an inode.
+[exit 0]
+
+$ cargo run --release -p server-zone --example world_crowd_bench
+   Compiling i18n v0.1.0 (/Users/s/orca/projects/Gaming/crates/i18n)
+   Compiling sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+   Compiling proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+   Compiling server-zone v0.1.0 (/Users/s/orca/projects/Gaming/crates/server-zone)
+mbx[progress]: 15s elapsed; 0 hits, 3 misses, 0 bypassed, 0 not looked up; ~0s compiler work saved
+    Finished `release` profile [optimized] target(s) in 20.01s
+     Running `mbx-launch target/release/examples/world_crowd_bench`
+mbx[cache]: 0 hits, 4 misses; 0 B downloaded, 0 B uploaded, 4.6 MiB stored locally
+Valdoria | xorshift64 0x56414c444f524941 | 600 ticks x 100 ms | no pacing
+Inputs + step + snapshot (us), nearest rank; headroom vs 16,000 us p99
+ Bots   Clicks     WASD        p50        p95        p99        max   Headroom
+  100     3359     3378     110.75     191.17     341.83     622.33      46.8x
+  200     6711     6743     219.21     361.29     674.83    3721.46      23.7x
+Replay PASS: two independent 200-bot final snapshots are byte-identical.
+
+Snapshot at tick 600, viewer 1 included, 20000 iterations per codec
+Peers     Bytes    Encode (op/s)   Decode (op/s)
+   10       245         1696851         2108954
+   32       747          536003          485951
+  200      4581           66525          100643
+
+200 viewers, 120000 frames per policy, payload only (no slow tier)
+Policy            total B   mean B/s (room)
+All 200         549273000        9154550.00
+Nearby <=32      89558894        1492648.23
+Payload saved: 83.70%
+mbx[savings]: 472743 compilations retrieved with a straight face.
+[exit 0]
+
+$ just wasm-build
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" wasm-build
+    Blocking waiting for file lock on package cache
+   Compiling sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+   Compiling proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+   Compiling client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `web` profile [optimized] target(s) in 13.40s
+mbx[cache]: 0 hits, 0 misses, 2 not looked up, 3 incremental, 1 bypassed; 0 B downloaded, 0 B uploaded, 0 B stored locally
+mbx[savings]: 7.9 TiB logical of build debris binned so far. cargo clean remains unemployed.
+wasm-build OK (dist/client_web_bg.wasm = 326 KiB <= 400 KiB)
+[exit 0]
+$ wc -c dist/client_web_bg.wasm
+  334658 dist/client_web_bg.wasm
+$ gzip -n -c dist/client_web_bg.wasm | wc -c
+  152973
+[exit 0]

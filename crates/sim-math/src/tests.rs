@@ -1,0 +1,325 @@
+use super::*;
+
+#[test]
+fn escape_costs_step_at_each_threshold_and_never_wrap() {
+    for (diff, loss) in [
+        (0, (0, 0)),
+        (1, (0, 1)),
+        (24, (0, 1)),
+        (25, (0, 2)),
+        (34, (0, 2)),
+        (35, (1, 2)),
+        (50, (1, 3)),
+        (105, (3, 3)),
+        (140, (4, 3)),
+        (6400, (4, 3)),
+        (u16::MAX, (4, 3)),
+    ] {
+        assert_eq!(lock_dodge_loss(0, diff), loss);
+        assert_eq!(lock_dodge_loss(diff, 0), (0, 0));
+    }
+}
+
+#[test]
+fn resistance_truncates_clamps_and_saturates() {
+    assert_eq!(apply_elemental_resist(24, -15), 27);
+    assert_eq!(apply_elemental_resist(24, 15), 20);
+    assert_eq!(apply_elemental_resist(7, i16::MIN), 10);
+    assert_eq!(apply_elemental_resist(7, i16::MAX), 1);
+    assert_eq!(apply_elemental_resist(u32::MAX, 75), u32::MAX / 4);
+    assert_eq!(apply_elemental_resist(u32::MAX, 0), u32::MAX);
+    assert_eq!(apply_elemental_resist(u32::MAX, -50), u32::MAX);
+}
+
+#[test]
+fn facing_uses_the_forward_half_plane_even_on_diagonals() {
+    for (f, x, y) in [(0, 0, 1), (1, 1, 0), (2, 0, -1), (3, -1, 0)] {
+        assert_eq!(facing_multiplier_permille(x + y, y - x, 0, 0, f), 1000);
+        assert_eq!(facing_multiplier_permille(-x, -y, 0, 0, f), 1250);
+        assert_eq!(facing_multiplier_permille(y, x, 0, 0, f), 1100);
+        assert_eq!(facing_multiplier_permille(0, 0, 0, 0, f), 1000);
+    }
+    assert_eq!(
+        facing_multiplier_permille(i16::MIN, 0, i16::MAX, 0, 1),
+        1250
+    );
+}
+
+#[test]
+fn damage_and_xp_round_down_without_wrapping() {
+    for base in [0, 1, 27, 2048, u32::MAX / 2, u32::MAX] {
+        for mult in [0, 999, 1000, 1100, 1250, u16::MAX] {
+            let expected = u64::from(base) * u64::from(mult) / 1000;
+            assert_eq!(
+                scale_damage_permille(base, mult),
+                u32::try_from(expected).unwrap_or(u32::MAX)
+            );
+        }
+    }
+    assert_eq!(xp_for_next_level(0), 100);
+    assert_eq!(xp_for_next_level(2), 200);
+    assert_eq!(xp_for_next_level(u16::MAX), 6_553_500);
+}
+
+#[test]
+fn damage_absorbs_shield_before_hp() {
+    let out = apply_damage(100, 15, 40);
+    assert_eq!(out.shield_after, 0);
+    assert_eq!(out.hp_lost, 25);
+    assert_eq!(out.hp_after, 75);
+}
+
+#[test]
+fn transfer_conserves_supply_and_rejects_overdraft() {
+    assert_eq!(transfer_kamas(50, 10, 60), None);
+    assert_eq!(transfer_kamas(50, 10, 20), Some((30, 30)));
+}
+
+#[test]
+fn buckets_floor_across_the_origin_and_cover_extreme_distances() {
+    assert_eq!(spatial_bucket(-4001, 4000), -2);
+    assert_eq!(spatial_bucket(-4000, 4000), -1);
+    assert_eq!(spatial_bucket(-1, 4000), -1);
+    assert_eq!(spatial_bucket(3999, 4000), 0);
+    assert_eq!(spatial_bucket(4000, 4000), 1);
+    assert_eq!(spatial_bucket(i32::MIN, -1), 0);
+    assert_eq!(spatial_bucket(1, 0), 0);
+    assert!(buckets_within_range(-1, 1, 0, 0, 1));
+    assert!(!buckets_within_range(0, 0, 1, 2, 1));
+    assert!(buckets_within_range(i32::MIN, 0, i32::MAX, 0, u32::MAX));
+    assert!(!buckets_within_range(
+        0,
+        i32::MIN,
+        0,
+        i32::MAX,
+        u32::MAX - 1
+    ));
+}
+
+#[test]
+fn equipment_accepts_exactly_zero_through_three_per_slot() {
+    assert!(is_valid_equipment_bytes([0; 4]));
+    for slot in 0..4 {
+        for value in 0..=u8::MAX {
+            let mut bytes = [3; 4];
+            bytes[slot] = value;
+            assert_eq!(is_valid_equipment_bytes(bytes), value < 4);
+        }
+    }
+}
+
+#[test]
+fn catalog_rejects_each_first_out_of_range_value() {
+    let ceilings = [7, 1, 5, 7, 3, 31, 63, 63, 63, 2, 3, 3];
+    assert!(is_valid_appearance_bytes(ceilings));
+    for field in 0..ceilings.len() {
+        let mut invalid = ceilings;
+        invalid[field] += 1;
+        assert!(!is_valid_appearance_bytes(invalid));
+    }
+}
+
+#[test]
+fn skiff_truncates_displacement_towards_departure_in_both_directions() {
+    assert_eq!(lerp_i32_permille(i32::MIN, i32::MAX, 500), -1);
+    assert_eq!(lerp_i32_permille(i32::MAX, i32::MIN, 500), 0);
+    assert_eq!(lerp_i32_permille(24_000, -4000, 250), 17_000);
+    assert_eq!(lerp_i32_permille(24_000, -4000, u16::MAX), -4000);
+}
+
+#[test]
+fn exact_balances_and_caps() {
+    assert_eq!(spend_points(3, 3), Some(0));
+    assert_eq!(spend_points(3, 4), None);
+    assert_eq!(spend_points(5, 2), Some(3));
+    assert_eq!(bank_ap_reserve(1, 2, 4), 3);
+    assert_eq!(bank_ap_reserve(2, 4, 5), 5);
+    assert_eq!(bank_ap_reserve(u16::MAX, 1, 100), 100);
+    assert_eq!(transfer_kamas(10, u64::MAX, 1), None);
+    assert_eq!(
+        apply_damage(2, 5, 4),
+        DamageOutcome {
+            hp_after: 2,
+            shield_after: 1,
+            hp_lost: 0
+        }
+    );
+    assert_eq!(
+        apply_damage(2, 5, 8),
+        DamageOutcome {
+            hp_after: 0,
+            shield_after: 0,
+            hp_lost: 2
+        }
+    );
+    assert_eq!(manhattan_distance(-12, 4, 20, -7), 43);
+    assert_eq!(
+        manhattan_distance(i16::MIN, i16::MAX, i16::MAX, i16::MIN),
+        131_070
+    );
+    assert_eq!(xp_for_next_level(1), 100);
+    assert_eq!(lerp_i32_permille(-5, 7, 250), -2);
+    assert_eq!(lerp_i32_permille(7, -5, 250), 4);
+    assert_eq!(lerp_i32_permille(7, -5, 0), 7);
+    assert_eq!(lerp_i32_permille(-5, 7, 1000), 7);
+    assert!(!buckets_within_range(0, 0, 2, 0, 1));
+    assert!(buckets_within_range(-1, 1, 0, 2, 1));
+    assert!(buckets_within_range(1, 2, -1, 0, 2));
+    assert_eq!(spatial_bucket(5, 1), 5);
+    assert_eq!(facing_multiplier_permille(0, 1, 0, 0, 4), 1000);
+}
+
+#[test]
+fn strike_matches_three_independent_rounded_products() {
+    for base in [0, 1, 11, 101, 2_000_000_000, u32::MAX] {
+        for mastery in [0, 1, 42, 149, 150, 151, u16::MAX] {
+            for face in [1000, 1100, 1250] {
+                for r in [i16::MIN, -50, -12, 0, 32, 75, i16::MAX] {
+                    let scale = |n: u32, k: u16| {
+                        u32::try_from(u64::from(n) * u64::from(k) / 1000).unwrap_or(u32::MAX)
+                    };
+                    let power = scale(base, 1000 + 10 * mastery.min(150));
+                    let expected = scale(
+                        scale(power, face),
+                        (100 - r.clamp(-50, 75)).unsigned_abs() * 10,
+                    );
+                    assert_eq!(elemental_strike(base, mastery, face, r), expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn all_catalog_budgets_in_live_slot_order() {
+    let weights = [100, 90, 100, 80, 80, 120, 80, 90, 60, 60, 70, 0];
+    let factors = [100, 110, 120, 130, 140, 155, 170];
+    for slot in 0..=12_u8 {
+        for grade in 0..=7_u8 {
+            for level in 0..=46_u8 {
+                for heavy in [true, false] {
+                    let expected = match (
+                        weights.get(usize::from(slot)),
+                        factors.get(usize::from(grade)),
+                    ) {
+                        (Some(&w), Some(&f))
+                            if (1..=45).contains(&level) && (!heavy || slot == 2) =>
+                        {
+                            Some(
+                                (u32::from(level + 2) / 3 + 6) * f * if heavy { 180 } else { w }
+                                    / 10000,
+                            )
+                        }
+                        _ => None,
+                    };
+                    assert_eq!(slot_budget(slot, grade, level, heavy), expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn final_masks_include_ring_identity_and_occupied_slots() {
+    for mask in [
+        0,
+        1,
+        2,
+        3,
+        4,
+        8,
+        12,
+        16,
+        24,
+        256,
+        512,
+        768,
+        772,
+        1024,
+        2047,
+        2048,
+        4095,
+        u16::MAX,
+    ] {
+        for relic in [0, 1, 2, 3, 4, 8, 16, 256, 512] {
+            for epic in [0, 1, 2, 3, 4, 8, 16, 256, 512] {
+                for rings in [[0, 0], [1, 0], [0, 2], [1, 1], [1, 2]] {
+                    for heavy in [false, true] {
+                        let valid = mask <= 2047
+                            && (relic == 0 || u16::is_power_of_two(relic))
+                            && (epic == 0 || u16::is_power_of_two(epic))
+                            && mask & relic == relic
+                            && mask & epic == epic
+                            && relic & epic == 0
+                            && (!heavy || (mask & 4 != 0 && mask & 8 == 0))
+                            && ((mask & 256 == 0) == (rings[0] == 0))
+                            && ((mask & 512 == 0) == (rings[1] == 0))
+                            && (rings[1] == 0 || rings[0] != rings[1]);
+                        assert_eq!(legal_paperdoll(mask, relic, epic, heavy, rings), valid);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn row_precedence_and_symmetric_corner_crossings() {
+    assert_eq!(arena_row_mask(), 8191);
+    assert_eq!(arena_row(0xe003, 0xe006, 0xe00e), [1, 6, 8]);
+    for x in 0..=14 {
+        for y in 0..=14 {
+            assert_eq!(
+                arena_cell(x, y),
+                if x <= 12 && y <= 12 {
+                    Some((y, 1 << x))
+                } else {
+                    None
+                }
+            );
+            for i in 0..=14 {
+                for j in 0..=14 {
+                    let expected = if x > 12 || y > 12 || i > x || j > y || (x, y) == (i, j) {
+                        None
+                    } else {
+                        let a = u16::from(y) * u16::from(i * 2 + 1);
+                        let b = u16::from(x) * u16::from(j * 2 + 1);
+                        Some(match a.cmp(&b) {
+                            std::cmp::Ordering::Less => (i + 1, j),
+                            std::cmp::Ordering::Equal => (i + 1, j + 1),
+                            std::cmp::Ordering::Greater => (i, j + 1),
+                        })
+                    };
+                    assert_eq!(ray_step(x, y, i, j), expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn payment_and_recast_boundaries() {
+    assert_eq!(spend_resources([2, 4, 6], [1, 3, 6]), Some([1, 1, 0]));
+    for i in 0..3 {
+        let mut cost = [1; 3];
+        cost[i] = 2;
+        assert_eq!(spend_resources([1; 3], cost), None);
+    }
+    assert_eq!(register_cast(1, 1, 0, 1), None);
+    assert_eq!(register_cast(2, 1, 0, 1), None);
+    assert_eq!(register_cast(0, 1, 1, 1), None);
+    assert_eq!(register_cast(0, 1, 0, 0), Some((1, 0)));
+    assert_eq!(register_cast(1, 2, 0, 1), Some((2, 2)));
+    assert_eq!(register_cast(254, 255, 0, 255), Some((255, 255)));
+    assert_eq!(tick_cooldown(0), 0);
+    assert_eq!(tick_cooldown(7), 6);
+}
+
+#[test]
+fn translations_preserve_distances_and_facing() {
+    assert_eq!(facing_multiplier_permille(4, 4, 5, 5, 0), 1250);
+    assert_eq!(facing_multiplier_permille(4, 4, 5, 5, 1), 1250);
+    assert_eq!(lock_dodge_loss(40, 55), (0, 1));
+    assert!(buckets_within_range(4, 5, 5, 5, 1));
+    assert!(buckets_within_range(-8, -9, -8, -9, 0));
+}

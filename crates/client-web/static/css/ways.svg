@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="576" viewBox="0 0 288 144" preserveAspectRatio="none">
+<defs>
+<radialGradient id="a0" cy="32%" r="75%"><stop stop-color="#c74426"/><stop offset="1" stop-color="#061422"/></radialGradient>
+<linearGradient id="b0" x2="0%" y2="100%"><stop stop-color="white"/><stop offset=".7" stop-color="#ffce60"/><stop offset="1" stop-color="#c74426"/></linearGradient>
+<radialGradient id="a1" cy="32%" r="75%"><stop stop-color="#145dc9"/><stop offset="1" stop-color="#061422"/></radialGradient>
+<linearGradient id="b1" x2="0%" y2="100%"><stop stop-color="white"/><stop offset=".7" stop-color="#58f9fc"/><stop offset="1" stop-color="#145dc9"/></linearGradient>
+<radialGradient id="a2" cy="32%" r="75%"><stop stop-color="#08956d"/><stop offset="1" stop-color="#061422"/></radialGradient>
+<linearGradient id="b2" x2="0%" y2="100%"><stop stop-color="white"/><stop offset=".7" stop-color="#aaffe3"/><stop offset="1" stop-color="#08956d"/></linearGradient>
+<radialGradient id="a3" cy="32%" r="75%"><stop stop-color="#6b8026"/><stop offset="1" stop-color="#061422"/></radialGradient>
+<linearGradient id="b3" x2="0%" y2="100%"><stop stop-color="white"/><stop offset=".7" stop-color="#ffd481"/><stop offset="1" stop-color="#6b8026"/></linearGradient>
+<radialGradient id="a4" cy="32%" r="75%"><stop stop-color="#986435"/><stop offset="1" stop-color="#061422"/></radialGradient>
+<linearGradient id="b4" x2="0%" y2="100%"><stop stop-color="white"/><stop offset=".7" stop-color="#ffd491"/><stop offset="1" stop-color="#986435"/></linearGradient>
+<g id="rim"><circle cx="12" cy="12" r="10.6" stroke-width=".3"/><path d="M2 5L5 2M19 2L22 5M22 19L19 22M2 19L5 22" stroke-width=".55"/></g></defs>
+<g stroke-linejoin="round" stroke-linecap="round" fill="none">
+<g transform="translate(0 0)"><title>Cinder Bell</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s32" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M5 16Q8 14 8 9A4 4 0 0 1 16 9Q16 14 19 16ZM10 19Q12 22 14 19M12 5V3M4 10L3 7M20 10L21 7"/></g><use href="#s32" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(24 0)"><title>Stone Vow</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s33" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 3L20 6V12Q19 17 12 21Q5 17 4 12V6ZM8 10L12 15L16 8"/></g><use href="#s33" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(48 0)"><title>Crosswind Bash</title><path fill="url(#a2)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b2)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s34" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 8H17L14 5M3 12H21L17 16M5 16H11L9 19"/></g><use href="#s34" stroke="url(#b2)" stroke-width="1.85"/></g>
+<g transform="translate(72 0)"><title>Keep Watch</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s35" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M2 12Q12 -1 22 12Q12 25 2 12ZM12 8A4 4 0 1 1 11.9 8M12 2V4"/></g><use href="#s35" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(96 0)"><title>Kiln Arc</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s36" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 18Q10 1 21 6Q14 8 12 16L10 12ZM16 15L20 19M19 11L22 12"/></g><use href="#s36" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(120 0)"><title>Gate Weight</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s37" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 20V8L12 3L20 8V20M8 20V10H16V20M12 11V17M6 17H18"/></g><use href="#s37" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(144 0)"><title>Rebuff</title><path fill="url(#a2)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b2)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s38" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M10 4L3 12L10 20V15Q16 15 21 20Q20 9 10 9ZM18 4L15 7"/></g><use href="#s38" stroke="url(#b2)" stroke-width="1.85"/></g>
+<g transform="translate(168 0)"><title>Rallying Step</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s39" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 19L10 13L7 10L19 4L15 17L12 14L6 21M3 8H6M4 4H10"/></g><use href="#s39" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(192 0)"><title>Resonant Furnace</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s40" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 2Q14 8 18 10L19 6Q25 23 12 21Q1 20 5 10L8 13ZM9 20L12 14L15 20"/></g><use href="#s40" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(216 0)"><title>Keystone</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s41" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 9L8 4H16L21 9L12 21ZM3 9H21M9 10L12 19L15 10"/></g><use href="#s41" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(240 0)"><title>High Reversal</title><path fill="url(#a2)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b2)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s42" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 14Q6 21 12 19Q22 17 19 9L16 5L15 12L11 7L6 12ZM4 5L8 4"/></g><use href="#s42" stroke="url(#b2)" stroke-width="1.85"/></g>
+<g transform="translate(264 0)"><title>Last Rampart</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s43" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 21V5H8V9H10V3H14V9H16V5H20V21H15V16H9V21Z"/></g><use href="#s43" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(0 24)"><title>Astral Thread</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s44" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 19C21 19 3 6 18 6M16 8L19 3L21 8L17 10ZM4 10L8 6"/></g><use href="#s44" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(24 24)"><title>Slip Horizon</title><path fill="url(#a2)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b2)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s45" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 14H21M6 11Q12 0 18 11M5 18H14M14 15L19 18L14 21"/></g><use href="#s45" stroke="url(#b2)" stroke-width="1.85"/></g>
+<g transform="translate(48 24)"><title>Glass Spark</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s46" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 2L15 9L21 12L15 14L12 22L9 15L3 12L9 9ZM5 4L6 6M19 18L20 20"/></g><use href="#s46" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(72 24)"><title>Still Point</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s47" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 3A9 9 0 1 1 11.9 3M5 5L9 9M19 5L15 9M5 19L9 15M19 19L15 15M11 12H13"/></g><use href="#s47" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(96 24)"><title>Moon Current</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s48" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M15 3Q8 10 20 14Q12 21 5 13Q1 5 15 3ZM3 18Q7 21 12 19T21 19"/></g><use href="#s48" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(120 24)"><title>Fold Inward</title><path fill="url(#a2)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b2)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s49" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 4L11 12L3 20M21 4L13 12L21 20M4 12H7M17 12H20"/></g><use href="#s49" stroke="url(#b2)" stroke-width="1.85"/></g>
+<g transform="translate(144 24)"><title>Binary Flare</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s50" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M5 14L7 10L8 14L12 15L8 17L7 21L5 17L2 15ZM15 3L17 8L22 9L17 11L15 16L13 11L9 9L13 8Z"/></g><use href="#s50" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(168 24)"><title>Far Door</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s51" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 19H20M7 18V5L16 3V21L8 19M10 13H11M17 7H20V16"/></g><use href="#s51" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(192 24)"><title>Tidal Lens</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s52" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 3Q24 14 17 19Q12 23 7 19Q0 14 12 3ZM5 14Q12 9 19 14Q12 20 5 14"/></g><use href="#s52" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(216 24)"><title>Orbital Fault</title><path fill="url(#a2)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b2)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s53" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 12A8 8 0 1 0 20 12A8 8 0 1 0 4 12M14 2L9 11L15 13L10 22M3 17L21 7"/></g><use href="#s53" stroke="url(#b2)" stroke-width="1.85"/></g>
+<g transform="translate(240 24)"><title>Corona</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s54" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M7 12A5 5 0 1 1 17 12A5 5 0 1 1 7 12M12 2V5M12 19V22M2 12H5M19 12H22M5 5L7 7M17 17L19 19M5 19L7 17M17 7L19 5"/></g><use href="#s54" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(264 24)"><title>Parallax</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s55" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 9L12 4L21 9L12 14ZM3 13L12 18L21 13M3 17L12 22L21 17"/></g><use href="#s55" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(0 48)"><title>Ember Seed</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s56" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 21V10Q4 10 4 4Q13 4 12 11Q18 5 20 7Q20 13 12 14M5 19Q6 15 9 17M15 17Q18 15 19 19"/></g><use href="#s56" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(24 48)"><title>Rain Cup</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s57" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 11H20Q19 19 12 19Q5 19 4 11ZM12 3Q6 10 12 9Q18 10 12 3M9 21H15"/></g><use href="#s57" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(48 48)"><title>Barklace</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s58" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M5 21L9 16L6 12L9 9L5 3M19 21L15 16L18 12L15 9L19 3M12 4V20M8 9L16 16M16 9L8 16"/></g><use href="#s58" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(72 48)"><title>Hearth Mat</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s59" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 12L12 4L21 12M6 11V20H18V11M9 18L12 13L15 18"/></g><use href="#s59" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(96 48)"><title>Coal Fan</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s60" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 20L3 9L7 6L10 8L12 3L15 8L18 6L21 9ZM7 7L12 19L17 7"/></g><use href="#s60" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(120 48)"><title>Dewfall</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s61" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M5 5L4 8M12 3L11 6M19 5L18 8M12 9Q5 18 12 18Q19 18 12 9M3 17Q12 24 21 17"/></g><use href="#s61" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(144 48)"><title>Vine Latch</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s62" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 19Q22 20 15 8Q10 2 8 9Q7 15 12 12M4 14V8L8 11M18 14L21 10V17"/></g><use href="#s62" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(168 48)"><title>Fresh Start</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s63" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 5A8 8 0 1 1 4 13M8 3L12 5L9 9M9 13H15M12 10V16"/></g><use href="#s63" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(192 48)"><title>Sun Cupping</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s64" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M7 9A5 5 0 1 1 17 9A5 5 0 1 1 7 9M3 12Q3 19 12 21Q21 19 21 12M12 16V9M9 12H15"/></g><use href="#s64" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(216 48)"><title>Spring Table</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s65" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 11H20M6 12V20M18 12V20M9 9Q5 6 10 3M14 9Q10 6 15 3M8 16H16"/></g><use href="#s65" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(240 48)"><title>Old Orchard</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s66" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 21V12L7 8M12 14L17 9M4 13Q0 7 8 6Q12 -1 17 6Q23 6 20 14M7 21L12 18L17 21"/></g><use href="#s66" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(264 48)"><title>Home Circle</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s67" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 12A9 9 0 1 1 21 12A9 9 0 1 1 3 12M7 12L12 7L17 12M9 12V16H15V12"/></g><use href="#s67" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(0 72)"><title>Forge Tap</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s68" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 8L9 3L17 11L12 16ZM13 7L20 14M11 13L4 20M17 18L19 20"/></g><use href="#s68" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(24 72)"><title>Cairn Toss</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s69" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M5 19L9 14H16L20 19ZM7 12L10 8H15L17 12ZM11 5L13 3M3 6L6 9"/></g><use href="#s69" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(48 72)"><title>Quench</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s70" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 3Q20 12 17 15Q12 21 7 15Q4 12 12 3M3 18Q8 23 12 20T21 19M10 13L12 15"/></g><use href="#s70" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(72 72)"><title>Set Golem</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s71" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M6 6H18L21 14L16 20H8L3 14ZM7 11L10 12M17 11L14 12M9 16H15M12 6V3"/></g><use href="#s71" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(96 72)"><title>Furnace Rail</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s72" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 21L16 3M9 21L21 4M6 12H16M9 7H19M3 17H13"/></g><use href="#s72" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(120 72)"><title>Runic Plate</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s73" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M6 3H18L21 15L12 21L3 15ZM9 8L15 13L12 16L9 8L16 6"/></g><use href="#s73" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(144 72)"><title>Hydraulic Draw</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s74" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 7H18Q22 7 19 11L15 14M8 3L4 7L8 11M20 18H6Q1 17 6 13M16 14L20 18L16 21"/></g><use href="#s74" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(168 72)"><title>Hammer Vault</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s75" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 19L16 7M12 4L17 3L21 7L20 12ZM3 13Q2 4 10 4M12 20Q20 20 20 14"/></g><use href="#s75" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(192 72)"><title>Tempered Burst</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s76" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 3L15 8L21 6L18 13L21 18L14 17L11 21L9 16L3 18L6 11L3 6L9 8ZM10 12H14"/></g><use href="#s76" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(216 72)"><title>Quarry Drop</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s77" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 15L7 10H17L21 15L17 20H7ZM12 2V12M8 6L12 10L16 6"/></g><use href="#s77" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(240 72)"><title>Steam Valve</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s78" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 5H20M12 5V9M5 15A7 6 0 1 0 19 15A7 6 0 1 0 5 15M12 15L16 11M3 15H8"/></g><use href="#s78" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(264 72)"><title>Recast</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s79" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M6 8Q12 0 20 9L15 10M18 16Q12 24 4 15L9 14M8 11L13 8L16 13L11 16Z"/></g><use href="#s79" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(0 96)"><title>Thorn Lash</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s80" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 20C20 17 2 4 21 4M9 16L4 12M12 11L16 16M15 6L12 3"/></g><use href="#s80" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(24 96)"><title>Hollow Draught</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s81" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M9 4H15L14 9Q22 20 15 20H9Q2 20 10 9ZM8 14H16M11 17H13"/></g><use href="#s81" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(48 96)"><title>Bitter Sun</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s82" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M6 8L3 4L10 6L12 3L14 6L21 4L18 8M6 10Q12 6 18 10L16 17L12 21L8 17ZM9 12L11 14M15 12L13 14"/></g><use href="#s82" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(72 96)"><title>Hedge Slip</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s83" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 18L8 9L10 14L17 3L16 11L21 9L16 20M7 20L15 15"/></g><use href="#s83" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(96 96)"><title>Briar Pulse</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s84" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 13H7L10 4L13 20L16 10L18 13H21M3 7L5 9M19 17L21 19"/></g><use href="#s84" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(120 96)"><title>Sap Siphon</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s85" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M8 4Q0 10 8 13Q16 10 8 4M16 10Q8 17 16 20Q24 17 16 10M5 18L9 18M15 5H19"/></g><use href="#s85" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(144 96)"><title>Foxfire</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s86" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 21Q2 20 5 10L9 14L11 3L15 9L19 6Q22 15 12 21ZM10 17L13 13L15 15"/></g><use href="#s86" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(168 96)"><title>Thorn Veil</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s87" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 6L8 9L12 4L16 9L21 6L18 16L12 21L6 16ZM7 12L10 14M17 12L14 14"/></g><use href="#s87" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(192 96)"><title>Bitter Orchard</title><path fill="url(#a3)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b3)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s88" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 21L12 11M12 15L5 10M12 17L19 9M3 11L5 4L10 8L14 3L20 6L21 12M6 21L12 18L18 21"/></g><use href="#s88" stroke="url(#b3)" stroke-width="1.85"/></g>
+<g transform="translate(216 96)"><title>Spirit Flood</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s89" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 17Q9 11 15 16Q18 7 12 9Q9 11 12 13M3 13Q3 4 12 4Q22 6 21 15L17 21L10 19L5 21"/></g><use href="#s89" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(240 96)"><title>Ash Harvest</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s90" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 20L19 5M8 4Q22 2 20 16L15 10L9 7ZM5 13L9 17"/></g><use href="#s90" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(264 96)"><title>Pale Bargain</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s91" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M12 3V21M3 8L21 5M6 9L3 15Q6 18 9 15ZM18 7L15 13Q18 16 21 13ZM7 21H17"/></g><use href="#s91" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(0 120)"><title>Wind Step</title><path fill="url(#a2)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b2)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s92" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 8H15C22 8 20 2 16 4M3 12H18Q23 12 20 16M4 16H11Q16 20 9 20"/></g><use href="#s92" stroke="url(#b2)" stroke-width="1.85"/></g>
+<g transform="translate(24 120)"><title>Crescent Cut</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s93" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 17Q18 17 19 3Q24 22 4 21ZM5 12L9 8M8 12L12 8"/></g><use href="#s93" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(48 120)"><title>Gleam Knife</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s94" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M5 19L8 12L19 3L17 11L10 16ZM5 11L13 19M14 4H9M19 14V19"/></g><use href="#s94" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(72 120)"><title>Feint</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s95" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 20L5 11L11 5L12 12ZM13 18L17 7L21 4L20 14ZM3 5H7"/></g><use href="#s95" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(96 120)"><title>Gale Push</title><path fill="url(#a2)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b2)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s96" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 5L13 5L21 12L13 19H3L10 12ZM5 9L8 12L5 15"/></g><use href="#s96" stroke="url(#b2)" stroke-width="1.85"/></g>
+<g transform="translate(120 120)"><title>Rill Slash</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s97" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M5 4Q12 12 20 4Q20 15 4 20L10 12ZM8 20Q16 20 20 14"/></g><use href="#s97" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(144 120)"><title>Red Wake</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s98" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 14Q8 13 15 3L13 10L21 7Q19 17 5 21L11 14ZM4 5L8 7"/></g><use href="#s98" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(168 120)"><title>Second Shadow</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s99" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 16Q1 8 8 5L12 12L8 19ZM13 17Q10 9 17 6L21 13L17 20Z"/></g><use href="#s99" stroke="url(#b4)" stroke-width="1.85"/></g>
+<g transform="translate(192 120)"><title>Tempest Finish</title><path fill="url(#a2)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b2)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s100" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M4 6Q22 1 20 12Q18 22 7 19Q0 16 7 10Q14 6 16 12L12 14L9 12M6 3L3 7L8 8"/></g><use href="#s100" stroke="url(#b2)" stroke-width="1.85"/></g>
+<g transform="translate(216 120)"><title>Silver Undertow</title><path fill="url(#a1)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b1)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s101" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 12Q12 1 21 8Q10 7 9 15L16 13Q10 23 3 17L6 15ZM18 18L21 13"/></g><use href="#s101" stroke="url(#b1)" stroke-width="1.85"/></g>
+<g transform="translate(240 120)"><title>Daybreak Wheel</title><path fill="url(#a0)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b0)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s102" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M8 12A4 4 0 1 1 16 12A4 4 0 1 1 8 12M12 8L18 3L16 10L21 16L14 16L8 21L8 14L3 8Z"/></g><use href="#s102" stroke="url(#b0)" stroke-width="1.85"/></g>
+<g transform="translate(264 120)"><title>Clean Exit</title><path fill="url(#a4)" d="M0 0H24V24H0Z"/><use href="#rim" stroke="url(#b4)" opacity=".65"/>
+<g stroke="#071a2b" stroke-width="3"><path id="s103" transform="translate(2.4 2.4) scale(.8)" stroke="inherit" stroke-width="inherit" d="M3 5H13V9M13 16V20H3ZM7 12H21L17 8M21 12L17 16"/></g><use href="#s103" stroke="url(#b4)" stroke-width="1.85"/></g>
+</g></svg>

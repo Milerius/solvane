@@ -1,0 +1,1613 @@
+# Active spell IDs 32 through 103. Slots and Orders start at zero.
+schema = 1
+revision = 1
+
+[[spell]]
+id = 32
+name = "Cinder Bell"
+order_index = 0
+unlock_slot = 0
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 20, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 33
+name = "Stone Vow"
+order_index = 0
+unlock_slot = 1
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [0, 2]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "A"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Shield", amount = 20, target = "recipient" },
+]
+
+[[spell]]
+id = 34
+name = "Crosswind Bash"
+order_index = 0
+unlock_slot = 2
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 3]
+branch = "Gale"
+sight = true
+aim = "Linear"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 18, target = "recipient" },
+  { kind = "Push", amount = 2, target = "recipient" },
+]
+
+[[spell]]
+id = 35
+name = "Keep Watch"
+order_index = 0
+unlock_slot = 3
+unlock_level = 2
+ap = 2
+mp = 0
+lp = 0
+range = [0, 0]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "S"
+area = "Cross1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Shield", amount = 12, target = "recipient" },
+  { kind = "ConsumeState", flag = "Weakened", target = "recipient" },
+]
+
+[[spell]]
+id = 36
+name = "Kiln Arc"
+order_index = 0
+unlock_slot = 4
+unlock_level = 3
+ap = 3
+mp = 0
+lp = 0
+range = [1, 1]
+branch = "Solar"
+sight = true
+aim = "Linear"
+center = "G"
+area = "Cone3"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 27, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 37
+name = "Gate Weight"
+order_index = 0
+unlock_slot = 5
+unlock_level = 5
+ap = 3
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 25, target = "recipient" },
+  { kind = "ApplyState", flag = "Rooted", target = "recipient" },
+]
+
+[[spell]]
+id = 38
+name = "Rebuff"
+order_index = 0
+unlock_slot = 6
+unlock_level = 7
+ap = 2
+mp = 1
+lp = 0
+range = [2, 4]
+branch = "Gale"
+sight = true
+aim = "Diagonal"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 22, target = "recipient" },
+  { kind = "Pull", amount = 2, target = "recipient" },
+  { kind = "ApplyState", flag = "Shocked", target = "recipient" },
+]
+
+[[spell]]
+id = 39
+name = "Rallying Step"
+order_index = 0
+unlock_slot = 7
+unlock_level = 9
+ap = 2
+mp = 0
+lp = 1
+range = [1, 3]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "V"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Teleport", amount = 0, target = "recipient" },
+  { kind = "Shield", amount = 12, target = "self" },
+]
+
+[[spell]]
+id = 40
+name = "Resonant Furnace"
+order_index = 0
+unlock_slot = 8
+unlock_level = 11
+ap = 4
+mp = 0
+lp = 2
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "G"
+area = "Cross1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 38, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 41
+name = "Keystone"
+order_index = 0
+unlock_slot = 9
+unlock_level = 13
+ap = 4
+mp = 0
+lp = 1
+range = [1, 4]
+branch = "Root"
+sight = true
+aim = "Linear"
+center = "G"
+area = "Line3"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 32, target = "recipient" },
+  { kind = "ApplyState", flag = "Rooted", target = "recipient" },
+  { kind = "Shield", amount = 16, target = "self" },
+]
+
+[[spell]]
+id = 42
+name = "High Reversal"
+order_index = 0
+unlock_slot = 10
+unlock_level = 15
+ap = 4
+mp = 0
+lp = 1
+range = [0, 0]
+branch = "Gale"
+sight = false
+aim = "Free"
+center = "S"
+area = "Ring1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 32, target = "recipient" },
+  { kind = "Push", amount = 2, target = "recipient" },
+  { kind = "ApplyState", flag = "Shocked", target = "recipient" },
+]
+
+[[spell]]
+id = 43
+name = "Last Rampart"
+order_index = 0
+unlock_slot = 11
+unlock_level = 18
+ap = 3
+mp = 0
+lp = 2
+range = [0, 0]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "S"
+area = "Circle2"
+cooldown = 2
+casts = 1
+ops = [
+  { kind = "Shield", amount = 24, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "ConsumeState", flag = "Poisoned", target = "recipient" },
+]
+
+[[spell]]
+id = 44
+name = "Astral Thread"
+order_index = 1
+unlock_slot = 0
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 6]
+branch = "Tide"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 19, target = "recipient" },
+  { kind = "ApplyState", flag = "Wet", target = "recipient" },
+]
+
+[[spell]]
+id = 45
+name = "Slip Horizon"
+order_index = 1
+unlock_slot = 1
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 3]
+branch = "Gale"
+sight = true
+aim = "Free"
+center = "V"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Teleport", amount = 0, target = "recipient" },
+  { kind = "ApplyState", flag = "Hasted", target = "self" },
+]
+
+[[spell]]
+id = 46
+name = "Glass Spark"
+order_index = 1
+unlock_slot = 2
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 20, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 47
+name = "Still Point"
+order_index = 1
+unlock_slot = 3
+unlock_level = 2
+ap = 2
+mp = 0
+lp = 0
+range = [0, 3]
+branch = "Order"
+sight = true
+aim = "Free"
+center = "A"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Shield", amount = 14, target = "recipient" },
+  { kind = "ConsumeState", flag = "Rooted", target = "recipient" },
+]
+
+[[spell]]
+id = 48
+name = "Moon Current"
+order_index = 1
+unlock_slot = 4
+unlock_level = 3
+ap = 3
+mp = 0
+lp = 0
+range = [1, 5]
+branch = "Tide"
+sight = true
+aim = "Linear"
+center = "G"
+area = "Line3"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 24, target = "recipient" },
+  { kind = "ApplyState", flag = "Wet", target = "recipient" },
+]
+
+[[spell]]
+id = 49
+name = "Fold Inward"
+order_index = 1
+unlock_slot = 5
+unlock_level = 5
+ap = 2
+mp = 1
+lp = 0
+range = [2, 6]
+branch = "Gale"
+sight = true
+aim = "Diagonal"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 18, target = "recipient" },
+  { kind = "Pull", amount = 2, target = "recipient" },
+]
+
+[[spell]]
+id = 50
+name = "Binary Flare"
+order_index = 1
+unlock_slot = 6
+unlock_level = 7
+ap = 3
+mp = 0
+lp = 0
+range = [1, 5]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 28, target = "recipient" },
+  { kind = "ConsumeState", flag = "Wet", target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 51
+name = "Far Door"
+order_index = 1
+unlock_slot = 7
+unlock_level = 9
+ap = 2
+mp = 0
+lp = 1
+range = [2, 5]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "V"
+area = "Single"
+cooldown = 2
+casts = 1
+ops = [
+  { kind = "Teleport", amount = 0, target = "recipient" },
+  { kind = "ConsumeState", flag = "Weakened", target = "self" },
+]
+
+[[spell]]
+id = 52
+name = "Tidal Lens"
+order_index = 1
+unlock_slot = 8
+unlock_level = 11
+ap = 4
+mp = 0
+lp = 1
+range = [1, 5]
+branch = "Tide"
+sight = false
+aim = "Free"
+center = "G"
+area = "Cross1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 30, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "ApplyState", flag = "Wet", target = "recipient" },
+]
+
+[[spell]]
+id = 53
+name = "Orbital Fault"
+order_index = 1
+unlock_slot = 9
+unlock_level = 13
+ap = 4
+mp = 0
+lp = 2
+range = [1, 5]
+branch = "Gale"
+sight = true
+aim = "Free"
+center = "G"
+area = "Circle2"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 31, target = "recipient" },
+  { kind = "ConsumeState", flag = "Wet", target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "ApplyState", flag = "Shocked", target = "recipient" },
+]
+
+[[spell]]
+id = 54
+name = "Corona"
+order_index = 1
+unlock_slot = 10
+unlock_level = 15
+ap = 4
+mp = 0
+lp = 1
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "G"
+area = "Ring1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 34, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "ApplyState", flag = "Weakened", target = "recipient" },
+]
+
+[[spell]]
+id = 55
+name = "Parallax"
+order_index = 1
+unlock_slot = 11
+unlock_level = 18
+ap = 3
+mp = 0
+lp = 2
+range = [0, 0]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "S"
+area = "Cross1"
+cooldown = 2
+casts = 1
+ops = [
+  { kind = "Shield", amount = 18, target = "recipient" },
+  { kind = "ApplyState", flag = "Hasted", target = "recipient" },
+]
+
+[[spell]]
+id = 56
+name = "Ember Seed"
+order_index = 2
+unlock_slot = 0
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 5]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 18, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 57
+name = "Rain Cup"
+order_index = 2
+unlock_slot = 1
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [0, 4]
+branch = "Tide"
+sight = true
+aim = "Free"
+center = "A"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Heal", amount = 21, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 58
+name = "Barklace"
+order_index = 2
+unlock_slot = 2
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 19, target = "recipient" },
+  { kind = "ApplyState", flag = "Poisoned", target = "recipient" },
+]
+
+[[spell]]
+id = 59
+name = "Hearth Mat"
+order_index = 2
+unlock_slot = 3
+unlock_level = 2
+ap = 2
+mp = 0
+lp = 0
+range = [0, 2]
+branch = "Order"
+sight = true
+aim = "Free"
+center = "A"
+area = "Cross1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Shield", amount = 12, target = "recipient" },
+]
+
+[[spell]]
+id = 60
+name = "Coal Fan"
+order_index = 2
+unlock_slot = 4
+unlock_level = 3
+ap = 3
+mp = 0
+lp = 0
+range = [1, 1]
+branch = "Solar"
+sight = true
+aim = "Linear"
+center = "G"
+area = "Cone3"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 24, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 61
+name = "Dewfall"
+order_index = 2
+unlock_slot = 5
+unlock_level = 5
+ap = 3
+mp = 0
+lp = 0
+range = [1, 5]
+branch = "Tide"
+sight = true
+aim = "Free"
+center = "G"
+area = "Cross1"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 22, target = "recipient" },
+  { kind = "ApplyState", flag = "Wet", target = "recipient" },
+]
+
+[[spell]]
+id = 62
+name = "Vine Latch"
+order_index = 2
+unlock_slot = 6
+unlock_level = 7
+ap = 3
+mp = 0
+lp = 0
+range = [2, 6]
+branch = "Root"
+sight = true
+aim = "Diagonal"
+center = "E"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 22, target = "recipient" },
+  { kind = "Pull", amount = 1, target = "recipient" },
+  { kind = "ApplyState", flag = "Rooted", target = "recipient" },
+]
+
+[[spell]]
+id = 63
+name = "Fresh Start"
+order_index = 2
+unlock_slot = 7
+unlock_level = 9
+ap = 2
+mp = 0
+lp = 1
+range = [0, 4]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "A"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "ConsumeState", flag = "Poisoned", target = "recipient" },
+  { kind = "ConsumeState", flag = "Weakened", target = "recipient" },
+  { kind = "ApplyState", flag = "Hasted", target = "recipient" },
+]
+
+[[spell]]
+id = 64
+name = "Sun Cupping"
+order_index = 2
+unlock_slot = 8
+unlock_level = 11
+ap = 4
+mp = 0
+lp = 1
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 36, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "Heal", amount = 16, target = "self" },
+]
+
+[[spell]]
+id = 65
+name = "Spring Table"
+order_index = 2
+unlock_slot = 9
+unlock_level = 13
+ap = 4
+mp = 0
+lp = 2
+range = [0, 4]
+branch = "Tide"
+sight = true
+aim = "Free"
+center = "A"
+area = "Circle2"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Heal", amount = 24, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "ConsumeState", flag = "Poisoned", target = "recipient" },
+]
+
+[[spell]]
+id = 66
+name = "Old Orchard"
+order_index = 2
+unlock_slot = 10
+unlock_level = 15
+ap = 4
+mp = 0
+lp = 1
+range = [1, 5]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "G"
+area = "Ring1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 29, target = "recipient" },
+  { kind = "ConsumeState", flag = "Poisoned", target = "recipient" },
+  { kind = "ApplyState", flag = "Rooted", target = "recipient" },
+]
+
+[[spell]]
+id = 67
+name = "Home Circle"
+order_index = 2
+unlock_slot = 11
+unlock_level = 18
+ap = 3
+mp = 0
+lp = 2
+range = [0, 0]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "S"
+area = "Circle2"
+cooldown = 2
+casts = 1
+ops = [
+  { kind = "Heal", amount = 18, target = "recipient" },
+  { kind = "Shield", amount = 14, target = "recipient" },
+  { kind = "ConsumeState", flag = "Rooted", target = "recipient" },
+]
+
+[[spell]]
+id = 68
+name = "Forge Tap"
+order_index = 3
+unlock_slot = 0
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 3]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 22, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 69
+name = "Cairn Toss"
+order_index = 3
+unlock_slot = 1
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 5]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 18, target = "recipient" },
+  { kind = "Push", amount = 1, target = "recipient" },
+]
+
+[[spell]]
+id = 70
+name = "Quench"
+order_index = 3
+unlock_slot = 2
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Tide"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 19, target = "recipient" },
+  { kind = "ApplyState", flag = "Wet", target = "recipient" },
+]
+
+[[spell]]
+id = 71
+name = "Set Golem"
+order_index = 3
+unlock_slot = 3
+unlock_level = 2
+ap = 2
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Order"
+sight = true
+aim = "Free"
+center = "V"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "PlaceCairn", amount = 0, target = "recipient" },
+]
+
+[[spell]]
+id = 72
+name = "Furnace Rail"
+order_index = 3
+unlock_slot = 4
+unlock_level = 3
+ap = 3
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Linear"
+center = "G"
+area = "Line3"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 25, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 73
+name = "Runic Plate"
+order_index = 3
+unlock_slot = 5
+unlock_level = 5
+ap = 3
+mp = 0
+lp = 0
+range = [0, 3]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "A"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Shield", amount = 30, target = "recipient" },
+  { kind = "ConsumeState", flag = "Weakened", target = "recipient" },
+]
+
+[[spell]]
+id = 74
+name = "Hydraulic Draw"
+order_index = 3
+unlock_slot = 6
+unlock_level = 7
+ap = 2
+mp = 1
+lp = 0
+range = [2, 5]
+branch = "Tide"
+sight = true
+aim = "Linear"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 20, target = "recipient" },
+  { kind = "Pull", amount = 2, target = "recipient" },
+  { kind = "ApplyState", flag = "Wet", target = "recipient" },
+]
+
+[[spell]]
+id = 75
+name = "Hammer Vault"
+order_index = 3
+unlock_slot = 7
+unlock_level = 9
+ap = 2
+mp = 0
+lp = 1
+range = [1, 3]
+branch = "Order"
+sight = true
+aim = "Free"
+center = "V"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Teleport", amount = 0, target = "recipient" },
+  { kind = "Shield", amount = 10, target = "self" },
+]
+
+[[spell]]
+id = 76
+name = "Tempered Burst"
+order_index = 3
+unlock_slot = 8
+unlock_level = 11
+ap = 4
+mp = 0
+lp = 1
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "G"
+area = "Cross1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 36, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "ApplyState", flag = "Weakened", target = "recipient" },
+]
+
+[[spell]]
+id = 77
+name = "Quarry Drop"
+order_index = 3
+unlock_slot = 9
+unlock_level = 13
+ap = 4
+mp = 0
+lp = 2
+range = [1, 3]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "G"
+area = "Circle2"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 32, target = "recipient" },
+  { kind = "Push", amount = 1, target = "recipient" },
+]
+
+[[spell]]
+id = 78
+name = "Steam Valve"
+order_index = 3
+unlock_slot = 10
+unlock_level = 15
+ap = 4
+mp = 0
+lp = 1
+range = [1, 4]
+branch = "Tide"
+sight = true
+aim = "Free"
+center = "G"
+area = "Cross1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 32, target = "recipient" },
+  { kind = "ConsumeState", flag = "Wet", target = "recipient" },
+  { kind = "ApplyState", flag = "Shocked", target = "recipient" },
+]
+
+[[spell]]
+id = 79
+name = "Recast"
+order_index = 3
+unlock_slot = 11
+unlock_level = 18
+ap = 3
+mp = 0
+lp = 2
+range = [1, 5]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "V"
+area = "Single"
+cooldown = 2
+casts = 1
+ops = [
+  { kind = "PlaceCairn", amount = 0, target = "recipient" },
+  { kind = "Shield", amount = 22, target = "self" },
+]
+
+[[spell]]
+id = 80
+name = "Thorn Lash"
+order_index = 4
+unlock_slot = 0
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 5]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 17, target = "recipient" },
+  { kind = "ApplyState", flag = "Poisoned", target = "recipient" },
+]
+
+[[spell]]
+id = 81
+name = "Hollow Draught"
+order_index = 4
+unlock_slot = 1
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Tide"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 16, target = "recipient" },
+  { kind = "ApplyState", flag = "Wet", target = "recipient" },
+  { kind = "Heal", amount = 6, target = "self" },
+]
+
+[[spell]]
+id = 82
+name = "Bitter Sun"
+order_index = 4
+unlock_slot = 2
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 18, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 83
+name = "Hedge Slip"
+order_index = 4
+unlock_slot = 3
+unlock_level = 2
+ap = 2
+mp = 1
+lp = 0
+range = [2, 4]
+branch = "Order"
+sight = true
+aim = "Diagonal"
+center = "V"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Teleport", amount = 0, target = "recipient" },
+  { kind = "ConsumeState", flag = "Weakened", target = "self" },
+]
+
+[[spell]]
+id = 84
+name = "Briar Pulse"
+order_index = 4
+unlock_slot = 4
+unlock_level = 3
+ap = 3
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 24, target = "recipient" },
+  { kind = "Push", amount = 1, target = "recipient" },
+  { kind = "ApplyState", flag = "Rooted", target = "recipient" },
+]
+
+[[spell]]
+id = 85
+name = "Sap Siphon"
+order_index = 4
+unlock_slot = 5
+unlock_level = 5
+ap = 3
+mp = 0
+lp = 0
+range = [1, 5]
+branch = "Tide"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 22, target = "recipient" },
+  { kind = "ConsumeState", flag = "Poisoned", target = "recipient" },
+  { kind = "Heal", amount = 14, target = "self" },
+]
+
+[[spell]]
+id = 86
+name = "Foxfire"
+order_index = 4
+unlock_slot = 6
+unlock_level = 7
+ap = 3
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Linear"
+center = "G"
+area = "Line3"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 23, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 87
+name = "Thorn Veil"
+order_index = 4
+unlock_slot = 7
+unlock_level = 9
+ap = 2
+mp = 0
+lp = 1
+range = [0, 3]
+branch = "Order"
+sight = true
+aim = "Free"
+center = "A"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Shield", amount = 18, target = "recipient" },
+  { kind = "ConsumeState", flag = "Poisoned", target = "recipient" },
+]
+
+[[spell]]
+id = 88
+name = "Bitter Orchard"
+order_index = 4
+unlock_slot = 8
+unlock_level = 11
+ap = 4
+mp = 0
+lp = 2
+range = [1, 4]
+branch = "Root"
+sight = true
+aim = "Free"
+center = "G"
+area = "Circle2"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 26, target = "recipient" },
+  { kind = "ApplyState", flag = "Poisoned", target = "recipient" },
+]
+
+[[spell]]
+id = 89
+name = "Spirit Flood"
+order_index = 4
+unlock_slot = 9
+unlock_level = 13
+ap = 4
+mp = 0
+lp = 1
+range = [1, 5]
+branch = "Tide"
+sight = false
+aim = "Free"
+center = "G"
+area = "Cross1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 29, target = "recipient" },
+  { kind = "ConsumeState", flag = "Wet", target = "recipient" },
+  { kind = "ApplyState", flag = "Weakened", target = "recipient" },
+]
+
+[[spell]]
+id = 90
+name = "Ash Harvest"
+order_index = 4
+unlock_slot = 10
+unlock_level = 15
+ap = 4
+mp = 0
+lp = 1
+range = [1, 4]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "G"
+area = "Cross1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 33, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "ConsumeState", flag = "Poisoned", target = "recipient" },
+]
+
+[[spell]]
+id = 91
+name = "Pale Bargain"
+order_index = 4
+unlock_slot = 11
+unlock_level = 18
+ap = 3
+mp = 0
+lp = 2
+range = [0, 0]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "S"
+area = "Ring1"
+cooldown = 2
+casts = 1
+ops = [
+  { kind = "Pull", amount = 1, target = "recipient" },
+  { kind = "ApplyState", flag = "Weakened", target = "recipient" },
+  { kind = "Heal", amount = 16, target = "self" },
+]
+
+[[spell]]
+id = 92
+name = "Wind Step"
+order_index = 5
+unlock_slot = 0
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 4]
+branch = "Gale"
+sight = true
+aim = "Free"
+center = "V"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Teleport", amount = 0, target = "recipient" },
+  { kind = "ApplyState", flag = "Hasted", target = "self" },
+]
+
+[[spell]]
+id = 93
+name = "Crescent Cut"
+order_index = 5
+unlock_slot = 1
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 2]
+branch = "Tide"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 24, target = "recipient" },
+  { kind = "ApplyState", flag = "Wet", target = "recipient" },
+]
+
+[[spell]]
+id = 94
+name = "Gleam Knife"
+order_index = 5
+unlock_slot = 2
+unlock_level = 1
+ap = 2
+mp = 0
+lp = 0
+range = [1, 5]
+branch = "Solar"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 18, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 95
+name = "Feint"
+order_index = 5
+unlock_slot = 3
+unlock_level = 2
+ap = 1
+mp = 0
+lp = 0
+range = [0, 0]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "S"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Shield", amount = 10, target = "recipient" },
+  { kind = "ConsumeState", flag = "Weakened", target = "recipient" },
+]
+
+[[spell]]
+id = 96
+name = "Gale Push"
+order_index = 5
+unlock_slot = 4
+unlock_level = 3
+ap = 2
+mp = 0
+lp = 0
+range = [1, 3]
+branch = "Gale"
+sight = true
+aim = "Linear"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 2
+ops = [
+  { kind = "Damage", amount = 18, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "Push", amount = 2, target = "recipient" },
+]
+
+[[spell]]
+id = 97
+name = "Rill Slash"
+order_index = 5
+unlock_slot = 5
+unlock_level = 5
+ap = 3
+mp = 1
+lp = 0
+range = [2, 4]
+branch = "Tide"
+sight = true
+aim = "Diagonal"
+center = "E"
+area = "Single"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 30, target = "recipient" },
+  { kind = "ApplyState", flag = "Wet", target = "recipient" },
+]
+
+[[spell]]
+id = 98
+name = "Red Wake"
+order_index = 5
+unlock_slot = 6
+unlock_level = 7
+ap = 3
+mp = 0
+lp = 0
+range = [1, 1]
+branch = "Solar"
+sight = true
+aim = "Linear"
+center = "G"
+area = "Cone3"
+cooldown = 0
+casts = 1
+ops = [
+  { kind = "Damage", amount = 26, target = "recipient" },
+  { kind = "ApplyState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 99
+name = "Second Shadow"
+order_index = 5
+unlock_slot = 7
+unlock_level = 9
+ap = 2
+mp = 0
+lp = 1
+range = [1, 3]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "V"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Teleport", amount = 0, target = "recipient" },
+  { kind = "Shield", amount = 8, target = "self" },
+]
+
+[[spell]]
+id = 100
+name = "Tempest Finish"
+order_index = 5
+unlock_slot = 8
+unlock_level = 11
+ap = 4
+mp = 0
+lp = 2
+range = [1, 2]
+branch = "Gale"
+sight = true
+aim = "Free"
+center = "E"
+area = "Single"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 43, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+  { kind = "ConsumeState", flag = "Wet", target = "recipient" },
+  { kind = "ApplyState", flag = "Shocked", target = "recipient" },
+]
+
+[[spell]]
+id = 101
+name = "Silver Undertow"
+order_index = 5
+unlock_slot = 9
+unlock_level = 13
+ap = 4
+mp = 0
+lp = 1
+range = [1, 4]
+branch = "Tide"
+sight = true
+aim = "Linear"
+center = "G"
+area = "Line3"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 34, target = "recipient" },
+  { kind = "ConsumeState", flag = "Wet", target = "recipient" },
+  { kind = "Pull", amount = 1, target = "recipient" },
+]
+
+[[spell]]
+id = 102
+name = "Daybreak Wheel"
+order_index = 5
+unlock_slot = 10
+unlock_level = 15
+ap = 4
+mp = 0
+lp = 1
+range = [0, 0]
+branch = "Solar"
+sight = false
+aim = "Free"
+center = "S"
+area = "Ring1"
+cooldown = 1
+casts = 1
+ops = [
+  { kind = "Damage", amount = 35, target = "recipient" },
+  { kind = "ConsumeState", flag = "Burned", target = "recipient" },
+]
+
+[[spell]]
+id = 103
+name = "Clean Exit"
+order_index = 5
+unlock_slot = 11
+unlock_level = 18
+ap = 2
+mp = 0
+lp = 2
+range = [1, 4]
+branch = "Order"
+sight = false
+aim = "Free"
+center = "V"
+area = "Single"
+cooldown = 2
+casts = 1
+ops = [
+  { kind = "Teleport", amount = 0, target = "recipient" },
+  { kind = "ConsumeState", flag = "Poisoned", target = "self" },
+  { kind = "ApplyState", flag = "Hasted", target = "self" },
+]

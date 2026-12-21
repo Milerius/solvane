@@ -1,0 +1,18 @@
+timestamp_utc	milestone	metric	value	notes
+2026-12-17T02:40:00Z	M0	just_pr_ready_ms	153	xtask ratchets + workspace-laws + i18n (47 keys x 5 locales) + rustfmt
+2026-12-17T02:40:00Z	M0	sim_core_warm_incremental_compile_s	0.58	cargo nextest compile only (2.40s total incl. test exec)
+2026-12-17T02:40:00Z	M0	wasm_opt_oz_bytes	232872	dist/client_web_bg.wasm (227.4 KiB <= 400 KiB ratchet)
+2026-12-17T02:40:00Z	M0	wasm_gzip_bytes	98225	gzip -n -c dist/client_web_bg.wasm (95.9 KiB)
+2026-12-17T02:40:00Z	M0	sim_math_damage_plus_transfer_ns	2.90	--release (~344 M ops/s)
+2026-12-17T02:40:00Z	M0	sim_core_los_raycast_ns	7	--release integer Bresenham LoS
+2026-12-17T02:40:00Z	M0	sim_core_full_turn_ai_snap_us	11.45	--release Bevy 0.20.1 ECS (87,320 turns/s single core)
+2026-12-17T02:40:00Z	M0	proto_client_intent_bytes	8	postcard binary wire frame
+2026-12-17T02:40:00Z	M0	proto_server_snapshot_bytes	85	postcard full MatchSnapshot wire frame
+2026-12-17T02:40:00Z	M0	proto_codec_pair_ns	500	encode+decode pair (2,000,000 pairs/s)
+2026-12-17T02:40:00Z	M0	room_actor_10k_cmds_p50_us	14.62	tokio mpsc + Bevy ECS + postcard serialize
+2026-12-17T02:40:00Z	M0	room_actor_10k_cmds_p95_us	22.66	tokio mpsc + Bevy ECS + postcard serialize
+2026-12-17T02:40:00Z	M0	room_actor_10k_cmds_p99_us	30.58	0.03 ms p99 (160x faster than 5 ms server target)
+2026-12-17T02:40:00Z	M0	formal_kani_harnesses	4/4	0.95s total on crates/sim-math
+2026-12-17T02:40:00Z	M0	formal_stateright_states	156	combat_turn_protocol (0 counterexamples + break-the-fix verified)
+2026-12-17T02:40:00Z	M0	formal_lean4_jobs	7/7	Lean 4.37.0 5 unbounded theorems in GamingProofs.SimMath
+2026-12-18T15:03:01Z	M3	combat_crowd_tick_p99_ms	1.426750	combat_crowd_bench, median p99 trial of 3 (1.338458 to 1.668542 ms), p50=1.080000 ms, p95=1.337125 ms, earlier concurrent-build p99=6.534250 ms, 16 ms budget. 200 ticks x 100 ms, 200 walkers + 50 private battles, 10000 casts, 9014 AI turns, 59014 byte-identical replay frames. Includes spatial filtering and encoding, excludes sockets and persistence.

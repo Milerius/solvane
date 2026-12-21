@@ -1,0 +1,210 @@
+//! Numeric views of authoritative data for the DOM. Keep match IDs in Rust.
+use crate::{Game, Intent, JsResult, camera, world_state::Poi};
+use proto::{Access, TacticalIntent as Action};
+use wasm_bindgen::prelude::wasm_bindgen;
+
+#[wasm_bindgen]
+impl Game {
+    /// World metres. Use exactly the path prediction and reconciliation of a ground click.
+    pub fn walk_to_world(&self, x: f32, z: f32) -> JsResult<bool> {
+        let mut app = self.0.borrow_mut();
+        let s = app.world.state();
+        if !x.is_finite()
+            || !z.is_finite()
+            || !s.net.online
+            || s.hero.local.aboard
+            || s.hero.preview.is_some()
+            || s.combat.battle.is_some()
+            || s.net.pending_travel.is_some()
+            || s.combat.tactics.pending.is_some()
+        {
+            return Ok(false);
+        }
+        let (x_mm, z_mm) = (camera::millimeters(x), camera::millimeters(z));
+        if sim_core::FreeWorldMap::nearest_walkable_cell(s.zone.space, x_mm, z_mm).is_none() {
+            return Ok(false);
+        }
+        app.input.clear();
+        app.send(Intent::MoveTo { x_mm, z_mm })?;
+        Ok(true)
+    }
+
+    /// Current patrol position in metres, including its movement since map export.
+    pub fn patrol_position(&self, id: u8) -> Vec<f32> {
+        let app = self.0.borrow();
+        let s = app.world.state();
+        if let Some(m) = s.combat.mobs.iter().find(|m| m.alive && m.id == id) {
+            return vec![camera::meters(m.pos.x_mm), camera::meters(m.pos.z_mm)];
+        }
+        vec![]
+    }
+
+    /// A site number selects a rendered speaker. 255 releases the camera.
+    pub fn focus_speaker(&self, site: u8) {
+        let mut app = self.0.borrow_mut();
+        let mut s = app.world.state_mut();
+        if s.combat.battle.is_some() || s.hero.preview.is_some() {
+            return;
+        }
+        let speaker = if site == 255 || s.ui.reduced_motion {
+            None
+        } else if crate::zone_view::island(s.zone.space) {
+            s.view()
+                .island_sites()
+                .find(|v| v.0 == Poi::Site(site))
+                .map(|v| v.1)
+        } else if site == 20 {
+            // The same turn-in is also available at unstaffed story stands.
+            let stand = crate::world_state::STORY_CAST
+                .into_iter()
+                .find(|&(x, z)| s.view().near_stand(x, z));
+            Some(stand.map_or(s.hero.local.pos, |p| {
+                crate::world_state::ground(s.zone.space, p)
+            }))
+        } else {
+            s.view().sites().find(|v| v.0 == site).map(|v| v.1)
+        };
+        let here = s.hero.local.pos;
+        s.camera.dialogue(speaker.map(|p| here.lerp(p, 0.65)));
+    }
+
+    /// Ticks, consent, access, public rounds, reward, tier, board, rotation and unit order.
+    pub fn formation(&self) -> Vec<u16> {
+        let app = self.0.borrow();
+        let s = app.world.state();
+        let Some(b) = &s.combat.battle else {
+            return vec![];
+        };
+        let mut data = vec![
+            b.placement_ticks,
+            b.ready_mask.into(),
+            b.access.into(),
+            u16::from(b.watchable),
+            b.reward_track.into(),
+            b.resonance_tier.into(),
+            b.board_id.0.into(),
+            b.rotation.into(),
+        ];
+        data.extend(b.timeline.iter().copied().map(u16::from));
+        data
+    }
+
+    /// Marker, stars, seats, ticks, joinable, public, access, champion and reach.
+    pub fn pack_status(&self, id: u8) -> Vec<u16> {
+        let app = self.0.borrow();
+        let s = app.world.state();
+        if s.combat.battle.is_some() || s.hero.preview.is_some() {
+            return vec![];
+        }
+        let marker = if id == 255 {
+            s.combat.mobs.iter().find(|m| {
+                m.alive && m.in_combat && (m.joinable || m.pack.watchable) && s.in_reach(**m)
+            })
+        } else {
+            s.combat.mobs.iter().find(|m| m.id == id && m.alive)
+        };
+        let Some(m) = marker else { return vec![] };
+        let p = &m.pack;
+        vec![
+            m.id.into(),
+            p.stars.into(),
+            p.seats.into(),
+            p.ticks_left,
+            u16::from(m.joinable),
+            u16::from(p.watchable),
+            p.access.into(),
+            p.members[0].archmonster.into(),
+            u16::from(s.in_reach(*m)),
+        ]
+    }
+
+    /// 255 cancels a spectator subscription.
+    pub fn pack_action(&self, id: u8, watch: bool) -> JsResult {
+        let mut app = self.0.borrow_mut();
+        let s = app.world.state();
+        if s.combat.battle.is_some()
+            || s.combat.subscription.is_some()
+            || s.combat.tactics.pending.is_some()
+        {
+            return Ok(());
+        }
+        if id == 255 {
+            return app.send(Intent::Tactics(Action::Watch(None)));
+        }
+        let Some(m) = s
+            .combat
+            .mobs
+            .iter()
+            .find(|m| m.id == id && m.in_combat && s.in_reach(**m))
+        else {
+            return Ok(());
+        };
+        if watch && m.pack.watchable {
+            let key = kernel::MatchId(m.pack.reservation);
+            return app.send(Intent::Tactics(Action::Watch(Some((id, key)))));
+        }
+        if !watch && m.joinable {
+            return app.challenge(id, true);
+        }
+        Ok(())
+    }
+
+    /// Mob and delayed turn, followed by public actor tuples only.
+    pub fn public_round(&self) -> Vec<u32> {
+        let app = self.0.borrow();
+        let s = app.world.state();
+        let Some(id) = s.combat.watching else {
+            return vec![];
+        };
+        let mut data = vec![id.into()];
+        if let Some(r) = &s.combat.audience {
+            data.push(r.turn.into());
+            for &(actor, class, kind, p, hp) in &r.actors {
+                data.extend([
+                    actor.into(),
+                    class.map_or(255, |c| c.0.into()),
+                    kind.unwrap_or(255).into(),
+                    u32::try_from(13 * p.y + p.x).unwrap_or(255),
+                    hp,
+                ]);
+            }
+        }
+        data
+    }
+
+    /// Bind host controls to the current reservation. Admission remains server-owned.
+    pub fn host_action(&self, code: u8, value: u64) -> JsResult {
+        let mut app = self.0.borrow_mut();
+        let s = app.world.state();
+        let Some(b) = &s.combat.battle else {
+            return Ok(());
+        };
+        if s.combat.tactics.pending.is_some()
+            || b.phase != proto::BattlePhase::Placement
+            || s.ally_slot(s.hero.local.id) != 0
+        {
+            return Ok(());
+        }
+        let key = b.battle_id;
+        let access = [
+            Access::Open,
+            Access::Friends,
+            Access::Invite,
+            Access::Closed,
+        ];
+        let op = match code {
+            0..=3 => Action::Policy(key, access[usize::from(code)], value != 0),
+            4 => Action::Invite(key, kernel::CharId(value)),
+            5 => Action::Companion(
+                key,
+                u8::try_from(value)
+                    .ok()
+                    .map(kernel::ClassId)
+                    .filter(|c| c.playable()),
+            ),
+            6 => Action::LootTrack(key, value != 0),
+            _ => return Ok(()),
+        };
+        app.send(Intent::Tactics(op))
+    }
+}

@@ -1,0 +1,222 @@
+T-018  Fleet Wave 3B  2026-12-18T09:00:52Z
+$ just pr-ready && just check && just check-assets && just wasm-build
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (192 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 154 keys each)
+- cargo fmt OK
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" pr-ready
+pr-ready PASS (209 ms)
+- ratchets OK (AGENTS.md=2505B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 154 keys each)
+- cargo fmt OK
+cargo clippy --workspace --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 0.08s
+cargo nextest run --workspace
+    Finished `test` profile [optimized + debuginfo] target(s) in 0.08s
+────────────
+ Nextest run ID 12484d9f-6a38-4bf4-b55c-e0b42ff7cd6b with nextest profile: default
+    Starting 148 tests across 10 binaries
+        PASS [   0.015s] (  1/148) auth oauth::tests::redirect_encodes_parameters_and_keeps_verifier_secret
+        PASS [   0.020s] (  2/148) auth crypto::tests::verifies_the_entire_tag
+        PASS [   0.026s] (  3/148) auth dye_catalog::tests::starter_records_match_the_order_presets_and_round_trip
+        PASS [   0.030s] (  4/148) auth crypto::tests::nist_sha256_one_and_two_block_examples
+        PASS [   0.036s] (  5/148) auth dye_catalog::tests::preview_clamps_each_zone_and_decodes_both_srgb_segments
+        PASS [   0.040s] (  6/148) auth oauth::tests::expiry_consumes_state_and_invalid_deadlines_fail_closed
+        PASS [   0.046s] (  7/148) auth oauth::tests::os_random_flows_are_independent
+        PASS [   0.034s] (  8/148) auth oauth::tests::unknown_wrong_browser_and_replayed_state_fail
+        PASS [   0.059s] (  9/148) auth oauth::tests::nonce_deadline_survives_consumption_during_slow_exchange
+        PASS [   0.050s] ( 10/148) auth oauth::tests::rfc7636_appendix_b
+        PASS [   0.070s] ( 11/148) auth crypto::tests::rfc4231_hmac_sha256_cases_1_2_and_6
+        PASS [   0.079s] ( 12/148) auth crypto::tests::sha256_empty_and_million_a
+        PASS [   0.081s] ( 13/148) auth oauth::tests::invalid_signature_or_malformed_jws_never_authenticates
+        PASS [   0.086s] ( 14/148) auth dye_catalog::tests::upper_bound_record_round_trips_and_selects_the_last_swatches
+        PASS [   0.092s] ( 15/148) auth oauth::tests::callback_links_the_signed_in_guest_and_recovers_their_character
+        PASS [   0.097s] ( 16/148) auth oauth::tests::rejects_incorrect_or_missing_claims
+        PASS [   0.102s] ( 17/148) auth crypto::tests::base64url_round_trips_all_byte_values_and_lengths
+        PASS [   0.077s] ( 18/148) auth session::tests::fresh_signer_recovers_claims_until_exact_expiry
+        PASS [   0.058s] ( 19/148) auth store::tests::creation_retries_are_account_scoped_and_preserve_edits
+        PASS [   0.055s] ( 20/148) auth store::tests::failed_rename_preserves_destination_and_cleans_temporary_file
+        PASS [   0.128s] ( 21/148) auth crypto::tests::base64url_rejects_noncanonical_encodings
+        PASS [   0.083s] ( 22/148) auth store::tests::atomic_replacement_restores_exact_store_and_allocation_state
+        PASS [   0.055s] ( 23/148) auth store::tests::guest_retries_upgrades_and_signs_in_with_the_same_roster
+        PASS [   0.058s] ( 24/148) auth store::tests::invalid_appearance_and_foreign_edits_cannot_modify_state
+        PASS [   0.144s] ( 25/148) auth dye_catalog::tests::every_swatch_matches_the_design_table
+        PASS [   0.123s] ( 26/148) auth oauth::tests::verifies_original_jws_input_and_recovers_profile
+        PASS [   0.047s] ( 27/148) client-web camera::tests::rays_recover_plaza_bridge_and_meadow
+        PASS [   0.119s] ( 28/148) auth session::tests::wrong_key_and_malformed_tokens_fail
+        PASS [   0.129s] ( 29/148) auth session::tests::tampering_any_byte_fails_before_expiry_check
+        PASS [   0.076s] ( 30/148) client-web camera::tests::fitting_frames_the_hero_in_free_space_and_returns_to_the_previous_orbit
+        PASS [   0.114s] ( 31/148) auth store::tests::creation_and_rename_enforce_scalar_count_and_controls
+        PASS [   0.093s] ( 32/148) auth store::tests::subject_and_account_conflicts_leave_all_indexes_intact
+        PASS [   0.017s] ( 33/148) client-web render3d::scene::tests::each_class_draws_one_rig_and_cairn_orbits_its_parent
+        PASS [   0.052s] ( 34/148) client-web glb::tests::all_runtime_chunks_bind_every_animated_mesh
+        PASS [   0.196s] ( 35/148) auth oauth::tests::accepts_google_legacy_issuer_and_absent_profile
+        PASS [   0.075s] ( 36/148) client-web camera::tests::zoom_and_pitch_stay_in_bounds
+        PASS [   0.077s] ( 37/148) client-web glb::tests::accessor_offsets_and_bounds
+        PASS [   0.089s] ( 38/148) client-web combat::tests::every_diamond_is_pickable_and_margins_are_not
+        PASS [   0.098s] ( 39/148) client-web combat::tests::previews_match_simulation_on_every_starter_cell
+        PASS [   0.071s] ( 40/148) client-web hud::tests::labels_resolve_in_every_locale
+        PASS [   0.027s] ( 41/148) client-web world_state::tests::preview_stays_local_across_snapshots_and_published_edits_wait_for_ack
+        PASS [   0.089s] ( 42/148) client-web hud::tests::bubbles_project_in_css_pixels_and_clip_behind_the_camera
+        PASS [   0.078s] ( 43/148) client-web render3d::tests::dye_modulates_only_rgb_of_its_own_material
+        PASS [   0.207s] ( 44/148) auth store::tests::corrupted_snapshots_fail_before_becoming_live
+        PASS [   0.072s] ( 45/148) client-web world_state::tests::harvest_pill_checks_all_sites_height_cooldown_and_space
+        PASS [   0.167s] ( 46/148) client-web camera::tests::rays_recover_causeways_high_terrace_and_interior_floor
+        PASS [   0.058s] ( 47/148) client-web world_state::tests::route_tracks_ten_hz_server_and_finishes_at_shrine
+        PASS [   0.043s] ( 48/148) client-web world_state::tests::skiff_interpolates_both_riders_and_only_offers_docked_actions
+        PASS [   0.122s] ( 49/148) client-web hud::tests::map_uses_north_up_and_distinct_room_coordinates
+        PASS [   0.067s] ( 50/148) client-web world_state::tests::satchel_and_emote_audio_follow_new_server_receipts_only
+        PASS [   0.040s] ( 51/148) client-web world_state::tests::toggling_gait_preserves_route_and_changes_speed
+        PASS [   0.074s] ( 52/148) client-web world_state::tests::shrine_walk_and_doorstep_return_clear_old_paths_and_camera_offsets
+        PASS [   0.137s] ( 53/148) client-web render3d::scene::tests::starter_heroes_have_four_dye_channels_and_keep_fixed_details
+        PASS [   0.073s] ( 54/148) client-web world_state::tests::stale_snapshot_does_not_cancel_new_motion_or_class
+        PASS [   0.046s] ( 55/148) kernel tests::cell_coord_equality_and_copy
+        PASS [   0.230s] ( 56/148) client-web camera::tests::quarter_turn_eases_as_a_function_of_elapsed_time
+        PASS [   0.191s] ( 57/148) client-web glb::tests::exported_sanctuary
+        PASS [   0.079s] ( 58/148) i18n tests::all_five_locales_resolve_core_keys
+        PASS [   0.162s] ( 59/148) client-web world_state::tests::attunement_is_confirmed_once_and_travel_waits_for_server
+        PASS [   0.085s] ( 60/148) kernel tests::appearance_round_trips_in_twelve_bytes
+        PASS [   0.080s] ( 61/148) kernel tests::every_catalog_boundary_is_enforced
+        PASS [   0.079s] ( 62/148) proto delta::tests::continent_round_trip_at_every_millimeter_on_each_axis
+        PASS [   0.224s] ( 63/148) client-web glb::tests::rejects_corrupt_headers_chunks_and_indices
+        PASS [   0.179s] ( 64/148) client-web world_state::tests::predicted_routes_cross_both_causeways_with_the_correct_footing
+        PASS [   0.187s] ( 65/148) client-web world_state::tests::peers_interpolate_and_leave
+        PASS [   0.265s] ( 66/148) client-web camera::tests::steering_uses_camera_axes
+        PASS [   0.060s] ( 67/148) proto tests::every_intent_round_trips
+        PASS [   0.102s] ( 68/148) proto delta::tests::heading_wrap_and_gait_bits_are_independent
+        PASS [   0.102s] ( 69/148) proto delta::tests::identity_is_separate_and_epoch_bound
+        PASS [   0.119s] ( 70/148) proto delta::tests::exact_header_and_lengths_for_every_legal_count
+        PASS [   0.037s] ( 71/148) protocol-models continent_model::tests::break_the_fix_interior_isolation
+        PASS [   0.114s] ( 72/148) proto delta::tests::record_is_six_bytes_in_wire_order
+        PASS [   0.036s] ( 73/148) protocol-models continent_model::tests::continent_safety_exhaustive
+        PASS [   0.054s] ( 74/148) protocol-models continent_model::tests::break_the_fix_skiff_docked_boarding
+        PASS [   0.075s] ( 75/148) proto world::tests::world_client_round_trips_and_rejects_suffixes
+        PASS [   0.035s] ( 76/148) protocol-models gameplay_model::tests::break_the_fix_phrase_spam
+        PASS [   0.133s] ( 77/148) proto delta::tests::silence_is_by_slot_and_preserves_a_stop
+        PASS [   0.144s] ( 78/148) proto delta::tests::reject_invalid_tag_count_truncation_and_suffixes
+        PASS [   0.084s] ( 79/148) protocol-models continent_model::tests::break_the_fix_waystone_attunement
+        PASS [   0.104s] ( 80/148) proto world::tests::world_server_round_trips_and_rejects_suffixes
+        PASS [   0.046s] ( 81/148) protocol-models tests::break_the_fix_dropping_idempotency_guard_fails_loud
+        PASS [   0.129s] ( 82/148) proto world::tests::combat_and_legacy_world_versions_are_rejected_in_both_directions
+        PASS [   0.029s] ( 83/148) server-zone::bin/server-zone auth_http::tests::configured_google_url_matches_the_browser_bound_pkce_verifier
+        PASS [   0.066s] ( 84/148) protocol-models tests::combat_turn_protocol_passes_exhaustively
+        PASS [   0.025s] ( 85/148) server-zone::bin/server-zone auth_http::tests::google_start_handles_unset_or_incomplete_environment
+        PASS [   0.112s] ( 86/148) protocol-models gameplay_model::tests::break_the_fix_double_harvest
+        PASS [   0.080s] ( 87/148) protocol-models tests::free_world_break_the_fix_finds_each_counterexample
+        PASS [   0.136s] ( 88/148) protocol-models continent_model::tests::round_trip_reaches_both_piers_and_attunes_all_three_regions
+        PASS [   0.090s] ( 89/148) protocol-models tests::free_world_session_invariants
+        PASS [   0.231s] ( 90/148) proto tests::each_frame_must_contain_one_complete_envelope
+        PASS [   0.077s] ( 91/148) server-zone::bin/server-zone auth_http::tests::forged_world_session_fails_before_upgrade_without_allocating_a_guest
+        PASS [   0.033s] ( 92/148) server-zone::bin/server-zone room::tests::only_joined_sessions_can_control_the_hero_or_receive_state
+        PASS [   0.053s] ( 93/148) server-zone::bin/server-zone auth_http::tests::save_failure_does_not_publish_an_edit_and_corrupt_files_fail_closed
+        PASS [   0.070s] ( 94/148) server-zone::bin/server-zone auth_http::tests::guest_retries_require_browser_proof_and_bearer_routes_reject_forgery
+        PASS [   0.149s] ( 95/148) protocol-models gameplay_model::tests::satchel_all_counts_exhaustive
+        PASS [   0.165s] ( 96/148) protocol-models gameplay_model::tests::emote_cooldown_exhaustive
+        PASS [   0.035s] ( 97/148) server-zone::bin/server-zone tests::binary_upgrade_rejects_malformed_frames_and_accepts_join
+        PASS [   0.246s] ( 98/148) proto world::tests::appearance_postcard_is_twelve_validated_bytes
+        PASS [   0.062s] ( 99/148) server-zone::bin/server-zone tests::all_six_looks_replicate_and_rejected_edits_are_atomic
+        PASS [   0.117s] (100/148) server-zone::bin/server-zone auth_http::tests::guest_edits_survive_invalid_input_and_a_disk_reload
+        PASS [   0.056s] (101/148) server-zone::bin/server-zone tests::exterior_peers_leave_the_window_and_reappear_after_warp
+        PASS [   0.145s] (102/148) server-zone::bin/server-zone auth_http::tests::creation_retries_are_account_scoped_and_preserve_the_active_edit
+        PASS [   0.365s] (103/148) i18n tests::packed_catalog_matches_every_source_line
+        PASS [   0.170s] (104/148) server-zone::bin/server-zone auth_http::tests::bound_world_socket_uses_saved_identity_and_commits_edits_to_disk
+        PASS [   0.046s] (105/148) server-zone::bin/server-zone tests::skiff_broadcasts_symmetric_crossings_with_opposite_headings
+        PASS [   0.052s] (106/148) server-zone::bin/server-zone tests::shrine_separates_both_views_and_restores_exact_doorstep
+        PASS [   0.032s] (107/148) server-zone::bin/server-zone tests::world_rejects_invalid_inputs_without_creating_or_mutating_players
+        PASS [   0.128s] (108/148) server-zone::bin/server-zone auth_http::tests::http_and_world_joins_share_the_snapshot_and_id_sequence
+        PASS [   0.047s] (109/148) server-zone::bin/server-zone tests::world_move_across_bridge_then_idle_keepalive
+        PASS [   0.020s] (110/148) sim-core world::gameplay::tests::exterior_reach_is_inclusive_and_rejections_are_atomic
+        PASS [   0.050s] (111/148) server-zone::bin/server-zone world_room::tests::a_speaker_in_another_space_is_absent_and_expired_entries_are_released
+        PASS [   0.099s] (112/148) server-zone::bin/server-zone tests::node_respawn_is_personal_and_bubbles_are_shared_until_expiry
+        PASS [   0.148s] (113/148) server-zone::bin/server-zone room::tests::combat_retry_enemy_phase_and_reset
+        PASS [   0.337s] (114/148) proto tests::incompatible_versions_fail_in_both_directions
+        PASS [   0.104s] (115/148) server-zone::bin/server-zone tests::ride_suntide_skiff_between_piers_and_reject_midsea_toggles
+        PASS [   0.046s] (116/148) sim-core world::gameplay::tests::respawns_are_personal_and_node_specific
+        PASS [   0.076s] (117/148) server-zone::bin/server-zone tests::world_tabs_steer_switch_reject_retries_and_leave_independently
+        PASS [   0.079s] (118/148) sim-core tests::deterministic_replay_matches_byte_for_byte
+        PASS [   0.040s] (119/148) sim-core world::tests::appearance_changes_validate_before_mutation_and_preserve_motion
+        PASS [   0.072s] (120/148) sim-core world::gameplay::tests::shared_phrase_limit_replacement_and_expiry
+        PASS [   0.042s] (121/148) sim-core world::tests::click_routes_reach_bridge_arch_shrine_and_oak_meadow
+        PASS [   0.078s] (122/148) sim-core world::gameplay::tests::sites_are_grounded_walkable_and_reachable
+        PASS [   0.095s] (123/148) sim-core world::gameplay::tests::identical_inputs_replay_identically
+        PASS [   0.034s] (124/148) sim-core world::tests::northern_bridge_attunes_aethelwood_and_fast_travel_clears_steering
+        PASS [   0.072s] (125/148) sim-core world::tests::bridge_is_continuous_at_ramps_and_rails
+        PASS [   0.029s] (126/148) sim-core world::tests::shrine_routes_stay_inside_and_exit_requires_approaching_the_door
+        PASS [   0.049s] (127/148) sim-core world::tests::return_crossing_cancels_the_route_and_lands_at_solmere
+        PASS [   0.032s] (128/148) sim-core world::tests::steering_slides_along_rail_and_cannot_tunnel_under_large_steps
+        PASS [   0.065s] (129/148) sim-core world::tests::replay_is_identical_across_ecs_insertion_orders
+        PASS [   0.096s] (130/148) sim-core world::tests::crowded_bucket_keeps_the_viewer_and_nearest_peers_in_stable_order
+        PASS [   0.035s] (131/148) sim-math tests::buckets_floor_across_the_origin_and_cover_extreme_distances
+        PASS [   0.023s] (132/148) sim-math tests::damage_absorbs_shield_before_hp
+        PASS [   0.105s] (133/148) sim-core world::tests::edges_are_half_open_and_invalid_inputs_are_solid
+        PASS [   0.134s] (134/148) sim-core world::tests::all_walkable_centers_are_connected_without_cutting_corners
+        PASS [   0.171s] (135/148) sim-core world::gameplay::tests::full_counter_never_wraps_or_consumes_a_respawn
+        PASS [   0.189s] (136/148) server-zone::bin/server-zone world_room::tests::capacity_is_reclaimed_when_a_stalled_reader_is_evicted
+        PASS [   0.035s] (137/148) sim-math tests::transfer_conserves_supply_and_rejects_overdraft
+        PASS [   0.048s] (138/148) sim-math tests::skiff_truncates_displacement_towards_departure_in_both_directions
+        PASS [   0.084s] (139/148) sim-core world::tests::steering_speed_is_independent_of_stick_magnitude
+        PASS [   0.071s] (140/148) sim-math tests::catalog_rejects_each_first_out_of_range_value
+        PASS [   0.114s] (141/148) sim-core world::tests::skiff_retraces_the_water_route_and_handles_whole_cycles
+        PASS [   0.219s] (142/148) sim-core tests::pillar_blocks_line_of_sight
+        PASS [   0.430s] (143/148) protocol-models gameplay_model::tests::harvest_cooldown_exhaustive
+        PASS [   0.288s] (144/148) server-zone::bin/server-zone tests::health_reports_wire_version
+        PASS [   0.128s] (145/148) sim-core world::tests::spawn_is_grounded_and_ids_are_unique
+        PASS [   0.280s] (146/148) server-zone::bin/server-zone tests::walk_causeway_attune_solmere_and_warp_back
+        PASS [   0.537s] (147/148) proto tests::every_reply_round_trips
+        PASS [   0.197s] (148/148) sim-core world::tests::bucket_boundaries_are_inclusive_with_negative_coordinates_and_space_isolation
+────────────
+     Summary [   0.882s] 148 tests run: 148 passed, 0 skipped
+python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== heroes_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+sh -ec 'd="$1"; shift; b="$d/target/debug/game-xtask"; need=0; if [ ! -x "$b" ]; then need=1; elif [ -n "$(find "$d/src" "$d/Cargo.toml" -newer "$b" -print -quit)" ]; then need=1; fi; if [ "$need" -eq 1 ]; then cargo build --manifest-path "$d/Cargo.toml" --target-dir "$d/target" --quiet; fi; exec "$b" "$@"' _ "/Users/s/orca/projects/Gaming/tooling/xtask" wasm-build
+   Compiling client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `web` profile [optimized] target(s) in 1.73s
+mbx[cache]: 0 hits, 0 misses, 1 incremental, 1 bypassed; 0 B downloaded, 0 B uploaded, 0 B stored locally
+mbx[savings]: 477794 compilations retrieved with a straight face.
+wasm-build OK (dist/client_web_bg.wasm = 399417 bytes <= 400 KiB)
+Gate sequence exited 0.
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Checking sim-core v0.1.0 (/Users/s/orca/projects/Gaming/crates/sim-core)
+    Checking proto v0.1.0 (/Users/s/orca/projects/Gaming/crates/proto)
+    Checking client-web v0.1.0 (/Users/s/orca/projects/Gaming/crates/client-web)
+    Finished `dev` profile [optimized + debuginfo] target(s) in 1.03s
+mbx[cache]: 0 hits, 3 misses; 0 B downloaded, 0 B uploaded, 1.1 MiB stored locally
+mbx[savings]: lent the same 718.1 GiB to every checkout at once. none of them has checked.
+$ python3 /tmp/gaming-wave3-dist.py
+optimized WASM 399,417 bytes = 390.06 KiB; 10,183 bytes below 400 KiB
+sha256 f727e9b07a5fcb2f817631d29555babe90e7d3c35e4e5579a6da15ce287ed45c dist/client_web_bg.wasm
+identical dist/assets/aethelwood_chunk.glb 1998760 bytes a5127d4da547e41bf988ff33534954fd74eb1be2d561ec64cfb6ce4166d06d6b
+identical dist/assets/heroes_pack.glb 967968 bytes 52cad4c4c63d2ae697a0c8ae01142b3834dca64fcc3bac09bc1bd23a109ab6db
+identical dist/assets/solmere_chunk.glb 2242308 bytes 5597ae50385a5a06f82b73b69de94005c6499277525790f413881196580a2b8f
+identical dist/assets/transit_and_interior.glb 1345132 bytes 75aa245e0aa3ce008bd3561cf640264423414b789435209a2548503e946ea463
+identical dist/assets/valdoria_runtime.glb 2664696 bytes 5d22a11560fc6ada0a57368d1c02859ede2481d41164cd759877188d818b0500
+dist/index.html identical, 5 GLB names and cache version 7
+client-web wasm32 normal dependency tree excludes auth and serde_json
+$ python3 /tmp/gaming-wave3-shaders/check.py
+/tmp/gaming-wave3-shaders/sky.vert
+/tmp/gaming-wave3-shaders/sky.frag
+/tmp/gaming-wave3-shaders/depth.vert
+/tmp/gaming-wave3-shaders/depth.frag
+/tmp/gaming-wave3-shaders/lighting.vert
+/tmp/gaming-wave3-shaders/lighting.frag
+/tmp/gaming-wave3-shaders/effects.vert
+/tmp/gaming-wave3-shaders/effects.frag
+All four GLSL ES programs compiled and linked
+$ uv run --no-project --with mini-racer python /tmp/gaming-wave3-smoke.py
+Isolated JS runtime using the optimized WASM, wasm-bindgen JS, module script and deployed GLBs. DOM, GL calls, time, network and storage are test doubles.
+{"boot":["./client_web_bg.wasm?v=7","/assets/valdoria_runtime.glb?v=7","/api/auth/guest","/assets/transit_and_interior.glb?v=7","/assets/solmere_chunk.glb?v=7","/assets/aethelwood_chunk.glb?v=7","/assets/heroes_pack.glb?v=7"],"previewMeshDrawCalls":[218,219,236,236,236,232],"checks":"guest recovery, 5 chunks, v4 join, 12 sites, F, keys 1-4, satchel, bubble, preview, 224 swatches, save + publish, cancel, Google start and toast"}
+Additional checks exited 0.
