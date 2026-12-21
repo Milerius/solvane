@@ -1,5 +1,5 @@
 timestamp_utc	actor	task_id	decision	evidence
-2026-12-16T19:15:00Z	orchestrator	T-001	Initialize Gaming workspace with Bevy 0.20.1 headless ECS, zero-dep sim-math for Kani/Anneal, and Triple-A ratchets	ADR-0001
+2026-12-16T19:15:00Z	orchestrator	T-001	Initialize Gaming workspace with Bevy 0.20.1 headless ECS, zero-dep sim-math for Kani/Anneal, and automated ratchets	ADR-0001
 2026-12-16T19:42:00Z	orchestrator	T-002	Verified tooling/xtask pr-ready gate in 140ms (ratchets, workspace-laws, i18n 5 locales, fmt)	just pr-ready PASS
 2026-12-16T19:42:10Z	orchestrator	T-004	Verified Kani 4/4 harnesses on crates/sim-math (<1s), Lean 4.37.0 5 theorems (7 jobs), Stateright 156 states + break-the-fix counterexample + Mermaid chart	just kani && just lean-check && just statechart PASS
 2026-12-16T19:43:00Z	orchestrator	T-005	Dispatched Codex gpt-6.3-astra xhigh to implement crates/proto, server-zone, and client-web WASM	docs/tracker/codex_m0_spec.md

@@ -6,7 +6,7 @@
 
 ## Context
 
-We are building a browser-first (WASM) tactical MMORPG in Rust using Bevy ECS (`0.20.1`) on both client and server, following IT Hare (`6it.dev`) server-authoritative Reactor/QnFSM patterns and Triple-A agentic guardrails. Prior empirical measurements on this machine showed that full default `bevy_render` in WASM exceeded startup, frame-time, and binary-size budgets, whereas keeping `bevy_ecs` + `bevy_app` + `bevy_math` with a lean Rust WebGL2/Canvas renderer hits sub-second startup and tiny WASM payloads.
+We are building a browser-first (WASM) tactical MMORPG in Rust using Bevy ECS (`0.20.1`) on both client and server, following IT Hare (`6it.dev`) server-authoritative Reactor/QnFSM patterns and strict automated engineering guardrails. Prior empirical measurements on this machine showed that full default `bevy_render` in WASM exceeded startup, frame-time, and binary-size budgets, whereas keeping `bevy_ecs` + `bevy_app` + `bevy_math` with a lean Rust WebGL2/Canvas renderer hits sub-second startup and tiny WASM payloads.
 
 ## Decision
 

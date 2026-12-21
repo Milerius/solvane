@@ -1,4 +1,4 @@
-# Fast compile & link hygiene inspired by triple-a-rust.
+# Fast compile & link hygiene for local development and CI.
 # macOS keeps Apple's native ld-prime (faster than ld64.lld on Apple Silicon).
 # Linux CI uses clang + mold.
 

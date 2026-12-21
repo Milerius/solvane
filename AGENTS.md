@@ -1,6 +1,6 @@
 # Gaming - Agent Operating Law
 
-Rust + Bevy 0.20 ECS tactical MMORPG targeting WASM browser + headless authoritative server, following IT Hare (`6it.dev`) Reactor/QnFSM architecture and Triple-A engineering guardrails.
+Rust + Bevy 0.20 ECS tactical MMORPG targeting WASM browser + headless authoritative server, following IT Hare (`6it.dev`) Reactor/QnFSM architecture and strict automated engineering guardrails.
 
 ## Non-Negotiable Architecture Laws (Enforced by `tooling/xtask`)
 
