@@ -8,7 +8,7 @@ use auth::{
 use axum::{
     Json,
     body::Bytes,
-    extract::State,
+    extract::{Extension, State},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
@@ -40,6 +40,7 @@ fn retry_guest(signer: &SessionSigner, headers: &HeaderMap, now: u64) -> Option<
 
 pub(super) async fn guest(
     State(auth): State<Arc<Auth>>,
+    Extension(peer): Extension<crate::limits::Peer>,
     headers: HeaderMap,
     bytes: Bytes,
 ) -> Result<Response, Failure> {
@@ -73,6 +74,10 @@ pub(super) async fn guest(
     let account = if let Some(account) = existing {
         account
     } else {
+        // Only a new durable roster costs anything. A retry never lands here.
+        if let Err(delay) = auth.accounts.runtime.guest(peer) {
+            return Ok(auth.accounts.runtime.retry(delay));
+        }
         let (id, _) = auth
             .accounts
             .write(auth.accounts.db.create_guest_in_realm(

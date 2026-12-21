@@ -20,13 +20,13 @@ pub(super) struct Query<'a> {
     pub allies: Allies,
     pub known: &'a [CharId],
     pub priority: u8,
-    pub nearest: &'a mut BinaryHeap<(Rank, usize)>,
+    pub nearest: &'a mut BinaryHeap<Rank>,
     pub inspected: usize,
 }
 
 impl Query<'_> {
     pub fn useful(&self, lower: Rank) -> bool {
-        self.nearest.len() < REMOTE || self.nearest.peek().is_some_and(|worst| lower < worst.0)
+        self.nearest.len() < REMOTE || self.nearest.peek().is_some_and(|worst| lower < *worst)
     }
 
     fn rank(&self, row: usize) -> Option<Rank> {
@@ -35,15 +35,18 @@ impl Query<'_> {
         }
         let hot = self.hot;
         let d = distance(self.pos, hot.position(row))?;
-        let id = hot.char_ids[row];
-        if d > LEAVE * LEAVE || (d > ENTER * ENTER && self.known.binary_search(&id).is_err()) {
-            return None;
-        }
         // Exactly one of the intersection, party, battle and spatial passes owns each row.
         let party = self.allies.party.is_some() && self.allies.party == hot.parties[row];
         let battle = self.allies.battle.is_some() && self.allies.battle == hot.battles[row];
         let priority = 2 * u8::from(!party) + u8::from(!battle);
-        (priority == self.priority).then_some((priority, d, id))
+        if d > LEAVE * LEAVE || priority != self.priority {
+            return None;
+        }
+        // Only a row that would be kept pays for the hysteresis lookup. At 48
+        // identities one linear pass beats keeping the history sorted.
+        let rank = Rank::new(priority, d, hot.char_ids[row], row);
+        (self.useful(rank) && (d <= ENTER * ENTER || self.known.contains(&rank.id())))
+            .then_some(rank)
     }
 
     fn scan(&mut self, rows: &[usize]) {
@@ -51,11 +54,9 @@ impl Query<'_> {
         for &row in rows {
             let Some(rank) = self.rank(row) else { continue };
             if self.nearest.len() < REMOTE {
-                self.nearest.push((rank, row));
-            } else if let Some(mut worst) = self.nearest.peek_mut()
-                && rank < worst.0
-            {
-                *worst = (rank, row);
+                self.nearest.push(rank);
+            } else if let Some(mut worst) = self.nearest.peek_mut() {
+                *worst = rank;
             }
         }
     }
@@ -91,7 +92,7 @@ impl Bounds {
         closest.x_mm = closest.x_mm.clamp(self.x.0, self.x.1);
         closest.z_mm = closest.z_mm.clamp(self.z.0, self.z.1);
         let d = distance(query.pos, closest)?;
-        (d <= LEAVE * LEAVE).then_some((query.priority, d, self.first))
+        (d <= LEAVE * LEAVE).then_some(Rank::new(query.priority, d, self.first, 0))
     }
 }
 

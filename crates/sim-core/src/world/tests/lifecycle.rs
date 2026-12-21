@@ -57,7 +57,7 @@ fn incomplete_simulation_cannot_emit_success_or_allocate_a_reservation() -> Resu
     );
     assert_eq!(toggle_shrine_door(&mut empty, ID), Err("world_join_first"));
     assert!(matches!(
-        schedule::harvest(&mut empty, ID, 0),
+        stage_harvest(&mut empty, ID, 0),
         Err("world_join_first")
     ));
     let mut world = populated();

@@ -19,11 +19,9 @@ pub(super) fn bot_routes(auth: &Auth, room: Mailbox) -> Router<Arc<Auth>> {
 }
 
 pub(super) async fn crowd(room: &Mailbox, count: Option<usize>) -> Result<Crowd, Failure> {
-    let unavailable = (StatusCode::SERVICE_UNAVAILABLE, "world_unavailable");
-    let (reply, result) = tokio::sync::oneshot::channel();
-    room.try_send(Event::Bots(count, reply))
-        .map_err(|_| unavailable)?;
-    result.await.map_err(|_| unavailable)
+    crate::world_room::ask(room, |reply| Event::Bots(count, reply))
+        .await
+        .ok_or((StatusCode::SERVICE_UNAVAILABLE, "world_unavailable"))
 }
 
 async fn bots(State(room): State<Mailbox>) -> Result<Json<Value>, Failure> {

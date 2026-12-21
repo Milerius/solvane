@@ -360,7 +360,8 @@ impl Effects {
     }
 
     // Draw fish into the bed resolve so rays refract their silhouettes.
-    pub fn wildlife(&self, gl: &GlStateCache, s: &State, vp: Mat4) {
+    // Above the native scene, coverage replaces the encoded height in alpha.
+    pub fn wildlife(&self, gl: &GlStateCache, s: &State, vp: Mat4, coverage: f32) {
         let data = &s.zone.wildlife;
         if data.is_empty()
             || !crate::zone_view::island(s.zone.space)
@@ -373,6 +374,7 @@ impl Effects {
         gl.vao(None);
         self.camera(gl, vp, s.camera.yaw);
         self.mode.set(gl, 5);
+        self.progress.set(gl, coverage);
         gl.uniform4fv_with_f32_array(Some(&self.particles), data.as_flattened());
         gl.draw_arrays_instanced(
             Gl::TRIANGLE_STRIP,
@@ -383,41 +385,28 @@ impl Effects {
         gl.cull(true);
     }
 
-    fn weather(&self, gl: &GlStateCache, s: &State) {
-        let [_, code, strength, lamps] = *super::environment::climate(s);
+    fn weather(&self, gl: &GlStateCache, frame: super::FrameView<'_>, overlay: bool) {
+        let [_, code, strength, lamps] = frame.light.climate;
         self.endpoint.set(gl, [code, strength, lamps]);
-        if !s.ui.reduced_motion
-            && s.combat.battle.is_none()
-            && s.hero.preview.is_none()
-            && super::environment::palette(s)[3] < 0.5
-        {
-            let count = if code > 2.5 {
-                760
-            } else if (0.5..1.5).contains(&code) {
-                192
-            } else {
-                44
-            };
-            if count > 44 || lamps > 0. {
-                self.quad(gl, 57, s.camera.target, 0., count);
-            }
+        if !overlay && let Some((_, count)) = frame.weather_particles() {
+            self.quad(gl, 57, frame.state.camera.target, 0., i32::from(count));
         }
     }
 
     pub fn frame(
         &mut self,
         gl: &GlStateCache,
-        s: &State,
-        (view, light): (&Frustum, Mat4),
-        t: f32,
+        frame: super::FrameView<'_>,
+        overlay: bool,
         actors: &super::hero::Heroes,
         chunks: &[super::Chunk],
     ) {
+        let (s, view, t) = (frame.state, frame.view, frame.t);
         let vp = view.vp;
         self.camera(gl, vp, s.camera.yaw);
         gl.enable(Gl::POLYGON_OFFSET_FILL);
         gl.polygon_offset(-2., -2.);
-        self.light.set(gl, light);
+        self.light.set(gl, frame.light.sun);
         gl.uniform3f(
             Some(&self.clock),
             t,
@@ -462,7 +451,7 @@ impl Effects {
             );
             self.quad(gl, 0, p.with_y(y + 0.055), 0.58, 1);
         }
-        self.weather(gl, s);
+        self.weather(gl, frame, overlay);
         let cards = self.pool.fill(s, vp, t, self.bounds);
         if !cards.is_empty() {
             gl.uniform4fv_with_f32_array(Some(&self.particles), cards.as_flattened());

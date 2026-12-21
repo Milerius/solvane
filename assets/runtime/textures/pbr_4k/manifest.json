@@ -1,0 +1,1551 @@
+{
+  "schema": "solvane.pbr.v1",
+  "generator": "Blender 5.3.1 / Cycles / cwebp 1.6.0",
+  "dimensions": "Tier keys are square width and height in px. Density in px/m on both axes.",
+  "bootBytes": 0,
+  "wasmBytes": 0,
+  "packLimitBytes": 29360128,
+  "assetBytes": 28876519,
+  "packBytes": 28917374,
+  "orientation": "Top left row first. UV repeat. Tangent +X right, +Y up, +Z out.",
+  "channels": {
+    "albedo": "WebP q92 RGB sRGB unlit",
+    "normal": "WebP q92 linear RG OpenGL XY * 0.5 + 0.5. B is preview Z only.",
+    "ormh": "Linear R AO, G perceptual roughness, B metallic, A height_puddle. Low pools first.",
+    "pigment_xy": "Linear RG biased tangent XY, BA pigment weights 2 and 1"
+  },
+  "ormhWebp": {
+    "encoding": "lossless straight RGBA",
+    "quantizationDenominators": [
+      15,
+      23,
+      255,
+      63
+    ]
+  },
+  "decode": {
+    "albedoSrgb": "saturate(basis[0] + A*basis[1] + B*basis[2])",
+    "normal": "xy = 2*RG - 1, normalize(vec3(xy, sqrt(max(0, 1-dot(xy,xy)))))",
+    "puddle": "1-smoothstep(waterline-0.023,waterline+0.038,A) on exposed substrate"
+  },
+  "sampler": {
+    "address": "repeat",
+    "mag": "linear",
+    "min": "linear",
+    "mipmap": "linear"
+  },
+  "stream": {
+    "format": "KTX2 UASTC LDR 4x4 + Zstandard, linear UNORM",
+    "targets": [
+      "bc7-rgba-unorm",
+      "astc-4x4-unorm"
+    ],
+    "resident": "file is a relative path. KTX2 mipOffsets are absolute offsets, largest first.",
+    "prefix512": "Verified HTTP range [0, mipOffsets[0]). Reindex levels 1 through 10.",
+    "deliveryRecipe": "Verified build outputs only. Never fetch from this directory. See ADR-0032.",
+    "upperLevels": [
+      2048,
+      4096
+    ],
+    "uploadsPerFrameBytes": 2097152,
+    "requests": 2
+  },
+  "seamMetric": {
+    "score": "100 * (1 - max(u[0], v[0]) / 255)",
+    "uv": [
+      "wrapMAE",
+      "blockBoundaryMAE",
+      "allNeighborMAE",
+      "wrapP99",
+      "wrapMax"
+    ],
+    "blockPx": {
+      "VP8": 16,
+      "VP8L": 1,
+      "UASTC": 4
+    }
+  },
+  "budget": {
+    "prefix512Bytes": 2360424,
+    "prefix512CapMiB": 2.5,
+    "Fast 1K": {
+      "extents": [
+        1024,
+        1024,
+        1024,
+        1024
+      ],
+      "maxAnisotropy": 8,
+      "basisBytes": 8741649,
+      "basisCapMiB": 9,
+      "webpBytes": 1323318,
+      "webpCapMiB": 1.5,
+      "uploadBytesPerFrame": 524288,
+      "gpuBlockBytes": 11185024,
+      "gpuRgba8Bytes": 44739232
+    },
+    "Balanced 2K": {
+      "extents": [
+        2048,
+        2048,
+        2048,
+        2048
+      ],
+      "maxAnisotropy": 8,
+      "basisBytes": 30121480,
+      "basisCapMiB": 30,
+      "webpBytes": 12797356,
+      "webpCapMiB": 13,
+      "uploadBytesPerFrame": 1048576,
+      "gpuBlockBytes": 44739456,
+      "gpuRgba8Bytes": 178956960
+    },
+    "Cinema 4K": {
+      "extents": [
+        4096,
+        2048,
+        2048,
+        2048
+      ],
+      "maxAnisotropy": 16,
+      "basisBytes": 49036566,
+      "basisCapMiB": 48,
+      "webpBytes": 20134870,
+      "webpCapMiB": 20,
+      "uploadBytesPerFrame": 2097152,
+      "gpuBlockBytes": 78293888,
+      "gpuRgba8Bytes": 313174688
+    }
+  },
+  "materials": [
+    {
+      "id": "limestone_cobbles",
+      "tileMetres": 2.4,
+      "reliefMm": 33,
+      "maxWaterline": 0.64,
+      "basis": [
+        [
+          0.3308828,
+          0.1909482,
+          -0.0204983
+        ],
+        [
+          0.7843317,
+          0.7257692,
+          0.6935594
+        ],
+        [
+          -0.1552641,
+          0.004559,
+          0.1708142
+        ]
+      ],
+      "tiers": {
+        "512": {
+          "pxPerM": 213.333,
+          "webp": [
+            {
+              "role": "albedo",
+              "file": "limestone_cobbles_512_albedo.webp",
+              "bytes": 79902,
+              "sha256": "1cd2c80a631ce4eb8d9bebed103a11240e0c879b18eee5fc7e6081379e9e32d0",
+              "seam": {
+                "score": 98.398,
+                "u": [
+                  4.0859,
+                  5.3046,
+                  5.1263,
+                  24.0,
+                  38.0
+                ],
+                "v": [
+                  3.9473,
+                  6.1389,
+                  5.7311,
+                  15.0,
+                  27.0
+                ]
+              }
+            },
+            {
+              "role": "normal",
+              "file": "limestone_cobbles_512_normal.webp",
+              "bytes": 75786,
+              "sha256": "13fdcf19f3091dcbe2dc970b3e2ba82ed6fb44dd4a2d64b73800801d3067562a",
+              "seam": {
+                "score": 98.22,
+                "u": [
+                  4.1309,
+                  5.2009,
+                  4.1634,
+                  26.77,
+                  44.0
+                ],
+                "v": [
+                  4.5391,
+                  5.4667,
+                  5.3807,
+                  24.54,
+                  33.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "file": "limestone_cobbles_512_ormh.webp",
+              "bytes": 135356,
+              "sha256": "b10281d56186bdea6838503f75de896915227ef04e862246976f4e3e7cec74e2",
+              "seam": {
+                "score": 99.012,
+                "u": [
+                  1.751,
+                  2.8532,
+                  2.8532,
+                  17.0,
+                  34.0
+                ],
+                "v": [
+                  2.52,
+                  3.7804,
+                  3.7804,
+                  17.0,
+                  34.0
+                ]
+              }
+            }
+          ]
+        },
+        "1024": {
+          "pxPerM": 426.667,
+          "ktx2": [
+            {
+              "role": "pigment_xy",
+              "bytes": 1320455,
+              "sha256": "ca37aae588b89847daaa1b0daa1df4e0aa874d0cc1acf35ae11b9f7831b1fd12",
+              "mipOffsets": [
+                325110,
+                82531,
+                21311,
+                5825,
+                1836,
+                802,
+                536,
+                463,
+                438,
+                413,
+                388
+              ],
+              "mae8": {
+                "albedoMae": 2.8598,
+                "normalXyMae": 3.4559
+              },
+              "seam": {
+                "score": 97.466,
+                "u": [
+                  6.4614,
+                  8.3348,
+                  5.8764,
+                  36.0,
+                  112.0
+                ],
+                "v": [
+                  6.041,
+                  8.72,
+                  6.4163,
+                  31.0,
+                  66.0
+                ]
+              },
+              "prefix512": {
+                "bytes": 325110,
+                "sha256": "b22aa0d4157fa41a4f58e5f9325a493bc4229124212f82104dc5b8b16a14c3f1"
+              },
+              "file": "limestone_cobbles_1k_pigment_xy.ktx2"
+            },
+            {
+              "role": "ormh",
+              "bytes": 930658,
+              "sha256": "19d52422c291469ce87cf0e8f5f7ba37c9cdefa012603b094fe2e9a4b8260c92",
+              "mipOffsets": [
+                269745,
+                75319,
+                20368,
+                5700,
+                1836,
+                802,
+                536,
+                463,
+                438,
+                413,
+                388
+              ],
+              "mae8": {
+                "ormhMae": 1.0582
+              },
+              "seam": {
+                "score": 99.274,
+                "u": [
+                  1.5286,
+                  2.2457,
+                  1.7545,
+                  17.0,
+                  22.0
+                ],
+                "v": [
+                  1.8521,
+                  2.7294,
+                  2.2536,
+                  17.0,
+                  24.0
+                ]
+              },
+              "prefix512": {
+                "bytes": 269745,
+                "sha256": "ab491f325904232748b22f121ef36e9b83a1b2f6d5babad2735ea4ca25474908"
+              },
+              "file": "limestone_cobbles_1k_ormh.ktx2"
+            }
+          ]
+        },
+        "2048": {
+          "pxPerM": 853.333,
+          "webp": [
+            {
+              "role": "albedo",
+              "file": "limestone_cobbles_2k_albedo.webp",
+              "bytes": 770862,
+              "sha256": "a5ea6d4fe09038a93171d571234dead7b48d09da343cc5bd5d6fe65ed74fb5fe",
+              "seam": {
+                "score": 98.822,
+                "u": [
+                  2.8109,
+                  3.3305,
+                  2.7374,
+                  15.0,
+                  31.0
+                ],
+                "v": [
+                  3.0044,
+                  3.7954,
+                  3.2411,
+                  18.0,
+                  34.0
+                ]
+              }
+            },
+            {
+              "role": "normal",
+              "file": "limestone_cobbles_2k_normal.webp",
+              "bytes": 1159686,
+              "sha256": "71426ec3ff0dc36dcc7a4b96f4b9b37071078eea2272f9127c0f3fb7fb54bb5c",
+              "seam": {
+                "score": 97.688,
+                "u": [
+                  5.8953,
+                  6.3073,
+                  5.1116,
+                  37.0,
+                  117.0
+                ],
+                "v": [
+                  5.8948,
+                  6.249,
+                  5.9631,
+                  34.0,
+                  55.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "file": "limestone_cobbles_2k_ormh.webp",
+              "bytes": 1007104,
+              "sha256": "a4fc67c60711a43562f6469354452b3573a8c8d17e1d62b0598d3888ac389b11",
+              "seam": {
+                "score": 99.704,
+                "u": [
+                  0.5906,
+                  0.8894,
+                  0.8894,
+                  17.0,
+                  17.0
+                ],
+                "v": [
+                  0.7544,
+                  1.1537,
+                  1.1537,
+                  17.0,
+                  17.0
+                ]
+              }
+            }
+          ],
+          "deliveryRecipe": [
+            {
+              "role": "pigment_xy",
+              "bytes": 3859520,
+              "sha256": "4b4bf9bdc97ca9b5b6180dcf96eb5f529ba336d409a1e59358d8a5633e7e91e4",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "albedoMae": 2.3517,
+                "normalXyMae": 2.5335
+              },
+              "seam": {
+                "score": 97.584,
+                "u": [
+                  6.1604,
+                  6.6798,
+                  4.0145,
+                  36.0,
+                  111.0
+                ],
+                "v": [
+                  5.8422,
+                  6.7682,
+                  4.6738,
+                  32.0,
+                  68.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "bytes": 1837360,
+              "sha256": "1c6671d67eb2e8ee743e42375a70baba90310372939493b51f51b951edbf25da",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "ormhMae": 0.2638
+              },
+              "seam": {
+                "score": 99.648,
+                "u": [
+                  0.7515,
+                  1.1856,
+                  0.9363,
+                  17.0,
+                  19.0
+                ],
+                "v": [
+                  0.8966,
+                  1.4373,
+                  1.1987,
+                  17.0,
+                  24.0
+                ]
+              }
+            }
+          ]
+        },
+        "4096": {
+          "pxPerM": 1706.667,
+          "webp": [
+            {
+              "role": "albedo",
+              "file": "limestone_cobbles_4k_albedo.webp",
+              "bytes": 1821442,
+              "sha256": "408582f1c884848e8010ea51313e6df3fbbacc2d6d35cec1e1a306f9ded00f08",
+              "seam": {
+                "score": 99.125,
+                "u": [
+                  2.1266,
+                  2.3101,
+                  1.6125,
+                  11.0,
+                  27.0
+                ],
+                "v": [
+                  2.2316,
+                  2.5657,
+                  1.9259,
+                  13.0,
+                  33.0
+                ]
+              }
+            },
+            {
+              "role": "normal",
+              "file": "limestone_cobbles_4k_normal.webp",
+              "bytes": 2937834,
+              "sha256": "a4427b3ae54a7de74c37635a35a59d0660763c790221a333bdc44d26e368fe70",
+              "seam": {
+                "score": 98.389,
+                "u": [
+                  4.0973,
+                  3.9997,
+                  3.1829,
+                  25.0,
+                  78.0
+                ],
+                "v": [
+                  4.1085,
+                  3.9634,
+                  3.5009,
+                  22.0,
+                  40.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "file": "limestone_cobbles_4k_ormh.webp",
+              "bytes": 2578238,
+              "sha256": "5982bab1025e11e5eb653cbea0f132279dfcc853fb6042bab82597996790b9fd",
+              "seam": {
+                "score": 99.848,
+                "u": [
+                  0.2984,
+                  0.4503,
+                  0.4503,
+                  17.0,
+                  17.0
+                ],
+                "v": [
+                  0.3881,
+                  0.5844,
+                  0.5844,
+                  17.0,
+                  17.0
+                ]
+              }
+            }
+          ],
+          "deliveryRecipe": [
+            {
+              "role": "pigment_xy",
+              "bytes": 14302021,
+              "sha256": "e47eae005f251079d8406332d233bab909b7484a14b667fbe28eb795aedc69d8",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "albedoMae": 1.8447,
+                "normalXyMae": 1.6214
+              },
+              "seam": {
+                "score": 98.137,
+                "u": [
+                  4.7513,
+                  4.6524,
+                  2.6472,
+                  28.0,
+                  83.0
+                ],
+                "v": [
+                  4.519,
+                  4.7717,
+                  2.9868,
+                  24.0,
+                  51.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "bytes": 4613065,
+              "sha256": "9ce3f101fb8f4956a01347dfe3dac221e308d7a1c28f5b0647758f805abb834b",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "ormhMae": 0.0782
+              },
+              "seam": {
+                "score": 99.832,
+                "u": [
+                  0.3566,
+                  0.5546,
+                  0.4647,
+                  17.0,
+                  18.0
+                ],
+                "v": [
+                  0.4273,
+                  0.6893,
+                  0.5984,
+                  16.0,
+                  18.0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "mossy_cliff_strata",
+      "tileMetres": 3.2,
+      "reliefMm": 114,
+      "maxWaterline": 0.33,
+      "basis": [
+        [
+          0.1668142,
+          0.0910781,
+          0.1345253
+        ],
+        [
+          0.9061106,
+          0.6596551,
+          0.4643277
+        ],
+        [
+          -0.083455,
+          0.2110688,
+          -0.1370005
+        ]
+      ],
+      "tiers": {
+        "512": {
+          "pxPerM": 160.0,
+          "webp": [
+            {
+              "role": "albedo",
+              "file": "mossy_cliff_strata_512_albedo.webp",
+              "bytes": 125608,
+              "sha256": "d62240686372348c2252aeaaa35797b307178552cd0707afdde89ab12c4e961d",
+              "seam": {
+                "score": 96.335,
+                "u": [
+                  5.6439,
+                  9.4632,
+                  9.075,
+                  21.0,
+                  46.0
+                ],
+                "v": [
+                  9.3457,
+                  11.4678,
+                  11.3028,
+                  32.0,
+                  59.0
+                ]
+              }
+            },
+            {
+              "role": "normal",
+              "file": "mossy_cliff_strata_512_normal.webp",
+              "bytes": 136586,
+              "sha256": "c83812afd8b098cb489a6f495a112a96190544764c720231f938496859e7a0d7",
+              "seam": {
+                "score": 92.105,
+                "u": [
+                  10.3887,
+                  10.787,
+                  9.332,
+                  48.0,
+                  72.0
+                ],
+                "v": [
+                  20.1328,
+                  17.5029,
+                  18.0823,
+                  66.0,
+                  94.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "file": "mossy_cliff_strata_512_ormh.webp",
+              "bytes": 132536,
+              "sha256": "6e7d31dfb649fe8977b3e28e5d18c4ec539a93dff3235f9205e871794af2c674",
+              "seam": {
+                "score": 98.338,
+                "u": [
+                  1.6636,
+                  2.3308,
+                  2.3308,
+                  17.0,
+                  34.0
+                ],
+                "v": [
+                  4.2373,
+                  4.9694,
+                  4.9694,
+                  34.0,
+                  34.0
+                ]
+              }
+            }
+          ]
+        },
+        "1024": {
+          "pxPerM": 320.0,
+          "ktx2": [
+            {
+              "role": "pigment_xy",
+              "bytes": 1361353,
+              "sha256": "d869ac1402c0bf5ebb5c48cbe3ea560eae484942f60ded825d112bda380f4be1",
+              "mipOffsets": [
+                343096,
+                86524,
+                22069,
+                5908,
+                1836,
+                802,
+                536,
+                463,
+                438,
+                413,
+                388
+              ],
+              "mae8": {
+                "albedoMae": 4.9943,
+                "normalXyMae": 5.8958
+              },
+              "seam": {
+                "score": 94.588,
+                "u": [
+                  8.675,
+                  13.8669,
+                  9.2496,
+                  41.0,
+                  80.0
+                ],
+                "v": [
+                  13.8008,
+                  16.1637,
+                  12.35,
+                  69.0,
+                  116.0
+                ]
+              },
+              "prefix512": {
+                "bytes": 343096,
+                "sha256": "1ea67a23a2cb29c6293c7df67406645f2ba86599cfe1b74008d8ee5ce91a50c1"
+              },
+              "file": "mossy_cliff_strata_1k_pigment_xy.ktx2"
+            },
+            {
+              "role": "ormh",
+              "bytes": 1005690,
+              "sha256": "45c426a049b015749f2637805b4efc2dfad29c1d985d56a66cf68525b4d222a9",
+              "mipOffsets": [
+                289635,
+                79314,
+                20972,
+                5737,
+                1827,
+                802,
+                536,
+                463,
+                438,
+                413,
+                388
+              ],
+              "mae8": {
+                "ormhMae": 1.1506
+              },
+              "seam": {
+                "score": 98.858,
+                "u": [
+                  1.5828,
+                  2.0282,
+                  1.3591,
+                  17.0,
+                  21.0
+                ],
+                "v": [
+                  2.9124,
+                  3.3235,
+                  2.6975,
+                  18.0,
+                  32.0
+                ]
+              },
+              "prefix512": {
+                "bytes": 289635,
+                "sha256": "306a43c10f16d444291b225c3fe96e6015d96754f432255219568ff063927fad"
+              },
+              "file": "mossy_cliff_strata_1k_ormh.ktx2"
+            }
+          ]
+        },
+        "2048": {
+          "pxPerM": 640.0,
+          "webp": [
+            {
+              "role": "albedo",
+              "file": "mossy_cliff_strata_2k_albedo.webp",
+              "bytes": 1244934,
+              "sha256": "b4fd4720f66b5e3dcd5d331dba181c9222c6073d5c62baebc63ee4888f74a139",
+              "seam": {
+                "score": 98.142,
+                "u": [
+                  3.6483,
+                  5.6307,
+                  5.1264,
+                  15.0,
+                  42.0
+                ],
+                "v": [
+                  4.7378,
+                  6.1461,
+                  5.7312,
+                  23.0,
+                  57.0
+                ]
+              }
+            },
+            {
+              "role": "normal",
+              "file": "mossy_cliff_strata_2k_normal.webp",
+              "bytes": 1083476,
+              "sha256": "25095f79e494c62e49bfe0628c9a03e731dcbd4d00d5e1ee867fcfe7d4e4fe58",
+              "seam": {
+                "score": 95.844,
+                "u": [
+                  7.3259,
+                  6.4433,
+                  5.5229,
+                  34.0,
+                  50.0
+                ],
+                "v": [
+                  10.5972,
+                  8.567,
+                  8.5728,
+                  45.0,
+                  65.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "file": "mossy_cliff_strata_2k_ormh.webp",
+              "bytes": 946782,
+              "sha256": "3f314b5254d60f71182db475119948bfed4965ee9576e909cae8737f45b136a7",
+              "seam": {
+                "score": 99.537,
+                "u": [
+                  0.4625,
+                  0.6195,
+                  0.6195,
+                  17.0,
+                  17.0
+                ],
+                "v": [
+                  1.1796,
+                  1.3148,
+                  1.3148,
+                  17.0,
+                  17.0
+                ]
+              }
+            }
+          ],
+          "deliveryRecipe": [
+            {
+              "role": "pigment_xy",
+              "bytes": 3849187,
+              "sha256": "7ef69de70b7bb28c3832b59f4f3433d12f26e652dd0facda40b75b7250877abe",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "albedoMae": 3.9385,
+                "normalXyMae": 3.5566
+              },
+              "seam": {
+                "score": 95.873,
+                "u": [
+                  7.4153,
+                  9.644,
+                  5.9176,
+                  34.0,
+                  87.0
+                ],
+                "v": [
+                  10.5251,
+                  10.5839,
+                  7.669,
+                  52.0,
+                  107.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "bytes": 1900719,
+              "sha256": "8ecfd3b0526cc915a9180cae212d824bcaebdb6f761f9cca42d25d2d2826f57b",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "ormhMae": 0.2421
+              },
+              "seam": {
+                "score": 99.443,
+                "u": [
+                  0.7078,
+                  0.9281,
+                  0.6674,
+                  17.0,
+                  19.0
+                ],
+                "v": [
+                  1.4196,
+                  1.6525,
+                  1.3484,
+                  17.0,
+                  20.0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "honey_cedar_planks",
+      "tileMetres": 1.8,
+      "reliefMm": 19,
+      "maxWaterline": 0.55,
+      "basis": [
+        [
+          0.3103514,
+          0.0179902,
+          -0.0724179
+        ],
+        [
+          0.826808,
+          0.7181362,
+          0.4220742
+        ],
+        [
+          -0.2220905,
+          0.1002433,
+          0.2644982
+        ]
+      ],
+      "tiers": {
+        "512": {
+          "pxPerM": 284.444,
+          "webp": [
+            {
+              "role": "albedo",
+              "file": "honey_cedar_planks_512_albedo.webp",
+              "bytes": 63194,
+              "sha256": "7ada97525162ceef89170ad1fdc721c54d4128db2615a15f8f695b61ba0d9f70",
+              "seam": {
+                "score": 96.819,
+                "u": [
+                  2.8464,
+                  3.3051,
+                  2.4141,
+                  11.0,
+                  17.0
+                ],
+                "v": [
+                  8.112,
+                  10.8811,
+                  10.9863,
+                  32.0,
+                  56.0
+                ]
+              }
+            },
+            {
+              "role": "normal",
+              "file": "honey_cedar_planks_512_normal.webp",
+              "bytes": 48866,
+              "sha256": "94006036688c43c309c56dd5fc9010619c9929f8d58686d20d4f68694f63dabf",
+              "seam": {
+                "score": 98.006,
+                "u": [
+                  2.3203,
+                  2.312,
+                  1.4668,
+                  9.0,
+                  12.0
+                ],
+                "v": [
+                  5.0859,
+                  6.4003,
+                  6.8299,
+                  18.0,
+                  25.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "file": "honey_cedar_planks_512_ormh.webp",
+              "bytes": 63754,
+              "sha256": "200c1238bf8ce26519f4f150b6e1f615718c83b8fb821c97cfe17c6ac08f820b",
+              "seam": {
+                "score": 99.137,
+                "u": [
+                  0.333,
+                  0.9672,
+                  0.9672,
+                  11.0,
+                  17.0
+                ],
+                "v": [
+                  2.2002,
+                  3.9367,
+                  3.9367,
+                  17.0,
+                  22.0
+                ]
+              }
+            }
+          ]
+        },
+        "1024": {
+          "pxPerM": 568.889,
+          "ktx2": [
+            {
+              "role": "pigment_xy",
+              "bytes": 1128222,
+              "sha256": "2f7d32a2571599b67bf45d5b22ec111d1b40076aed66aa391fe66a5981d63fe2",
+              "mipOffsets": [
+                289792,
+                77610,
+                20485,
+                5624,
+                1798,
+                802,
+                536,
+                463,
+                438,
+                413,
+                388
+              ],
+              "mae8": {
+                "albedoMae": 1.7956,
+                "normalXyMae": 1.7905
+              },
+              "seam": {
+                "score": 97.651,
+                "u": [
+                  3.0056,
+                  3.6198,
+                  1.4732,
+                  14.0,
+                  34.0
+                ],
+                "v": [
+                  5.99,
+                  8.1875,
+                  7.1355,
+                  26.0,
+                  65.0
+                ]
+              },
+              "prefix512": {
+                "bytes": 289792,
+                "sha256": "dc04ed211cc4b37460a1549433f4d0fce9b9ae8296da63334011ff6b3ada4ff8"
+              },
+              "file": "honey_cedar_planks_1k_pigment_xy.ktx2"
+            },
+            {
+              "role": "ormh",
+              "bytes": 554504,
+              "sha256": "eef9d505e5012dd58a0e13911c9038fa05c7f5f323f84aa2c3f3d10bb4baf0ea",
+              "mipOffsets": [
+                198082,
+                62538,
+                18501,
+                5453,
+                1797,
+                802,
+                536,
+                463,
+                438,
+                413,
+                388
+              ],
+              "mae8": {
+                "ormhMae": 0.6212
+              },
+              "seam": {
+                "score": 99.474,
+                "u": [
+                  0.4207,
+                  0.7676,
+                  0.5376,
+                  11.0,
+                  18.0
+                ],
+                "v": [
+                  1.3403,
+                  2.2803,
+                  2.0777,
+                  17.0,
+                  18.0
+                ]
+              },
+              "prefix512": {
+                "bytes": 198082,
+                "sha256": "c29902d1ffc55751c9d7fdf0373ee9f8eabb073ee7c12afa300980cdc55ff19d"
+              },
+              "file": "honey_cedar_planks_1k_ormh.ktx2"
+            }
+          ]
+        },
+        "2048": {
+          "pxPerM": 1137.778,
+          "webp": [
+            {
+              "role": "albedo",
+              "file": "honey_cedar_planks_2k_albedo.webp",
+              "bytes": 433334,
+              "sha256": "3608c514f880468d44560969fe28fb4be19d0acb43379e620187a274f1c1de9a",
+              "seam": {
+                "score": 98.619,
+                "u": [
+                  1.7713,
+                  1.5021,
+                  0.796,
+                  7.0,
+                  19.0
+                ],
+                "v": [
+                  3.5223,
+                  4.454,
+                  4.3006,
+                  17.0,
+                  29.0
+                ]
+              }
+            },
+            {
+              "role": "normal",
+              "file": "honey_cedar_planks_2k_normal.webp",
+              "bytes": 501940,
+              "sha256": "54738bd558d92053fa433143d1e4987f767a1d399ebb201a3e1bd984ed63204a",
+              "seam": {
+                "score": 98.459,
+                "u": [
+                  1.9617,
+                  1.5836,
+                  0.8153,
+                  8.0,
+                  18.0
+                ],
+                "v": [
+                  3.929,
+                  4.0758,
+                  4.1622,
+                  18.0,
+                  41.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "file": "honey_cedar_planks_2k_ormh.webp",
+              "bytes": 369520,
+              "sha256": "b6de678bcbddbe05b914c78d860beee71b1ac33a14642b1d18b7aba9d4f1e84b",
+              "seam": {
+                "score": 99.738,
+                "u": [
+                  0.0966,
+                  0.2459,
+                  0.2459,
+                  4.0,
+                  17.0
+                ],
+                "v": [
+                  0.6681,
+                  1.0387,
+                  1.0387,
+                  17.0,
+                  17.0
+                ]
+              }
+            }
+          ],
+          "deliveryRecipe": [
+            {
+              "role": "pigment_xy",
+              "bytes": 3050001,
+              "sha256": "56e094d40fd7a70ce766ff17455b641f684cbbf7cd6c8e500e0bc73fdbb12ff3",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "albedoMae": 1.5008,
+                "normalXyMae": 1.2935
+              },
+              "seam": {
+                "score": 97.963,
+                "u": [
+                  2.823,
+                  2.6648,
+                  0.9639,
+                  14.0,
+                  35.0
+                ],
+                "v": [
+                  5.1945,
+                  5.5644,
+                  4.6683,
+                  24.0,
+                  36.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "bytes": 823054,
+              "sha256": "41a19412c249067513c69df6d2d13cf40c29288c3e03f1334318c75ed4e08335",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "ormhMae": 0.1444
+              },
+              "seam": {
+                "score": 99.723,
+                "u": [
+                  0.1637,
+                  0.3636,
+                  0.2676,
+                  4.0,
+                  17.0
+                ],
+                "v": [
+                  0.7075,
+                  1.1788,
+                  1.0633,
+                  17.0,
+                  18.0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sun_meadow_loam",
+      "tileMetres": 1.6,
+      "reliefMm": 28,
+      "maxWaterline": 0.224,
+      "basis": [
+        [
+          0.0490226,
+          0.2134882,
+          0.0648922
+        ],
+        [
+          0.6022161,
+          0.8538634,
+          0.3230874
+        ],
+        [
+          0.3230211,
+          -0.2331379,
+          0.0140499
+        ]
+      ],
+      "tiers": {
+        "512": {
+          "pxPerM": 320.0,
+          "webp": [
+            {
+              "role": "albedo",
+              "file": "sun_meadow_loam_512_albedo.webp",
+              "bytes": 145784,
+              "sha256": "913d57f5e38f2f8f6457eefeccac9234ce996856f1e487986fde9f832bbf47bd",
+              "seam": {
+                "score": 95.286,
+                "u": [
+                  11.5592,
+                  13.438,
+                  13.6098,
+                  51.65,
+                  82.0
+                ],
+                "v": [
+                  12.0202,
+                  13.4609,
+                  13.5351,
+                  45.0,
+                  92.0
+                ]
+              }
+            },
+            {
+              "role": "normal",
+              "file": "sun_meadow_loam_512_normal.webp",
+              "bytes": 138564,
+              "sha256": "66e54ddae01259494324686c1d126d2dee9227aa6010fb99350614db72d6b822",
+              "seam": {
+                "score": 93.907,
+                "u": [
+                  15.5371,
+                  13.8158,
+                  12.0222,
+                  67.77,
+                  102.0
+                ],
+                "v": [
+                  15.0156,
+                  13.577,
+                  13.5229,
+                  56.0,
+                  77.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "file": "sun_meadow_loam_512_ormh.webp",
+              "bytes": 177382,
+              "sha256": "72385e4908dcce03c5670e4636404ceb42d01743c528a63217983d3639613c2c",
+              "seam": {
+                "score": 98.597,
+                "u": [
+                  3.3345,
+                  4.0426,
+                  4.0426,
+                  17.0,
+                  29.0
+                ],
+                "v": [
+                  3.5781,
+                  4.0085,
+                  4.0085,
+                  17.0,
+                  34.0
+                ]
+              }
+            }
+          ]
+        },
+        "1024": {
+          "pxPerM": 640.0,
+          "ktx2": [
+            {
+              "role": "pigment_xy",
+              "bytes": 1372874,
+              "sha256": "4285d70bf28314ec2ea3dd4ed875631f48c9a2ad1537f51e2f9dc509b8c724f7",
+              "mipOffsets": [
+                345059,
+                86617,
+                21975,
+                5850,
+                1836,
+                802,
+                536,
+                463,
+                438,
+                413,
+                388
+              ],
+              "mae8": {
+                "albedoMae": 4.8657,
+                "normalXyMae": 6.8581
+              },
+              "seam": {
+                "score": 94.362,
+                "u": [
+                  13.8264,
+                  16.9616,
+                  12.1336,
+                  63.0,
+                  116.0
+                ],
+                "v": [
+                  14.3762,
+                  16.8048,
+                  12.0152,
+                  59.0,
+                  135.0
+                ]
+              },
+              "prefix512": {
+                "bytes": 345059,
+                "sha256": "1a06f73df0bcf0e95611b41e54a1b96ab84c1ae990143f4728c5c66dead9c8e1"
+              },
+              "file": "sun_meadow_loam_1k_pigment_xy.ktx2"
+            },
+            {
+              "role": "ormh",
+              "bytes": 1067893,
+              "sha256": "e9967f636fe149960d0ebf2447958fd5bbd94d76429aa45216be7d3f4f63899d",
+              "mipOffsets": [
+                299905,
+                80635,
+                21173,
+                5759,
+                1836,
+                802,
+                536,
+                463,
+                438,
+                413,
+                388
+              ],
+              "mae8": {
+                "ormhMae": 1.3128
+              },
+              "seam": {
+                "score": 98.939,
+                "u": [
+                  2.5676,
+                  3.0657,
+                  2.2826,
+                  18.0,
+                  27.0
+                ],
+                "v": [
+                  2.7056,
+                  3.0508,
+                  2.2699,
+                  18.0,
+                  24.0
+                ]
+              },
+              "prefix512": {
+                "bytes": 299905,
+                "sha256": "20d27494f7ae65ae292f98a02789596eb4265accc8d7fdea2bcf9ce1fc48e49f"
+              },
+              "file": "sun_meadow_loam_1k_ormh.ktx2"
+            }
+          ]
+        },
+        "2048": {
+          "pxPerM": 1280.0,
+          "webp": [
+            {
+              "role": "albedo",
+              "file": "sun_meadow_loam_2k_albedo.webp",
+              "bytes": 1539324,
+              "sha256": "c27aae658e3714562fa34277b6d87e8e115bc49d367669b79f2f54717dbc6920",
+              "seam": {
+                "score": 97.625,
+                "u": [
+                  5.4743,
+                  7.2936,
+                  7.1782,
+                  32.0,
+                  90.0
+                ],
+                "v": [
+                  6.057,
+                  7.2056,
+                  7.1171,
+                  33.0,
+                  100.0
+                ]
+              }
+            },
+            {
+              "role": "normal",
+              "file": "sun_meadow_loam_2k_normal.webp",
+              "bytes": 1180840,
+              "sha256": "8194ad5bc05a98c4323ec00b31c08d1f4eba0124584e9a4ed1419b7435040cbc",
+              "seam": {
+                "score": 96.402,
+                "u": [
+                  9.1431,
+                  8.2086,
+                  7.3237,
+                  43.0,
+                  67.0
+                ],
+                "v": [
+                  9.1746,
+                  7.7006,
+                  7.4023,
+                  32.05,
+                  56.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "file": "sun_meadow_loam_2k_ormh.webp",
+              "bytes": 1236236,
+              "sha256": "79fac8593cb0816bf3bdf8b73a9f4cdf5f259dfabeb2c8a52c7ddd04b20eff6e",
+              "seam": {
+                "score": 99.623,
+                "u": [
+                  0.8496,
+                  1.0837,
+                  1.0837,
+                  17.0,
+                  17.0
+                ],
+                "v": [
+                  0.9603,
+                  1.0739,
+                  1.0739,
+                  17.0,
+                  17.0
+                ]
+              }
+            }
+          ],
+          "deliveryRecipe": [
+            {
+              "role": "pigment_xy",
+              "bytes": 3943454,
+              "sha256": "40f9ffa3deaf896caa6a94c62b5f86eabb701d457f7e63c48685e252dc60c566",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "albedoMae": 3.7706,
+                "normalXyMae": 4.1409
+              },
+              "seam": {
+                "score": 95.745,
+                "u": [
+                  10.162,
+                  11.6059,
+                  7.8913,
+                  49.0,
+                  128.0
+                ],
+                "v": [
+                  10.8513,
+                  11.3227,
+                  7.8675,
+                  49.0,
+                  144.0
+                ]
+              }
+            },
+            {
+              "role": "ormh",
+              "bytes": 2116536,
+              "sha256": "25e730741bfd8ee26d0f8d58bd92e9e99a87c54ff7423ab5ec2b5955d009ba87",
+              "mipOffsets": [
+                148
+              ],
+              "mae8": {
+                "ormhMae": 0.3486
+              },
+              "seam": {
+                "score": 99.479,
+                "u": [
+                  1.1781,
+                  1.5371,
+                  1.14,
+                  17.0,
+                  19.0
+                ],
+                "v": [
+                  1.3275,
+                  1.5253,
+                  1.13,
+                  17.0,
+                  19.0
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

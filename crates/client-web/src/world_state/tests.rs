@@ -39,7 +39,7 @@ fn welcome(s: &mut ClientWorld, p: &Peer) {
 pub(super) fn snapshot(s: &mut ClientWorld, players: Vec<Peer>, last_seq: u64) {
     snapshot_tick(s, players, last_seq, 1);
 }
-fn snapshot_tick(s: &mut ClientWorld, players: Vec<Peer>, last_seq: u64, tick: u64) {
+pub(crate) fn snapshot_tick(s: &mut ClientWorld, players: Vec<Peer>, last_seq: u64, tick: u64) {
     s.receive(
         Reply::Snapshot {
             total_online: u16::try_from(players.len()).unwrap_or_default(),

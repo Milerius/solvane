@@ -19,6 +19,14 @@ pub(super) fn covers_hair(head: u8) -> bool {
     matches!(head, 3..=5)
 }
 
+pub(super) fn hidden_hair(head: u8, class: usize, primitive: usize) -> &'static [(i32, i32)] {
+    match head {
+        3 => super::coverage::hair(class, primitive),
+        4 | 5 => hair(class, primitive),
+        _ => &[],
+    }
+}
+
 pub(crate) fn visual_equipment(bytes: &[u8]) -> Result<[u8; 4], &'static str> {
     let gear: [u8; 4] = bytes.try_into().map_err(|_| "invalid_appearance")?;
     if gear
@@ -32,17 +40,18 @@ pub(crate) fn visual_equipment(bytes: &[u8]) -> Result<[u8; 4], &'static str> {
     Ok(gear)
 }
 
-impl Heroes {
+impl super::Programs {
     pub(in crate::render3d) fn portrait(
         &self,
         gl: &GlStateCache,
+        actors: &Heroes,
         look: [u8; 12],
         gear: [u8; 4],
         yaw: f32,
         time: f32,
     ) {
         let class = usize::from(look[0]);
-        let Some((rig, _)) = self.bodies.get(class).and_then(Option::as_ref) else {
+        let Some((rig, _)) = actors.bodies.get(class).and_then(Option::as_ref) else {
             return;
         };
         let key = DrawKey {
@@ -66,7 +75,7 @@ impl Heroes {
         self.env.portrait(gl, eye, focus);
         gl.uniform4f(Some(&self.plant_focus), 0., 0., 0., -1.);
         self.color
-            .draw(gl, self, vp, Some(&self.env), Some((&key, &instance)));
+            .draw(gl, actors, vp, Some(self), Some((&key, &instance)));
         gl.uniform4f(Some(&self.plant_focus), 0., 0., 0., 0.);
     }
 }

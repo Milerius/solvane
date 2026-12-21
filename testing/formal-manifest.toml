@@ -1,11 +1,19 @@
-sync_commit = "c145b0be37a2515998c6ca2811e8b48e0edc8576"
-snapshot = "Wave 27B reviewed by 27F on 2026-12-21. HEAD is the initial commit. Per-file SHA-256 binds the untracked workspace, including the two additional client dismissal changes."
+sync_commit = "aa28f17077ece4865603fbd1dd76d896f7304217"
+snapshot = "Wave 28.5 review, 2026-12-21. The commit identifies the production baseline. SHA-256 also covers the standalone sim-vopr sources outside that commit."
 command = "just verify-formal"
 drift_check = "just formal-sync"
 maintenance = "Review changed symbols, rerun affected suites, repeat negative controls and refresh receipts before replacing digests. See rust-maintain-proofs."
 charts = "See rust-statechart. No cross-label transitions suppressed. Same-label moves are merged only in the rendering."
 
 [gates]
+formal = "Ran individually, all exit 0. just statechart-all checked 149 + 168228 + 220 + 15036 + 69038 = 252671 states, 0 violations. just replay-formal passed 4 ECS, 4 SQLite, 11 actor and HTTP, 5 backend. just kani verified 22/22. just lean-check built 15 jobs, 36 theorems, 0 sorry."
+audit = "Reviewed 51 changed inputs (7 sim-core, 14 server-db, 28 server-zone, 2 client-web). No change to a modeled guard found within the stated bounds. All 4 additional production adapters passed. The auth, model, scalar math and Lean input hashes were unchanged."
+tests = "cargo test --locked -p sim-math -p protocol-models -p sim-core -p server-db -p auth --quiet exited 0. cargo test --locked -p server-zone --bin server-zone -- world_room::cluster:: passed 7/7."
+sync = "just formal-sync matched all 160 recorded files."
+drift_negative = "In an isolated snapshot, a newline appended to starter.rs made check_sync.py exit 1 naming only that file."
+history = "Earlier model negative controls, mutation and Anneal receipts below are historical. The bounded checks do not prove full implementation equivalence."
+
+[history_wave27b]
 formal = "just verify-formal exited 0. All five graphs passed across 252671 states. Replay passed 4 ECS, 4 SQLite, 11 actor and HTTP, and 5 backend tests. Kani verified 22 of 22. Lean built 15 jobs. Formal snapshot matches all 140 recorded files."
 audit = "Updated all four prior models against 28 initial source changes plus client schedule.rs and sync.rs. The existing production adapters passed all four cases. No prior property or bound was removed."
 ratchets = "just pr-ready: PASS, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0, forbidden_dashes=0, fmt OK"
@@ -50,6 +58,7 @@ covered_files = [
   "crates/server-db/src/drops.rs",
   "crates/server-db/src/identities.rs",
   "crates/server-db/src/schema.rs",
+  "crates/server-db/src/sql.rs",
   "crates/server-zone/src/accounts.rs",
   "crates/server-zone/src/auth_http.rs",
   "crates/server-zone/src/auth_http/characters.rs",
@@ -69,14 +78,23 @@ covered_files = [
   "crates/server-zone/src/room.rs",
   "crates/server-zone/src/world_room.rs",
   "crates/server-zone/src/world_room/actions.rs",
+  "crates/server-zone/src/world_room/broadcast.rs",
+  "crates/server-db/src/travel.rs",
+  "crates/server-zone/src/world_room/cluster.rs",
+  "crates/server-zone/src/world_room/cluster/actor.rs",
+  "crates/server-zone/src/world_room/cluster/admission.rs",
+  "crates/server-zone/src/world_room/cluster/gateway.rs",
   "crates/server-zone/src/world_room/driver.rs",
   "crates/server-zone/src/world_room/journal.rs",
   "crates/server-zone/src/world_room/persistence.rs",
   "crates/server-zone/src/world_room/roster.rs",
   "crates/server-zone/src/world_room/sanctuary.rs",
   "crates/server-zone/src/world_ws.rs",
+  "crates/server-zone/src/world_ws/encode.rs",
   "crates/sim-core/src/lib.rs",
+  "crates/sim-core/src/starter.rs",
   "crates/sim-core/src/world/combat/arena.rs",
+  "crates/sim-core/src/world/combat/arena/search.rs",
   "crates/sim-core/src/world/combat/balance.rs",
   "crates/sim-core/src/world/combat/encounters.rs",
   "crates/sim-core/src/world/combat/encounters/fighters.rs",
@@ -97,7 +115,7 @@ covered_files = [
 states = 149
 bounds = "One hero, 6 AP, one packet, sequence 1..3."
 properties = ["no_double_cast_on_retry", "ap_within_bounds"]
-mapping = "server-zone/src/room.rs tracks the watermark per socket. Network loss drops a pending packet. Reconnecting with another peer in the arena starts a fresh sequence window."
+mapping = "server-zone/src/room.rs tracks the watermark per socket. StarterMatch in sim-core/src/starter.rs checks the actor and spends AP only on a validated cast. Resync drops a pending packet. Reconnecting with another peer in the arena starts a fresh sequence window."
 negative = "Disabled sequence idempotency. Exit 1 for no_double_cast_on_retry at [ClientSendCast, DeliverPacket, DeliverPacket]. Restored."
 
 [suite.combat_lifecycle_v2]
@@ -105,7 +123,7 @@ states = 168228
 bounds = "One public patrol after join. Two character bits, two enemy bits, three blue cells, revisions 0..2, four facings, 6 AP, 3 MP, 6 LP, Ways 32 and 40. Turn expiry at 20s and grace expiry at 30s as events. Placement timeout, simultaneous expiry and recovery."
 properties = ["no_double_settlement", "no_stuck_battle_lease", "no_stale_deploy_race", "no_out_of_turn_or_underflow", "modal_always_dismissible"]
 mapping = "lobby::tactical and combat::resolve_combat stage changes. The journal saves the battle or award_party calls settle_reserved_party before commit_encounter updates EncounterIndex, ActiveEncounter and EncounterBinding. BattleEnded triggers release_leases."
-audit = "admission, patrol and mod preserve stamped placement and seat identity. packs::order and turns skip defeated enemies. ways and forecast preserve the selected costs. leases and schedule apply timeout and release. Recovery starts grace for every retained seat. Client resources::disconnect and schedule::dismiss_result clear presentation via sync::update_battle."
+audit = "admission, patrol and mod preserve stamped placement and seat identity. packs::order and turns skip defeated enemies. ways and forecast preserve the selected costs. leases and schedule apply timeout and release. Recovery starts grace for every retained seat. broadcast::tick steps the world before processing ended battles. Client resources::disconnect clears presentation with present_battle(None). The queued dismiss_result calls update_battle with None."
 witnesses = ["retry_at_cast_limit", "cooldown_on_refill", "party_paid", "defeat_released", "retreat_released"]
 negative_wave27b = "Dropped grace on recovery. Exit 1 for no_stuck_battle_lease at [Recover]. Restored."
 exclusions = ["HP and targeting abstracted to surviving or lethal hits", "hero-first alternating initiative H0 E0 H1 E1 with atomic enemy response", "active turn resources and facing only", "one world step required to release ECS lease", "rendering, legacy unstamped intents, database errors"]
@@ -115,7 +133,7 @@ negative = "Scratch guard revision > current instead of !=, exit 1, no_stale_dep
 states = 220
 bounds = "One managed visit. Two seats, three chambers. Current, stale and wrong-run requests. Ordinary steps preserve revision. Crossings checkpoint separately. Recovery restores saved reveal bits. Battle resolution advances one abstract epoch."
 properties = ["door_locked_until_clear", "single_pack_engagement", "boss_chest_idempotent", "party_room_coherence"]
-mapping = "walking::step_room checkpoints individual crossings. descent, exploration and dungeon check run, revision, proximity and unsplit online seats. save_dungeon with RunEvent::Clear pays both once. dungeon/chest selects rewards. visits::visit_chest records the first reveal and saved_descent restores it for mark_open."
+mapping = "walking::step_room stages individual crossings. exploration::step_walk saves door crossings before publication. descent, exploration and dungeon check run, revision, proximity and unsplit online seats. save_dungeon with RunEvent::Clear pays both once. dungeon/chest selects rewards. visits::visit_chest records the first reveal and saved_descent restores it for mark_open."
 witnesses = ["both_opened", "waiting_at_boss"]
 negative_wave27b = "Forgot opened bits on recovery. Exit 1 for boss_chest_idempotent after three clears, OpenBossChest(0, 1, 11) and Recover. Restored."
 exclusions = ["Near/far movement abstraction", "battle internals, wipes, consumables, abandonment, home exits"]
@@ -126,7 +144,7 @@ states = 15036
 bounds = "One level 45 owner, 12 slots (companion locked), 13 gear IDs. Up to three successful gear changes, current or previous version. Three tonic request IDs, one altar ID, 6 herbs, 2 pearls, 40 Sunmarks, 2 seals. Savepoint failure after staging. Repeated reserve and release."
 properties = ["relic_and_epic_cap_enforced", "two_hand_and_ring_exclusivity", "version_conflict_is_read_only", "conservation_and_no_double_craft", "reserved_build_is_read_only"]
 witnesses = ["both_grades_and_both_recipes"]
-audit = "registry IDs and rarity caps match. dungeon::require_idle rejects equipment and new workshop orders for active battle or dungeon seats and visits. repository versions track inventory, gear and progression. reactor savepoints roll back failed work. The tonic uses two ordinary herbs and one pearl."
+audit = "registry IDs and rarity caps match. dungeon::require_idle rejects equipment and new workshop orders for active battle or dungeon seats and visits. repository versions track inventory, gear and progression. sql::CachedSql binds each execution on the writer connection. Reactor savepoints roll back failed work. The tonic uses two ordinary herbs and one pearl."
 negative_wave27b = "Skipped the reserved equipment guard. Exit 1 for reserved_build_is_read_only at [Reserve, Equip { slot: 0, item: 21, expected: 0 }]. Restored."
 mapping = "equipment_order checks expected version, removes displaced offhand and validates final candidate. Stale write must leave sheet unchanged. auth_http/spells maps build_conflict to 409. Workshop and altar receipts use separate namespaces."
 exclusions = ["Other inventory, profession XP, tutorial samples, substitute ingredients, previews, legacy unkeyed orders, HTTP transport"]
@@ -138,9 +156,9 @@ bounds = "Two independent safety projections. One guest or registered owner, two
 properties = ["no_stale_http_commit", "no_stale_ws_intent", "no_zombie_after_fence", "stale_transport_closes_on_poll", "only_valid_publication", "active_battle_pin_immutable", "latest_valid_at_admission"]
 witnesses = ["two_sockets_await_eviction", "fresh_http_and_ws_after_two_fences", "publication_during_admission", "invalid_reload_with_distinct_active_pins"]
 http = "limits::admit and Auth::write_session check claims before and under the owner stripe. identity::{register,reset_password,logout} and social upgrade advance the epoch. DbReactor::for_session rechecks queued actor edits at the savepoint. reactor::process publishes revocations only after commit."
-websocket = "world_ws::upgrade subscribes before validation. invalidated handles pre-join and blocked transports. world_room/driver prioritizes Event::RevokeAccount or reconciles lag before dispatch. admit checks delayed upgrades. handle scopes Request writes. revoke removes every older session through leave and closes its outbox."
+websocket = "world_ws::upgrade subscribes before validation. invalidated handles pre-join and blocked transports. world_room/cluster/actor prioritizes Event::RevokeAccount or reconciles lag before dispatch. The test driver mirrors that ordering. Gateway admission resolves the active character under for_session. admit checks delayed upgrades. handle scopes Request writes through for_session or for_shard. The latter also checks the current shard lease in server-db/src/travel.rs. revoke removes every older session through leave and closes its outbox."
 content = "ContentStore::reload serializes prepare, ContentSnapshot::persist and publish. Only successful publication changes the live Arc. dungeon::combat_sheet selects rules for stage_seat before journal::show_placement commits. Joins keep existing rules. Recovery reads persisted battle terms and archived versions."
-exclusions = ["Signature and token correctness assumed", "revocation closes actor sessions at notice delivery and pending transports on fence poll, with no synchronous TCP or fairness guarantee", "failed identity transactions stutter", "integer exhaustion, process crashes and reload latency", "latest at snapshot selection, even if placement commits later"]
+exclusions = ["Signature and token correctness assumed", "revocation closes actor sessions at notice delivery and pending transports on fence poll, with no synchronous TCP or fairness guarantee", "failed identity transactions stutter", "integer exhaustion, process crashes, reload latency, shard handoff, WebTransport framing and Luau execution", "latest at snapshot selection, even if placement commits later"]
 model_correction = "During development the oracle recomputed a free version at publication. Retirement can free a different name after validation. The oracle now retains the validated candidate through archiving, matching ContentStore::prepare."
 negative = "Each scratch edit failed just statechart auth_revocation_and_hotreload with exit 1. Shortest traces omit the Auth and Content wrappers. Restored all seven guards and reran to exhaustion."
 counterexamples = [
@@ -195,6 +213,7 @@ command = "cargo kani -p sim-math"
 bounds = "u32 base, u16 mastery capped at 150, i16 resistance, all coordinate/facing bits, all u16 slot and row masks, u8 slots/grades/levels/ring IDs/costs/cooldowns, metric on 0..12, LOS step for every prefix in a valid rectangle."
 covered_files = ["crates/sim-math/Cargo.toml","crates/sim-math/src/lib.rs","crates/sim-math/src/arena.rs","crates/sim-math/src/combat.rs","crates/sim-math/src/loadout.rs","crates/sim-math/src/invariants.rs","crates/sim-core/src/board.rs","crates/sim-core/src/world/combat/arena.rs","crates/sim-core/src/world/combat/forecast.rs","crates/sim-core/src/world/combat/talents.rs","crates/sim-core/src/world/combat/units.rs","docs/adr/ADR-0027-full-paperdoll-rarities-relics-and-regional-panoplies.md"]
 exclusions = ["New helpers are scalar specifications, not rewired production callers", "Base monotonicity uses all quotient/remainder steps with Lean proving the unbounded identity and composition. No claim of an end-to-end Rust refinement proof.", "LOS bounds, not visibility through individual blockers"]
+mapping = "board::clear_line maintains error = (2*x+1)*dy - (2*y+1)*dx for completed step counts x,y. Its two sign tests match arena::ray_step. The new arena/search.rs FIFO and occupied mask are exercised by replays, outside that scalar proof."
 harnesses = 22
 failures = 0
 receipt = "Complete - 22 successfully verified harnesses, 0 failures, 22 total."
@@ -254,6 +273,25 @@ equivalent = [
 ]
 negative = "Changed casts >= limit to casts > limit. cargo mutants -p sim-math --timeout 60 --re register_cast rejected baseline at payment_and_recast_boundaries (16 passed, 1 failed). Restored >= and reran: all 11 caught."
 
+[[suite]]
+tool = "sim-vopr deterministic integration tests"
+command = "cargo test --manifest-path testing/sim-vopr/Cargo.toml"
+bounds = "Seeds 1..=100. Two peers, one patrol, 0..15 percent loss, 0..3 ticks of delay plus 0..3 for duplicates. 80 resumptions and 20 personal expirations. Exact wire replay on seeds 1, 16 and 100."
+covered_files = [
+  "testing/sim-vopr/Cargo.toml", "testing/sim-vopr/Cargo.lock",
+  "testing/sim-vopr/sweep.rs", "testing/sim-vopr/network.rs", "testing/sim-vopr/invariants.rs",
+  "crates/proto/src/lib.rs", "crates/proto/src/world.rs",
+  "crates/proto/src/world/tactics.rs", "crates/proto/src/world/validation.rs",
+  "crates/sim-core/src/world.rs", "crates/sim-core/src/world/combat/encounters.rs",
+  "crates/sim-core/src/world/combat/mod.rs", "crates/sim-core/src/world/combat/leases.rs",
+  "crates/sim-math/src/lib.rs", "crates/server-zone/src/world_room/actions.rs",
+  "crates/server-zone/src/world_room/lobby.rs",
+]
+exclusions = ["Socket generation, watermark and stamped Deploy are test adapters", "In-memory treasury and receipts only", "No scheduler, live transport, disk or arbitrary byte integrity proof"]
+receipt = "3 tests passed. 4455 ticks, 369 damage events, 6098 random originals, 468 drops, 1092 late originals, 1879 duplicate copies, 1423 malformed copies rejected. Clippy all targets with -D warnings passed. Warm wall times for cargo test and Clippy were 3.84 s and 0.94 s, then 1.19 s and 0.66 s. Fresh dependency compilation exceeds 5 s."
+negative = "Seed 1 failed with exit 101 on each isolated change: equal sequence accepted, revision comparison bypassed, extra credit, extra HP. Restored all four checks and reran."
+passed = 3
+
 [sha256]
 "crates/auth/src/economy.rs" = "0875d30d58760270b678927d4745e0ec897669c0ffb764e4a75e2ec47c7e7629"
 "crates/auth/src/privy.rs" = "7d2037af65347988a8500f6f1a93a554772f947351ddfa1572de98973415395a"
@@ -262,63 +300,74 @@ negative = "Changed casts >= limit to casts > limit. cargo mutants -p sim-math -
 "crates/auth/src/session.rs" = "7ee450b4423e7730aa50ee121f39e539a63d4082b2b71af9904ed954527ba61f"
 "crates/auth/src/store/account.rs" = "5b4903a722ad1db114e4bdcd4a458749dfe88b735e282a5056d781f690713f62"
 "crates/auth/src/store/progression.rs" = "4b9906ffce9f75c8034ae624dd27fa14a76502e2228ef53f84388794b33dd9f1"
-"crates/client-web/src/world_state/resources.rs" = "8ac7ec02359c506d54d79fcc2aa1cbc1e0dd17ece752758fd75e160f79834437"
-"crates/client-web/src/world_state/schedule.rs" = "7c6a9c0a4191d1bc4e1a79cc3dbecf3a6973e32b7b7cccd31e1390f82c4cc58f"
+"crates/client-web/src/world_state/resources.rs" = "a40693cd983d61c010ef3325988be956fba800703f4528cf8c92385208185a58"
+"crates/client-web/src/world_state/schedule.rs" = "518d27506970d6a250fda38ef64221abda747b6a3b9431ca7a9d948173a090ab"
 "crates/client-web/src/world_state/sync.rs" = "1b2a9bf09ac06465cda8cc8a3f2cb70a5ff10de26afdd2a8012bfe34bc440dc6"
 "crates/client-web/src/world_state/tests/playback.rs" = "ad1994a47c9e0ef98843b4293f03152bc7f7beba1f5b8c535a4b996a320c6f9e"
 "crates/kernel/src/deck.rs" = "8004a9ff44a5513ba5205d017bea6755897efefe98b77d5bf191aa79cb3e32fd"
 "crates/kernel/src/paperdoll.rs" = "b1faaa4050d8d6fe5a8794f38c5f2fec01bcddac5f49be5fee96f68f80a51662"
-"crates/server-db/src/api.rs" = "a4d35f61d9c06f4e53b9edc99604cf2b07b64b8406568f04ac2cbaa2b0609ee2"
-"crates/server-db/src/battle.rs" = "80183516e8b8e63ff66c30dc8775b24ae849949ff74aa3f4aabffa17618c2f46"
-"crates/server-db/src/builds.rs" = "5886f4f600555318de812308dcd6b77905e2e940388a7216779611b5b0d47551"
-"crates/server-db/src/builds/orders.rs" = "01a31eb493506cfcefca2b6b9b93a674574e8e25b49921e1f7542fecd7e374dd"
-"crates/server-db/src/content.rs" = "a6d0f4244e942df1209d0d321977ebb16217a48101ce1c6162c5c4d7fbb57467"
-"crates/server-db/src/drops.rs" = "1fe52e0eb64d8f7e811e8fb48c40bec78e77360580576d29eef0cff6913575b8"
-"crates/server-db/src/dungeon.rs" = "4793b2b5e266384f5250d2e95b27e113658a4c97781bdb09613e217afa33c66f"
+"crates/proto/src/lib.rs" = "7a1f1428769196e579dac8f4d6488ebb101413e55caccab8bcf9c8d486a5f903"
+"crates/proto/src/world.rs" = "70f38f19bf62e765b2707f445ca319cf2e391222562edecf204b07a2370e4906"
+"crates/proto/src/world/tactics.rs" = "877cfa939aea07de78632fb826138478cec268a7d5120f94cfe481186b16531f"
+"crates/proto/src/world/validation.rs" = "aecc68094d08d5a0791fa46ca229dafc83a0b3b3bdce4f066ad185540b0bd98c"
+"crates/server-db/src/api.rs" = "3255f97df24699dbc7580a47bc757a94f7eddf2fc7afb00745444ec374297710"
+"crates/server-db/src/battle.rs" = "c83e5b293a552ee487c49beac2f8d49664654bfacb07c90a43d6bda9b5bf1fae"
+"crates/server-db/src/builds.rs" = "7c5d3c955be311e9ca7864c095bdb96671d93eff4d377b63f40db53e75f31e0b"
+"crates/server-db/src/builds/orders.rs" = "b2f66fbea571c63599376b7222387871c82e96969549a45138a85b6e6b90e2ac"
+"crates/server-db/src/content.rs" = "a15cb301d12540acef473d68ea834cd77fb0f22eeff4a846e8b21a47acf3ac06"
+"crates/server-db/src/drops.rs" = "f70a7a92caf24572b247897b21be1b6d3bbe705a8df0072fdc52ca11ba36efbd"
+"crates/server-db/src/dungeon.rs" = "351560f30d1fa58b16352328c9b1676559c30a249e0b30718b467980c982390a"
 "crates/server-db/src/dungeon/chest.rs" = "f0f58752726fddf53e927e7a04c07d2b60323c0f70590f0bf014a596f3a1f66a"
-"crates/server-db/src/encounter.rs" = "797cf369d47e2c99849d45edc53be6648698e2de2ff278053f590d75d517651e"
+"crates/server-db/src/encounter.rs" = "d15bc08512ec6cc22721b96a2cc7bd37dab863d1300501b58c275c795dd58750"
 "crates/server-db/src/gameplay.rs" = "5aed2161a71d94be8ef393e9c38a2fb1f2fe1f7167ce1a15b7dfd5f02c61ff70"
-"crates/server-db/src/identities.rs" = "6d78c3ceb2d465d7941244604b66e5a0460a4325f8f88c304ca59b2ae5f60511"
-"crates/server-db/src/reactor.rs" = "7b1b89254e78d2cb416608d4ab5fa91ea42c451782cf0d1ac329b0613cf502ff"
+"crates/server-db/src/identities.rs" = "cf28373f2009d8325ad34bd81b0c164f37bd2388b924c29a8e79dcbee7b06869"
+"crates/server-db/src/reactor.rs" = "ca93e81752786b2597a5ec5702e31c38649b3bf5927f3c02f7557eb33dd59fe4"
 "crates/server-db/src/registry.rs" = "8e6106bff6c4fb3569267597532dcd68a9dccfa04e035c26f732dce094620a81"
-"crates/server-db/src/repository.rs" = "ee3e6c40a5040b9220188f1ea37247b1f05ebd93b0e3d5dcf5bc9eb97a553643"
-"crates/server-db/src/schema.rs" = "59bb618c94d4f2249826f24bfec43ac4886f2924bd2d2f3bf5edea79fb3c2e41"
-"crates/server-db/src/visits.rs" = "6fda1bde48444365cf33bb8187093dd3a96c8771659eeea3f38a975d61c22215"
-"crates/server-db/src/workshop.rs" = "e116fcc6af4661adb936f4601ab30950e481fb2776d76277a40d63db5868cb53"
-"crates/server-zone/src/accounts.rs" = "f86910e49c5d0ab1a814975aa6724df29642af6ecca073cc3f70c69c3f67fec6"
-"crates/server-zone/src/auth_http.rs" = "063748ca5a3034e43107d02770b61ddebd7dbccc2c1c0f9de2d2d0dfccd3a317"
-"crates/server-zone/src/auth_http/characters.rs" = "2183f1aa9666d807be94c0b63c0d46c62afa83b7545d477c9665899019744ab5"
+"crates/server-db/src/repository.rs" = "0110129211cc292c2e3501d175a814e4ea9075d9458cbbdd771f7831ff9f4ec4"
+"crates/server-db/src/schema.rs" = "bce2beed53ef4be473370ad31eac39ae136db7421755b43445c00780b4492684"
+"crates/server-db/src/sql.rs" = "c5a3c3eb7183eb5d255783bbe62783e93959deb008ee4593228a2b5cc4a81beb"
+"crates/server-db/src/travel.rs" = "0bfd37f6afbdec0e31c94e571c41c5f903defab602c3bd8890acb7b6479593af"
+"crates/server-db/src/visits.rs" = "c29a17510ccd047865f46604f151b3337b37fad8cabb758518a20b167b88922f"
+"crates/server-db/src/workshop.rs" = "64b508c649404b427a727017b4656bb52a3f301be0a8d5fe6d86797b7e69fda3"
+"crates/server-zone/src/accounts.rs" = "903108a68be04ae3fb51cc80b3520fc8d09550b84c088fc72dbb79a3e574d4cf"
+"crates/server-zone/src/auth_http.rs" = "e2022e7603241a04c12c962ff29b086c27fc680b7189cb2aed86a659c99fe6b4"
+"crates/server-zone/src/auth_http/characters.rs" = "11e25a98128a956e17e38dece5b5411a45318f4da2e4e0d088ebbd5f590b6f88"
 "crates/server-zone/src/auth_http/equipment.rs" = "734be08d6721e7d67aaa63c327d84ccd0008ac29c58c2cc3bf2fe206bfaf75a2"
-"crates/server-zone/src/auth_http/identity.rs" = "ab52af8e784a943c23b50e788d3d10c34a183659f8d8319f6db3c8a7f6db94e7"
+"crates/server-zone/src/auth_http/identity.rs" = "b8175c6dfd3e4847ee389b25a6526fe3025b325e456fa6c2fe3fc4caa123980b"
 "crates/server-zone/src/auth_http/jwks.rs" = "cbc891b25a996653f64208c3aba1d59ded4129e51e092163cb1b66a8faccbd26"
-"crates/server-zone/src/auth_http/keys.rs" = "b5c4b9f6d2d63c1f9a4befd5c3d94ec126e42bbccd1f2a81a78e59bd100a5097"
-"crates/server-zone/src/auth_http/social.rs" = "a150a62e31fce49632f0c32a7a8fce7e8f09dabbe60e2a13fab561c7797d86e0"
-"crates/server-zone/src/auth_http/spells.rs" = "886adb45da3f7be0e033d9bf2814ad0e72bd19da4772916ed3600757ba63f5d7"
-"crates/server-zone/src/auth_http/tests.rs" = "82eef59fe53982cb7d4101d4ee5d899367cbd0d8356a9d09c8d559386ce3279d"
+"crates/server-zone/src/auth_http/keys.rs" = "d7c67ae0c98484c35c09bd374da75bfd94ea397d103381ca3aa80ef09d6d23e1"
+"crates/server-zone/src/auth_http/social.rs" = "43de40046c03633ebe0b58a3c575d3acafe736116bf8af045872f7f8b7320208"
+"crates/server-zone/src/auth_http/spells.rs" = "6fb010027b50cf5d0dc1c2503212ff886a96ca77ab6d98186f5049b804697ff8"
+"crates/server-zone/src/auth_http/tests.rs" = "45fecac9bf1a8729a3480fe0a9f73eae7015e57f52b12eb9146ada5e16cd85b2"
 "crates/server-zone/src/auth_http/tests/accounts.rs" = "e2ac3e42c2b1a57e51b2f6d63717fe0e05e2e61f268428c788bbb272bffa68d4"
-"crates/server-zone/src/auth_http/workshop.rs" = "9856478630ba0b0d9d455ea65fe34487ad3c7521fb1e10a2fee5298bb2d45f0d"
-"crates/server-zone/src/content_reload.rs" = "e526dbdd4a3b219af66fb87998fd12ec8dac2d82518ff50a41135e6b16abb062"
+"crates/server-zone/src/auth_http/workshop.rs" = "6cf9b7f9d7b706bca58f6932702619dfd7d1a9a15f753604f72eff1cac21ce34"
+"crates/server-zone/src/content_reload.rs" = "dbbbaa44a252496410f19f2eb097f192a0e4bb0156dcff40c56efcfef657dc7d"
 "crates/server-zone/src/content_reload/bestiary.rs" = "d1b9e028c0ca05dff7572e620a900ac2319a0947b80776a0a0fdf1f55d5381c6"
-"crates/server-zone/src/content_reload/history.rs" = "b408767fa34875fc0ff29dcff78b92aa50a004857c4880191bdda6b8aa58a3b2"
+"crates/server-zone/src/content_reload/history.rs" = "b34353429d98fa4ce799caa12a0f75b8a87bba89790ba17ba75179f86f04e31c"
 "crates/server-zone/src/content_reload/spells.rs" = "12841611859e6540bad227d90e462653db8f7b52e736c7f084b5944347af9a65"
-"crates/server-zone/src/content_reload/tests.rs" = "0eab8323573e1d628d510cb9b9f9ec5b2447a22d9709e7b500c527ebcb0cf03d"
-"crates/server-zone/src/content_reload/watcher.rs" = "6718ffb51b35e644e143b6f8742fd7c8ccbf79a38d1e658c92ec09de368ed722"
-"crates/server-zone/src/delivery.rs" = "b79c0572fe5a48f6830e247228c916cba155147a4baf552f06ffa74ba3562450"
-"crates/server-zone/src/limits.rs" = "6101e762e4231e1ce3fed0c8c6e98441e09827d617c87b0cf162abfafd368d47"
-"crates/server-zone/src/main.rs" = "51289aba20ee7c97a6087149c1b3bbbbd4c1313d5f2fef9b5d44b890bb12f02a"
-"crates/server-zone/src/room.rs" = "dc53f5d54da5705fb682b96ab5dbc1c0782d1e9d071dbedfe3ccc5cde8c549f1"
+"crates/server-zone/src/content_reload/tests.rs" = "2dd467d5b3bd887f64728f1a6f92a550ad5cbbbaf92b19fed28213603c456ee1"
+"crates/server-zone/src/content_reload/watcher.rs" = "e6147845b6321792261391c5e21f18385d9601f8176a54eec7f88844d276b272"
+"crates/server-zone/src/delivery.rs" = "02dfc8a9e7f85900ede1305f45b904693c59f226660fe2f1997191713b8a5c3a"
+"crates/server-zone/src/limits.rs" = "5742715c231fe007ffe2afc50b3a572537b4b5d6e4d92eb5a9bdd8bead2e8274"
+"crates/server-zone/src/main.rs" = "cfeba86223e88848996c46648fc0e7b9ac122e0efbf747c357610db749731801"
+"crates/server-zone/src/room.rs" = "04001d76edd56864d5e3f561079bb2639cce94e5b66a2e97528a532017460ac0"
 "crates/server-zone/src/room/tests.rs" = "16eaadcc4d299033d4d00c7bc45639fcd9b9094c68768deab2084514475697fa"
-"crates/server-zone/src/world_room.rs" = "c33be4008b778e18d77e3fc065d2968307671691e664759e87930cd840af0450"
-"crates/server-zone/src/world_room/actions.rs" = "c4c0f05439d83f3d05a83e94adf06f0328233e70387a4e4445901f75aded6b7b"
-"crates/server-zone/src/world_room/combat.rs" = "7c69d639c1f4fa1a0af21fd2ea16493dcc1c450c27a42c3e10f0e202c6ec6baf"
-"crates/server-zone/src/world_room/driver.rs" = "4f0edf855b7caa94896014757c1f842b73c8be885ea88ba120f76c441ec633fd"
+"crates/server-zone/src/world_room.rs" = "3bd095fe4490cdd7d7dc8c552363964407fc409f9470967391afbb3d33c2a481"
+"crates/server-zone/src/world_room/actions.rs" = "cc2dd4aaa2c974071a4f2a1d27a94b42e0b3a9ffbdaf5e732e93c9dc712400b0"
+"crates/server-zone/src/world_room/broadcast.rs" = "ad60cff0a2402b61455b7df1554503df3263b3061e330de56167fc9beed98315"
+"crates/server-zone/src/world_room/cluster.rs" = "2c2838b81c09fa8e4a5df2efc32b1986a9eed43571c06f3574facb947cce5ce3"
+"crates/server-zone/src/world_room/cluster/actor.rs" = "503a691232221606985ed774727fe40fac44344fb4decc9617e5a903404674d7"
+"crates/server-zone/src/world_room/cluster/admission.rs" = "b38ea46e3613e71f138210fccdce11a0c2e018361a2f9a3871b89cea2ac3f63e"
+"crates/server-zone/src/world_room/cluster/gateway.rs" = "1748461c43e6ffa29dad592c52403a41f091574bb36e83a4a14a0fe903c850b2"
+"crates/server-zone/src/world_room/combat.rs" = "5679261d53fda617d0c6f1b35a12cde9a7478d5d420636a726c1da8c72a36e46"
+"crates/server-zone/src/world_room/driver.rs" = "b7417123005bb84ef72096029db3f4c658b3a80557588046524b20da09e3901e"
 "crates/server-zone/src/world_room/driver/tests/epoch.rs" = "b4fe16d4dc4ddf50460a99f697d1f2766ecf4d3d1378fce4cfab8b1d3214bff3"
-"crates/server-zone/src/world_room/dungeon.rs" = "63b408901f3b44160fdefbf9c91b45558efcddde8fa094b0a76b4e9cb9cb2767"
-"crates/server-zone/src/world_room/exploration.rs" = "cd7676baab91ce21fb6131f264953476de9e2bbb21ebb35e21a2ff448b713004"
-"crates/server-zone/src/world_room/journal.rs" = "3429ce883eb6f6e6494a6ed8d26d2901f1f3aed019d19bb4b9448b46dd163436"
+"crates/server-zone/src/world_room/dungeon.rs" = "df217b8dfccfd054ec1d609eb480c749aa7bfafd29cc3be42a8baa713cbfbaef"
+"crates/server-zone/src/world_room/exploration.rs" = "02f8cdc95cc03bab42a9c9288711a5b959decb5328b48a57ba97de6fdd9b4056"
+"crates/server-zone/src/world_room/journal.rs" = "21acc80d290238b59d8cfda104a0127313e269e6adb4cbfeb411dcd1a0b5cd00"
 "crates/server-zone/src/world_room/lobby.rs" = "64538793481c20728554b9d1401815bc7144d5f43c9ecba868eae8aaf01f9b5f"
-"crates/server-zone/src/world_room/persistence.rs" = "3518821884adc6308dc8e954e5d44795c3fc54c3fa34e76b3c0b8de0e06f9df1"
-"crates/server-zone/src/world_room/roster.rs" = "839e61bd2e5b468d94f1a2b2cb5ee8f01c931732ce076e42f3a27d54560bceb3"
+"crates/server-zone/src/world_room/persistence.rs" = "d008130ba87f0a6598e3846e1189abf21c5d0dd0d3b7bdfd8973c4cc4f8e0485"
+"crates/server-zone/src/world_room/roster.rs" = "0856fb47be2c6e1fd896028497f9d4cc9395bd2d9cb0f7bc997cd6a92e50521f"
 "crates/server-zone/src/world_room/sanctuary.rs" = "6c3f46f9ac715eb096d45b29f8518b8606e54d59da596601058956515026aa42"
 "crates/server-zone/src/world_room/tests.rs" = "1ea7e583b77650f1bfb3622c16ec90cd64e309cf4c369ee74b5b2c16ed3f7d42"
 "crates/server-zone/src/world_room/tests/lobby.rs" = "fc7d268c202d1a5e25e7a7fe1a378b750fdf14d6cdb19e7c7f8d80038f965d86"
@@ -326,34 +375,38 @@ negative = "Changed casts >= limit to casts > limit. cargo mutants -p sim-math -
 "crates/server-zone/src/world_room/tests/mainland/walk.rs" = "ec4f5db6da924ddacea1680adcf917928abc5557ced56d5f63f9109ff23d3274"
 "crates/server-zone/src/world_room/tests/persistence.rs" = "e3932a9e13f03b38bc101580886edd73c045b76052e55434534c1f65d6b58e59"
 "crates/server-zone/src/world_room/tests/settlement.rs" = "fc4d5c77772544c3ead811e57e1ca5fec09c6d0a839526526e7e42bb9ebade56"
-"crates/server-zone/src/world_ws.rs" = "bdaa2e11a567c188bf3706909fab05a59ed960b5ccbd6d3a9630a173d78d1073"
-"crates/server-zone/tests/backend.rs" = "e0e5f26558828e06267ba2248b2cd78dd99dbe56052d96a040b9a6625db0e395"
+"crates/server-zone/src/world_ws.rs" = "f4c6712d7294f22084a14d5ff91462db1dada8697c28d9268d8c8bc7acbf05a5"
+"crates/server-zone/src/world_ws/encode.rs" = "d3062bdb020f37232a71b8a64ceb6b29ffe502f1dc58a48f838e7390b2da84b1"
+"crates/server-zone/tests/backend.rs" = "9b19b9becff73a2650f6ea1c3623fdf2d5d1e70529da11ca61f08a6d802fca0c"
 "crates/server-zone/tests/backend/content.rs" = "3cce6e46ee730398fabaf4bae40d4190404c8c6cbaeda0734bd8af139cea9b86"
 "crates/server-zone/tests/backend/drain.rs" = "30f8a5402e0aca82235865eefe63f18132c65b363c67d2036ff5908a34504cf3"
 "crates/server-zone/tests/backend/privy.rs" = "a215c73c78fc2faa77c5881af2b227424e54181c03b3d91910aa6db372bb9c05"
-"crates/server-zone/tests/support/mod.rs" = "f82f8809a36fdef310f88d00f0c628f3214d664e752926b76ad74a5ae1d2adf5"
-"crates/sim-core/src/board.rs" = "055d86682a5884a787a525799fbf566dcfe2afd314106f712329d58ead5920e5"
-"crates/sim-core/src/lib.rs" = "9f3f89328a12b42ef001ffb804bae71f2aa34eea9e34d0baa2ea36f8da0a2f7e"
+"crates/server-zone/tests/support/mod.rs" = "3a8f11e875dc510721aeb8f4c4ba99b9cd47538f4779d1131bc928f7ce9211f4"
+"crates/sim-core/src/board.rs" = "18bad2852d7cef5abacb7896e082098e19a743235ce421cb65c1a918ff443d57"
+"crates/sim-core/src/lib.rs" = "b11d4596ec8cd4fdf7d82891b74bbd31bc3d4bd7c67aa50cef539da5806f0ba8"
+"crates/sim-core/src/starter.rs" = "ec30cb4f4423228913bd189f68f50b7d3b46407e1e90c294a446d9ba46ed471b"
+"crates/sim-core/src/world.rs" = "8185c51ed0c967b3f8d3b944ffaab0851160dd421f0f5ab2febf8f4ff842da34"
 "crates/sim-core/src/world/combat/actions.rs" = "04362b120cf3d7fa39211a017ad907abfd2da20f8612d22014f1b9d925d45366"
 "crates/sim-core/src/world/combat/admission.rs" = "1a07093db0829a6b155c61b308ae4e78973a0780833bdb962fe247c71fe92689"
-"crates/sim-core/src/world/combat/arena.rs" = "f4addf8d8418e19261a4e32e5c7c73ac5036a54b45f88ea3834cfa736ec123a4"
+"crates/sim-core/src/world/combat/arena.rs" = "ebab9e13b7f68ce5379b0c6b9d9e963897fe7366f7347ae365e66659722837ca"
+"crates/sim-core/src/world/combat/arena/search.rs" = "30efe1cfaa4d058a57450242815aa249c851b9200e732b5a66e309748083d7d6"
 "crates/sim-core/src/world/combat/balance.rs" = "78524970ea71112b86ba11d0fbed955a2620cb5a0ecff82fdc7d972e83f0f82a"
 "crates/sim-core/src/world/combat/descent.rs" = "1c0b6dbccbd78aed8d009e6cd81eaac44e29014e792740f528ddd7e1366800fc"
 "crates/sim-core/src/world/combat/encounters.rs" = "dfb4eae0f22fcec023caa56f5251b3bd239cdde0cacf0bcb764533b24f680db1"
 "crates/sim-core/src/world/combat/encounters/fighters.rs" = "a4cdfff1060a25051124242c4b429e078ede9f086dc54437e54fd09111ef7a9c"
 "crates/sim-core/src/world/combat/encounters/recovery.rs" = "f8a6bca41ca144bffd5a1979ca8240f5db4344866ef1ba1e0b5108da9ea7377a"
-"crates/sim-core/src/world/combat/forecast.rs" = "de0d09c451a5a95a6384b65e71b6055f8ed2aeaea39b6456bab68ff6986cd1a2"
+"crates/sim-core/src/world/combat/forecast.rs" = "e46dd1f095a97ce8586b62e252ded214ff7ee097f5044a7eb0a48c0205177ecb"
 "crates/sim-core/src/world/combat/leases.rs" = "475657465581399723b4bb6d03259959c167e9cfaed9c1e1ec0412dd0e5087aa"
 "crates/sim-core/src/world/combat/mod.rs" = "505b134ead38ba13092328be209b201481956bf4effbe7bb7921c301342aeea4"
 "crates/sim-core/src/world/combat/packs.rs" = "a4ca627ad2fd2dd90bb3071b8eff5a889bcf144b80c56dcad95b554ca98fda2e"
-"crates/sim-core/src/world/combat/patrol.rs" = "50a424c2563e349bc9674104b25263245365cf986540bd807bbd30b24b9acb85"
-"crates/sim-core/src/world/combat/resolution.rs" = "157317e607ec4d3faeb27a988f312dfd331d6580cf7391610f53cca280686ac1"
+"crates/sim-core/src/world/combat/patrol.rs" = "41825c4c4a05327438a438e88e589f7a6ee3e656c650cdd42b053cc7e4d6dc1a"
+"crates/sim-core/src/world/combat/resolution.rs" = "80290382cc42ecef36e3a8a751ad97ff2f2c77003f5125315ce1d80e67470eda"
 "crates/sim-core/src/world/combat/talents.rs" = "de7876b890e01fb60f867e741abe56c30efe4ef2b31f1a9e248699e20e3e5d84"
 "crates/sim-core/src/world/combat/turns.rs" = "c3ac99e97c036858f98771a93624e1aba39bb196de240e1ef883ed00b920e105"
 "crates/sim-core/src/world/combat/units.rs" = "f494fc154d629ca0de8423fc03634a8684ec43ed1e6840e1e9e23a2e16cb9b40"
 "crates/sim-core/src/world/combat/walking.rs" = "4b05d7430dcae95a6e88766571315ad451c975fe4897db4413d6ce562883a162"
 "crates/sim-core/src/world/combat/ways.rs" = "c08c0e7bbe9c10d1dfa92e57f921d6d4990a81128c4d0f8d03014c13d9856fc2"
-"crates/sim-core/src/world/schedule.rs" = "60a38a1510d82cfeb21abf67e1dac13612ca3ba5be0cd3162b6c7af01cfa83f5"
+"crates/sim-core/src/world/schedule.rs" = "b5e5a94a17482d7ab7aefa4014cdb740be623bb83eb88ebc61310d5ff1ca98da"
 "crates/sim-math/Cargo.toml" = "86fb1bbeae2771127be4212c8c31765955fa2c68e55e6420d835469138640d75"
 "crates/sim-math/src/arena.rs" = "369b714fe05ed32e60e734889ef2e27cf671b52de9d5cedcf2a26d0d5d9962c3"
 "crates/sim-math/src/combat.rs" = "d98e40adee3c4c1b9921070ffd9e90350dcdc3174f80cd7bd97e068fb2bfd673"
@@ -395,3 +448,8 @@ negative = "Changed casts >= limit to casts > limit. cargo mutants -p sim-math -
 "testing/protocol-models/src/lib.rs" = "a3255427383aa485c97768245b71713b07fbb4999ee28ed073c593009d0fbd04"
 "testing/protocol-models/src/paperdoll_craft_economy.rs" = "e3204212947f0187a1a33a80d0de747a198b212dc8a717bfd87cf477d554041c"
 "testing/protocol-models/tests/replay.rs" = "cada7c1e42fb4586f35b1fc570f0139ac176acb1e6f880b7ffe1855b92be2d5b"
+"testing/sim-vopr/Cargo.lock" = "8be6376541b04f9f6e2ac402c6dc9357c4479da46e45cf21aa4d762a17d4492b"
+"testing/sim-vopr/Cargo.toml" = "030e24339da35085ebb45fa2d41867a07e68217fca30b9ed5b423dae0fe03504"
+"testing/sim-vopr/invariants.rs" = "31af54667e9977194911e081d4280e8aac9e5d5028129d3cf573cbb8667771d5"
+"testing/sim-vopr/network.rs" = "601354321f80bfa112801f8cb9d24f3c9e579d40057d1106f1f4d56291088501"
+"testing/sim-vopr/sweep.rs" = "269188fc5b4139c7f3a162ee3157c9e0ee116e944deb938b26c9cb8f6bda96e3"

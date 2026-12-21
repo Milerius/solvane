@@ -6,8 +6,8 @@ use bevy_ecs::world::World;
 use kernel::{AccountId, CharId};
 use proto::{WorldClientEnvelope, WorldClientIntent as Intent, WorldServerEnvelope as Reply};
 use sim_core::{
-    CombatRoom, HarvestLedger, harvest_node, queue_player_destination, set_player_class,
-    set_player_run_mode, set_player_steering, toggle_shrine_door, trigger_emote, warp_waystone,
+    CombatRoom, commit_harvest, queue_player_destination, set_player_class, set_player_run_mode,
+    set_player_steering, stage_harvest, toggle_shrine_door, trigger_emote, warp_waystone,
 };
 
 impl FreeWorldActor {
@@ -187,10 +187,7 @@ impl FreeWorldActor {
         trigger_emote(&mut self.world, character, kind)?;
         let (private, new_mute) = self.accounts.chat.lock().await.emote(owner, kind);
         if new_mute {
-            self.accounts
-                .runtime
-                .shadow_muted_total
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            self.accounts.runtime.shadow_muted(owner);
         }
         if private || self.accounts.muted(owner) {
             self.private_emotes.insert(character);
@@ -243,11 +240,10 @@ impl FreeWorldActor {
         node: u8,
     ) -> Result<(), &'static str> {
         let owner = owner.ok_or("invalid_session")?;
-        // Never publish the satchel change or consume a cooldown on a failed write.
-        let previous = self.world.resource::<HarvestLedger>().clone();
         // The ECS system returns this action's validated site and material.
         // Other world messages cannot select the owner or the reward.
-        let receipt = harvest_node(&mut self.world, character, node)?;
+        let staged = stage_harvest(&mut self.world, character, node)?;
+        let receipt = staged.outcome;
         let item = quests::SAMPLES[receipt.kind as usize];
         let accounts = self.accounts.clone();
         let saved = saved_character(character);
@@ -266,15 +262,11 @@ impl FreeWorldActor {
                     .await
             }
         };
-        // Ticks may run during the write. Keep shared availability unchanged
-        // for every viewer until the writer confirms the inventory credit.
-        let staged = std::mem::replace(
-            self.world.resource_mut::<HarvestLedger>().into_inner(),
-            previous,
-        );
+        // Ticks may run during the write. Shared availability, the satchel and
+        // the cooldown stay unchanged until the writer confirms the credit.
         self.wait_for_db(Some(character), accounts.write(request))
             .await?;
-        self.world.insert_resource(staged);
+        commit_harvest(&mut self.world, &staged);
         Ok(())
     }
 }

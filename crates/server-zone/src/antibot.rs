@@ -1,10 +1,19 @@
 //! Bounded behavioral evidence per regional account. Only reversible spam
 //! controls consult the tier. Movement, combat legality and loot remain native.
+//!
+//! Nothing here may accuse a person. Evidence needs a pattern no hand produces,
+//! fades as soon as it stops, and never bans. The player is not told, and
+//! neither is an unauthenticated reader of `/health` in production.
+#[path = "antibot/signals.rs"]
+mod signals;
 
+use crate::aoi::hash::Index;
 use kernel::AccountId;
 use proto::WorldClientIntent as Intent;
+pub(crate) use signals::Act;
+use signals::{Gaps, Moves, Routine};
 use std::{
-    collections::{BTreeMap, VecDeque},
+    hash::{BuildHasher, RandomState},
     sync::{
         Mutex,
         atomic::{AtomicU64, Ordering},
@@ -13,26 +22,29 @@ use std::{
 };
 use tokio::time::Instant;
 
+const EXPIRE: Duration = Duration::from_secs(120);
+/// Deliberate input with no two-minute pause for this long is a shift, not a sitting.
+const VIGIL: Duration = Duration::from_hours(16);
+
 #[derive(Default)]
 pub(super) struct Behavior {
     last: Option<Instant>,
-    gaps: VecDeque<u64>,
-    movement: VecDeque<bool>,
+    gaps: Gaps,
+    moves: Moves,
     moving: bool,
-    target: Option<(u8, i32, i32)>,
+    target: Option<Act>,
     streak: u8,
-    score: u8,
-    regular: bool,
+    routine: Routine,
+    acted: Option<Instant>,
+    awake: Option<Instant>,
     tier: Tier,
     confidence: u8,
     last_harvest: Option<Instant>,
 }
 
-fn push<T>(samples: &mut VecDeque<T>, value: T) {
-    if samples.len() == 32 {
-        samples.pop_front();
-    }
-    samples.push_back(value);
+fn micros(from: Instant, to: Instant, limit: Duration) -> u32 {
+    let gap = to.saturating_duration_since(from).min(limit);
+    u32::try_from(gap.as_micros()).unwrap_or(u32::MAX)
 }
 
 impl Behavior {
@@ -41,19 +53,7 @@ impl Behavior {
         if matches!(input, Intent::Ping { .. } | Intent::Join { .. }) {
             return;
         }
-        if self
-            .last
-            .is_some_and(|last| arrival.saturating_duration_since(last) >= EXPIRE)
-        {
-            *self = Self::default();
-        }
-        if let Some(last) = self.last.replace(arrival) {
-            let us = arrival
-                .saturating_duration_since(last)
-                .as_micros()
-                .min(1_000_000);
-            push(&mut self.gaps, u64::try_from(us).unwrap_or_default());
-        }
+        self.expire(arrival);
         if matches!(
             input,
             Intent::MoveTo { .. }
@@ -63,31 +63,43 @@ impl Behavior {
                 | Intent::ToggleSkiff
                 | Intent::ToggleShrineDoor
         ) {
-            push(&mut self.movement, false);
+            self.moves.push();
             self.moving = true;
         }
-        let target = match *input {
-            Intent::MoveTo { x_mm, z_mm } => {
-                Some((0, x_mm.div_euclid(1000), z_mm.div_euclid(1000)))
-            }
-            Intent::CombatCast { gx, gz, .. }
-            | Intent::CombatMove { gx, gz }
-            | Intent::CombatPlace { gx, gz } => Some((1, i32::from(gx), i32::from(gz))),
-            Intent::HarvestNode(node) => Some((2, i32::from(node), 0)),
-            Intent::UseWorkshop(station) => Some((3, i32::from(station), 0)),
-            Intent::TriggerEmote(kind) => Some((4, kind as i32, 0)),
-            // A held direction on a 144 Hz client can be perfectly periodic.
-            // Cadence alone may raise diagnostics, never the macro streak.
-            _ => None,
-        };
+        self.record(Act::of(input), arrival);
+    }
+
+    fn expire(&mut self, arrival: Instant) {
+        if self
+            .last
+            .is_some_and(|last| arrival.saturating_duration_since(last) >= EXPIRE)
+        {
+            *self = Self::default();
+        }
+    }
+
+    fn record(&mut self, act: Option<Act>, arrival: Instant) {
+        if let Some(last) = self.last.replace(arrival) {
+            self.gaps
+                .push(micros(last, arrival, Duration::from_secs(1)));
+        }
+        let target = act.filter(|a| a.aimed());
         self.streak = if target.is_some() && self.target == target {
             self.streak.saturating_add(1)
         } else {
             u8::from(target.is_some())
         };
         self.target = target;
-        self.update_score();
-        self.evaluate();
+        let deliberate = act.filter(|a| a.deliberate());
+        if let Some(act) = deliberate {
+            match self.acted.replace(arrival) {
+                Some(at) if arrival.saturating_duration_since(at) < EXPIRE => {
+                    self.routine.push(micros(at, arrival, EXPIRE), act);
+                }
+                _ => self.awake = Some(arrival),
+            }
+        }
+        self.evaluate(deliberate.is_some(), arrival);
     }
 
     pub(super) fn rejected(&mut self, reason: &str) {
@@ -96,33 +108,42 @@ impl Behavior {
                 reason,
                 "world_out_of_bounds" | "travel_too_far" | "impossible_speed" | "teleport"
             )
-            && let Some(last) = self.movement.back_mut()
         {
-            *last = true;
-            self.update_score();
+            self.moves.deny();
         }
     }
 
+    fn repeated(&self) -> bool {
+        self.streak >= 12
+    }
+
     pub(super) fn score(&self) -> u8 {
-        self.score
+        30 * u8::from(self.gaps.regular() || self.routine.scripted())
+            + 40 * u8::from(self.moves.mostly_denied())
+            + 30 * u8::from(self.repeated())
     }
 
     // The diagnostic remains compatible with 27B. Sustained and independent
     // evidence is required for a throttle, even when the raw score is high.
-    fn evaluate(&mut self) {
-        let n = self.gaps.len();
-        let burst = self.gaps.iter().filter(|&&v| v < 10_000).count();
-        let repeated = self.streak >= 12;
-        let impossible = self.movement.iter().filter(|&&bad| bad).count() >= 10;
-        let regular = self.regular;
+    fn evaluate(&mut self, deliberate: bool, arrival: Instant) {
+        let impossible = self.moves.impossible();
         // A single packet burst, retries and routine steer refreshes cannot
         // sanction a player. Only fresh, comparable discretionary loops count.
-        let corroborated = n >= 16
-            && burst * 10 >= n * 9
-            && (impossible || repeated && regular)
-            && (impossible || self.gaps.iter().sum::<u64>() >= 250 * n as u64);
+        let corroborated = self.gaps.rapid()
+            && (impossible || self.repeated() && self.gaps.regular() && self.gaps.spread());
+        let vigil = self
+            .awake
+            .is_some_and(|at| arrival.saturating_duration_since(at) >= VIGIL);
         self.confidence = if corroborated {
             self.confidence.saturating_add(5).min(100)
+        } else if self.routine.scripted() {
+            // Walking between two scripted steps neither adds nor forgives.
+            self.confidence
+                .saturating_add(u8::from(deliberate))
+                .min(100)
+        } else if vigil && self.confidence < 35 {
+            // Endurance alone asks for a human reviewer. It cannot throttle.
+            self.confidence + u8::from(deliberate)
         } else {
             self.confidence.saturating_sub(3)
         };
@@ -133,25 +154,7 @@ impl Behavior {
             (tier, _) => tier,
         };
     }
-
-    // Recompute just the changed account.
-    fn update_score(&mut self) {
-        // Population variance below (1 ms)^2 with a sub-10 ms mean. The
-        // samples and sum of squares are bounded before multiplication.
-        let n = self.gaps.len() as u64;
-        let sum: u64 = self.gaps.iter().sum();
-        let squares: u64 = self.gaps.iter().map(|&v| v * v).sum();
-        let cadence = n >= 16 && sum < 10_000 * n && n * squares - sum * sum < 1_000_000 * n * n;
-        self.regular = cadence;
-        let impossible = self.movement.len() >= 10
-            && self.movement.iter().filter(|&&rejected| rejected).count() * 2
-                >= self.movement.len();
-        self.score =
-            30 * u8::from(cadence) + 40 * u8::from(impossible) + 30 * u8::from(self.streak >= 12);
-    }
 }
-
-const EXPIRE: Duration = Duration::from_secs(120);
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 enum Tier {
@@ -163,7 +166,7 @@ enum Tier {
 
 #[derive(Default)]
 struct Profiles {
-    accounts: BTreeMap<AccountId, Behavior>,
+    accounts: Index<AccountId, Behavior>,
     last_sweep: Option<Instant>,
 }
 
@@ -172,13 +175,27 @@ pub(super) struct Monitor {
     profiles: Mutex<Profiles>,
     pub audited: AtomicU64,
     pub throttled: AtomicU64,
+    salt: RandomState,
 }
 
 impl Monitor {
     pub fn observe(&self, owner: AccountId, intent: &Intent, at: Instant) {
-        if matches!(intent, Intent::Join { .. } | Intent::Ping { .. }) {
-            return;
+        if !matches!(intent, Intent::Join { .. } | Intent::Ping { .. }) {
+            self.update(owner, at, |b| b.observe(intent, at));
         }
+    }
+
+    /// Orders placed over HTTP or an RPC stream never pass the intent path.
+    pub fn crafted(&self, owner: AccountId, station: u8) {
+        let at = Instant::now();
+        self.update(owner, at, |b| {
+            b.moving = false;
+            b.expire(at);
+            b.record(Some(Act::Craft(station)), at);
+        });
+    }
+
+    fn update(&self, owner: AccountId, at: Instant, record: impl FnOnce(&mut Behavior)) {
         let Ok(mut profiles) = self.profiles.lock() else {
             return;
         };
@@ -197,16 +214,17 @@ impl Monitor {
         }
         let b = profiles.accounts.entry(owner).or_default();
         let prior = b.tier;
-        b.observe(intent, at);
-        match (prior, b.tier) {
-            (Tier::Clean, Tier::Audited) => {
-                self.audited.fetch_add(1, Ordering::Relaxed);
-            }
-            (Tier::Audited, Tier::ShadowThrottled) => {
-                self.throttled.fetch_add(1, Ordering::Relaxed);
-            }
-            _ => {}
-        }
+        record(b);
+        let (counter, verdict) = match (prior, b.tier) {
+            (Tier::Clean, Tier::Audited) => (&self.audited, "audited"),
+            (Tier::Audited, Tier::ShadowThrottled) => (&self.throttled, "throttled"),
+            _ => return,
+        };
+        counter.fetch_add(1, Ordering::Relaxed);
+        let score = b.score();
+        // Never hold the shared monitor while the operator log blocks.
+        drop(profiles);
+        eprintln!("antibot: account {} {verdict}, score {score}", owner.0);
     }
 
     pub fn rejected(&self, owner: AccountId, reason: &str) {
@@ -252,8 +270,11 @@ impl Monitor {
         {
             return false;
         }
+        // A fixed gate is a fingerprint: grants spaced exactly three seconds
+        // apart announce the throttle. Draw each wait once from a process key.
+        let wait = 2001 + self.salt.hash_one((owner, b.last_harvest)) % 1000;
         if b.last_harvest
-            .is_some_and(|t| now.saturating_duration_since(t) < Duration::from_secs(3))
+            .is_some_and(|t| now.saturating_duration_since(t) < Duration::from_millis(wait))
         {
             return true;
         }
@@ -263,193 +284,5 @@ impl Monitor {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[tokio::test(start_paused = true)]
-    async fn varied_play_reconnect_and_rapid_loops_exercise_both_transitions() {
-        let monitor = Monitor::default();
-        let at = Instant::now();
-        for user in 1..=500 {
-            let mut time = at;
-            for step in 0..180 {
-                let ms = if step % 13 < 3 {
-                    2
-                } else {
-                    40 + (user * 17 + step * 71) % 900
-                };
-                time += Duration::from_millis(ms);
-                let action = match step % 5 {
-                    0 => Intent::HarvestNode(5),
-                    1 => Intent::MoveTo {
-                        x_mm: 2700,
-                        z_mm: 5200,
-                    },
-                    2 => Intent::Steer { dir_x: 1, dir_z: 1 },
-                    3 => Intent::StoryStep(4),
-                    _ => Intent::CombatEndTurn,
-                };
-                monitor.observe(AccountId(user), &action, time);
-            }
-        }
-        assert_eq!(monitor.audited.load(Ordering::Relaxed), 0);
-        assert_eq!(monitor.throttled.load(Ordering::Relaxed), 0);
-        let id = AccountId(701);
-        for n in 0..45 {
-            monitor.observe(
-                id,
-                &Intent::HarvestNode(4),
-                at + Duration::from_millis(n * 7),
-            );
-            if n == 21 {
-                assert_eq!(monitor.audited.load(Ordering::Relaxed), 1);
-                assert!(!monitor.muted(id));
-            }
-        }
-        assert!(monitor.muted(id));
-        assert_eq!(monitor.throttled.load(Ordering::Relaxed), 1);
-        assert!(!monitor.muted(AccountId(1)));
-        assert!(!monitor.backoff(id, at));
-        assert!(monitor.backoff(id, at + Duration::from_secs(2)));
-        assert!(!monitor.backoff(id, at + Duration::from_secs(3)));
-        for n in 1..=64 {
-            monitor.observe(
-                id,
-                &Intent::CombatEndTurn,
-                at + Duration::from_millis(n * 575),
-            );
-        }
-        assert!(!monitor.muted(id));
-        assert_eq!(
-            monitor.profiles.lock().unwrap().accounts[&id].tier,
-            Tier::Clean
-        );
-        println!(
-            "Calibration: 500 deterministic human traces, 0 audited, 0 throttled. 7 ms loop audited, throttled, recovered."
-        );
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn isolated_loss_batches_paced_inputs_and_idle_expiry() {
-        let monitor = Monitor::default();
-        let id = AccountId(9);
-        let at = Instant::now();
-        for i in 0..150 {
-            monitor.observe(
-                id,
-                &Intent::Steer { dir_x: 0, dir_z: 1 },
-                at + Duration::from_millis(i * 60),
-            );
-        }
-        for _ in 0..60 {
-            monitor.observe(id, &Intent::HarvestNode(1), at + Duration::from_secs(10));
-        }
-        assert!(!monitor.muted(id));
-        for n in 0..90 {
-            monitor.observe(
-                id,
-                &Intent::HarvestNode(1),
-                at + Duration::from_millis(12_000 + n * 5),
-            );
-        }
-        assert!(monitor.muted(id));
-        tokio::time::advance(EXPIRE + Duration::from_secs(13)).await;
-        assert!(!monitor.muted(id));
-        assert_eq!(monitor.highest(), 0);
-    }
-
-    #[test]
-    fn independent_signals_accumulate_then_age_out_without_any_gameplay_decision() {
-        let start = Instant::now();
-        let mut b = Behavior::default();
-        for n in 0..=16 {
-            b.observe(
-                &Intent::MoveTo {
-                    x_mm: i32::MAX,
-                    z_mm: 4,
-                },
-                start + Duration::from_millis(n * 3),
-            );
-            b.rejected("world_out_of_bounds");
-            match n {
-                8 => assert_eq!(b.score(), 0),
-                9 => assert_eq!(b.score(), 40),
-                11 => assert_eq!(b.score(), 70),
-                _ => {}
-            }
-        }
-        assert_eq!(b.score(), 100);
-        for n in 1..=32 {
-            b.observe(
-                &Intent::Steer { dir_x: 1, dir_z: 0 },
-                start + Duration::from_millis(n * 75),
-            );
-            b.rejected("combat_busy");
-        }
-        assert_eq!(b.score(), 0);
-    }
-
-    #[test]
-    fn held_direction_at_144_or_240_hz_is_not_a_macro() {
-        for us in [6944, 4167] {
-            let at = Instant::now();
-            let m = Monitor::default();
-            for i in 0..250 {
-                m.observe(
-                    AccountId(1),
-                    &Intent::Steer { dir_x: 1, dir_z: 0 },
-                    at + Duration::from_micros(i * us),
-                );
-            }
-            assert_eq!(m.audited.load(Ordering::Relaxed), 0);
-            assert!(!m.muted(AccountId(1)));
-        }
-    }
-
-    #[test]
-    fn irregular_bursts_pings_and_legitimate_ticks_do_not_score() {
-        let mut at = Instant::now();
-        let mut b = Behavior::default();
-        for i in 0..100 {
-            b.observe(&Intent::Ping { client_ms: i }, at);
-            b.observe(&Intent::CombatEndTurn, at);
-            b.rejected("duplicate_seq");
-            at += Duration::from_millis(if i % 2 == 0 { 1 } else { 9 });
-        }
-        assert_eq!(b.score(), 0);
-        for _ in 0..64 {
-            at += Duration::from_millis(10);
-            b.observe(&Intent::CombatEndTurn, at);
-        }
-        assert_eq!(b.score(), 0);
-    }
-
-    #[test]
-    fn proximity_denials_do_not_reclassify_an_earlier_accepted_move_as_a_teleport() {
-        let mut b = Behavior::default();
-        let mut at = Instant::now();
-        for i in 0..32 {
-            at += Duration::from_millis(220);
-            b.observe(
-                &Intent::MoveTo {
-                    x_mm: i * 1600,
-                    z_mm: 4,
-                },
-                at,
-            );
-            at += Duration::from_millis(80);
-            b.observe(&Intent::StoryStep(1), at);
-            b.rejected("travel_too_far");
-            assert_eq!(b.score(), 0);
-        }
-        for i in 0..16 {
-            at += Duration::from_millis(110);
-            b.observe(&Intent::Steer { dir_x: 1, dir_z: 1 }, at);
-            b.rejected(if i % 2 == 0 {
-                "impossible_speed"
-            } else {
-                "teleport"
-            });
-            assert_eq!(b.score(), if i < 15 { 0 } else { 40 });
-        }
-    }
-}
+#[path = "antibot/tests.rs"]
+mod tests;

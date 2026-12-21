@@ -1,5 +1,5 @@
 //! Stabilize the light projection on whole shadow texels as the orbit target moves.
-use super::{Chunk, Gl, GlStateCache, JsResult, Mat4, State, Vec3, program::WorldPass, shaders};
+use super::{Gl, GlStateCache, JsResult, Mat4, State, Vec3, program::WorldPass, shaders};
 use web_sys::WebGlFramebuffer;
 const SIZE: i32 = 2048;
 
@@ -46,15 +46,7 @@ impl Shadow {
         Ok(Self { fb, pass })
     }
 
-    pub fn render(
-        &self,
-        gl: &GlStateCache,
-        chunks: &[Chunk],
-        s: &State,
-        heroes: &super::hero::Heroes,
-        time: f32,
-        plants: Option<&super::botanical::Plants>,
-    ) -> Mat4 {
+    pub fn matrix(s: &State) -> Mat4 {
         let inside = crate::zone_view::interior(s.zone.space);
         // A 13 by 13 board needs 9.2 m through its diagonal plus the guard band.
         let radius = if inside {
@@ -75,15 +67,47 @@ impl Shadow {
         let texel = radius / 1024.;
         view.w_axis.x = (view.w_axis.x / texel).round() * texel;
         view.w_axis.y = (view.w_axis.y / texel).round() * texel;
-        let light = glam::camera::rh::proj::opengl::orthographic(
-            -radius, radius, -radius, radius, 0.1, 50.,
-        ) * view;
+        glam::camera::rh::proj::opengl::orthographic(-radius, radius, -radius, radius, 0.1, 50.)
+            * view
+    }
+
+    pub fn render(
+        &self,
+        gl: &GlStateCache,
+        scene: &super::Scene,
+        frame: super::FrameView<'_>,
+        actors: &super::hero::Programs,
+    ) {
+        let light = frame.light.sun;
         gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&self.fb));
         gl.viewport(0, 0, SIZE, SIZE);
         gl.clear(Gl::DEPTH_BUFFER_BIT);
-        self.pass.begin(gl, s, time, light);
-        for c in chunks {
+        self.casters(gl, scene, frame, actors, light, false);
+        if let Some(p) = scene.botany(frame.state) {
+            p.draw(gl, frame.wind, light, None);
+        }
+        gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
+    }
+
+    // The overlay replays the depth of the native scene from the camera. The
+    // color shaders cut scenery over a board and fade leaves near the hero.
+    // Neither may hide a tile or a path marker.
+    pub fn casters(
+        &self,
+        gl: &GlStateCache,
+        scene: &super::Scene,
+        frame: super::FrameView<'_>,
+        actors: &super::hero::Programs,
+        vp: Mat4,
+        overlay: bool,
+    ) {
+        self.pass.begin(gl, frame.state, frame.wind, vp);
+        let battle = frame.state.combat.battle.is_some();
+        for c in &scene.chunks {
             for (node, model, mode) in c.draws(super::layer::SHADOW) {
+                if overlay && (mode == 10 || battle && !matches!(c.index, 6 | 9)) {
+                    continue;
+                }
                 if let Some(mesh) = node.mesh {
                     self.pass.model.set(gl, model);
                     for draw in &c.meshes[mesh] {
@@ -95,11 +119,6 @@ impl Shadow {
                 }
             }
         }
-        heroes.depth(gl, light);
-        if let Some(p) = plants {
-            p.draw(gl, time, light, None);
-        }
-        gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
-        light
+        actors.depth(gl, &scene.heroes, vp);
     }
 }

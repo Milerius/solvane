@@ -10,6 +10,7 @@ use crate::{
     delivery::{self, Inbox},
     delta::Codec,
     limits::SocketLimits,
+    quota::Flood,
     world_room::{Event, Mailbox, rejected},
     world_ws,
 };
@@ -49,11 +50,12 @@ pub(super) async fn authenticate(conn: &Connection, auth: &Auth) -> Result<Clien
     let claims = auth.claims(token).map_err(|_| ())?;
     if auth.accounts.runtime.draining.load(Ordering::Acquire)
         || auth.accounts.db.session_epoch(claims.account_id).await != Ok(claims.session_epoch)
+        || !auth.accounts.runtime.session(claims.account_id)
     {
         return Err(());
     }
     let [lo, hi] = proto::WORLD_PROTOCOL_VERSION.to_le_bytes();
-    wire::write(&mut tx, &[128, lo, hi]).await?;
+    wire::write(&mut tx, &mut Vec::new(), &[128, lo, hi]).await?;
     Ok(Client {
         tx,
         rx,
@@ -143,8 +145,10 @@ pub(super) async fn run(conn: &Connection, client: Client, auth: &Arc<Auth>, roo
 }
 
 fn world(reply: &Reply) -> Result<Vec<Vec<u8>>> {
-    let mut bytes = vec![wire::WORLD | 128];
-    bytes.extend(world_ws::encode_bounded(reply, 4095).ok_or(())?);
+    let body = world_ws::encode_bounded(reply, 4095).ok_or(())?;
+    let mut bytes = Vec::with_capacity(body.len() + 1);
+    bytes.push(wire::WORLD | 128);
+    bytes.extend_from_slice(&body);
     Ok(vec![bytes])
 }
 
@@ -244,6 +248,7 @@ impl Link<'_> {
         mut queued: mpsc::Receiver<Records>,
         mut cues: mpsc::Receiver<crate::luau_host::Proposal>,
     ) -> Result<()> {
+        let mut record = Vec::with_capacity(4098);
         loop {
             let (out, joined) = tokio::select! {
                 biased;
@@ -258,7 +263,7 @@ impl Link<'_> {
                 }
             };
             for frame in out.frames {
-                wire::write(&mut tx, &frame).await?;
+                wire::write(&mut tx, &mut record, &frame).await?;
             }
             if let Some(done) = out.written {
                 let _ = done.send(());
@@ -271,6 +276,7 @@ impl Link<'_> {
 
     async fn motion(&self) -> Result<()> {
         let mut budget = Budget::default();
+        let mut flood = Flood::default();
         let mut count = 0u8;
         loop {
             count = count.wrapping_add(1);
@@ -278,6 +284,12 @@ impl Link<'_> {
                 tokio::task::yield_now().await;
             }
             let data = self.conn.receive_datagram().await.map_err(|_| ())?;
+            // Excess motion is dropped below. A sender no display could drive
+            // loses the connection, joined or not.
+            if !flood.admit(data.len()) {
+                self.auth.accounts.runtime.limited();
+                return Err(());
+            }
             if !self.joined.load(Ordering::Acquire) {
                 continue;
             }

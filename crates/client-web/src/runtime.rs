@@ -166,7 +166,8 @@ impl App {
             let mut state = self.world.state_mut();
             state.ui.record_frame(elapsed);
             state.backdrop_frame(elapsed as f32);
-            self.renderer.frame(&state.view(), t, aspect);
+            self.renderer
+                .frame(&state.view(), t, aspect, elapsed as f32, &self.hud.canvas);
             return Ok(());
         }
         if let Some(bps) = self.downlink.advance(elapsed)
@@ -184,7 +185,9 @@ impl App {
         self.world.frame(elapsed);
         self.hover(aspect);
         let mut state = self.world.state_mut();
-        let view = self.renderer.frame(&state.view(), t, aspect);
+        let view = self
+            .renderer
+            .frame(&state.view(), t, aspect, elapsed as f32, &self.hud.canvas);
         self.hud.bubbles(&state.view(), &view, t)?;
         crate::audio::present(&mut state);
         if now >= self.next_hud || state.ui.dirty {

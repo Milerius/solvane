@@ -1,5 +1,9 @@
 //! Copy managed static files and allowlisted runtime assets into the WASM bundle.
-use std::{fs, path::Path};
+use std::{
+    fs,
+    hash::{DefaultHasher, Hash, Hasher},
+    path::{Path, PathBuf},
+};
 #[path = "shader_bundle.rs"]
 mod shader_bundle;
 
@@ -10,7 +14,35 @@ pub(super) fn publish_shaders(root: &Path, dist: &Path) -> Result<(), String> {
         dist.join("assets/shaders.bin"),
         shader_bundle::pack(source.as_bytes()),
     )
-    .map_err(|e| format!("publish shaders: {e}"))
+    .map_err(|e| format!("publish shaders: {e}"))?;
+    publish_wgsl(root, dist).map_err(|e| format!("publish WGSL: {e}"))
+}
+
+// Only publish the prelude and its six consumers. Never mix revisions by
+// retaining a removed stage from a previous build.
+fn publish_wgsl(root: &Path, dist: &Path) -> std::io::Result<()> {
+    let src = root.join("assets/shaders_wgsl").canonicalize()?;
+    let dst = dist.join("assets").canonicalize()?.join("shaders_wgsl");
+    if dst == src || src.starts_with(&dst) || dst.starts_with(&src) {
+        return Err(std::io::ErrorKind::InvalidInput.into());
+    }
+    if dst.try_exists()? {
+        fs::remove_dir_all(&dst)?;
+    }
+    fs::create_dir(&dst)?;
+    for stage in [
+        "common_frame",
+        "sky",
+        "world",
+        "hero",
+        "botanical",
+        "water_fx",
+        "cull_and_particles",
+    ] {
+        let name = format!("{stage}.wgsl");
+        fs::copy(src.join(&name), dst.join(name))?;
+    }
+    Ok(())
 }
 
 pub(super) fn publish_frontend(root: &Path, dist: &Path) -> Result<(), String> {
@@ -49,6 +81,67 @@ fn copy_tree(input: &Path, output: &Path) -> std::io::Result<()> {
             copy_tree(&item.path(), &target)?;
         } else if kind.is_file() {
             fs::copy(item.path(), target)?;
+        }
+    }
+    Ok(())
+}
+
+// Versioned scripts are immutable for a year. A cached wasm-bindgen module
+// cannot be mixed with a newer binary or a different shader ABI. Give the
+// complete published module graph one content revision, including imports in
+// unchanged modules. Leave unrelated media URLs and WGSL bytes untouched.
+pub(super) fn version_runtime(dist: &Path) -> std::io::Result<()> {
+    let mut files = vec![
+        dist.join("index.html"),
+        dist.join("client_web.js"),
+        dist.join("client_web_bg.wasm"),
+    ];
+    for dir in ["js", "css", "assets/shaders_wgsl"] {
+        collect_code(&dist.join(dir), &mut files)?;
+    }
+    files.sort();
+    let mut revision = DefaultHasher::new();
+    for path in &files {
+        path.strip_prefix(dist)
+            .map_err(std::io::Error::other)?
+            .hash(&mut revision);
+        fs::read(path)?.hash(&mut revision);
+    }
+    let tag = revision.finish();
+    for path in files {
+        if !matches!(
+            path.extension().and_then(|s| s.to_str()),
+            Some("js" | "html")
+        ) {
+            continue;
+        }
+        let original = fs::read_to_string(&path)?;
+        let mut code = original.clone();
+        for ext in ["js", "css", "wasm", "wgsl"] {
+            let prefix = format!(".{ext}?v=");
+            code = code.replace(&prefix, &format!("{prefix}{tag:016x}-"));
+        }
+        if code != original {
+            fs::write(path, code)?;
+        }
+    }
+    Ok(())
+}
+
+fn collect_code(dir: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let path = entry.path();
+        if kind.is_dir() {
+            collect_code(&path, files)?;
+        } else if kind.is_file()
+            && matches!(
+                path.extension().and_then(|s| s.to_str()),
+                Some("js" | "css" | "wgsl")
+            )
+        {
+            files.push(path);
         }
     }
     Ok(())

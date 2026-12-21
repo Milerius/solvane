@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { record, reflect } from './gl_trace.mjs';
+import { gpuHost } from './gpu_device.mjs';
+import { replayBattle } from './battle_replay.mjs';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 const root=new URL('../../../',import.meta.url), output=new URL((process.env.GAME_WASM_OUT_DIR || 'dist')+'/',root);
@@ -79,7 +81,8 @@ class Context {
   createVertexArray() {return {file:this.upload,mesh:this.next++}}
   bindVertexArray(vao) {this.vao=vao}
   drawElements(_,n,type,offset) {
-    if(this.vao?.file) this.draws.push([this.vao.file,this.vao.mesh,n,type,offset]);
+    if(!this.ink) this.occluders++; // Depth only, it paints nothing.
+    else if(this.vao?.file) this.draws.push([this.vao.file,this.vao.mesh,n,type,offset]);
   }
   uniformMatrix4fv(loc,_,values) {
     if(values?.some(value=>!Number.isFinite(value))) throw Error(loc.name+' non-finite');
@@ -104,7 +107,7 @@ function host() {
   Object.assign(globalThis,{document,window:globalThis,devicePixelRatio:1,addEventListener:noop,
     Element:Surface,HTMLCanvasElement:Surface,HTMLInputElement:Surface,HTMLSelectElement:Surface,
     Window:class {static [Symbol.hasInstance](obj){return obj===globalThis}},WebGL2RenderingContext:Context,
-    ImageBitmap:class {},worldSound:noop,worldListener:noop,monsterSound:noop,
+    ImageBitmap:class {width=512;height=512},worldSound:noop,worldListener:noop,monsterSound:noop,
     connectWorld:()=>({close:noop,readyState:0})});
 }
 function upload(game,index,file) {
@@ -120,11 +123,11 @@ function upload(game,index,file) {
   }
   game.stream_textured(index,bytes,meta.images.map(()=>new ImageBitmap()));
 }
-async function bootstrap(bytes,label) {
+async function bootstrap(bytes,label,makeBridge) {
   assert.ok(WebAssembly.validate(bytes));
   host();
   const api=await import(new URL('client_web.js?'+label,output));
-  api.initSync({module:bytes});
+  const {memory}=api.initSync({module:bytes});
   const shaders=asset('shaders.bin');
   assert.throws(()=>api.install_shaders(shaders.subarray(1)));
   api.install_shaders(shaders);
@@ -137,7 +140,8 @@ async function bootstrap(bytes,label) {
     const [key,...text]=row.split('\t');
     for(const [i,lang] of ['en','fr','es','pt','ja'].entries()) assert.equal(api.translate(lang,key),text[i]);
   }
-  const game=api.Game.new_backdrop(asset('valdoria_runtime.glb'));
+  const gpu=await makeBridge?.(api,memory);
+  const game=api.Game.new_backdrop(asset('valdoria_runtime.glb'),gpu);
   upload(game,6,'equipment_sets_pack.glb');
   upload(game,17,'equipment_act1_ext_pack.glb');
   for(const [i,hero] of classes.entries()) if(hero) upload(game,10+i,'hero_'+hero+'.glb');
@@ -200,6 +204,109 @@ test('published WASM mounts every signature on all rigs in the Studio, world and
   assert.equal(gl.pinReads,0,'markers compare projected coordinates in Rust');
   console.log(gl.lookups,'WASM HUD lookups,',gl.pinReads,'marker transform reads');
   console.log(result.length,'draw traces,',gl.linked,'shader program pairs,',binary.length,'WASM bytes');
+});
+
+test('published WASM borrows its own frame, then replays resident gear on GL after device loss',async()=>{
+  const {prepareWebGPU}=await import(new URL('js/gpu/webgpu_bridge.js',output));
+  const {boot,badge,calls,surface,lost}=gpuHost();
+  const sizes=[];
+  let outfit,body;
+  const {game,api}=await bootstrap(binary,'webgpu',async(api,memory)=>{
+    const bridge=await prepareWebGPU({...boot,supported:api.supports_webgpu,
+      load:async url=>({ok:true,text:()=>String(read(url.slice(1).split('?')[0]))})});
+    assert.ok(bridge,badge.textContent);
+    const submit=bridge.submit;
+    bridge.submit=(...views)=>{
+      for(const [i,view] of views.entries()) {
+        assert.ok(view instanceof (i===5?Uint32Array:Float32Array));
+        assert.equal(view.buffer,memory.buffer);
+      }
+      sizes.push(views.map(view=>view.byteLength));
+      outfit=[];
+      body=new Set();
+      const commands=views[5];
+      for(let j=0;j<commands.length;j+=6) {
+        const key=commands[j],id=key>>>16;
+        if(id===33) outfit.push([key>>8&255,key&255,...commands.slice(j+1,j+3),...commands.slice(j+4,j+6)]);
+        if(id>=26 && id<=32) body.add(id-26);
+      }
+      return submit(...views);
+    };
+    return bridge;
+  });
+  assert.equal(calls.submit,1,'backdrop before login');
+  const gear=Uint8Array.of(4,0,0,0);
+  game.set_studio(true,new Uint8Array(12),gear,0,0);
+  game.frame(16);
+  assert.equal(badge.textContent,'WebGPU');
+  assert.equal(calls.submit,2);
+  assert.ok(calls.draws.some(([name])=>name==='hero'));
+  assert.equal(gl.draws.length,0,'no duplicate GL world or studio geometry');
+  const [frame,player,models,surfaces,bones,draws]=sizes[1];
+  assert.deepEqual([frame,player],[464,16]);
+  assert.equal(models/64,surfaces/160);
+  assert.ok(bones>=24*64 && draws>0 && draws%24===0);
+  let time=16;
+  for(const [id,hero] of classes.entries()) {
+    if(!hero) continue;
+    const appearance=new Uint8Array(12);
+    appearance[0]=id;
+    for(const [i,slot] of slots.entries()) {
+      const worn=new Uint8Array(4);
+      worn[slot]=4+i;
+      game.set_studio(true,appearance,worn,0,0);
+      game.frame(time+=16);
+      assert.deepEqual([...body],[id]);
+      assert.deepEqual(outfit,components[i].map(([,count],p)=>[i,p,0,count,1,3]),hero+' piece '+i);
+    }
+  }
+  assert.equal(calls.submit,38);
+  const total=38+replayBattle(game,api,gl,time);
+  assert.equal(badge.textContent,'WebGPU');
+  assert.equal(calls.submit,total,'every overlay follows a native frame');
+  assert.equal(gl.draws.length,0);
+  assert.ok(gl.occluders>0,'field geometry only primes the overlay depth');
+  game.leave_world();
+  game.set_studio(true,Uint8Array.of(6,...new Uint8Array(11)),Uint8Array.of(0,0,9,0),0,0);
+  lost.resolve({reason:'unknown'});
+  await Promise.resolve();
+  game.frame(time+=4000);
+  checkPiece(5,2,'first fallback frame');
+  assert.equal(surface.attached,false);
+  assert.equal(badge.textContent,'WebGL2 · device lost');
+  gl.draws=[];
+  game.frame(time+=16);
+  checkPiece(5,2,'pinned fallback');
+  assert.equal(sizes.length,total+1);
+  assert.equal(calls.submit,total);
+  game.free();
+  assert.equal(calls.destroyed,1);
+});
+
+test('native frames do not require a GL context, and losing both offers one retry',async()=>{
+  const {prepareWebGPU}=await import(new URL('js/gpu/webgpu_bridge.js',output));
+  const {boot,badge,calls,surface,lost}=gpuHost();
+  let retries=0;
+  const {game}=await bootstrap(binary,'native-only',async api=>{
+    document.getElementById('world-canvas').getContext=()=>null;
+    return prepareWebGPU({...boot,supported:api.supports_webgpu,onUnavailable:()=>retries++});
+  });
+  game.stream(7,asset('dawnbreak_v2_foliage.glb'));
+  game.set_studio(true,new Uint8Array(12),Uint8Array.of(4,0,0,0),0,0);
+  game.frame(16);
+  assert.equal(gl.linked,0);
+  assert.equal(calls.submit,2);
+  assert.ok(calls.draws.some(([name])=>name==='hero'));
+  assert.equal(badge.textContent,'WebGPU');
+  lost.resolve({reason:'unknown'});
+  await Promise.resolve();
+  game.frame(32);
+  game.frame(48);
+  assert.equal(retries,1);
+  assert.equal(calls.submit,2);
+  assert.equal(surface.attached,false);
+  assert.match(badge.textContent,/WebGL2 unavailable/);
+  game.free();
 });
 
 async function checkArrival(game,receive,meta) {

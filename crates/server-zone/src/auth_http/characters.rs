@@ -181,9 +181,8 @@ pub(super) async fn equip(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let (account, _guard) = auth.write_session(bearer(&headers)?).await?;
     let invalid = store_error(StoreError::InvalidItem);
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (account, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     if body.get("character_id").is_some() && body.get("char_id").is_some() {
         return Err(invalid);
     }
@@ -257,9 +256,8 @@ pub(super) async fn allocate(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let (account, _guard) = auth.write_session(bearer(&headers)?).await?;
     let invalid = store_error(StoreError::InvalidStatKind);
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (account, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     let id = parse_char_id(body.get("character_id").unwrap_or(&body["char_id"]))?;
     let kind = body["stat"].as_str().ok_or(invalid)?.to_owned();
     let points = body["points"]
@@ -281,9 +279,8 @@ pub(super) async fn milestone(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let (account, _guard) = auth.write_session(bearer(&headers)?).await?;
     let invalid = (StatusCode::BAD_REQUEST, "invalid_milestone");
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (account, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     let id = parse_char_id(&body["char_id"])?;
     let key = body["milestone_id"].as_str().ok_or(invalid)?;
     // These counters are advanced only by authoritative gameplay commands.
@@ -319,9 +316,8 @@ pub(super) async fn complete_quest(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let (account, _guard) = auth.write_session(bearer(&headers)?).await?;
     let invalid = (StatusCode::BAD_REQUEST, "invalid_quest_request");
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (account, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     let id = parse_char_id(&body["char_id"])?;
     let quest = crate::quests::find(body["quest_id"].as_str().ok_or(invalid)?)
         .ok_or((StatusCode::NOT_FOUND, "unknown_quest"))?;
@@ -358,12 +354,13 @@ pub(super) async fn craft(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let (account, _guard) = auth.write_session(bearer(&headers)?).await?;
     let invalid = (StatusCode::BAD_REQUEST, "invalid_craft_request");
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (account, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     let id = CharId(body["char_id"].as_u64().ok_or(invalid)?);
     let recipe = body["recipe_id"].as_str().ok_or(invalid)?.to_owned();
     let tx = body["tx_id"].as_str().ok_or(invalid)?.to_owned();
+    // The altar has no workshop station.
+    auth.accounts.runtime.antibot.crafted(account.id, u8::MAX);
     let summary = auth
         .accounts
         .write(auth.accounts.db.craft_charm(account.id, id, recipe, tx))

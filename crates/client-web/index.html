@@ -60,7 +60,7 @@
   </button>
  </section>
  <section id="net-crowd" class="plate" data-label="net_crowd_title" hidden>
-  <div id="fps"></div>
+  <div class="row"><span id="fps"></span><b id="renderer-badge">WebGL2</b></div>
   <div><span data-key="net_peers_label"></span> <b id="net-peers">-</b> ·
    <span data-label="net_downlink_label"><b id="net-rate">-</b> KB/s</span> ·
    <span data-key="net_server_tick_label"></span> <b id="net-tick">-</b> ms</div>
@@ -254,6 +254,7 @@
 </footer>
 <div id="stream-error" class="plate" data-key="stream_error" role="alert" hidden></div>
 <div id="loading" role="status"><svg class="crest"><use href="#sun"/></svg><span>Solvane</span></div>
+<button id="renderer-retry" type="button" hidden>Refresh</button>
 <script type="module" src="./js/main.js?v=32"></script>
 </body>
 </html>

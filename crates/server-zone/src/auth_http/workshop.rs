@@ -1,7 +1,7 @@
 //! HTTP uses the same ordered room mailbox as movement and gathering.
 use super::{Auth, Failure, UNAVAILABLE, bearer, characters, store_error};
 use crate::http_cache::{Cached, Current, JsonCache};
-use crate::world_room::{Event, Mailbox};
+use crate::world_room::{Event, Mailbox, ask};
 use axum::{
     Json,
     extract::{Query, State, rejection::JsonRejection},
@@ -182,27 +182,24 @@ pub(super) async fn order(
             json!({"character":auth.sheet(account.id,&sheet).await?,"inventory":sheet.inventory,"profession":job}),
         ));
     }
-    let (reply, result) = tokio::sync::oneshot::channel();
-    world
-        .try_send(Event::Craft {
-            owner: account.id,
-            epoch: account.session_epoch,
-            saved,
-            recipe: recipe.into(),
-            request,
-            station,
-            reply,
-        })
-        .map_err(|_| UNAVAILABLE)?;
-    let (sheet, profession) = result
-        .await
-        .map_err(|_| UNAVAILABLE)?
-        .map_err(|key| match key {
-            "accounts_unavailable" => UNAVAILABLE,
-            "invalid_session" => super::INVALID_SESSION,
-            "item_not_owned" => (StatusCode::CONFLICT, "insufficient_materials"),
-            _ => (StatusCode::CONFLICT, key),
-        })?;
+    auth.accounts.runtime.antibot.crafted(account.id, station);
+    let (sheet, profession) = ask(&world, |reply| Event::Craft {
+        owner: account.id,
+        epoch: account.session_epoch,
+        saved,
+        recipe: recipe.into(),
+        request,
+        station,
+        reply,
+    })
+    .await
+    .ok_or(UNAVAILABLE)?
+    .map_err(|key| match key {
+        "accounts_unavailable" => UNAVAILABLE,
+        "invalid_session" => super::INVALID_SESSION,
+        "item_not_owned" => (StatusCode::CONFLICT, "insufficient_materials"),
+        _ => (StatusCode::CONFLICT, key),
+    })?;
     Ok(Json(
         json!({"character":auth.sheet(account.id,&sheet).await?,"inventory":sheet.inventory,"profession":profession}),
     ))

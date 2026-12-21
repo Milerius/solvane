@@ -10,10 +10,12 @@ fn water_vs(@location(0) pos: vec3<f32>, @location(1) normal: vec3<f32>,
             @builtin(instance_index) i: u32) -> WaterPixel {
     let id = instance_ids[i];
     let model = model_matrix(id);
-    let p = model * vec4<f32>(pos,1.0);
-    var clip = frame.view_proj*p;
+    var p = model * vec4<f32>(pos,1.0);
     let mode = surfaces[id].finish.z;
-    if (mode == 4.0) { clip.z += 0.0002*clip.w; }
+    if (mode >= 13.0) { p.y = select(-18.0,-36.0,mode == 13.0); }
+    var clip = frame.view_proj*p;
+    // Keep the open sea and both cloud banks behind coplanar scenery.
+    if (mode == 4.0 || mode >= 13.0) { clip.z += 0.0002*clip.w; }
     return WaterPixel(clip,p.xyz,geometric(basis(model),normal),mode);
 }
 
@@ -157,17 +159,32 @@ fn cascade(p: vec3<f32>, across: f32, pixel: f32, light: f32, a: Atmosphere) -> 
     return vec4<f32>(exterior_tint(rgb,p),0.61+0.39*froth);
 }
 
+// Mode 13 is the far bank under Dawnbreak, mode 14 the near one.
+fn cloud_layer(p: vec3<f32>, dx: vec2<f32>, dy: vec2<f32>, far: bool, a: Atmosphere) -> vec4<f32> {
+    let scale = select(32.0,53.0,far);
+    let uv = p.xz/scale + select(vec2<f32>(0.0053,0.0013),vec2<f32>(0.0021,-0.0009),far)*frame.u_time.x;
+    let bank = textureSampleGrad(cloud_mist,linear_repeat,uv,dx/scale,dy/scale);
+    let shade = select(vec3<f32>(1.0,0.98,0.85),vec3<f32>(0.69,0.86,0.99),far);
+    let range = distance(frame.cam_pos.xyz,p);
+    let rgb = mix(bank.rgb,shade,select(0.12,0.31,far))*ambient(a);
+    let alpha = bank.a*(1.0-smoothstep(61.0,93.0,range))*select(0.74,0.89,far);
+    return vec4<f32>(mix(rgb,mist_tint(a),0.36*smoothstep(21.0,74.0,range)),alpha);
+}
+
 @fragment
 fn water_fs(input: WaterPixel) -> @location(0) vec4<f32> {
     let p = input.pos;
     let view = frame.cam_pos.xyz-p;
     let v = normalize(view);
     let up = normalize(select(-input.normal,input.normal,dot(input.normal,v) >= 0.0));
-    let pixel = length(fwidth(p));
+    let dx = dpdx(p);
+    let dy = dpdy(p);
+    let pixel = length(abs(dx)+abs(dy));
     let river = input.mode == 11.0;
     let n = water_normal(p.xz,river);
     let light = visibility(p,up);
     let a = atmosphere();
+    if (input.mode >= 13.0) { return cloud_layer(p,dx.xz,dy.xz,input.mode == 13.0,a); }
     if (abs(up.y) < 0.65 || input.mode == 12.0) {
         return cascade(p,select(p.x,p.z,p.x < -60.0),pixel,light,a);
     }

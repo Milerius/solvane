@@ -84,7 +84,7 @@ export function itemPreview(game) {
       if(active.last) game.rotate_preview?.(Math.min(100,time-active.last)*.047);
       active.last=time;
     }
-    const src=get('world-canvas'), side=Math.min(src.width,src.height);
+    const src=get('world-gpu')??get('world-canvas'), side=Math.min(src.width,src.height);
     if(side) canvas.getContext('2d').drawImage(src,(src.width-side)/2,(src.height-side)/2,
       side,side,0,0,canvas.width,canvas.height);
   }

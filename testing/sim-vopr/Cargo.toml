@@ -1,0 +1,34 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "sim-vopr"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[test]]
+name = "sweep"
+path = "sweep.rs"
+
+[dev-dependencies]
+kernel = { path = "../../crates/kernel" }
+sim-core = { path = "../../crates/sim-core" }
+sim-math = { path = "../../crates/sim-math" }
+proto = { path = "../../crates/proto" }
+bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+too_many_lines = "deny"
+
+# Keep overflow checks and debug assertions on during the ECS sweep.
+[profile.test.package.sim-core]
+opt-level = 1
+
+[profile.test.package.bevy_ecs]
+opt-level = 1
+
+[profile.test.package.proto]
+opt-level = 1

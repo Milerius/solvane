@@ -35,7 +35,11 @@ impl Heroes {
             }
             self.props.push(&Rigid {
                 tint: [1.; 3],
-                gait: (id < 3).then(|| s.guide_motion(id)),
+                gait: if id < 3 {
+                    s.guide_motion(id)
+                } else {
+                    Default::default()
+                },
                 mesh: u16::from(id),
                 model: model(pos, yaw, 0.),
                 flash: if id == 3 {
@@ -51,7 +55,7 @@ impl Heroes {
                 self.props.push(&Rigid {
                     mesh: 4,
                     tint: [1.; 3],
-                    gait: None,
+                    gait: Default::default(),
                     model: model(pos, t * 0.85, 0.),
                     flash: 0.,
                 });
@@ -122,7 +126,7 @@ impl Heroes {
                         kind as u8,
                         Rigid {
                             tint: [1.; 3],
-                            gait: None,
+                            gait: Default::default(),
                             mesh: kind as u16,
                             model: model(pose.pos + Vec3::Y * pose.hop, pose.yaw, pose.lunge())
                                 * rotation,
@@ -178,7 +182,7 @@ impl Heroes {
                 self.props.push(&Rigid {
                     mesh,
                     tint,
-                    gait: Some(s.resident_motion(id)),
+                    gait: s.resident_motion(id),
                     model: model(pos, yaw, 0.) * Mat4::from_scale(Vec3::new(width, height, width)),
                     flash: 0.,
                 });

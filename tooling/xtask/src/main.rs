@@ -339,6 +339,7 @@ fn wasm_build(root: &Path) -> Result<String, String> {
     copy_runtime_assets(root, &dist)?;
     publish::publish_catalog(root, &dist)?;
     publish::publish_shaders(root, &dist)?;
+    publish::version_runtime(&dist).map_err(|e| format!("version runtime: {e}"))?;
 
     let bytes = fs::metadata(&bg_wasm)
         .map_err(|e| format!("stat WASM: {e}"))?

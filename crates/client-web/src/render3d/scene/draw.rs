@@ -2,7 +2,7 @@ use super::{Gl, JsResult, glb};
 use crate::render3d::GlStateCache;
 use web_sys::WebGlVertexArrayObject;
 pub struct Draw {
-    pub(in crate::render3d) vao: WebGlVertexArrayObject,
+    pub(in crate::render3d) vao: Option<WebGlVertexArrayObject>,
     pub(in crate::render3d) count: i32,
     pub material: usize,
 }
@@ -16,15 +16,19 @@ impl Draw {
         }
     }
 
-    pub fn mesh(gl: &Gl, primitives: &[glb::Primitive]) -> JsResult<Vec<Self>> {
+    pub fn mesh(gl: Option<&Gl>, primitives: &[glb::Primitive]) -> JsResult<Vec<Self>> {
         let mut draws = Vec::with_capacity(primitives.len());
         for p in primitives {
-            draws.push(Self::upload(gl, p)?);
+            draws.push(Self {
+                vao: gl.map(|ctx| Self::upload(ctx, p)).transpose()?,
+                count: p.count,
+                material: p.material,
+            });
         }
         Ok(draws)
     }
 
-    fn upload(gl: &Gl, p: &glb::Primitive) -> JsResult<Self> {
+    fn upload(gl: &Gl, p: &glb::Primitive) -> JsResult<WebGlVertexArrayObject> {
         let vao = gl.create_vertex_array().ok_or("no VAO")?;
         gl.bind_vertex_array(Some(&vao));
         for (location, bytes) in (0..).zip(p.attributes) {
@@ -60,36 +64,29 @@ impl Draw {
         gl.bind_buffer(Gl::ELEMENT_ARRAY_BUFFER, Some(&indices));
         gl.buffer_data_with_u8_array(Gl::ELEMENT_ARRAY_BUFFER, p.indices, Gl::STATIC_DRAW);
         gl.bind_vertex_array(None);
-        Ok(Self {
-            vao,
-            count: p.count,
-            material: p.material,
-        })
+        Ok(vao)
     }
 
-    pub fn submit_uncovered(&self, gl: &GlStateCache, hidden: &[(i32, i32)]) {
-        gl.vao(Some(&self.vao));
+    // Half-open triangle runs are shared by both renderers, including depth.
+    // WebGL2 takes byte offsets, WebGPU takes the index offset directly.
+    pub fn uncovered(&self, hidden: &[(i32, i32)], mut draw: impl FnMut(i32, i32)) {
         let mut start = 0;
-        // Triangle offsets become index counts and byte offsets for u16 indices.
         for &(from, to) in hidden {
             if from * 3 > start {
-                gl.draw_elements_with_i32(
-                    Gl::TRIANGLES,
-                    from * 3 - start,
-                    Gl::UNSIGNED_SHORT,
-                    start * 2,
-                );
+                draw(start, from * 3 - start);
             }
             start = to * 3;
         }
         if self.count > start {
-            gl.draw_elements_with_i32(
-                Gl::TRIANGLES,
-                self.count - start,
-                Gl::UNSIGNED_SHORT,
-                start * 2,
-            );
+            draw(start, self.count - start);
         }
+    }
+
+    pub fn submit_uncovered(&self, gl: &GlStateCache, hidden: &[(i32, i32)]) {
+        gl.vao(self.vao.as_ref());
+        self.uncovered(hidden, |start, count| {
+            gl.draw_elements_with_i32(Gl::TRIANGLES, count, Gl::UNSIGNED_SHORT, start * 2);
+        });
     }
 
     pub fn submit(&self, gl: &GlStateCache) {

@@ -88,10 +88,8 @@ pub(super) async fn select(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let token = bearer(&headers)?;
-    let (account, _guard) = auth.write_session(token).await?;
     let invalid = store_error(StoreError::UnknownRealm);
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (account, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     let realm = body["realm_id"]
         .as_str()
         .and_then(find_realm)

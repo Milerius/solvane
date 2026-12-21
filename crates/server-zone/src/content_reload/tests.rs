@@ -388,15 +388,17 @@ async fn failed_sqlite_activation_never_swaps_and_corrupt_history_fails_closed()
 #[tokio::test]
 async fn archived_encounters_recover_their_original_cosmetic_scripts_after_reload()
 -> std::result::Result<(), Box<dyn std::error::Error>> {
-    use crate::luau_host::Input;
+    use crate::luau_host::{Input, LEGACY_ABI};
     use std::collections::BTreeMap;
     let db = DbReactor::in_memory()?;
     let path = ContentStore::fixture().path.clone();
     let files = valid_files();
     let sources = Sources::read(&path)?;
     let hashes = BTreeMap::from([
+        ("act1_quests_and_npcs.luau".to_owned(), [3; 32]),
         ("dawnbreak_ambient.luau".to_owned(), [1; 32]),
         ("belfry_boss_cues.luau".to_owned(), [2; 32]),
+        ("flavor_and_challenges.luau".to_owned(), [4; 32]),
     ]);
     let prior = ContentSnapshot::bundle(&files, 1, false, &sources, sources.bind(hashes)?)?;
     prior.persist(&db).await?;
@@ -408,6 +410,18 @@ async fn archived_encounters_recover_their_original_cosmetic_scripts_after_reloa
     let (_, scripts) = store.recover_pin(&db, &prior.rules).await?;
     assert_eq!(scripts.get(cue), prior.scripts.get(cue));
     assert_eq!(scripts.get(cue).ok_or("lost prior artifact")?.1, [2; 32]);
+    // A run saved by the previous release keeps its rules and native cues. Any
+    // other script ABI is still refused.
+    let rows = toml::from_str::<Spells>(&files[0])?.lower()?;
+    let text = std::str::from_utf8(&prior.canonical)?;
+    for (version, abi, readable) in [(3, LEGACY_ABI, true), (4, "future-9", false)] {
+        let bytes = text.replace(ABI, abi).into_bytes();
+        let pin = BattleRules::compile(version, sha256(&bytes), &rows)?;
+        db.record_content(version, pin.digest(), bytes).await?;
+        let recovered = store.recover_pin(&db, &pin).await;
+        assert_eq!(recovered.is_ok(), readable, "{abi}");
+        assert!(recovered.is_err() || recovered?.1.get(cue).is_none());
+    }
     db.close().await?;
     Ok(())
 }

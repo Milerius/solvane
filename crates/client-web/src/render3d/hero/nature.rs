@@ -168,7 +168,7 @@ impl Plant<'_> {
         Some(Rigid {
             mesh: self.species as u16,
             tint: [1.; 3],
-            gait: None,
+            gait: Default::default(),
             model,
             flash: 0.,
         })

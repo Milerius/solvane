@@ -78,7 +78,7 @@ const PASSIVES: [(u8, u8, &str, &str); 12] = [
     ),
 ];
 
-use crate::world_room::BuildEdit;
+use crate::world_room::{BuildEdit, ask};
 use kernel::{CharId, ClassId, deck::Deck};
 
 pub(super) async fn catalog(State(auth): State<Arc<Auth>>) -> impl axum::response::IntoResponse {
@@ -130,17 +130,15 @@ pub(super) async fn change(
         BuildEdit::Equip(order) => order.request.map(|n| n.to_string()),
         _ => None,
     };
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    world
-        .try_send(Event::Build(owner.id, owner.session_epoch, id, edit, tx))
-        .map_err(|_| UNAVAILABLE)?;
-    let b = rx
-        .await
-        .map_err(|_| UNAVAILABLE)?
-        .map_err(|error| match error {
-            auth::StoreError::InvalidTransaction => (StatusCode::CONFLICT, "build_conflict"),
-            other => store_error(other),
-        })?;
+    let b = ask(world, |reply| {
+        Event::Build(owner.id, owner.session_epoch, id, edit, reply)
+    })
+    .await
+    .ok_or(UNAVAILABLE)?
+    .map_err(|error| match error {
+        auth::StoreError::InvalidTransaction => (StatusCode::CONFLICT, "build_conflict"),
+        other => store_error(other),
+    })?;
     Ok(Json(
         json!({"character":build_json(&b),"deck":b.deck,"catalog_rev":super::equipment::REV,
         "request_id":request,"auto_removed":b.auto_removed}),

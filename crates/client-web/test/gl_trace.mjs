@@ -76,6 +76,9 @@ export function record(context) {
   context.trace=()=>digest.digest('hex');
   context.createProgram=()=>({id:next++, state:{}});
   context.depthMask=value=>{depth=value};
+  // Depth-only draws occlude. They must not count as painted geometry.
+  Object.assign(context,{ink:true,occluders:0,effects:[],colorMask:red=>{context.ink=red},
+    drawArraysInstanced:()=>{context.effects.push([current.state.mode?.[0],context.ink])}});
   const toggle=(cap,on)=>{
     if(cap===0xb44) cull=on;
     if(cap===0xbe2) blend=on;

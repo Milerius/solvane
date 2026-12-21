@@ -22,7 +22,7 @@ use tokio::sync::Mutex;
 type Result<T> = std::result::Result<T, &'static str>;
 const FILES: [&str; 3] = ["spells.toml", "monsters.toml", "drops.toml"];
 const SOURCE_CHANGED: &str = "content changed during validation";
-const WORKER_FAILED: &str = "reload worker failed";
+pub(crate) const WORKER_FAILED: &str = "reload worker failed";
 const ARCHIVE_UNAVAILABLE: &str = "archive unavailable";
 
 pub(super) struct ContentSnapshot {
@@ -193,15 +193,18 @@ impl ContentStore {
     }
 
     fn prepare(&self, expected: Option<[u8; 32]>) -> Result<Option<Arc<ContentSnapshot>>> {
-        let files = watcher::read(&self.path).map_err(|reason| {
+        // The watcher saw a complete bundle a moment ago. A file missing now is
+        // a rename-over save in progress, for tables and scripts alike.
+        let interrupted = |reason| {
             if expected.is_some() {
                 SOURCE_CHANGED
             } else {
                 reason
             }
-        })?;
+        };
+        let files = watcher::read(&self.path).map_err(interrupted)?;
         let current = self.current();
-        let sources = Sources::read(&self.path)?;
+        let sources = Sources::read(&self.path).map_err(interrupted)?;
         if expected.is_some_and(|key| {
             key == current.source || sources.fingerprint(fingerprint(&files)) != key
         }) {

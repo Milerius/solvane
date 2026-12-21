@@ -13,8 +13,8 @@ pub use components::{
 pub use prediction::FreePlayer;
 pub use routines::{NpcPose, NpcRoutine, npc_routine_poses};
 pub use schedule::{
-    SimSet, WorldEvent, build_world_schedule, drain_world_events, step_free_world, tick_peers,
-    trigger_emote,
+    SimSet, WorldEvent, build_world_schedule, commit_harvest, drain_world_events, stage_harvest,
+    step_free_world, tick_peers, trigger_emote,
 };
 #[path = "world/combat/mod.rs"]
 pub mod combat;
@@ -448,7 +448,9 @@ pub fn harvest_node(
     id: CharId,
     node: u8,
 ) -> Result<HarvestOutcome, &'static str> {
-    schedule::harvest(world, id, node)
+    let staged = stage_harvest(world, id, node)?;
+    commit_harvest(world, &staged);
+    Ok(staged.outcome)
 }
 
 /// Returns peers in stable character order independent of ECS storage order.

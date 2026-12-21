@@ -11,6 +11,7 @@ mod http_cache;
 mod limits;
 mod luau_host;
 mod quests;
+mod quota;
 mod room;
 mod sharding;
 mod shutdown;
@@ -113,6 +114,15 @@ async fn health(State(accounts): State<accounts::Accounts>) -> Json<Value> {
     let metrics = accounts.db.metrics();
     let state = &accounts.runtime;
     let draining = state.draining.load(Ordering::Acquire);
+    // A public counter that moves with a detector is an oracle for tuning a
+    // bot. Production keeps the fields and logs the values for its operators.
+    let private = |value: u64| {
+        if accounts.deployment.production {
+            0
+        } else {
+            value
+        }
+    };
     Json(json!({
         "status": if draining {"draining"} else {"ok"}, "protocol": PROTOCOL_VERSION,
         "draining": draining,
@@ -131,10 +141,10 @@ async fn health(State(accounts): State<accounts::Accounts>) -> Json<Value> {
         "luau_calls": accounts.content.host.metrics.calls.load(Ordering::Relaxed),
         "luau_faults": accounts.content.host.metrics.faults.load(Ordering::Relaxed),
         "rate_limited_total": state.rate_limited_total.load(Ordering::Relaxed),
-        "shadow_muted_total": state.shadow_muted_total.load(Ordering::Relaxed),
-        "bot_score": state.antibot.highest(),
-        "antibot_audited": state.antibot.audited.load(Ordering::Relaxed),
-        "antibot_throttled": state.antibot.throttled.load(Ordering::Relaxed),
+        "shadow_muted_total": private(state.shadow_muted_total.load(Ordering::Relaxed)),
+        "bot_score": private(state.antibot.highest().into()),
+        "antibot_audited": private(state.antibot.audited.load(Ordering::Relaxed)),
+        "antibot_throttled": private(state.antibot.throttled.load(Ordering::Relaxed)),
         "db": {
             "queued_writes": accounts.queued_writes(),
             "batches_committed": metrics.total_batches,

@@ -48,6 +48,17 @@ type SocketId = u64;
 
 pub(super) type Mailbox = mpsc::Sender<Event>;
 
+/// Queue one command and await the actor's answer. A full mailbox fails at
+/// once instead of letting callers pile up outside its bound.
+pub(super) async fn ask<T>(
+    room: &Mailbox,
+    command: impl FnOnce(oneshot::Sender<T>) -> Event,
+) -> Option<T> {
+    let (reply, answer) = oneshot::channel();
+    room.try_send(command(reply)).ok()?;
+    answer.await.ok()
+}
+
 pub(super) struct Crowd {
     pub count: usize,
     pub total_online: u16,

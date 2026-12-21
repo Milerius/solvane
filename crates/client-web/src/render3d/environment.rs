@@ -146,9 +146,9 @@ pub(super) struct FrameLight {
     pub plants: Vec4,
     // Eye and target, with distance and reciprocal for the foliage cutaway.
     pub camera: [[f32; 4]; 2],
-    arena: Vec4,
-    rows: [f32; 32],
-    lamps: [[f32; 4]; 6],
+    pub arena: Vec4,
+    pub rows: [f32; 32],
+    pub lamps: [[f32; 4]; 6],
     pub biome: [f32; 4],
     pub climate: [f32; 4],
 }
@@ -262,7 +262,9 @@ impl FrameLight {
             let phase = f32::from(i);
             let flicker =
                 0.98 + 0.025 * (time * 3.2 + phase).sin() + 0.015 * (time * 5.1 + phase).sin();
-            *slot = [x, y, z, flicker];
+            if y > -100. {
+                *slot = [x, y, z, flicker];
+            }
         }
         lights
     }

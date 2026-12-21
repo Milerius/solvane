@@ -39,3 +39,73 @@ fn all_ring_subdivisions_follow_the_island_plane() {
         }
     }
 }
+
+// battle_replay.mjs feeds these frames to the published binary and records the
+// tactical overlay above WebGPU. Refresh the file after a protocol change.
+#[test]
+fn recorded_battle_frames_match_the_protocol() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::Reply;
+    use std::fmt::Write;
+    let (_, peer) = crate::world_state::tests::joined();
+    let mut battle = crate::world_state::tests::encounter();
+    battle.board_id = kernel::BoardId(1);
+    for unit in &mut battle.units[1..] {
+        unit.actor_id += 3;
+    }
+    battle.walkable_mask = [8191; 13];
+    battle.walkable_mask[2] = 8191 & !(1 << 2) & !(1 << 9);
+    battle.pillar_mask[2] = 1 << 2;
+    battle.pit_mask[2] = 1 << 9;
+    // Then a class spell strikes the nearest hound.
+    let mut cast = battle.clone();
+    let spell_id = (32..104)
+        .find(|&id| sim_core::way_spell(id).is_some_and(|s| s.damage > 0))
+        .ok_or("no damage spell")?;
+    cast.revision += 1;
+    cast.units[1].hp -= 20;
+    cast.events = vec![
+        proto::CombatLogEvent::CastStarted {
+            unit: 0,
+            spell_id,
+            to: cast.units[1].pos,
+        },
+        proto::CombatLogEvent::Damaged {
+            unit: 1,
+            amount: 20,
+            backstab: false,
+            flank: false,
+        },
+    ];
+    let mut text = String::new();
+    for frame in [
+        Reply::Welcome {
+            total_online: 1,
+            battle: None,
+            progression: proto::ProgressionSnapshot::default(),
+            mobs: vec![],
+            satchel: [0; 3],
+            harvest_ready_mask: 4095,
+            emotes: vec![],
+            version: proto::WORLD_PROTOCOL_VERSION,
+            char_id: peer.char_id,
+            equipment: peer.equipment,
+            region: peer.region,
+            tick: 0,
+            skiff: (&sim_core::SkiffState::default()).into(),
+            players: vec![peer],
+        },
+        Reply::BattleUpdate(Some(battle)),
+        Reply::BattleUpdate(Some(cast)),
+    ] {
+        for byte in proto::encode_world_server(&frame)? {
+            write!(text, "{byte:02x}")?;
+        }
+        text.push('\n');
+    }
+    assert_eq!(
+        text,
+        include_str!("../../../test/battle_frames.txt"),
+        "{text}"
+    );
+    Ok(())
+}

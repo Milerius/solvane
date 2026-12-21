@@ -1,5 +1,6 @@
 //! One pose per visible hero per frame, shared by the sun and camera passes.
 mod coverage;
+mod gpu;
 mod wearables;
 pub(crate) use wearables::visual_equipment;
 mod nature;
@@ -28,7 +29,7 @@ mod pack;
 use pack::{Pack, textures};
 struct Rigid {
     tint: [f32; 3],
-    gait: Option<(f32, f32, f32)>,
+    gait: (f32, f32, f32),
     mesh: u16,
     model: Mat4,
     flash: f32,
@@ -61,7 +62,7 @@ impl Rigid {
         Self {
             mesh: u16::from(kind),
             tint: [1.; 3],
-            gait: None,
+            gait: Default::default(),
             model: model(pos, yaw, 0.),
             flash: 0.,
         }
@@ -144,12 +145,13 @@ impl Pass {
         gl: &GlStateCache,
         heroes: &Heroes,
         vp: Mat4,
-        env: Option<&Environment>,
+        color: Option<&Programs>,
         portrait: Option<(&DrawKey, &Instance)>,
     ) {
         matrix(gl, &self.vp, vp);
-        if env.is_some() {
-            heroes.tone.set(gl, [1.; 3]);
+        let env = color.map(|programs| &programs.env);
+        if let Some(programs) = color {
+            programs.tone.set(gl, [1.; 3]);
         }
         self.breeze.set(gl, -1.);
         self.bend.set(gl, heroes.bend);
@@ -175,8 +177,8 @@ impl Pass {
                     pack.bind(gl);
                     bind = false;
                 }
-                if env.is_some() {
-                    heroes.tint(gl, &h.dyes, h.flash);
+                if let Some(programs) = color {
+                    programs.tint(gl, &h.dyes, h.flash);
                 }
                 matrix(gl, &self.model, h.model);
                 gl.uniform_matrix4fv_with_f32_array(
@@ -185,7 +187,7 @@ impl Pass {
                     h.pose.bones.as_flattened(),
                 );
                 if wearables::covers_hair(k.gear[0]) {
-                    pack.hooded(gl, class, env, k.gear[0] != 3);
+                    pack.hooded(gl, class, env, k.gear[0]);
                 } else {
                     pack.draw(gl, 0, env);
                 }
@@ -201,13 +203,13 @@ impl Pass {
                     let Some(mesh) = wearables::mesh(index, slot, item) else {
                         continue;
                     };
-                    if env.is_some() {
+                    if let Some(programs) = color {
                         if bind {
                             pack.bind(gl);
                             bind = false;
                         }
                         if tint {
-                            heroes.tint(gl, &h.dyes, h.flash);
+                            programs.tint(gl, &h.dyes, h.flash);
                             tint = false;
                         }
                     }
@@ -217,7 +219,7 @@ impl Pass {
             }
         }
         if portrait.is_none() {
-            self.draw_props(gl, heroes, env);
+            self.draw_props(gl, heroes, color);
         }
     }
 }
@@ -235,20 +237,23 @@ pub struct Heroes {
     focus: Vec3,
     wind: f32,
     bend: [f32; 4],
-    tone: Cached<[f32; 3]>,
-    plant_focus: Uniform,
     props: Rigids,
     enemies: Rigids,
-    flash: Cached<f32>,
     keys: Vec<DrawKey>,
     instances: Vec<Instance>,
+}
+
+pub(super) struct Programs {
+    tone: Cached<[f32; 3]>,
+    plant_focus: Uniform,
+    flash: Cached<f32>,
     color: Pass,
     depth: Pass,
     env: Environment,
     dyes: Cached<Dyes>,
 }
 
-impl Heroes {
+impl Programs {
     pub fn new(gl: &Gl) -> JsResult<Self> {
         let color = Pass::new(gl, &shaders::hero_fragment()?)?;
         let env = Environment::new(gl, &color.shader)?;
@@ -259,6 +264,25 @@ impl Heroes {
             .shader
             .uniforms(gl, &["u_tone", "u_plant_focus", "u_flash", "u_dyes[0]"])?;
         Ok(Self {
+            tone: tone.into(),
+            plant_focus,
+            flash: flash.into(),
+            dyes: dyes.into(),
+            color,
+            env,
+            depth: Pass::new(gl, shaders::DEPTH)?,
+        })
+    }
+
+    fn tint(&self, gl: &GlStateCache, dyes: &Dyes, flash: f32) {
+        self.dyes.set(gl, dyes);
+        self.flash.set(gl, flash);
+    }
+}
+
+impl Heroes {
+    pub fn new() -> Self {
+        Self {
             bodies: [const { None }; 8],
             gear: None,
             wearables: None,
@@ -271,21 +295,20 @@ impl Heroes {
             focus: Vec3::ZERO,
             wind: 0.,
             bend: [0.; 4],
-            tone: tone.into(),
-            plant_focus,
             props: Rigids::new(10 + super::columns::PATROLS),
             enemies: Rigids::new(super::columns::PATROLS),
-            flash: flash.into(),
             keys: Vec::with_capacity(super::columns::HEROES),
             instances: Vec::with_capacity(super::columns::HEROES),
-            dyes: dyes.into(),
-            color,
-            env,
-            depth: Pass::new(gl, shaders::DEPTH)?,
-        })
+        }
     }
 
-    pub fn upload(&mut self, gl: &Gl, index: usize, bytes: &[u8], bitmaps: &Array) -> JsResult {
+    pub fn upload(
+        &mut self,
+        gl: Option<&Gl>,
+        index: usize,
+        bytes: &[u8],
+        bitmaps: &Array,
+    ) -> JsResult {
         let (layout, loaded) = match index {
             6 => (Layout::Textured, self.gear.is_some()),
             17 => (Layout::Wearables, self.wearables.is_some()),
@@ -306,7 +329,10 @@ impl Heroes {
         let pack = Pack {
             meshes,
             materials: scene.materials,
-            textures: textures(gl, bitmaps)?,
+            textures: gl
+                .map(|ctx| textures(ctx, bitmaps))
+                .transpose()?
+                .unwrap_or_default(),
         };
         if let Some(rig) = scene.rig {
             self.bodies[index - 10] = Some((rig, pack));
@@ -323,11 +349,6 @@ impl Heroes {
             self.gear = Some(pack);
         }
         Ok(())
-    }
-
-    fn tint(&self, gl: &GlStateCache, dyes: &Dyes, flash: f32) {
-        self.dyes.set(gl, dyes);
-        self.flash.set(gl, flash);
     }
 
     pub fn contacts(&self) -> impl Iterator<Item = (Vec3, f32, bool)> + '_ {
@@ -416,18 +437,26 @@ impl Heroes {
             });
         }
     }
+}
 
-    pub fn color(&self, gl: &GlStateCache, frame: &super::environment::FrameLight, vp: Mat4) {
+impl Programs {
+    pub fn color(
+        &self,
+        gl: &GlStateCache,
+        actors: &Heroes,
+        frame: &super::environment::FrameLight,
+        vp: Mat4,
+    ) {
         gl.cull(false);
         gl.program(&self.color.shader);
         self.env.set(gl, frame, frame.plants);
-        self.color.draw(gl, self, vp, Some(&self.env), None);
+        self.color.draw(gl, actors, vp, Some(self), None);
         gl.cull(true);
     }
 
-    pub fn depth(&self, gl: &GlStateCache, light: Mat4) {
+    pub fn depth(&self, gl: &GlStateCache, actors: &Heroes, light: Mat4) {
         gl.program(&self.depth.shader);
-        self.depth.draw(gl, self, light, None, None);
+        self.depth.draw(gl, actors, light, None, None);
     }
 }
 

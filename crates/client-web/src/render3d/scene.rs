@@ -241,7 +241,7 @@ impl Object {
 }
 
 impl Chunk {
-    pub fn upload(gl: &Gl, index: usize, bytes: &[u8]) -> JsResult<Self> {
+    pub fn upload(gl: Option<&Gl>, index: usize, bytes: &[u8]) -> JsResult<Self> {
         let mut data = glb::parse(bytes)?;
         if index == CAST {
             data.dawn_cast()?;

@@ -208,6 +208,96 @@ fn web_catalog_preserves_all_five_languages_and_rejects_mismatched_keys() -> std
 }
 
 #[test]
+fn runtime_urls_track_the_wasm_and_shader_abi_as_one_revision() -> std::io::Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("runtime-revision-{}", std::process::id()));
+    fs::create_dir(&path)?;
+    let scratch = Scratch(path);
+    let dist = &scratch.0;
+    for dir in ["js/gpu", "css", "assets/shaders_wgsl"] {
+        fs::create_dir_all(dist.join(dir))?;
+    }
+    let publish = |wasm: &[u8], shader: &str| -> std::io::Result<String> {
+        for (file, text) in [
+            ("index.html", "./js/main.js?v=32 ./css/theme.css?v=32"),
+            (
+                "js/main.js",
+                "../client_web.js?v=32 ./gpu/bridge.js?v=32 ./client_web_bg.wasm?v=32",
+            ),
+            ("js/gpu/bridge.js", "world.wgsl?v=32 rock.png?v=32"),
+            ("css/theme.css", "body{}"),
+            ("client_web.js", "bindings"),
+            ("assets/shaders_wgsl/world.wgsl", shader),
+        ] {
+            fs::write(dist.join(file), text)?;
+        }
+        fs::write(dist.join("client_web_bg.wasm"), wasm)?;
+        publish::version_runtime(dist)?;
+        let index = fs::read_to_string(dist.join("index.html"))?;
+        let revision = index
+            .split_whitespace()
+            .next()
+            .and_then(|src| src.split_once("?v="))
+            .map(|pair| pair.1)
+            .unwrap_or_default();
+        assert!(revision.ends_with("-32"));
+        assert_eq!(index.matches(revision).count(), 2);
+        assert_eq!(
+            fs::read_to_string(dist.join("js/main.js"))?
+                .matches(revision)
+                .count(),
+            3
+        );
+        assert_eq!(
+            fs::read_to_string(dist.join("js/gpu/bridge.js"))?,
+            format!("world.wgsl?v={revision} rock.png?v=32")
+        );
+        assert_eq!(
+            fs::read_to_string(dist.join("assets/shaders_wgsl/world.wgsl"))?,
+            shader
+        );
+        assert_eq!(fs::read(dist.join("client_web_bg.wasm"))?, wasm);
+        Ok(revision.to_owned())
+    };
+    let initial = publish(b"wasm", "world")?;
+    assert_eq!(publish(b"wasm", "world")?, initial);
+    assert_ne!(publish(b"wasm", "new world")?, initial);
+    assert_ne!(publish(b"wasm2", "world")?, initial);
+    Ok(())
+}
+
+#[test]
+fn publishes_all_seven_external_wgsl_sources_and_drops_retired_stages() -> std::io::Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("wgsl-test-{}", std::process::id()));
+    fs::create_dir(&path)?;
+    let scratch = Scratch(path);
+    let dist = scratch.0.join("dist");
+    let output = dist.join("assets/shaders_wgsl");
+    fs::create_dir_all(&output)?;
+    fs::write(output.join("retired.wgsl"), "old")?;
+    fs::write(output.join("hero.wgsl"), "stale")?;
+    publish::publish_shaders(&repo_root(), &dist).map_err(std::io::Error::other)?;
+    let sources = repo_root().join("assets/shaders_wgsl");
+    let mut count = 0;
+    for file in fs::read_dir(sources)? {
+        let file = file?;
+        if file.path().extension().is_some_and(|ext| ext == "wgsl") {
+            assert_eq!(
+                fs::read(output.join(file.file_name()))?,
+                fs::read(file.path())?
+            );
+            count += 1;
+        }
+    }
+    assert_eq!(count, 7);
+    assert_eq!(fs::read_dir(output)?.count(), count);
+    Ok(())
+}
+
+#[test]
 fn renderer_assets_are_required_and_a_republish_replaces_stale_shaders() -> std::io::Result<()> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target")

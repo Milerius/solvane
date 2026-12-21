@@ -1,6 +1,7 @@
 //! One compact transform stream per template, shared by color and depth.
 use super::columns::{HEROES, PATROLS, Positions};
 use super::environment::FrameLight;
+use super::webgpu::{Packet, Passes, Surface};
 use super::{
     Cached, Gl, GlStateCache, JsResult, Mat4, Program, State, Uniform, Vec3, matrix, scene::Draw,
     shaders,
@@ -15,13 +16,23 @@ pub fn visible(s: &State) -> bool {
 }
 
 struct Batch {
+    mesh: usize,
     draws: Vec<Draw>,
     roots: Vec<Mat4>,
     positions: Positions,
     stream: Stream,
-    buffer: WebGlBuffer,
+    buffer: Option<WebGlBuffer>,
     count: i32,
     tree: bool,
+}
+
+impl Batch {
+    fn visible(&self, s: &State, view: &Frustum, p: Vec3) -> bool {
+        let radius = if self.tree { 10. } else { 3.8 };
+        s.outside_arena(p, radius)
+            && (p.distance_squared(s.camera.target) <= (24. + radius).powi(2)
+                || view.sphere(p, radius * 1.6))
+    }
 }
 
 struct Pass {
@@ -63,12 +74,29 @@ pub struct Plants {
     batches: Vec<Batch>,
     actors: Positions,
     speeds: Vec<f32>,
-    depth: Pass,
-    color: Pass,
+    passes: Option<[Pass; 2]>,
+}
+
+fn instance_buffer(gl: &Gl, count: usize, draws: &[Draw]) -> JsResult<WebGlBuffer> {
+    let size = i32::try_from(count * 80).map_err(|_| "plant buffer size")?;
+    let buffer = gl.create_buffer().ok_or("plant transforms")?;
+    gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&buffer));
+    gl.buffer_data_with_i32(Gl::ARRAY_BUFFER, size, Gl::DYNAMIC_DRAW);
+    for d in draws {
+        gl.bind_vertex_array(d.vao.as_ref());
+        // Four columns of the model matrix followed by the nearest actor.
+        for (location, offset) in (4..9).zip([0, 16, 32, 48, 64]) {
+            gl.enable_vertex_attrib_array(location);
+            gl.vertex_attrib_pointer_with_i32(location, 4, Gl::FLOAT, false, 80, offset);
+            gl.vertex_attrib_divisor(location, 1);
+        }
+    }
+    gl.bind_vertex_array(None);
+    Ok(buffer)
 }
 
 impl Plants {
-    pub fn upload(gl: &Gl, bytes: &[u8]) -> JsResult<Self> {
+    pub fn upload(gl: Option<&Gl>, bytes: &[u8]) -> JsResult<Self> {
         let scene = glb::load(bytes, glb::Layout::Botanical)?;
         let mut batches = Vec::with_capacity(scene.roots.len());
         for &id in &scene.roots {
@@ -86,20 +114,11 @@ impl Plants {
             for root in &roots {
                 positions.push(root.w_axis.truncate());
             }
-            let size = i32::try_from(roots.len() * 80).map_err(|_| "plant buffer size")?;
-            let buffer = gl.create_buffer().ok_or("plant transforms")?;
-            gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&buffer));
-            gl.buffer_data_with_i32(Gl::ARRAY_BUFFER, size, Gl::DYNAMIC_DRAW);
-            for d in &draws {
-                gl.bind_vertex_array(Some(&d.vao));
-                // Four columns of the model matrix followed by the nearest actor.
-                for (location, offset) in (4..9).zip([0, 16, 32, 48, 64]) {
-                    gl.enable_vertex_attrib_array(location);
-                    gl.vertex_attrib_pointer_with_i32(location, 4, Gl::FLOAT, false, 80, offset);
-                    gl.vertex_attrib_divisor(location, 1);
-                }
-            }
+            let buffer = gl
+                .map(|ctx| instance_buffer(ctx, roots.len(), &draws))
+                .transpose()?;
             batches.push(Batch {
+                mesh,
                 draws,
                 positions,
                 stream: Stream::new(roots.len()),
@@ -109,13 +128,16 @@ impl Plants {
                 tree: node.name.starts_with("Tree_"),
             });
         }
-        gl.bind_vertex_array(None);
+        let passes = if let Some(gl) = gl {
+            Some([Pass::new(gl, true)?, Pass::new(gl, false)?])
+        } else {
+            None
+        };
         Ok(Self {
             batches,
             actors: Positions::new(HEROES + PATROLS + 10),
             speeds: Vec::with_capacity(HEROES + PATROLS + 10),
-            depth: Pass::new(gl, true)?,
-            color: Pass::new(gl, false)?,
+            passes,
         })
     }
 
@@ -126,6 +148,22 @@ impl Plants {
             .flat_map(|b| b.positions.iter())
             .collect()
     }
+    pub fn pack_gpu(&self, packet: &mut Packet, frame: super::FrameView<'_>) {
+        for b in &self.batches {
+            for (p, draw) in b.draws.iter().enumerate() {
+                let mode = f32::from(u8::try_from(draw.material).unwrap_or_default());
+                let surface = Surface::new(mode);
+                let start = packet.len();
+                for &root in &b.roots {
+                    if b.visible(frame.state, frame.view, root.w_axis.truncate()) {
+                        packet.instance(root, &surface);
+                    }
+                }
+                packet.draw([7, b.mesh, p], 0, draw.count, start, Passes::ColorAndShadow);
+            }
+        }
+    }
+
     pub fn prepare(&mut self, gl: &Gl, s: &State, view: &Frustum) {
         self.actors.clear();
         self.speeds.clear();
@@ -145,13 +183,9 @@ impl Plants {
             }
         }
         for b in &mut self.batches {
-            let radius = if b.tree { 10. } else { 3.8 };
             let mut count = 0;
             for (id, p) in b.positions.iter().enumerate() {
-                if !s.outside_arena(p, radius)
-                    || (p.distance_squared(s.camera.target) > (24. + radius).powi(2)
-                        && !view.sphere(p, radius * 1.6))
-                {
+                if !b.visible(s, view, p) {
                     continue;
                 }
                 let mut actor = [500.; 4];
@@ -170,18 +204,17 @@ impl Plants {
             }
             b.count = i32::try_from(count).unwrap_or_default();
             if let Some((offset, bytes)) = b.stream.changed() {
-                gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&b.buffer));
+                gl.bind_buffer(Gl::ARRAY_BUFFER, b.buffer.as_ref());
                 gl.buffer_sub_data_with_i32_and_u8_array(Gl::ARRAY_BUFFER, offset, bytes);
             }
         }
     }
 
     pub fn draw(&self, gl: &GlStateCache, time: f32, vp: Mat4, frame: Option<&FrameLight>) {
-        let pass = if frame.is_some() {
-            &self.color
-        } else {
-            &self.depth
+        let Some([depth, color]) = &self.passes else {
+            return;
         };
+        let pass = if frame.is_some() { color } else { depth };
         gl.program(&pass.program);
         gl.cull(false);
         matrix(gl, &pass.vp, vp);
@@ -195,7 +228,7 @@ impl Plants {
             for d in &b.draws {
                 pass.material
                     .set(gl, i32::try_from(d.material).unwrap_or_default());
-                gl.vao(Some(&d.vao));
+                gl.vao(d.vao.as_ref());
                 gl.draw_elements_instanced_with_i32(
                     Gl::TRIANGLES,
                     d.count,

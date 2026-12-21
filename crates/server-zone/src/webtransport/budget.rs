@@ -1,60 +1,38 @@
 //! Per-connection pre-decode limits. A lost burst of datagrams does not take
 //! credit from the ordered stream or from another session behind the same NAT.
+use crate::quota::{Bucket, Rate};
 use tokio::time::Instant;
 
-struct Credit {
-    last: Instant,
-    available: u64,
+pub(super) struct Budget {
+    frames: Bucket,
+    bytes: Bucket,
+    acks: Bucket,
 }
 
-impl Default for Credit {
+impl Default for Budget {
     fn default() -> Self {
+        let now = Instant::now();
         Self {
-            last: Instant::now(),
-            available: u64::MAX,
+            frames: Bucket::full(now),
+            bytes: Bucket::full(now),
+            acks: Bucket::full(now),
         }
     }
 }
 
-impl Credit {
-    fn take(&mut self, now: Instant, count: u64, rate: u64, burst: u64) -> bool {
-        const UNIT: u64 = 1_000_000_000;
-        let elapsed =
-            u64::try_from(now.saturating_duration_since(self.last).as_nanos()).unwrap_or(u64::MAX);
-        self.last = now;
-        self.available = self
-            .available
-            .saturating_add(elapsed.saturating_mul(rate))
-            .min(burst * UNIT);
-        let Some(left) = self.available.checked_sub(count.saturating_mul(UNIT)) else {
-            return false;
-        };
-        self.available = left;
-        true
-    }
-}
-
-#[derive(Default)]
-pub(super) struct Budget {
-    frames: Credit,
-    bytes: Credit,
-    acks: Credit,
-}
-
 impl Budget {
+    const FRAMES: Rate = Rate::per_second(40, 60);
+    const BYTES: Rate = Rate::per_second(32 * 1024, 64 * 1024);
+    const ACKS: Rate = Rate::per_second(12, 12);
+
     pub fn record(&mut self, len: usize) -> bool {
         let now = Instant::now();
-        self.frames.take(now, 1, 40, 60)
-            && self.bytes.take(
-                now,
-                u64::try_from(len).unwrap_or(u64::MAX),
-                32 * 1024,
-                64 * 1024,
-            )
+        self.frames.take(now, Self::FRAMES, 1).is_ok()
+            && self.bytes.take(now, Self::BYTES, len as u64).is_ok()
     }
 
     pub fn ack(&mut self) -> bool {
-        self.acks.take(Instant::now(), 1, 12, 12)
+        self.acks.take(Instant::now(), Self::ACKS, 1).is_ok()
     }
 }
 

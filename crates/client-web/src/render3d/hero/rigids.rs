@@ -2,13 +2,17 @@
 //! props need the remaining three affine columns and surface parameters.
 use super::super::columns::Positions;
 use super::{
-    Environment, GlStateCache, Heroes, Mat4, Pass, Rigid, Vec3, casts_shadow, matrix, nature,
+    GlStateCache, Heroes, Mat4, Pass, Programs, Rigid, Vec3, casts_shadow, matrix, nature,
 };
+use crate::render3d::webgpu::{Packet, Passes, Surface as GpuSurface, textured};
 use bevy_math::Vec4;
+
+// The first props are the walking guides.
+const GUIDES: u16 = 3;
 
 struct Surface {
     basis: [Vec4; 3],
-    gait: Option<(f32, f32, f32)>,
+    gait: (f32, f32, f32),
     tint: [f32; 3],
     flash: f32,
 }
@@ -47,6 +51,30 @@ impl Rigids {
         });
     }
 
+    pub(super) fn pack_gpu(&self, out: &mut Packet, pack: &super::Pack, id: usize, target: Vec3) {
+        for ((pos, mesh), rigid) in self.roots().zip(&self.surfaces) {
+            // Deformation modes of hero.wgsl. Guides are 4 to 6, plants 8 to 15.
+            let mode = if id == textured(9) {
+                8 + mesh
+            } else if id == textured(8) && mesh < GUIDES {
+                4 + mesh
+            } else {
+                0
+            };
+            let model = rigid.model(pos);
+            let mesh = usize::from(mesh);
+            let passes = Passes::opaque(casts_shadow(target, pos));
+            for (p, d) in pack.meshes[mesh].iter().enumerate() {
+                let mut surface =
+                    GpuSurface::material(&pack.materials[d.material], f32::from(mode));
+                surface.0[..3].copy_from_slice(&rigid.tint);
+                surface.0[7] = rigid.flash;
+                surface.gait(rigid.gait);
+                out.part([id, mesh, p], d.count, &model, &surface, passes);
+            }
+        }
+    }
+
     pub(super) fn clear(&mut self) {
         self.positions.clear();
         self.meshes.clear();
@@ -59,7 +87,8 @@ impl Rigids {
 }
 
 impl Pass {
-    pub(super) fn draw_props(&self, gl: &GlStateCache, heroes: &Heroes, env: Option<&Environment>) {
+    pub(super) fn draw_props(&self, gl: &GlStateCache, heroes: &Heroes, color: Option<&Programs>) {
+        let env = color.map(|programs| &programs.env);
         for (pack, instances, plants, props) in [
             (&heroes.monsters, &heroes.enemies, false, false),
             (&heroes.world_props, &heroes.props, false, true),
@@ -69,13 +98,13 @@ impl Pass {
             if instances.meshes.is_empty() {
                 continue;
             }
-            if env.is_some() {
+            if let Some(programs) = color {
                 pack.bind(gl);
                 if plants {
-                    heroes.tone.set(gl, [1.; 3]);
+                    programs.tone.set(gl, [1.; 3]);
                     let p = heroes.focus;
-                    gl.uniform4f(Some(&heroes.plant_focus), p.x, p.y, p.z, 1.);
-                    heroes.tint(gl, &[[1.; 3]; 4], 0.);
+                    gl.uniform4f(Some(&programs.plant_focus), p.x, p.y, p.z, 1.);
+                    programs.tint(gl, &[[1.; 3]; 4], 0.);
                 }
             }
             for ((pos, id), rigid) in instances.roots().zip(&instances.surfaces) {
@@ -93,7 +122,8 @@ impl Pass {
                     self.skinned.set(gl, if crown { 3 } else { 0 });
                     self.breeze.set(gl, t);
                 } else if props {
-                    if let Some((phase, weight, look)) = rigid.gait {
+                    if id < GUIDES {
+                        let (phase, weight, look) = rigid.gait;
                         self.skinned.set(gl, 2);
                         gl.uniform1i(Some(&self.guide), i32::from(id));
                         gl.uniform4f(Some(&self.gait), phase, weight, heroes.wind + pos.x, look);
@@ -101,15 +131,19 @@ impl Pass {
                         self.skinned.set(gl, 0);
                     }
                 }
-                if env.is_some() && !plants {
-                    heroes.tone.set(gl, rigid.tint);
-                    heroes.tint(gl, &[[1.; 3]; 4], rigid.flash);
+                if let Some(programs) = color
+                    && !plants
+                {
+                    programs.tone.set(gl, rigid.tint);
+                    programs.tint(gl, &[[1.; 3]; 4], rigid.flash);
                 }
                 matrix(gl, &self.model, rigid.model(pos));
                 pack.draw(gl, mesh, env);
             }
-            if env.is_some() && plants {
-                gl.uniform4f(Some(&heroes.plant_focus), 0., 0., 0., 0.);
+            if let Some(programs) = color
+                && plants
+            {
+                gl.uniform4f(Some(&programs.plant_focus), 0., 0., 0., 0.);
             }
         }
     }
@@ -117,7 +151,9 @@ impl Pass {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{Draw, Pack, glb};
     use super::*;
+    use crate::JsResult;
 
     #[test]
     fn rigid_columns_stay_aligned_across_reorders() {
@@ -136,5 +172,89 @@ mod tests {
                 assert_eq!(input.model, surface.model(p));
             }
         }
+    }
+
+    fn packed(bytes: &[u8], layout: glb::Layout, id: usize, rigids: &Rigids) -> JsResult<Packet> {
+        let scene = glb::load(bytes, layout)?;
+        let mut meshes = Vec::new();
+        for mesh in &scene.meshes {
+            meshes.push(Draw::mesh(None, mesh)?);
+        }
+        let pack = Pack {
+            meshes,
+            materials: scene.materials,
+            textures: vec![],
+        };
+        let mut out = Packet::default();
+        rigids.pack_gpu(&mut out, &pack, id, Vec3::ZERO);
+        assert!(
+            out.commands
+                .iter()
+                .all(|c| c[0] >> 16 == u32::try_from(id).unwrap_or_default())
+        );
+        Ok(out)
+    }
+
+    #[test]
+    fn walking_guides_reach_webgpu_with_their_mesh_and_gait() -> JsResult {
+        let mut props = Rigids::new(4);
+        for id in 0..4_u8 {
+            let mut guide = Rigid::patrol(id, Vec3::X, 0.51, 2.);
+            if id < 3 {
+                guide.gait = (1.7, 0.9, -0.3 * f32::from(id));
+            }
+            props.push(&guide);
+        }
+        let out = packed(
+            include_bytes!("../../../../../assets/runtime/world_npcs_and_altars.glb"),
+            glb::Layout::WorldProps,
+            textured(8),
+            &props,
+        )?;
+        let mut seen = [0; 4];
+        for command in &out.commands {
+            let mesh = command[0] >> 8 & 255;
+            let words = &out.surfaces[usize::try_from(command[3]).unwrap_or_default()];
+            seen[usize::try_from(mesh).unwrap_or_default()] += 1;
+            assert_eq!(words[12], -1.);
+            if mesh < 3 {
+                let mesh = f32::from(u8::try_from(mesh).unwrap_or_default());
+                assert_eq!(words[6], 4. + mesh);
+                assert_eq!(words[13..16], [1.7, 0.9, -0.3 * mesh]);
+            } else {
+                assert_eq!(words[6], 0., "the Tally Altar stays put");
+                assert_eq!(words[13..16], [0.; 3]);
+            }
+        }
+        assert!(seen.iter().all(|&n| n > 0));
+        Ok(())
+    }
+
+    #[test]
+    fn plants_tag_their_species_and_wgsl_agrees_on_crowns_and_stiff_roots() -> JsResult {
+        let mut foliage = Rigids::new(8);
+        for species in 0..8 {
+            foliage.push(&Rigid::patrol(species, Vec3::X, 0., 0.));
+        }
+        let out = packed(
+            include_bytes!("../../../../../assets/runtime/nature_foliage_pack.glb"),
+            glb::Layout::Nature,
+            textured(9),
+            &foliage,
+        )?;
+        let shader = include_str!("../../../../../assets/shaders_wgsl/hero.wgsl");
+        assert!(shader.contains("return mode >= 8.0 && mode <= 15.0;"));
+        assert!(shader.contains("plant(mode) && mode != 13.0 && mode != 14.0"));
+        assert!(shader.contains("out.world.y-model[3].y,mode <= 10.0"));
+        for command in &out.commands {
+            let mesh = u16::try_from(command[0] >> 8 & 255).unwrap_or_default();
+            let words = &out.surfaces[usize::try_from(command[3]).unwrap_or_default()];
+            let mode = 8 + mesh;
+            assert_eq!(words[6], f32::from(mode));
+            assert_eq!(nature::flexible(mesh.into()), mode != 13 && mode != 14);
+            assert_eq!(nature::tree(mesh.into()), mode <= 10);
+        }
+        assert!(out.commands.len() >= 8);
+        Ok(())
     }
 }

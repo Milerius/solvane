@@ -87,9 +87,8 @@ pub(super) async fn title(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let (account, _guard) = auth.write_session(bearer(&headers)?).await?;
     let invalid = (StatusCode::BAD_REQUEST, "invalid_title");
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (account, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     let id = CharId(body["character_id"].as_u64().ok_or(invalid)?);
     // Only explicit null clears a previously equipped title.
     let title = match body.get("title") {
@@ -117,9 +116,8 @@ pub(super) async fn claim(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let (a, _guard) = auth.write_session(bearer(&headers)?).await?;
     let invalid = (StatusCode::BAD_REQUEST, "invalid_achievement");
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (a, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     let id = CharId(body["character_id"].as_u64().ok_or(invalid)?);
     let key = body["achievement_id"].as_str().ok_or(invalid)?;
     let (sheet, first) = auth

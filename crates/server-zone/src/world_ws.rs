@@ -3,6 +3,7 @@ use crate::{
     auth_http::{Auth, bearer, now},
     delivery::{self, Inbox, STALL},
     limits::SocketLimits,
+    quota::Flood,
     world_room::{Event, Mailbox, rejected},
 };
 use auth::SessionClaims;
@@ -51,6 +52,10 @@ pub(super) async fn upgrade(
         let c = auth.claims(token)?;
         if auth.accounts.db.session_epoch(c.account_id).await != Ok(c.session_epoch) {
             return Err(INVALID);
+        }
+        // A revoked token was refused above and cannot spend the user's budget.
+        if !auth.accounts.runtime.session(c.account_id) {
+            return Err((StatusCode::TOO_MANY_REQUESTS, "rate_limited"));
         }
         Some(c)
     } else if auth.production() {
@@ -229,6 +234,7 @@ async fn drive(
     limits: &mut SocketLimits,
 ) {
     let mut malformed = Malformed::default();
+    let mut flood = Flood::default();
     let mut projection = encode::Projection::default();
     // Outbound snapshots say nothing about whether the browser is still
     // reachable. Use WebSocket control frames so even a pre-Join connection
@@ -250,6 +256,15 @@ async fn drive(
                 let Some(Ok(message)) = incoming else { break };
                 last_input = Instant::now();
                 pulse.reset_at(last_input + HEARTBEAT);
+                let size = match &message {
+                    Message::Binary(b) | Message::Ping(b) | Message::Pong(b) => b.len(),
+                    Message::Text(s) => s.len(),
+                    Message::Close(_) => 0,
+                };
+                if !flood.admit(size) {
+                    limits.overload();
+                    break;
+                }
                 let rejection = match message {
                     Message::Binary(bytes) => match decode_world_client(&bytes) {
                         Ok(frame) => {

@@ -1,0 +1,175 @@
+T-032  Worker 30-WebGPU-PhaseA  2026-12-21T22:44:20Z
+
+Wave 30 requests automatic selection and a 786,432 byte limit for this single
+WASM. This supersedes the opt-in default and the 757,760 byte planning target
+for Phase A in ADR-0031. The raw delta is +10,287 bytes, with 1,627 bytes free.
+There are no wgpu or naga packages in the browser's normal dependency graph.
+
+main.js probes WebGPU after WASM startup. Both auto and webgpu permit fallback.
+The webgl2 flag skips probing. Rust owns one scene, the frame ABI, poses,
+instance selection and backend transition. The bridge borrows six typed views
+during submit and keeps GPU objects off the WASM heap. A separate GPU canvas
+sits below the original input canvas. The latter preserves focus, capture,
+GL portraits and tactical effects. Retained GL resources let Rust render the
+same snapshot before detaching the failed canvas. A session stays on GL
+until reload. F3 reports the active renderer and reason.
+
+The studio and combat checks use the published binary. All 36 combinations
+of six rigs and six signature items submitted the expected GPU index ranges.
+The 108 WebGL2 traces have the same digest and draw counts as the control.
+GLSLANG and GLSLANG_VALIDATOR used glslang 16.7.0 in link and reflection mode.
+Naga ran from naga-wasi-cli 0.1.0. No extra build tools ship in the client.
+
+The WebGPU service tests use an injected navigator and command recorder.
+Additional local checks used native Dawn on Metal with an offscreen texture
+at 1440x900 and a 720x450 resize, the real WASM, a loopback guest session,
+and decoded PNG bytes uploaded by writeTexture in place of DOM image copies.
+WebGL2 was recorded. After forced device loss in encounter 6 the same guest
+remained online. The readbacks below were confined to the offline probe.
+Browser compositing, image transfer and cross-browser pixel and timing gates
+remain for live review. Static render bundles are a later phase.
+
+Selected verification output follows. An earlier concurrent workspace run
+hit the server's Luau watchdog test. The complete rerun with four workers
+passed without changing server code, assertions or time limits.
+
+$ just pr-ready
+pr-ready PASS (5118 ms)
+- ratchets OK (AGENTS.md=3034B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- client_web_max_ecs_struct_fields=14/14, client_web_zone_leak_matches_max=0/0, ecs_schedule_and_bus_required=1/1, forbidden_dashes_max=0/0, max_frontend_file_lines=450/450, max_rust_file_lines=496/500, sim_core_max_ecs_struct_fields=11/14, sim_core_max_file_lines=491/500, sim_core_zone_leak_matches_max=0/0
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 420 keys each)
+- cargo fmt OK
+
+$ NEXTEST_TEST_THREADS=4 just check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo nextest run --workspace
+     Summary [  24.935s] 844 tests run: 844 passed, 0 skipped
+
+$ cargo clippy -p client-web --all-targets -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 8.74s
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 7.99s
+
+$ cargo test -p client-web
+test render3d::backend::tests::accepts_the_exact_device_floor_and_rejects_each_missing_capability ... ok
+test render3d::backend::tests::device_lost_replays_the_same_frame_once_before_retiring_and_pins_gl ... ok
+test render3d::backend::tests::loss_while_streaming_holds_the_old_surface_until_the_first_gl_frame ... ok
+test render3d::webgpu::packet::tests::four_soa_planes_preserve_each_instance_and_shrink_with_the_logical_count ... ok
+test render3d::webgpu::packet::tests::surface_matches_wgsl_material_dyes_flash_and_cast_hinges ... ok
+test render3d::webgpu::uniforms::tests::every_word_in_the_borrowed_slice_reaches_its_little_endian_byte_offset ... ok
+test render3d::webgpu::uniforms::tests::wgsl_frame_fields_are_identical_to_the_rust_abi ... ok
+test render3d::webgpu::packet::tests::ambient_draws_follow_the_same_climate_and_suppression_as_gl ... ok
+test render3d::webgpu::uniforms::tests::day_and_night_match_gl_camera_and_shadow_with_only_depth_remapped ... ok
+test render3d::webgpu::uniforms::tests::two_padded_arena_layers_and_reduced_motion_are_preserved ... ok
+test result: ok. 178 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.65s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+$ cargo test --manifest-path tooling/xtask/Cargo.toml
+test publish_tests::publishes_all_seven_external_wgsl_sources_and_drops_retired_stages ... ok
+test publish_tests::runtime_urls_track_the_wasm_and_shader_abi_as_one_revision ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+$ python3 tools/wgsl/validate_wgsl.py
+WGSL compilers: naga
+PASS common_frame.wgsl (0 entry points)
+PASS sky.wgsl (2 entry points)
+PASS world.wgsl (3 entry points)
+PASS hero.wgsl (5 entry points)
+PASS botanical.wgsl (4 entry points)
+PASS water_fx.wgsl (4 entry points)
+PASS cull_and_particles.wgsl (2 entry points)
+7/7 PASS (100%)
+
+$ node --test crates/client-web/*_test.mjs
+# tests 184
+# pass 184
+# fail 0
+# skipped 0
+
+$ node --test crates/client-web/webgpu_test.mjs
+# tests 13
+# pass 13
+# fail 0
+# skipped 0
+
+$ node --test crates/client-web/test/coverage.mjs
+# tests 2
+# pass 2
+# fail 0
+# skipped 0
+
+Control build from git archive aa28f17 with the same web profile, wasm-bindgen 0.2.130 and Binaryen 134
+wasm-build OK (dist/client_web_bg.wasm = 774518 bytes <= 768 KiB)
+# 25286 draws, 64044 state and uniform calls
+# Draw state 2309878701fdee0a031a173390df274b6a61bec91557f5cb323621a5c28b8abf
+# 108 draw traces, 8 shader program pairs, 774518 WASM bytes
+
+$ just wasm-build
+wasm-build OK (dist/client_web_bg.wasm = 784805 bytes <= 768 KiB)
+
+$ shasum -a 256 dist/client_web_bg.wasm
+10ed67d88582fe589c8dc3d5f383c3c42a3cd5c07fbe2e1a1be0d6446b6c6b10  dist/client_web_bg.wasm
+
+$ cargo tree -p client-web --target wasm32-unknown-unknown --edges normal --prefix none
+0 wgpu or naga entries
+
+$ cargo build -p server-zone
+    Finished `dev` profile [optimized + debuginfo] target(s) in 9.74s
+
+$ LIVE_ZONE=1 node --test crates/client-web/test/wasm_smoke.mjs
+# 25286 draws, 64044 state and uniform calls
+# Draw state 2309878701fdee0a031a173390df274b6a61bec91557f5cb323621a5c28b8abf
+# 108 draw traces, 8 shader program pairs, 784805 WASM bytes
+ok 1 - published WASM mounts every signature on all rigs in the Studio, world and paperdoll
+ok 2 - published WASM borrows its own frame, then replays resident gear on GL after device loss
+ok 3 - native frames do not require a GL context, and losing both offers one retry
+# Room sky, light matrix, flyover, speech mode, aperture and release OK
+ok 4 - a server-confirmed guest keeps the mesh en route to the Elder and mounts each signature in combat
+# pass 4
+# fail 0
+
+Local server delivery and ETag checks
+320 JS, WASM, CSS and WGSL references share de5d5546c5760ffb-32
+HTTP server-zone 7/7 WGSL sources identical and 304 on revalidation, 7/7 JS modules and 1 WASM byte-identical
+No WGSL declarations in optimized WASM
+
+Dawn via the webgpu 0.6.2 Node package, both presentation formats
+bgra8unorm 14 botanical botanical_shadow cascade cast cast_shadow cull fx hero hero_shadow sky step_particles water world world_shadow
+rgba8unorm 14 botanical botanical_shadow cascade cast cast_shadow cull fx hero hero_shadow sky step_particles water world world_shadow
+
+Offscreen native encounter with GL call recording on fallback
+initial WebGPU
+backdrop WebGPU
+studio WebGPU
+resized WebGPU
+island WebGPU
+rain WebGPU
+elder WebGPU
+arena WebGPU
+Encounter 6 GL procedural overlay quads in 6 frames 912
+Fallback WebGL2 · device lost 269
+Native frames submitted 280 validation errors 0
+
+GPU readback compared with CPU visibility and particle fixtures
+GPU cull and CPU oracle agree at N = 0
+GPU cull and CPU oracle agree at N = 1
+GPU cull and CPU oracle agree at N = 63
+GPU cull and CPU oracle agree at N = 64
+GPU cull and CPU oracle agree at N = 65
+GPU cull and CPU oracle agree at N = 256
+GPU cull and CPU oracle agree at N = 1
+Particle zero delta, capped step and expired spell slot PASS
+60 Metal cull dispatches, zero validation errors
+
+Fixed 1440x900 WebGPU input replay on Metal
+The studio and Elder checks varied one input at a time. These deltas
+verify shader response. WebGL2 pixel comparison remains pending.
+Fixed view unchanged changed pixels above 2 of 255 0 peak channel delta 0
+Fixed view dyes changed pixels above 2 of 255 874 peak channel delta 149
+Fixed view flash changed pixels above 2 of 255 7465 peak channel delta 205
+Fixed view no shadows changed pixels above 2 of 255 347274 peak channel delta 132
+Fixed view jaw closed changed pixels above 2 of 255 938 peak channel delta 183
+Native frames submitted 18 validation errors 0

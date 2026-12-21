@@ -3,7 +3,7 @@
 mod shield;
 
 use super::{Auth, Failure, UNAVAILABLE, bearer, store_error};
-use crate::world_room::{Event, Mailbox};
+use crate::world_room::{Event, Mailbox, ask};
 use auth::StoreError;
 use axum::{
     Json,
@@ -14,7 +14,7 @@ use kernel::{AccountId, CharId, RegionId};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, VecDeque},
-    sync::{Arc, atomic::Ordering},
+    sync::Arc,
 };
 use tokio::time::Instant;
 
@@ -169,21 +169,18 @@ async fn permission(
     if hero.realm_id != realm {
         return Err(denied);
     }
-    let (reply, result) = tokio::sync::oneshot::channel();
-    world
-        .try_send(Event::ChatPermission {
-            owner: account.id,
-            epoch: account.session_epoch,
-            saved: hero.id,
-            realm: auth::find_realm(realm).ok_or(denied)?.id,
-            reply,
-        })
-        .map_err(|_| UNAVAILABLE)?;
-    result
-        .await
-        .map_err(|_| UNAVAILABLE)?
-        .then_some(())
-        .ok_or(denied)
+    let realm = auth::find_realm(realm).ok_or(denied)?.id;
+    ask(world, |reply| Event::ChatPermission {
+        owner: account.id,
+        epoch: account.session_epoch,
+        saved: hero.id,
+        realm,
+        reply,
+    })
+    .await
+    .ok_or(UNAVAILABLE)?
+    .then_some(())
+    .ok_or(denied)
 }
 
 pub(super) async fn send_chat(
@@ -191,9 +188,8 @@ pub(super) async fn send_chat(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let (account, _guard) = auth.write_session(bearer(&headers)?).await?;
     let invalid = (StatusCode::BAD_REQUEST, "invalid_chat_message");
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (account, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     let text: String = body["text"]
         .as_str()
         .ok_or(invalid)?
@@ -234,10 +230,7 @@ pub(super) async fn send_chat(
         auth.accounts.muted(account.id),
     )?;
     if new_mute {
-        auth.accounts
-            .runtime
-            .shadow_muted_total
-            .fetch_add(1, Ordering::Relaxed);
+        auth.accounts.runtime.shadow_muted(account.id);
     }
     Ok(Json(visible))
 }

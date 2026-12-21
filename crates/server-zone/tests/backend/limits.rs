@@ -1,8 +1,9 @@
 use super::support::{Fixture, Result, Socket, join, send};
-use futures_util::StreamExt;
+use futures_util::{SinkExt, StreamExt};
 use proto::{WorldClientIntent as Intent, WorldServerEnvelope as Frame};
 use serde_json::json;
 use std::time::Duration;
+use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::test]
 async fn unauthenticated_login_burst_is_throttled_per_peer_before_password_work() -> Result {
@@ -209,12 +210,45 @@ async fn muted_http_sender_sees_own_world_emote_but_nearby_peer_never_receives_i
         last = tick;
         if visible {
             assert!(!bubble(&mut peer, char_id, tick).await?.1);
-            assert_eq!(
-                app.json("/health", "", None).await?["shadow_muted_total"],
-                1
-            );
+            // Only the sender's own echo changed. The public status must not
+            // confirm the mute to an author who polls it between messages.
+            let health = app.json("/health", "", None).await?;
+            for field in [
+                "shadow_muted_total",
+                "bot_score",
+                "antibot_audited",
+                "antibot_throttled",
+            ] {
+                assert_eq!(health[field], 0, "{field}");
+            }
             return Ok(());
         }
     }
     Err("missing sender echo".into())
+}
+
+#[tokio::test]
+async fn a_frame_rate_no_display_can_reach_loses_the_socket_but_not_the_account() -> Result {
+    let fixture = Fixture::new()?;
+    let app = fixture.start(false)?;
+    let token = app.guest().await?;
+    let mut socket = app.socket(&token).await?;
+    join(&mut socket).await?;
+    // Control frames carry no intent, so only the transport ceiling sees them.
+    let refused = async {
+        for _ in 0..20_000 {
+            socket.feed(Message::Pong(vec![0].into())).await?;
+        }
+        socket.flush().await?;
+        super::support::closed(&mut socket).await
+    };
+    match tokio::time::timeout(Duration::from_secs(5), refused).await? {
+        Ok(()) => {}
+        // A server that stops reading may reset the pipe before its close frame.
+        Err(error) => println!("flooding socket ended: {error}"),
+    }
+    assert!(app.json("/health", "", None).await?["rate_limited_total"] != 0);
+    let mut again = app.socket(&token).await?;
+    join(&mut again).await?;
+    Ok(())
 }

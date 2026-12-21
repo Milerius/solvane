@@ -230,3 +230,38 @@ fn all_32_sites_have_independent_high_bits_and_keep_legacy_receipts() -> Result<
     );
     Ok(())
 }
+
+#[test]
+fn a_staged_harvest_is_invisible_until_commit_and_then_equals_a_direct_one()
+-> Result<(), &'static str> {
+    for site in [HARVEST_NODES[5], DAWNBREAK_NODES[0], DAWNBREAK_NODES[9]] {
+        let mut world = spawn_valdoria_world();
+        add_free_player(&mut world, HERO, "Dawn".into(), ClassId::RIFTWEAVER);
+        if site.id >= DAWNBREAK_NODES[0].id {
+            travel_dawnbreak(&mut world, HERO, false)?;
+        }
+        player_mut(&mut world, HERO).ok_or("hero")?.pose.pos = site.pos;
+        step_free_world(&mut world, 100);
+        player_mut(&mut world, HERO).ok_or("hero")?.pose.pos = site.pos;
+        let _ = drain_world_events(&mut world);
+        let before = world.resource::<HarvestLedger>().clone();
+        let staged = stage_harvest(&mut world, HERO, site.id)?;
+        assert_eq!(stage_harvest(&mut world, HERO, site.id), Ok(staged));
+        // The clock moves while a writer works. Cooldown starts at acceptance.
+        step_free_world(&mut world, 100);
+        assert_eq!(*world.resource::<HarvestLedger>(), before);
+        assert_eq!(drain_world_events(&mut world), []);
+        commit_harvest(&mut world, &staged);
+        let mut direct = before;
+        let pos = site.pos;
+        let outcome = direct.try_harvest(HERO, pos, staged.space, site.id, staged.tick)?;
+        assert_eq!(outcome, staged.outcome);
+        assert_eq!(*world.resource::<HarvestLedger>(), direct);
+        assert_eq!(drain_world_events(&mut world).len(), 1);
+        assert_eq!(
+            stage_harvest(&mut world, HERO, site.id),
+            Err("harvest_cooldown")
+        );
+    }
+    Ok(())
+}

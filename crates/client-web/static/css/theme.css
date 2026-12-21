@@ -1,7 +1,9 @@
 :root{color:#203f3a;font:13px/1.35 system-ui,sans-serif;--teal:#14665d;--gold:#af7936;--hair:#af873b50}
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#c4e9e2;user-select:none}
-#world-canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none;cursor:crosshair}
+#world-gpu{pointer-events:none}
+#renderer-retry{position:fixed;top:65%;left:50%;translate:-50% 0;z-index:5;background:#fff9dc}
+#world-canvas,#world-gpu{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none;outline:none;cursor:crosshair}
 svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .row,button{display:flex;align-items:center;gap:8px}
 button,select{border-radius:17px;border:1px solid var(--hair);min-height:32px;background:#fffff391;

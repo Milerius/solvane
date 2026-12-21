@@ -1,0 +1,122 @@
+{
+  "pack": "mounts_pack.glb",
+  "rig_revision": "couture-24-v1",
+  "space": "mount-local glTF metres, +Y up, +Z forward",
+  "rider_joint": "Hips",
+  "dye_channels": {
+    "R": "primary_hide",
+    "G": "secondary_crest",
+    "B": "saddle_leather",
+    "A": "metal_tack"
+  },
+  "mounts": [
+    {
+      "id": 0,
+      "key": "sun_strider",
+      "node_name": "Mount_SunStrider",
+      "saddle_socket": "Socket_Rider_SunStrider",
+      "rider_offset_m": [
+        0.0,
+        1.368,
+        0.0
+      ],
+      "speed_bonus_permille": 400,
+      "stat_bonus": {
+        "vitality": 60,
+        "speed": 20,
+        "mastery": 10
+      },
+      "animations": {
+        "Idle": "SunStrider_Idle",
+        "Trot": "SunStrider_Trot",
+        "Gallop": "SunStrider_Gallop",
+        "Emote": "SunStrider_Emote"
+      },
+      "triangle_count": 5692,
+      "bounds_m": {
+        "min": [
+          -0.5579231381416321,
+          0.0,
+          -1.6285945177078247
+        ],
+        "max": [
+          0.5579231381416321,
+          2.1261799335479736,
+          1.1791702508926392
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "key": "reef_skimmer",
+      "node_name": "Mount_ReefSkimmer",
+      "saddle_socket": "Socket_Rider_ReefSkimmer",
+      "rider_offset_m": [
+        0.0,
+        1.048,
+        0.0
+      ],
+      "speed_bonus_permille": 450,
+      "stat_bonus": {
+        "vitality": 80,
+        "speed": 15,
+        "mastery": 15
+      },
+      "animations": {
+        "Idle": "ReefSkimmer_Idle",
+        "Trot": "ReefSkimmer_Trot",
+        "Glide": "ReefSkimmer_Glide",
+        "Emote": "ReefSkimmer_Emote"
+      },
+      "triangle_count": 7024,
+      "bounds_m": {
+        "min": [
+          -0.539766252040863,
+          2.98023217215615e-10,
+          -1.7910680770874023
+        ],
+        "max": [
+          0.539766252040863,
+          1.7115195989608765,
+          1.1036583185195923
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "key": "sky_drake",
+      "node_name": "Mount_SkyDrake",
+      "saddle_socket": "Socket_Rider_SkyDrake",
+      "rider_offset_m": [
+        0.0,
+        1.328,
+        0.0
+      ],
+      "speed_bonus_permille": 550,
+      "stat_bonus": {
+        "vitality": 90,
+        "speed": 25,
+        "mastery": 20
+      },
+      "animations": {
+        "Idle": "SkyDrake_Idle",
+        "Trot": "SkyDrake_Trot",
+        "Wingbeat": "SkyDrake_Wingbeat",
+        "Emote": "SkyDrake_Emote"
+      },
+      "triangle_count": 8696,
+      "bounds_m": {
+        "min": [
+          -1.9042705297470093,
+          0.0,
+          -2.1224887371063232
+        ],
+        "max": [
+          1.9042705297470093,
+          2.0569229125976562,
+          1.4030002355575562
+        ]
+      }
+    }
+  ]
+}

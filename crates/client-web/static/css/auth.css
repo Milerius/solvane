@@ -326,7 +326,7 @@ body[data-screen="chars"] #front-tools{margin-left:0}
 /* Narrow displays keep a canvas above a scrollable tray of controls. */
 @media(max-width:810px){
  body:is([data-screen="chars"],[data-screen="studio"]) #ribbon{margin-top:max(7px,env(safe-area-inset-top));gap:5px}
- body:is([data-screen="chars"],[data-screen="studio"]) #world-canvas{height:56dvh}
+ body:is([data-screen="chars"],[data-screen="studio"]) :is(#world-canvas,#world-gpu){height:56dvh}
  body[data-screen="chars"] #account-pill{order:1}
  #screen-chars .stage-layout,#screen-studio .stage-layout{
   grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) min(48dvh,60%);gap:6px;padding:4px 0 0}

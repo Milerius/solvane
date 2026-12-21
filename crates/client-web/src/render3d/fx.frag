@@ -222,7 +222,8 @@ vec4 strike(float r,vec3 gold,vec3 cyan){
 
 void main(){
     if(mode==5){
-        color=vec4(wildlife(),clamp(.6-shaft.x*.1,0.,1.));
+        // The overlay has no refraction. Let the water tint its fish instead.
+        color=vec4(wildlife(),mix(clamp(.6-shaft.x*.1,0.,1.),leaf>2.5?.42:1.,progress));
         return;
     }
     if(mode==4){color=livingSprite();return;}

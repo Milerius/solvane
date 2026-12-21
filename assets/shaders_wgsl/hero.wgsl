@@ -24,62 +24,202 @@ struct HeroPixel {
     @location(5) pigment: vec3<f32>,
 }
 
-// Rigid cast vertices use JOINTS_0.y as a flag. Weighted rigs always use it as an index.
-fn pose(id: u32, j: vec4<u32>, w: vec4<f32>) -> mat4x4<f32> {
+struct Local {
+    position: vec3<f32>,
+    normal: vec3<f32>,
+}
+
+struct Posed {
+    model: mat4x4<f32>,
+    world: vec3<f32>,
+    normal: vec3<f32>,
+}
+
+fn swivel(a: f32) -> mat2x2<f32> {
+    let c = cosine(a);
+    let s = wave(a);
+    return mat2x2<f32>(c,-s,s,c);
+}
+
+fn hinge(v: Local, pivot: vec2<f32>, a: f32) -> Local {
+    let turn = swivel(a);
+    return Local(vec3<f32>(v.position.x,pivot+turn*(v.position.yz-pivot)),
+                 vec3<f32>(v.normal.x,turn*v.normal.yz));
+}
+
+// One planted half-cycle travels 55 cm. Ease the returning foot over the ground.
+fn footpath(phase: f32, x: f32) -> vec2<f32> {
+    let cycle = fract(phase/6.2831853+select(0.0,0.5,x <= 0.0));
+    let swing = max(0.0,2.0*cycle-1.0);
+    let lift = wave(3.14159265*swing);
+    return vec2<f32>(0.275+1.1*(smoothstep(0.0,1.0,swing)-cycle),0.105*lift*lift);
+}
+
+fn sway(phase: f32, walk: f32, t: f32) -> vec2<f32> {
+    let idle = vec2<f32>(0.019*wave(1.37*t),0.015*wave(2.23*t));
+    let x = wave(phase);
+    return mix(idle,vec2<f32>(0.036*x,0.042*x*x),walk);
+}
+
+// Hinge the flagged jaw, then nod the head joint about its neck and breathe.
+fn speak(v: Local, j: vec4<u32>, mode: f32, opening: f32) -> Local {
+    let t = frame.u_time.z;
+    let breath = 0.012*wave(2.2*t);
+    var out = v;
+    if (j.x == 5u) {
+        var jaw = vec2<f32>(1.29164,-0.08104);
+        if (mode == 19.0) { jaw = vec2<f32>(1.312,-0.045); }
+        if (mode == 20.0) { jaw = vec2<f32>(1.23276,-0.08536); }
+        if (mode == 21.0) { jaw = vec2<f32>(1.38892,-0.07912); }
+        if (j.y == 1u) { out = hinge(out,jaw,0.20943951*opening); }
+        out = hinge(out,jaw-vec2<f32>(0.13,-0.07),0.048*opening*wave(6.7*t)+breath);
+    }
+    out.position.y += breath*smoothstep(0.3,1.1,out.position.y);
+    return out;
+}
+
+// Elder Bellkeeper walks on JOINTS_0.x part labels. gait is phase, weight, look.
+fn elder(v: Local, joint: u32, gait: vec3<f32>) -> Local {
+    let t = frame.u_time.z;
+    let phase = gait.x;
+    let walk = gait.y;
+    var p = v.position;
+    var n = v.normal;
+    if (joint >= 16u && joint <= 20u) {
+        let foot = footpath(phase,p.x)*walk*(1.0-smoothstep(0.21,0.45,p.y));
+        return Local(p+vec3<f32>(0.0,foot.y,-foot.x),n);
+    }
+    let beat = walk*cosine(phase);
+    var body = smoothstep(0.22,1.04,p.y);
+    var arm = 0.0;
+    if (joint == 1u || joint == 21u) {
+        let hem = walk*(1.0-smoothstep(0.20,0.80,p.y));
+        let side = 2.0*smoothstep(-0.16,0.16,p.x)-1.0;
+        p += hem*vec3<f32>(0.034*wave(phase-0.36),0.045*max(0.0,-side*wave(phase)),
+                           -0.135*side*cosine(phase-0.22));
+    } else if (joint == 14u) {
+        // The entire lantern and the right hand pivot together at the grip.
+        let swing = 0.072*walk*wave(phase-0.25)+0.024*(1.0-walk)*wave(1.64*t);
+        let lantern = hinge(v,vec2<f32>(1.07,-0.267),swing);
+        p = lantern.position;
+        n = lantern.normal;
+        body = 1.0;
+        arm = 0.082;
+    } else if (joint >= 8u && joint <= 13u) {
+        body = 1.0;
+        arm = select(-0.145,0.082,joint >= 12u);
+        if (joint == 8u || joint == 12u) { arm *= 1.0-smoothstep(0.94,1.20,p.y); }
+    }
+    if (joint == 13u || joint == 14u) { p.y += 0.019+0.018*walk; }
+    var turn = body*(0.30*gait.z-0.119*beat+0.041*(1.0-walk)*wave(0.93*t));
+    if (joint == 5u) { turn += 0.70*gait.z+0.075*beat; }
+    let twist = swivel(turn);
+    p.z += arm*beat;
+    let xz = twist*p.xz;
+    let facing = twist*n.xz;
+    let bob = body*sway(phase,walk,t);
+    return Local(vec3<f32>(xz.x+bob.x,p.y+bob.y,xz.y),vec3<f32>(facing.x,n.y,facing.y));
+}
+
+fn plant(mode: f32) -> bool { return mode >= 8.0 && mode <= 15.0; }
+
+fn place(model: mat4x4<f32>, v: Local) -> Posed {
+    return Posed(model,(model*vec4<f32>(v.position,1.0)).xyz,v.normal);
+}
+
+// The textured guides have no part labels. Derive limbs from the bind pose.
+// id 0 carries a pole, 1 a hanging lantern and 2 the Archivist's book.
+fn guide(base: mat4x4<f32>, v: Local, id: f32, gait: vec3<f32>) -> Posed {
+    let t = frame.u_time.z+base[3].x;
+    let phase = gait.x;
+    let walk = gait.y;
+    let beat = walk*cosine(phase);
+    var p = v.position;
+    let side = 2.0*smoothstep(-0.080,0.080,p.x)-1.0;
+    let shoulder = smoothstep(0.16,0.31,abs(p.x));
+    var arm = shoulder*smoothstep(0.40,0.73,p.y)*(1.0-smoothstep(0.88,1.20,p.y));
+    var chest = smoothstep(0.27,1.08,p.y);
+    var head = smoothstep(1.04,1.32,p.y);
+    var leg = (1.0-smoothstep(0.09,0.70,p.y))*abs(side);
+    // The pole and hanging lantern follow their grips, never the leg.
+    let pole = id == 0.0 && p.x < -0.29 && p.z > 0.14;
+    if (pole || (id == 1.0 && p.x < -0.23 && p.z > 0.03 && p.y < 0.85)) {
+        arm = 1.0;
+        chest = 1.0;
+        head = 0.0;
+        leg = 0.0;
+        if (pole) { p.y += 0.017; }
+    }
+    // Both hands support the Archivist's book as the shoulders turn.
+    if (id == 2.0) { arm *= 1.0-smoothstep(0.10,0.19,p.z); }
+    let turn = chest*(0.34*gait.z+0.125*beat+0.047*(1.0-walk)*wave(0.86*t));
+    let twist = swivel(turn+head*(0.66*gait.z-0.08*beat));
+    var model = base;
+    model[0] = base[0]*twist[0].x+base[2]*twist[0].y;
+    model[2] = base[0]*twist[1].x+base[2]*twist[1].y;
+    let foot = footpath(phase,p.x)*leg*walk;
+    let bob = chest*sway(phase,walk,t);
+    p += vec3<f32>(bob.x,foot.y+arm*0.022*walk*abs(wave(phase))+bob.y,
+                   foot.x/length(base[2].xyz)-0.135*arm*side*beat+chest*0.034*walk);
+    return place(model,Local(p,v.normal));
+}
+
+// Shared by color and shadow. Weighted rigs use JOINTS_0 as palette indices,
+// cast parts as labels. Textured rigid modes come from hero/rigids.rs: 4 to 6
+// are walking guides, 8 to 15 the mainland plants in GLB order. The first three
+// plants are trees. The boulder (13) and the lily (14) never bend.
+fn pose(id: u32, position: vec3<f32>, normal: vec3<f32>, j: vec4<u32>, w: vec4<f32>) -> Posed {
     let model = model_matrix(id);
     let rig = surfaces[id].rig;
+    let mode = surfaces[id].finish.z;
+    let v = Local(position,normal);
     if (rig.x >= 0.0) {
         let k = u32(rig.x) + min(j,vec4<u32>(23u));
         let skin = bones[k.x]*w.x + bones[k.y]*w.y + bones[k.z]*w.z + bones[k.w]*w.w;
-        return model * skin;
+        return place(model*skin,v);
     }
-    if (j.x != 5u || j.y != 1u || rig.y <= 0.0) { return model; }
-    // Local clockwise rotation up to 12 degrees about the authored YZ hinge.
-    let a = 0.20943951*saturate(rig.y);
-    let s = a*(1.0-a*a/6.0);
-    let c = 1.0-a*a*(0.5-a*a/24.0);
-    let hinge = rig.zw;
-    let offset = hinge-mat2x2<f32>(c,-s,s,c)*hinge;
-    let jaw = mat4x4<f32>(vec4<f32>(1,0,0,0),vec4<f32>(0.0,c,-s,0.0),
-                          vec4<f32>(0.0,s,c,0.0),vec4<f32>(0.0,offset,1.0));
-    return model * jaw;
+    if (mode >= 4.0 && mode <= 6.0) { return guide(model,v,mode-4.0,rig.yzw); }
+    if (mode == 16.0) { return place(model,elder(v,j.x,rig.yzw)); }
+    if (mode >= 19.0) { return place(model,speak(v,j,mode,rig.y)); }
+    var out = place(model,v);
+    if (plant(mode) && mode != 13.0 && mode != 14.0) {
+        out.world = wind(out.world,out.world.y-model[3].y,mode <= 10.0);
+    }
+    return out;
 }
 
-fn hero_pixel(id: u32, m: mat4x4<f32>, pos: vec3<f32>, normal: vec3<f32>,
-              tangent: vec4<f32>, uv: vec2<f32>, pigment: vec3<f32>) -> HeroPixel {
-    let p = m * vec4<f32>(pos,1.0);
-    let n = geometric(basis(m),normal);
-    let handed = tangent.w*sign(determinant(basis(m)));
-    let t = vec4<f32>(basis(m)*tangent.xyz,handed);
-    return HeroPixel(frame.view_proj*p,p.xyz,n,t,uv,id,pigment);
+fn hero_pixel(id: u32, v: Posed, tangent: vec4<f32>, uv: vec2<f32>, pigment: vec3<f32>) -> HeroPixel {
+    let m = basis(v.model);
+    let t = vec4<f32>(m*tangent.xyz,tangent.w*sign(determinant(m)));
+    return HeroPixel(frame.view_proj*vec4<f32>(v.world,1.0),v.world,geometric(m,v.normal),t,uv,id,pigment);
 }
 
 @vertex
 fn hero_vs(input: HeroVertex, @builtin(instance_index) i: u32) -> HeroPixel {
     let id = instance_ids[i];
-    let m = pose(id,input.joints,input.weights);
-    return hero_pixel(id,m,input.position,input.normal,input.tangent,input.uv,vec3<f32>(1));
+    let v = pose(id,input.position,input.normal,input.joints,input.weights);
+    return hero_pixel(id,v,input.tangent,input.uv,vec3<f32>(1));
 }
 
 @vertex
 fn hero_shadow(input: HeroVertex, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
-    let m = pose(instance_ids[i],input.joints,input.weights);
-    return frame.light_vp * (m*vec4<f32>(input.position,1.0));
+    let v = pose(instance_ids[i],input.position,input.normal,input.joints,input.weights);
+    return frame.light_vp * vec4<f32>(v.world,1.0);
 }
 
 @vertex
 fn cast_vs(input: CastVertex, @builtin(instance_index) i: u32) -> HeroPixel {
     let id = instance_ids[i];
-    let m = pose(id,input.joints,vec4<f32>(1,0,0,0));
-    let axis = select(vec3<f32>(0,1,0),vec3<f32>(1,0,0),abs(input.normal.y) > 0.95);
-    let t = vec4<f32>(normalize(cross(axis,input.normal)),1.0);
-    return hero_pixel(id,m,input.position,input.normal,t,vec2<f32>(0.5),input.pigment.rgb);
+    let v = pose(id,input.position,input.normal,input.joints,vec4<f32>(1,0,0,0));
+    let axis = select(vec3<f32>(0,1,0),vec3<f32>(1,0,0),abs(v.normal.y) > 0.95);
+    let t = vec4<f32>(normalize(cross(axis,v.normal)),1.0);
+    return hero_pixel(id,v,t,vec2<f32>(0.5),input.pigment.rgb);
 }
 
 @vertex
 fn cast_shadow(input: CastVertex, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
-    let m = pose(instance_ids[i],input.joints,vec4<f32>(1,0,0,0));
-    return frame.light_vp * (m*vec4<f32>(input.position,1.0));
+    let v = pose(instance_ids[i],input.position,input.normal,input.joints,vec4<f32>(1,0,0,0));
+    return frame.light_vp * vec4<f32>(v.world,1.0);
 }
 
 fn dye(id: u32, mask: vec4<f32>) -> vec3<f32> {
@@ -134,5 +274,6 @@ fn hero_fs(input: HeroPixel, @builtin(front_facing) front: bool) -> @location(0)
     let ink = (1.0-smoothstep(0.14-w,0.22+w,g))*select(1.0,0.7,finish.y > 0.3);
     lit = mix(lit,vec3<f32>(0.015,0.014,0.045),select(0.72*ink,0.0,any(glow > vec3<f32>(0))));
     lit += glow*(base+0.35)+finish.w*vec3<f32>(3.2,1.3,0.52);
+    if (plant(finish.z) && sight_line_cutaway(input.pos,input.clip.xy,false)) { discard; }
     return finish_light(lit,input.pos,input.clip.xy,n,light,a);
 }

@@ -135,6 +135,16 @@ pub struct HarvestOutcome {
     pub satchel: [u16; 3],
 }
 
+/// A validated gather that no viewer can see until its receipt is durable.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct StagedHarvest {
+    /// Award to persist, then publish.
+    pub outcome: HarvestOutcome,
+    pub(super) char_id: CharId,
+    pub(super) space: SpaceId,
+    pub(super) tick: u64,
+}
+
 /// Mainland nodes and protected lessons are personal. Renewable island
 /// plots are shared and resolve in authoritative command order.
 #[derive(Resource, Clone, Debug, Default, Eq, Hash, PartialEq)]
@@ -164,6 +174,30 @@ impl HarvestLedger {
         node_id: u8,
         now_tick: u64,
     ) -> Result<HarvestOutcome, &'static str> {
+        let outcome = self.check(char_id, player_pos, player_space, node_id, now_tick)?;
+        self.commit(char_id, &outcome, now_tick);
+        Ok(outcome)
+    }
+
+    /// Start the cooldown at the accepted tick and publish the new counts.
+    pub(super) fn commit(&mut self, char_id: CharId, outcome: &HarvestOutcome, tick: u64) {
+        self.satchels.insert(char_id, outcome.satchel);
+        if let Some(plot) = renewable_island_site(outcome.node_id) {
+            self.plots[usize::from(plot)] = Some(tick);
+        } else {
+            self.harvested_at.insert((char_id, outcome.node_id), tick);
+        }
+    }
+
+    /// Validate one gather and compute its award without changing anything.
+    pub(super) fn check(
+        &self,
+        char_id: CharId,
+        player_pos: WorldPos,
+        player_space: SpaceId,
+        node_id: u8,
+        now_tick: u64,
+    ) -> Result<HarvestOutcome, &'static str> {
         if harvest_sites(player_space).is_empty() {
             return Err("harvest_exterior_only");
         }
@@ -176,19 +210,14 @@ impl HarvestLedger {
         if self.cooldown_remaining_ticks(char_id, node_id, now_tick) != 0 {
             return Err("harvest_cooldown");
         }
-        let satchel = self.satchels.entry(char_id).or_default();
+        let mut satchel = self.satchel(char_id);
         let count = &mut satchel[site.kind as usize];
         *count = count.checked_add(1).ok_or("satchel_full")?;
-        if let Some(plot) = renewable_island_site(node_id) {
-            self.plots[usize::from(plot)] = Some(now_tick);
-        } else {
-            self.harvested_at.insert((char_id, node_id), now_tick);
-        }
         Ok(HarvestOutcome {
             node_id,
             kind: site.kind,
             region: site.region,
-            satchel: *satchel,
+            satchel,
         })
     }
 

@@ -2,8 +2,8 @@
 
 use super::{
     ActorIdentity, CharId, CombatLease, CombatRoom, EmoteKind, EmoteLedger, FreeWorldClock,
-    HarvestLedger, HarvestOutcome, Locomotion, PeerQuery, RegionId, SkiffState, SpaceId,
-    SpaceMembership, Travel, WorldPeerState, WorldTransform, bots,
+    HarvestLedger, Locomotion, PeerQuery, RegionId, SkiffState, SpaceId, SpaceMembership,
+    StagedHarvest, Travel, WorldPeerState, WorldTransform, bots,
 };
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::{ScheduleLabel, SingleThreadedExecutor};
@@ -288,37 +288,50 @@ fn rotate(mut messages: ResMut<Messages<WorldEvent>>) {
 }
 
 // Commands that need a synchronous reply run as cached Bevy systems in mailbox order.
-pub(super) fn harvest(
+/// Validate gathering without publishing it. Rejected and pending requests
+/// leave every ledger entry, readiness bit and event untouched.
+pub fn stage_harvest(
     world: &mut World,
     char_id: CharId,
     node: u8,
-) -> Result<HarvestOutcome, &'static str> {
+) -> Result<StagedHarvest, &'static str> {
     world
-        .run_system_cached_with(gather, (char_id, node))
+        .run_system_cached_with(inspect, (char_id, node))
         .map_err(|_| "world_join_first")?
 }
 
-fn gather(
+fn inspect(
     In((char_id, node)): In<(CharId, u8)>,
     actors: Query<(&ActorIdentity, &SpaceMembership, &WorldTransform), Human>,
-    mut ledger: ResMut<HarvestLedger>,
+    ledger: Res<HarvestLedger>,
     clock: Res<FreeWorldClock>,
-    mut writer: MessageWriter<WorldEvent>,
-) -> Result<HarvestOutcome, &'static str> {
+) -> Result<StagedHarvest, &'static str> {
     let (_, zone, pose) = actors
         .iter()
         .find(|(actor, ..)| actor.char_id == char_id)
         .ok_or("world_join_first")?;
-    let space = zone.space;
-    let outcome = ledger.try_harvest(char_id, pose.pos, space, node, clock.into_inner().tick)?;
-    let region = outcome.region;
-    writer.write(WorldEvent::NodeHarvested {
+    let (space, tick) = (zone.space, clock.into_inner().tick);
+    let ledger = ledger.into_inner();
+    Ok(StagedHarvest {
+        outcome: ledger.check(char_id, pose.pos, space, node, tick)?,
         char_id,
         space,
-        region,
-        node_id: u16::from(node),
+        tick,
+    })
+}
+
+/// Publish a staged gather once its durable receipt exists.
+pub fn commit_harvest(world: &mut World, staged: &StagedHarvest) {
+    let outcome = &staged.outcome;
+    world
+        .resource_mut::<HarvestLedger>()
+        .commit(staged.char_id, outcome, staged.tick);
+    world.write_message(WorldEvent::NodeHarvested {
+        char_id: staged.char_id,
+        space: staged.space,
+        region: outcome.region,
+        node_id: u16::from(outcome.node_id),
     });
-    Ok(outcome)
 }
 
 /// Validate a human phrase and publish it only on success.

@@ -48,7 +48,7 @@ use crate::{
 use auth::{Account, Character, CharacterSummary, OAuthStateTracker, SessionClaims, StoreError};
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, State},
+    extract::{DefaultBodyLimit, State, rejection::JsonRejection},
     http::{HeaderMap, StatusCode, header},
     routing::{get, post},
 };
@@ -152,6 +152,7 @@ impl Auth {
             Some("enforce") => true,
             _ => return Err(io::Error::other("invalid SOLVANE_ANTIBOT")),
         };
+        deployment.production = keys.production();
         let privy = jwks::Privy::from_env(keys.production())?;
         let legacy = if keys.production() {
             None
@@ -247,6 +248,19 @@ impl Auth {
         let claims = self.claims(token)?;
         let guard = self.edit_lock(claims.account_id).lock().await;
         Ok((self.current_account(claims).await?, guard))
+    }
+
+    // Authorize, then wait for earlier edits by this owner, then read the body.
+    // A stranger never learns whether a payload would have been valid.
+    async fn edit(
+        &self,
+        headers: &HeaderMap,
+        payload: Result<Json<Value>, JsonRejection>,
+        invalid: Failure,
+    ) -> Result<(Account, MutexGuard<'_, ()>, Value), Failure> {
+        let (account, guard) = self.write_session(bearer(headers)?).await?;
+        let Json(body) = payload.map_err(|_| invalid)?;
+        Ok((account, guard, body))
     }
 
     async fn issue_for(&self, owner: AccountId) -> Result<Json<Value>, Failure> {

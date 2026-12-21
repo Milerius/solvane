@@ -1,7 +1,7 @@
 # ROADMAP.md - Solvane Tactical MMORPG (Rust + Bevy 0.20 WASM + IT Hare Architecture)
 
-> **Orchestrator:** Antigravity | **Coding, UI/UX, Formal Verification & 3D Asset Worker:** Codex (`gpt-6.3-astra`, `xhigh` / `persistent` + `priority` fast mode)
-> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs) | `docs/adr/` (`ADR-0001`..`ADR-0031`)
+> **Orchestrator:** Antigravity | **Coding, UI/UX, Formal Verification & 3D Asset Workers:** Codex (`gpt-6.3-astra`) + Claude Code (`Opus 5.6`, `prompting-claude-opus-5-6` skill, `pdd-kit`, `opengame-gui` MCP)
+> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs, `160/160` synced) | `docs/adr/` (`ADR-0001`..`ADR-0032`)
 > **Last Updated:** 2026-12-21
 > **Open-Source Repo & CI:** `https://github.com/Milerius/solvane` (`<= 5m` Push/PR CI + `<= 30m` Nightly Formal CI)
 
@@ -11,7 +11,7 @@
 
 | Metric | Current Verified Value | Ceiling / Target |
 |---|---:|---:|
-| Raw WASM bundle (`dist/client_web_bg.wasm`) | `774,518 B` (`756.37 KiB`, `11,914 B` headroom, Wave 28.5 `?v=32`) | `<= 768 KiB` (user-approved) |
+| Raw WASM bundle (`dist/client_web_bg.wasm`) | `785,760 B` (`767.34 KiB`, `672 B` headroom, Wave 30-Parity Native WebGPU) | `<= 768 KiB` (user-approved) |
 | Workspace test suite (`cargo test --workspace`) | `834 passed, 0 failed` (`168/168` client Rust, `171/171` Node JS, `9/9` xtask) | `0` failures |
 | GitHub Actions CI (`Solvane CI` + `Nightly`) | Push/PR `4m20s` warm (`4/4` PASS); Nightly Stateright + Lean 4 + Kani + Mutants | `<= 5m` PR / `<= 30m` Nightly |
 | Tier-3 Stateright Models (`just statechart-all`) | `252,671` unique states (`5` models, `0` violations) + `24/24` real-code replays | `0` violations |
@@ -21,8 +21,8 @@
 | Architectural & ECS Guardrails (`just pr-ready`) | Rust `<= 496/500`, Frontend `<= 450/450`, ECS fields `<= 14/14`, `0` zone leaks, `0` forbidden dashes | Strict one-way ratchets |
 | Server Hot-Path Benchmarks (Wave 28.5 release) | AOI 200p `856.72 us` (`2.17x` med), turn+AI `6.59 us` (`2.80x`), BFS `1.37 us` (`3.19x`), room p99 `93.91 us` (`1.65x`), DB read `30.24 us` (`1.27x`) | `<= 16 ms` tick |
 | Client Shader & Frame Opts (Wave 28.5) | `0` GLSL `pow()`, `12 sin/frame`, uniforms `70,296->37,524`, culling `12.9->3.6 us`, idle DOM ops `0` | `>= 60 FPS` |
-| Live World Telemetry (`http://127.0.0.1:4200/`) | `60-120 FPS` (`63 FPS` under Night+Rain), `2-5 ms` RTT, `0.1 ms` server tick, `5.27 KB/s` @ 200 QUIC | `<= 16 ms` tick |
-| 3D Asset, Icon & Voice Libraries | `25` runtime GLBs (`0` overlaps), `44/44` item icons, `22/22` monster portraits, `72/72` Cycles spell medallions, `57` Opus streams, `53` NPC voices (`7,083` visemes) | `0` overlaps |
+| Live World Telemetry (`http://127.0.0.1:4200/`) | `92 FPS` Native WebGPU (`1920x1080`) / `106 FPS` Daylight WebGL2, `1 ms` RTT, `0.0 ms` Srv tick, `5.44 KB/s` @ 200 QUIC | `<= 16 ms` tick |
+| 3D Asset, Icon & Voice Libraries | `26` runtime GLBs (`0` overlaps, incl. 3 rideable mounts), `44/44` item icons, `22/22` monster portraits, `72/72` Cycles spell medallions, `57` Opus streams, `53` Kokoro-82M neural NPC voices (`6,898` visemes, `53` acting cues) | `0` overlaps |
 | i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `420` keys x `5` locales (`2,100` translations in external `locales.tsv`, `0` missing) | `0` missing keys |
 
 ---
@@ -86,7 +86,8 @@ Deliver modern tactical combat combining Wakfu's live open-world battle bubble +
   - **Kani 0.67.0 (`22/22` harnesses PASS):** facing multipliers, resist/mastery bounds, 12-slot rarity/Relic/2H invariants, 13x13 arena bitmask geometry, AP/MP/LP/cast-limit saturation
   - **Lean 4 (`36` theorems, `0` `sorry`, `0` axioms):** [PaperdollAndArenaMath.lean](testing/lean-spec/GamingProofs/PaperdollAndArenaMath.lean) + [MutationEquivalence.lean](testing/lean-spec/GamingProofs/MutationEquivalence.lean)
   - **Mutation Testing (`cargo mutants -p sim-math`):** `322/331` viable caught (**`100%` non-equivalent kill rate**) + `6/6` break-the-fix counterexamples proven loud + `just formal-sync` (`76` SHA-256 fingerprints in [formal-manifest.toml](testing/formal-manifest.toml))
-- [ ] Provision `anneal-rustc-capture` toolchain to run live `just anneal` Receipt v3 verification alongside Lean 4, and add `testing/sim-vopr` seeded network fault injection
+- [x] **M3 Hardening (`testing/sim-vopr` & `just formal-sync`):** Refreshed `testing/formal-manifest.toml` (`160/160` files synced), built standalone deterministic `testing/sim-vopr` network fault-injection harness (`100` seeds, `4,455` ticks, drops/reordering/duplicates/malformed packets/reconnect leases + per-tick economic & combat invariants, `3/3` PASS in `1.19s`), and installed `githubnext/pdd-kit` (spec-first Verus / Lean 4 proofs)
+- [ ] Provision `anneal-rustc-capture` toolchain to run live `just anneal` Receipt v3 verification alongside Lean 4 and Verus (`pdd-kit`)
 
 ---
 
@@ -109,7 +110,10 @@ Scale horizontally across `us-east`, `eu-west`, and `ap-northeast`, harden secur
 - [x] Authored [ADR-0030: Hot-Reload Content Tables (`data/content/*.toml`) & Metered Sandboxed Server Luau Scripting](docs/adr/ADR-0030-hot-reload-content-tables-and-server-luau-scripting.md) (`0` WASM bytes, pinned active-battle rules, metered worker + watchdog)
 - [x] **Wave 27B + 27B-UI (LIVE & VERIFIED `?v=30`):** Production `Ed25519` auth + Privy `ES256` JWKS + Ankama 6-provider social strip & wallet drawer (`ADR-0028`), live WS session revocation fences, hierarchical rate limits, bounded slow-client eviction, silent shadow-mute chat spam shield, durable battle recovery, graceful `SIGTERM` drain, **Proposal 1 ("Gilded Atelier")** simultaneous draggable composable UI (`[C]`/`[I]`/`[J]` + `Edit HUD Layout`), all `6` new Fleet 27-Art 3D wearables mounted live on all `6` rigs, Pure Bevy 0.20 ECS across server & client, and Hot-Reloadable `data/content/{spells,monsters,drops}.toml` (`0.4 us` p99)
 - [x] **Wave 27C (LIVE & VERIFIED):** Regional partitioning (`us-east` / `eu-west` / `ap-northeast`), `12` field shards + isolated dungeon actors with atomic `ShardHandoffReceipt`s, `16 m` Spatial AOI Grid (`35 m`/`42 m` hysteresis, `48`-peer cap) + quantized `i16` delta snapshots (**`5.273 KB/s`** peak across `200` live QUIC clients at `10 Hz`), **WebTransport (HTTP/3 + QUIC) on `https://127.0.0.1:4433/wt/world` with `/ws/world` fallback**, calibrated IT Hare behavioral Anti-Bot (`0/500` false positives), and **Sandboxed Server-Only Luau (`mlua`)** (`4 MiB` cap, `5 ms` watchdog, `57.9 us` median hook latency, `0` WASM bytes)
-- [ ] Cross-browser QA matrix (Chrome/Dia, Firefox, Safari) + full `security-audit` pass before Public Alpha
+- [x] **M5 Public-Alpha Security Audit:** [WAVE_285_PUBLIC_ALPHA_SECURITY_AUDIT.md](docs/security/WAVE_285_PUBLIC_ALPHA_SECURITY_AUDIT.md) (`118` verified citations across `63` files: `0` Critical, `0` High, `1` Medium Luau compile-vs-hook watchdog finding, `0` Low)
+- [x] **IT Hare (`6it.dev`) Deep Pass (Claude Opus 5.6, MERGED):** [ITHARE_MMORPG_OPTIMIZATION_NETWORK_AND_FRAUD_AUDIT.md](docs/design/ITHARE_MMORPG_OPTIMIZATION_NETWORK_AND_FRAUD_AUDIT.md), closed `/health` bot-tuning leak, added slow-macro & HTTP crafting detection (`0/10,000` simulated human false positives), unified token buckets (`quota.rs`) & 10 HTTP handlers, cut 200-viewer AOI `-32%` (`982 -> 672 us`), anti-bot check `-44%` (`117 -> 66 ns`), and 512-hero gather `~290x` (`62,412 -> 214 ns`) (`655/655` tests, `24/24` replays, `10/10` break-the-fix defects caught)
+- [x] **Wave 29.8 - Luau Gameplay Expansion & M1 Watchdog Fix (Claude Opus 5.6, MERGED, `0` WASM bytes):** Separated worker start (`2 s`), off-tick compile + exhaustive `10,788`-input validation (`500 ms` x 3), and live per-hook `5 ms` / instruction-count watchdog (`30/30` across 6 parallel runs, `12/12` saturated-host stress PASS, `0` spurious timeouts); shipped all 4 hot-reloadable modules (`data/scripts/{dawnbreak_ambient,belfry_boss_cues,act1_quests_and_npcs,flavor_and_challenges}.luau`, `68-85 us` median hook latency) with typed Rust `Proposal` decoders (`328/328` `server-zone` tests PASS)
+- [ ] Cross-browser QA matrix (Chrome/Dia, Firefox, Safari) before Public Alpha
 
 ---
 
@@ -130,9 +134,40 @@ Elevate Solvane into a living, breathing AAA tactical MMORPG from the very first
 - [x] **Wave 28.5 - Engine-Wide Optimization (Shaders, WebGL2 Cache, SoA, ECS, HTTP/SQLite Caching & DRY, `?v=32`):**
   - **Client ([VERIFICATION-28.5-CLIENT.md](crates/client-web/VERIFICATION-28.5-CLIENT.md)):** `0` GLSL `pow()` calls (was `18`), `12 sin/frame` lantern flicker (was `12 sin/fragment`), `GlStateCache` cutting uniform uploads `70,296 -> 37,524` (`-46.6%`) and state calls `97,920 -> 64,044` (`-34.6%`), cached frustum planes + SoA culling (`12.92 -> 3.60 us` per 1,209 placements, `64 B -> 12 B`/entry), botanical buffer uploads `-35.4%`, ECS presentation passes `3 -> 1`, idle HUD/combat DOM ops `0` (was `590`/`2,100`), raw WASM shrunk `781,263 B -> 774,518 B` (`-6,745 B`, `11,914 B` headroom)
   - **Server ([VERIFICATION-28.5-SERVER.md](crates/server-zone/VERIFICATION-28.5-SERVER.md)):** 6-column SoA Spatial AOI + `FxHasher` + sorted `Vec<CharId>` (`2.17x` median, `856.72 us` standalone @ 200 viewers), tactical BFS `3.19x` (`1,368 ns`), turn+AI+snap `2.80x` (`6.59 us`, `216,590 turns/s`), world pathing `1.80x`, room actor p99 `1.65x` (`93.91 us`), proto codec `1.40x`, `DbReactor` read `1.27x` (`30.24 us`), HTTP strong `ETag`/`304`/`Cache-Control` + pre-serialized `Arc<[u8]>` catalog APIs, and `71 -> 0` uncached runtime SQL sites (`cache 64 -> 160`)
+- [x] **Wave 29.5 - Expressive Neural NPC Voices & Acting (LIVE on `:4200`):** Replaced robotic OS speech across all `53/53` NPC lines using free open-weight **Kokoro-82M v1.0** (`Apache-2.0` weights + `MIT` `kokoro-onnx`), custom character voice blends (weathered British baritone Elder Bellkeeper `Lewis 48% + George 32% + Santa 20%`, Bridge Keeper, Tide Cantor, Root Warden, etc.), `48 kHz 72 kbps` AAC-LC (`-16.0 LUFS`), pitch expressiveness `5.83 -> 10.67 semitones` (`+83%`), `6,898` waveform-correlated 30 Hz visemes (`min r = 0.987`), and `53` `acting_cues` ([EXPRESSIVE_NEURAL_VOICES_AND_NPC_ACTING.md](docs/design/EXPRESSIVE_NEURAL_VOICES_AND_NPC_ACTING.md))
 - [ ] **Wave 29 - Rideable Mounts & Winged Sky-Drakes (Dragodinde / Muldo / Dragons):**
-  - Activate the reserved `Mount` Paperdoll slot (`[H]` quick mount/dismount, server-authoritative speed validation & auto-dismount in combat/interiors, dyeable saddles/plumage, mount stat bonuses)
-  - **3 Iconic Mount Families in Blender 5.3.1:** **Sun-Strider** (agile feathered land runner, `+40%` speed), **Reef-Skimmer** (bioluminescent aquatic glider with water-wake shimmer, `+45%` speed), and **Aurelian Sky-Drake** (rideable winged dragon with majestic wingbeats, hover-trot & solar breath emote, `+55%` speed!)
+  - [x] **Wave 29-Art COMPLETE:** [mounts_pack.glb](assets/runtime/mounts_pack.glb) (`2.36 MiB`, `21,412` tris, `12` animations, `0` coplanar overlaps, `588/588` animation samples with `0` rider collisions, `4` dye zones each, [mounts_preview.png](assets/runtime/textures/mounts_preview.png)) for **SunStrider** (`+40%`), **ReefSkimmer** (`+45%`), and **SkyDrake** (`+55%`, `3.81 m` wingspan, solar breath emote)
+  - [ ] **Wave 29-Code (Queued next on Claude Opus 5.6):** Activate Paperdoll slot 11 (`[H]` mount/dismount), server-authoritative speed & anti-speedhack validation, combat/interior auto-dismount, and live saddle mounting
 - [ ] **Wave 30 - Native WebGPU Backend (Thin `web-sys` + External WGSL + GPU Compute + Seamless WebGL2 Fallback, [ADR-0031](docs/adr/ADR-0031-native-webgpu-backend-wgsl-and-webgl2-fallback.md)):**
   - [x] **Foundation COMPLETE:** `ADR-0031` (`464 B` Group 0 UBO, Group 1 textures, Group 2 SoA SSBOs, Phase A/B/C budgets `740/760/765 KiB`), `7/7` Naga-validated external WGSL shaders (`assets/shaders_wgsl/*.wgsl`, `20` entry points, max gamma error `0.000447`), and `tools/wgsl/validate_wgsl.py` (`23` defects rejected)
-  - [ ] Phase A-C runtime integration: `RenderBackend` trait, thin `web-sys` WebGPU pipelines + `GPURenderBundle`, `@compute` frustum culling/particles, async pipeline compilation, and `device.lost` WebGL2 fallback
+  - [x] **Phase A + Wave 30-Parity COMPLETE (`785,760 B` raw WASM, `672 B` headroom, `0` `wgpu`/`naga` deps):** `RenderBackend` trait, `464 B` aligned `FrameUniforms`, SoA instance packing, thin JS WebGPU bridge compiling all `7/7` Naga-validated `.wgsl` shaders (`dist/assets/shaders_wgsl/`), `?renderer=webgpu|webgl2|auto` + live `[F3]` badge, automatic `device.lost` WebGL2 recovery, and full visual/gameplay parity (Dawnbreak & mainland NPC walk + jaw/nod speech animation in `hero.wgsl`, foliage wind sway, cloud sea + overhead tree-crown clearance, depth-occluded `13x13` tactical combat tiles/rings/spell VFX/butterflies/contact shadows, and clean top HUD spacing; verified live at **`1920x1080` @ `92 FPS`**, `0` console/HTTP errors)
+  - [ ] Phase B-C: Full `GPURenderBundle` static world replay, SSBO 200-hero skinning, `@compute` frustum culling & particles, and cross-browser parity diff
+
+---
+
+## Milestone M7: Wave 31 - "Sun-Ink Cinema" 4K Realism Tier (`ADR-0032`) [IN PROGRESS]
+
+Elevate Solvane to an astonishing **4K painterly-real MMORPG** on top of Native WebGPU (with automatic graceful degradation on WebGL2) while enforcing strict real-time performance laws and keeping initial raw WASM **`<= 768 KiB`**.
+
+- [x] **Wave 31 Foundation COMPLETE (`0` WASM bytes):** [ADR-0032](docs/adr/ADR-0032-sun-ink-cinema-4k-pbr-hdr-bloom-ssr-and-csm.md) + Blender 5.3.1 baker ([build_4k_pbr_materials.py](tools/blender/build_4k_pbr_materials.py)) + `35` byte-deterministic seamless PBR maps (`27.58 MiB`, `.ktx2` BC7/ASTC verified + `512`/`2K`/`4K` WebP + packed `ORMH` puddles, [manifest.json](assets/runtime/textures/pbr_4k/manifest.json), [pbr_4k_preview.png](assets/runtime/textures/pbr_4k_preview.png))
+- [ ] **Wave 31 Runtime Integration:** Wire progressive `Fast 1K` / `Balanced 2K` / `Cinema 4K` streaming + HDR Kawase Bloom, wetness-driven SSR puddles, 2-3 Cascade CSM + PCSS, GTAO, POM, SSS, `@compute` bendable grass, Rayleigh/Mie sky, and dialogue DoF bokeh on top of Native WebGPU
+
+### The 8 "Sun-Ink Cinema" 4K Visual Pillars
+
+| Visual Pillar | Baseline (Wave 28.5) | Target 4K Realism Tier ("Sun-Ink Cinema") | Visual Impact |
+|---|---|---|---|
+| **1. PBR Materials & Streaming Textures** | Single shared terrain atlas (`~512 px` quadrants), vertex-tinted stone/grass | Progressive `4K` / `2K` Basis Universal (`.ktx2`) PBR tier (Albedo + Normal + Roughness/Metallic/AO + Height): crisp carved limestone flagstones, mossy crevices, damp grain, etched bronze runes, stitched leather & silk sheen on heroes (`Cinema 4K` toggle with instant `Fast 1K` fallback) | **Huge** |
+| **2. True Puddle Wetness & Screen-Space Reflections (SSR)** | Procedural rain ripple rings drawn uniformly across dry stone and grass | Rain-accumulation wetness map (low stone pools darken & drop roughness to `0.06`), SSR / planar mirror puddles reflecting glowing lanterns, hero silhouette, and sky, plus wind-driven rain splash bursts only on exposed stone/canopy edges | **Huge** |
+| **3. HDR Bloom, Volumetric God-Rays & Contact Shadows** | Single forward LDR pass + single shadow map, flat lantern halo | HDR `rgba16float` render target + multi-mip Kawase bloom (molten lanterns, runes, spell sparks glow organically), half-res volumetric sunbeams / fog shafts through tree canopies & cliffs, and SSAO / GTAO + screen-space contact shadows under boots, grass tufts, and stone curbs | **Massive** |
+| **4. Cascaded Shadow Maps (CSM) + PCSS** | One tight moving directional shadow map | 2-3 Cascade CSM (`2048x2048` each on WebGPU) + Soft PCSS penumbra so shadows right around the hero & mounts are razor-crisp while distant cliffs & dragons cast smooth soft shadows across the whole island | **High** |
+| **5. True Parallax Occlusion / Micro-Relief** | Flat normal-mapped flagstones and bark | Steep Parallax Occlusion Mapping (POM) on limestone cobbles, cliff strata, and tree bark (recessed 3D relief at close-up Skyrim dialogue angle and 4K zoom) | **High** |
+| **6. Physically Based Sky & Volumetric Cloud Sea** | Procedural gradient + flat scrolling cloud mist layer | Rayleigh + Mie atmospheric scattering (golden-hour pink/amber horizon, crisp starfield + crescent moon at Lantern Night) + multi-layer raymarched cloud sea below Dawnbreak Isle catching sunlight from above and drifting around cliffs | **Huge** |
+| **7. Real Hero & Botanical Depth** | `24`-bone characters + cutout foliage cards | Subsurface Scattering (SSS) on leaves/petals/ears/cloaks when backlit by sun or lanterns, anisotropic hair sheen, GPU-simulated grass blades (WebGPU `@compute`) bending under hero & mount footsteps + wind gusts, and procedural breath/dust/pollen micro-particles | **High** |
+| **8. Resolution Scaling & Sharpness (`HiDPI / 4K`)** | Standard DPR scaling | Native 4K (`devicePixelRatio = 2`) with optional FXAA / lightweight TAA or FSR-1 spatial upscale + ACES AgX filmic grade, subtle depth-of-field bokeh during Skyrim NPC Dialogue and Arrival Flyover, and Quality Presets (`Low` / `Balanced` / `Cinema 4K`) | **High** |
+
+### Mandatory 4K Performance & Best-Practice Engineering Laws
+- **GPU-Compressed Streaming (`.ktx2` BC7 desktop / ASTC mobile) + Hardware Mipmaps + `8x-16x` Anisotropy:** Cuts 4K VRAM by `4x` vs uncompressed RGBA with zero main-thread decode stutter.
+- **4-Channel `ORMH` Packing (`R=AO`, `G=Roughness`, `B=Metallic`, `A=Height/PuddleMask`) + 2-Channel XY Normals:** Cuts base material texture fetches from 6 down to 2 per fragment.
+- **Reverse-Z Depth (`depth32float`) + Depth Pre-Pass:** Eliminates overdraw on heavy 4K PBR/POM pixels and prevents distant cliff/cloud z-fighting.
+- **Half-Resolution Expensive Passes + Edge-Preserving Bilateral Upsample:** Kawase Bloom, GTAO, Volumetric Sun Shafts, and SSR puddles execute at `0.5x` resolution (`4x` fewer pixels) to hold `>= 60 FPS` at 4K.
+- **Non-Blocking Worker Mip Streaming + Dynamic Resolution Scaling (`0.75x-1.0x`):** Instant sub-second boot on `512/1K` mips, silently promoting `2K/4K` top mips in the background with automatic resolution guard if frame time exceeds `16.6 ms`.

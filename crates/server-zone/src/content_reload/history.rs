@@ -5,7 +5,7 @@ use super::{
     ARCHIVE_UNAVAILABLE as MISSING, Arc, BattleRules, ContentSnapshot, ContentStore, DbReactor,
     PathBuf, Result, sha256, watcher,
 };
-use crate::luau_host::{ABI, Scripts, Sources};
+use crate::luau_host::{ABI, LEGACY_ABI, Scripts, Sources};
 use serde::de::IgnoredAny;
 use std::collections::BTreeMap;
 use std::io;
@@ -191,10 +191,12 @@ fn decode(version: u64, bytes: &[u8]) -> Result<(BattleRules, server_db::DropRat
     let scripts = if schema == "solvane/content/2" {
         let (_, abi, sources, artifacts): ScriptSection =
             serde_json::from_value(book).map_err(|_| CORRUPT)?;
-        if abi != ABI {
-            return Err(CORRUPT);
+        match abi.as_str() {
+            ABI => sources.bind(artifacts).map_err(|_| CORRUPT)?,
+            // Keep a run from the previous release on its exact rules.
+            LEGACY_ABI => Scripts::default(),
+            _ => return Err(CORRUPT),
         }
-        sources.bind(artifacts).map_err(|_| CORRUPT)?
     } else {
         Scripts::default()
     };

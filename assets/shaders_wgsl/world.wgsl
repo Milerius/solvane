@@ -12,17 +12,26 @@ struct WorldPixel {
     @location(3) @interpolate(flat) id: u32,
 }
 
+// Mode 10 is foliage. Low leaves share the hero's ground, crowns their own root.
+fn placed(id: u32, position: vec3<f32>) -> vec3<f32> {
+    let model = model_matrix(id);
+    let p = (model * vec4<f32>(position,1.0)).xyz;
+    if (surfaces[id].finish.z != 10.0) { return p; }
+    let crown = p.y-player.y > 1.45;
+    return wind(p,p.y-select(player.y,model[3].y-1.6,crown),crown);
+}
+
 @vertex
 fn world_vs(input: WorldVertex, @builtin(instance_index) i: u32) -> WorldPixel {
     let id = instance_ids[i];
-    let model = model_matrix(id);
-    let p = model * vec4<f32>(input.position,1.0);
-    return WorldPixel(frame.view_proj*p, p.xyz, geometric(basis(model),input.normal), input.pigment.rgb, id);
+    let p = placed(id,input.position);
+    let n = geometric(basis(model_matrix(id)),input.normal);
+    return WorldPixel(frame.view_proj*vec4<f32>(p,1.0), p, n, input.pigment.rgb, id);
 }
 
 @vertex
 fn world_shadow(@location(0) pos: vec3<f32>, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
-    return frame.light_vp * model_matrix(instance_ids[i]) * vec4<f32>(pos,1.0);
+    return frame.light_vp * vec4<f32>(placed(instance_ids[i],pos),1.0);
 }
 
 fn canopy(pos: vec2<f32>) -> f32 {
@@ -125,7 +134,8 @@ fn world_fs(input: WorldPixel, @builtin(front_facing) front: bool) -> @location(
     let light = visibility(p,geo);
     let finish = surfaces[input.id].finish;
     let mode = finish.z;
-    if (sight_line_cutaway(p,input.clip.xy,false) || arena_cut(p,mode)) { discard; }
+    let clearance = finish.w;
+    if ((clearance <= 0.0 && sight_line_cutaway(p,input.clip.xy,false)) || arena_cut(p,mode)) { discard; }
     let glow = surfaces[input.id].emission_zone.xyz;
     let exterior = (mode == 0.0 || mode == 8.0 || mode == 9.0 || mode == 10.0)
                 && frame.biome.w < 0.5 && all(glow == vec3<f32>(0.0));
@@ -175,5 +185,7 @@ fn world_fs(input: WorldPixel, @builtin(front_facing) front: bool) -> @location(
     lit += foliage*rim*light*vec3<f32>(0.22,0.13,0.025)*(0.5+0.5*ndl);
     lit += lamp_light(p,base,n,reflected*(1.0-rough*0.62)) + emission(p,mode,glow);
     if (mode == 18.0) { lit += vec3<f32>(0.18,1.18,0.92)*(1.12+0.35*wave(4.0*frame.u_time.x)+rim); }
-    return finish_light(lit,p,input.clip.xy,n,light,a);
+    let color = finish_light(lit,p,input.clip.xy,n,light,a);
+    // Opaque alpha encodes height for the bed. A faded crown needs its coverage.
+    return vec4<f32>(color.rgb,select(color.a,crown_alpha(p,clearance),clearance > 0.0));
 }

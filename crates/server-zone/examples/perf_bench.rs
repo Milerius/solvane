@@ -5,6 +5,9 @@
 use std::hint::black_box;
 use std::time::Instant;
 
+#[path = "../src/antibot.rs"]
+#[expect(dead_code, reason = "Only the per-intent update is measured here")]
+mod antibot;
 #[path = "../src/aoi.rs"]
 mod aoi;
 use kernel::{
@@ -32,6 +35,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     bench_plaza();
     rt.block_on(bench_build())?;
     bench_paths();
+    bench_antibot();
+    bench_harvest()?;
     Ok(())
 }
 
@@ -289,6 +294,65 @@ fn bench_paths() {
     let ns = start.elapsed().as_nanos() / u128::from(iters);
     assert!(steps > 0);
     println!("sim-core world route:       {ns} ns/path ({steps} total steps)");
+}
+
+// 500 accounts, mixed intents at human spacing, through the shared monitor lock.
+fn bench_antibot() {
+    let monitor = antibot::Monitor::default();
+    let base = tokio::time::Instant::now();
+    let iters = 400_000_u32;
+    let start = Instant::now();
+    for i in 0..iters {
+        let intent = match (i / 500) % 4 {
+            0 => proto::WorldClientIntent::HarvestNode(5),
+            1 => proto::WorldClientIntent::MoveTo {
+                x_mm: i.cast_signed(),
+                z_mm: 5,
+            },
+            2 => proto::WorldClientIntent::Steer { dir_x: 1, dir_z: 1 },
+            _ => proto::WorldClientIntent::CombatEndTurn,
+        };
+        let us = u64::from(i / 500) * 90_000 + u64::from(i) * 7919 % 30_000;
+        let owner = kernel::AccountId(u64::from(1 + i % 500));
+        monitor.observe(
+            owner,
+            black_box(&intent),
+            base + std::time::Duration::from_micros(us),
+        );
+    }
+    let ns = start.elapsed().as_nanos() / u128::from(iters);
+    assert_eq!(
+        monitor.audited.load(std::sync::atomic::Ordering::Relaxed),
+        0
+    );
+    black_box(monitor.highest());
+    println!("antibot evidence update:    {ns} ns/intent (500 accounts)");
+}
+
+// Gathering used to copy the room's whole ledger before validating a request.
+// Keep that copy as the control for the staged check that replaced it.
+fn bench_harvest() -> Result<(), &'static str> {
+    let mut world = sim_core::spawn_valdoria_world();
+    sim_core::add_free_player(&mut world, CharId(1), "Mira".into(), ClassId::AEGISWARDEN);
+    let mut ledger = world.resource_mut::<sim_core::HarvestLedger>();
+    for hero in 2..=512 {
+        for site in &sim_core::HARVEST_NODES {
+            ledger.try_harvest(CharId(hero), site.pos, SpaceId::Exterior, site.id, 0)?;
+        }
+    }
+    let iters = 2_000_u32;
+    let start = Instant::now();
+    for _ in 0..iters {
+        black_box(world.resource::<sim_core::HarvestLedger>().clone());
+    }
+    let copy = start.elapsed().as_nanos() / u128::from(iters);
+    let start = Instant::now();
+    for _ in 0..iters {
+        let _ = black_box(sim_core::stage_harvest(&mut world, CharId(1), 5));
+    }
+    let staged = start.elapsed().as_nanos() / u128::from(iters);
+    println!("harvest attempt, 512 heroes: {staged} ns staged, {copy} ns ledger copy control");
+    Ok(())
 }
 
 async fn run_actor_samples() {

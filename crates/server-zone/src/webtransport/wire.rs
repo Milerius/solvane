@@ -25,18 +25,25 @@ pub(super) async fn read(input: &mut RecvStream) -> Result<Vec<u8>> {
     Ok(data)
 }
 
-pub(super) async fn write(out: &mut SendStream, data: &[u8]) -> Result<()> {
+/// Replace `record` with the length prefix and payload. One logical record is
+/// one write, so the driver can never flush a packet holding a lone prefix.
+fn frame(record: &mut Vec<u8>, data: &[u8]) -> Result<()> {
     if !(1..=4096).contains(&data.len()) {
         return Err(());
     }
-    let prefix = u16::try_from(data.len()).map_err(|_| ())?.to_le_bytes();
-    tokio::time::timeout(crate::delivery::STALL, async {
-        out.write_all(&prefix).await?;
-        out.write_all(data).await
-    })
-    .await
-    .map_err(|_| ())?
-    .map_err(|_| ())
+    let prefix = u16::try_from(data.len()).map_err(|_| ())?;
+    record.clear();
+    record.extend(prefix.to_le_bytes());
+    record.extend_from_slice(data);
+    Ok(())
+}
+
+pub(super) async fn write(out: &mut SendStream, record: &mut Vec<u8>, data: &[u8]) -> Result<()> {
+    frame(record, data)?;
+    tokio::time::timeout(crate::delivery::STALL, out.write_all(record))
+        .await
+        .map_err(|_| ())?
+        .map_err(|_| ())
 }
 
 pub(super) fn hello(bytes: &[u8]) -> Result<&str> {
@@ -80,6 +87,22 @@ pub(super) async fn rpc(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_record_is_one_contiguous_buffer_and_reuses_its_allocation() {
+        let mut record = Vec::new();
+        assert_eq!(frame(&mut record, &[7; 4096]), Ok(()));
+        assert_eq!(record[..3], [0, 16, 7]);
+        assert_eq!(record.len(), 4098);
+        let buffer = record.as_ptr();
+        assert_eq!(frame(&mut record, &[9]), Ok(()));
+        assert_eq!(record, [1, 0, 9]);
+        assert_eq!(record.as_ptr(), buffer);
+        for len in [0, 4097] {
+            assert_eq!(frame(&mut record, &vec![0; len]), Err(()));
+        }
+    }
+
     #[test]
     fn handshake_requires_version_unreliable_support_and_one_bearer() {
         let mut msg = vec![0, 13, 0, 158, 2, b'X'];

@@ -1,5 +1,6 @@
 //! The installed modules and their finite input domains form the script ABI.
-use super::Input;
+use super::{Host, Input, Refusal, Script, vm};
+use crate::content_reload::WORKER_FAILED;
 use auth::crypto::sha256;
 use std::{
     collections::BTreeMap,
@@ -9,10 +10,13 @@ use std::{
     sync::Arc,
 };
 
-const AMBIENT: &str = "dawnbreak_ambient.luau";
-const BELFRY: &str = "belfry_boss_cues.luau";
-pub(crate) const ABI: &str = "cosmetic-1/mlua-0.12.2/luau740/4194304/50000/2000/5000";
+/// Schema, VM, memory, instruction words, fuel, then hook and load budgets in us.
+pub(crate) const ABI: &str = "proposal-2/mlua-0.12.2/luau740/4194304/50000/1000/2000/5000/500000";
+/// Archives written before typed gameplay proposals. Their rules stay valid,
+/// their cosmetic cues fall back to Rust.
+pub(crate) const LEGACY_ABI: &str = "cosmetic-1/mlua-0.12.2/luau740/4194304/50000/2000/5000";
 const INVALID: &str = "invalid script bundle";
+const MAX_SCRIPT: u64 = 65_536;
 type Result<T> = std::result::Result<T, &'static str>;
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -20,36 +24,30 @@ pub(crate) struct Sources(BTreeMap<String, String>);
 
 #[derive(Clone, Default)]
 pub(crate) struct Scripts {
-    ambient: Option<Arc<str>>,
-    belfry: Option<Arc<str>>,
+    sources: BTreeMap<String, Arc<str>>,
     pub artifacts: BTreeMap<String, [u8; 32]>,
 }
 
 impl Scripts {
+    /// Installed sources under one digest, without compiling them.
+    #[cfg(test)]
+    pub fn fixture(digest: [u8; 32]) -> Self {
+        let named = |s: Script| s.names().0.to_owned();
+        Self {
+            sources: Script::ALL
+                .map(|s| (named(s), super::tests::source(s).into()))
+                .into(),
+            artifacts: Script::ALL.map(|s| (named(s), digest)).into(),
+        }
+    }
+
     pub fn get(&self, input: Input) -> Option<(Arc<str>, [u8; 32])> {
-        let (name, source) = match input {
-            Input::Ambient { .. } => (AMBIENT, self.ambient.as_ref()?),
-            Input::Belfry { .. } => (BELFRY, self.belfry.as_ref()?),
-        };
-        Some((source.clone(), *self.artifacts.get(name)?))
+        let (file, _) = input.hook().0.names();
+        Some((self.sources.get(file)?.clone(), *self.artifacts.get(file)?))
     }
 
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.artifacts.keys().map(String::as_str)
-    }
-}
-
-fn contexts(name: &str) -> Vec<Input> {
-    if name == AMBIENT {
-        (0..3)
-            .flat_map(|cycle| (0..3).map(move |crowd| Input::Ambient { cycle, crowd }))
-            .collect()
-    } else {
-        vec![
-            Input::Belfry { from: 1, to: 2 },
-            Input::Belfry { from: 1, to: 3 },
-            Input::Belfry { from: 2, to: 3 },
-        ]
     }
 }
 
@@ -58,7 +56,27 @@ fn directory(path: &Path) -> PathBuf {
         .map_or_else(|| path.with_file_name("scripts"), PathBuf::from)
 }
 
+fn read(path: &Path) -> Option<String> {
+    let info = fs::symlink_metadata(path).ok()?;
+    if !info.is_file() || info.len() > MAX_SCRIPT {
+        return None;
+    }
+    let mut source = String::new();
+    let mut file = fs::File::open(path).ok()?.take(MAX_SCRIPT + 1);
+    file.read_to_string(&mut source).ok()?;
+    (source.len() as u64 <= MAX_SCRIPT).then_some(source)
+}
+
+/// Tell the author where and why, and the caller which file.
+fn rejected(script: Script, reason: &str) -> &'static str {
+    let (file, summary) = script.names();
+    eprintln!("Luau rejected {file}: {reason}. The live bundle is unchanged");
+    summary
+}
+
 impl Sources {
+    /// Every `*.luau` file in the directory must be a known module, and every
+    /// module must be present. A half-saved directory is not a bundle.
     pub fn read(path: &Path) -> Result<Self> {
         if std::env::var("SOLVANE_LUAU").as_deref() == Ok("off") {
             return Ok(Self::default());
@@ -81,24 +99,11 @@ impl Sources {
                 continue;
             }
             let name = path.file_name().and_then(|n| n.to_str()).ok_or(INVALID)?;
-            if !matches!(name, AMBIENT | BELFRY)
-                || !fs::symlink_metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= 65536)
-            {
-                return Err(INVALID);
-            }
-            let mut source = String::new();
-            fs::File::open(&path)
-                .map_err(|_| INVALID)?
-                .take(65537)
-                .read_to_string(&mut source)
-                .map_err(|_| INVALID)?;
-            if source.len() > 65536 {
-                return Err(INVALID);
-            }
-            sources.insert(name.to_owned(), source);
+            Script::named(name).ok_or("unknown script module")?;
+            sources.insert(name.to_owned(), read(&path).ok_or("unreadable script")?);
         }
-        if sources.len() != 2 {
-            return Err(INVALID);
+        if sources.len() != Script::ALL.len() {
+            return Err("missing script module");
         }
         Ok(Self(sources))
     }
@@ -115,27 +120,28 @@ impl Sources {
         sha256(&bytes)
     }
 
-    // Called only during off-tick preparation. Check every possible immutable
-    // input, including branches that would otherwise first run hours later.
-    pub fn compile(&self, host: &super::Host) -> Result<Scripts> {
-        // Reject malformed syntax in either file before scheduling any VM work.
+    // Called only during off-tick preparation. One bad module refuses the whole
+    // bundle, so the four files can never be mixed across generations.
+    pub fn compile(&self, host: &Host) -> Result<Scripts> {
+        let mut modules = Vec::new();
+        // Reject malformed syntax in any file before scheduling any VM work.
         for (name, source) in &self.0 {
-            if !super::vm::permitted(source, contexts(name)[0]) {
-                return Err(INVALID);
-            }
+            let script = Script::named(name).ok_or(INVALID)?;
+            vm::check(source, script, &script.contexts())
+                .map_err(|reason| rejected(script, &reason))?;
+            modules.push((script, source));
         }
         let mut artifacts = BTreeMap::new();
-        for (name, source) in &self.0 {
-            let source: Arc<str> = Arc::from(source.as_str());
-            for input in contexts(name) {
-                let digest = host.validate(source.clone(), input).ok_or(INVALID)?;
-                if artifacts
-                    .insert(name.clone(), digest)
-                    .is_some_and(|prior| prior != digest)
-                {
-                    return Err(INVALID);
-                }
-            }
+        for (script, source) in modules {
+            let digest = host
+                .validate(script, Arc::from(source.as_str()))
+                .map_err(|refusal| match refusal {
+                    Refusal::Script(reason) => rejected(script, &reason),
+                    Refusal::Lost => rejected(script, "the script worker is unavailable"),
+                    // Transient. The watcher backs off and tries again.
+                    Refusal::Busy => WORKER_FAILED,
+                })?;
+            artifacts.insert(script.names().0.to_owned(), digest);
         }
         if artifacts.is_empty() {
             return Ok(Scripts::default());
@@ -143,23 +149,22 @@ impl Sources {
         self.bind(artifacts)
     }
 
-    // Archived sources never grant executable authority. Every invocation is
-    // checked and compiled inside the child and matched to its pinned digest.
+    // Archived sources never grant executable authority. The worker checks and
+    // compiles them again, and only the pinned digest may answer.
     pub fn bind(&self, artifacts: BTreeMap<String, [u8; 32]>) -> Result<Scripts> {
-        if self.0.len() != 2 || artifacts.len() != 2 {
+        let complete = self.0.len() == Script::ALL.len()
+            && self.0.keys().eq(artifacts.keys())
+            && self.0.iter().all(|(name, source)| {
+                Script::named(name).is_some() && source.len() as u64 <= MAX_SCRIPT
+            });
+        if !complete {
             return Err(INVALID);
         }
-        let source = |name| {
-            let text = self.0.get(name).ok_or(INVALID)?;
-            if text.len() > 65536 || !artifacts.contains_key(name) {
-                return Err(INVALID);
-            }
-            Ok(Arc::from(text.as_str()))
-        };
-        Ok(Scripts {
-            ambient: Some(source(AMBIENT)?),
-            belfry: Some(source(BELFRY)?),
-            artifacts,
-        })
+        let sources = self
+            .0
+            .iter()
+            .map(|(name, source)| (name.clone(), Arc::from(source.as_str())))
+            .collect();
+        Ok(Scripts { sources, artifacts })
     }
 }

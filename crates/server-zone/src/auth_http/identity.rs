@@ -118,9 +118,8 @@ pub(super) async fn reset_password(
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
-    let (account, _guard) = auth.write_session(bearer(&headers)?).await?;
     let invalid = (StatusCode::BAD_REQUEST, "invalid_password_change");
-    let Json(body) = payload.map_err(|_| invalid)?;
+    let (account, _guard, body) = auth.edit(&headers, payload, invalid).await?;
     let old = body["current_password"].as_str().ok_or(invalid)?.to_owned();
     let new = body["new_password"].as_str().ok_or(invalid)?.to_owned();
     let salt = auth::crypto::random_bytes().ok_or(UNAVAILABLE)?;

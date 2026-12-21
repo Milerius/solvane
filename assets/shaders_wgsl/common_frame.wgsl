@@ -19,9 +19,9 @@ struct FrameUniforms {
 
 struct Surface {
     color: vec4<f32>,
-    finish: vec4<f32>, // roughness, metal, material mode, flash
+    finish: vec4<f32>, // roughness, metal, material mode, actor flash or crown clearance
     emission_zone: vec4<f32>, // radiance, optional 1-based solid dye zone
-    rig: vec4<f32>, // palette base (-1 rigid), jaw opening, local hinge YZ
+    rig: vec4<f32>, // palette base (-1 rigid), then gait phase, weight and look, or jaw opening
     dyes: array<vec4<f32>, 6>,
 }
 
@@ -83,6 +83,22 @@ fn wave(a: f32) -> f32 {
     let x = fract(a * 0.159154943 + 0.5) * 2.0 - 1.0;
     let y = 4.0 * x * (1.0 - abs(x));
     return y * (0.775 + 0.225 * abs(y));
+}
+fn cosine(a: f32) -> f32 { return wave(a + 1.570796); }
+
+// Port of wind.glsl. Bend low foliage away from the hero, sway crowns freely.
+fn wind(p: vec3<f32>, height: f32, crown: bool) -> vec3<f32> {
+    let t = frame.u_time.z;
+    let w = select(smoothstep(0.028,0.39,height),smoothstep(0.55,4.6,height),crown);
+    let phase = dot(p.xz,vec2<f32>(0.73,0.41))+1.64*t;
+    let gust = 0.65+0.35*wave(0.81*t+dot(p.xz,vec2<f32>(0.31,-0.28)));
+    let sway = vec2<f32>(wave(phase)+0.32*wave(2.37*phase),0.62*cosine(0.87*phase));
+    let d = p.xz-player.xz;
+    let r = length(d);
+    let spring = (1.0-smoothstep(0.08,1.4,r))*(1.0-smoothstep(0.83,1.75,abs(p.y-player.y)));
+    let bend = select(spring*(0.113+0.034*min(5.0,player.w)),0.0,crown);
+    let motion = select(0.061,0.095,crown)*gust*sway + bend*d/max(0.08,r);
+    return p + w*vec3<f32>(motion.x,-bend*bend*1.63,motion.y);
 }
 
 fn noise(p: vec2<f32>) -> f32 {
@@ -163,6 +179,15 @@ fn on_board(p: vec3<f32>) -> bool {
 
 fn exterior_tint(rgb: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
     return select(rgb, rgb * vec3<f32>(0.39,0.49,0.59), frame.arena.w > 0.0 && !on_board(p));
+}
+
+// A blended window opens the nearest leaf layer of a crown over the hero.
+fn crown_alpha(p: vec3<f32>, clearance: f32) -> f32 {
+    let ray = frame.cam_ray_inv_dist;
+    let rel = p - focus();
+    let depth = dot(rel, ray.xyz);
+    let r = length(rel - ray.xyz*depth) / max(0.25, 1.0-depth*ray.w);
+    return select(1.0, mix(1.0,smoothstep(0.58,5.0,r),clearance), depth > 0.5);
 }
 
 fn sight_line_cutaway(p: vec3<f32>, pixel: vec2<f32>, plant: bool) -> bool {

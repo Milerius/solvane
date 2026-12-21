@@ -40,6 +40,8 @@ pub(super) struct Deployment {
     pub region: Region,
     pub dedicated: bool,
     pub enforce: bool,
+    /// Never show a stranger which of their inputs moved a detector.
+    pub production: bool,
     pub transport: crate::webtransport::Descriptor,
     endpoints: std::sync::Arc<BTreeMap<&'static str, String>>,
 }

@@ -59,17 +59,13 @@ impl Pack {
         gl: &GlStateCache,
         class: usize,
         env: Option<&Environment>,
-        extended: bool,
+        head: u8,
     ) {
         for (i, draw) in self.meshes[0].iter().enumerate() {
             if let Some(light) = env {
                 light.surface(gl, &self.materials[draw.material]);
             }
-            let hidden = if extended {
-                super::wearables::hair(class, i)
-            } else {
-                super::coverage::hair(class, i)
-            };
+            let hidden = super::wearables::hidden_hair(head, class, i);
             draw.submit_uncovered(gl, hidden);
         }
     }

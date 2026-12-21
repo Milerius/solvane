@@ -179,16 +179,16 @@ impl Game {
     /// Install controls, upload the runtime asset and join Valdoria.
     #[wasm_bindgen(constructor)]
     pub fn new(bytes: &[u8], name: String, appearance: &[u8], equipment: &[u8]) -> JsResult<Self> {
-        let game = Self::new_backdrop(bytes)?;
+        let game = Self::new_backdrop(bytes, None)?;
         game.enter_world(name, appearance, equipment)?;
         Ok(game)
     }
 
     /// Upload the scene once and draw Valdoria without opening a connection.
-    pub fn new_backdrop(bytes: &[u8]) -> JsResult<Self> {
+    pub fn new_backdrop(bytes: &[u8], gpu: Option<render3d::GpuBridge>) -> JsResult<Self> {
         let window = web_sys::window().ok_or("missing window")?;
         let hud = Hud::new(window.document().ok_or("missing document")?)?;
-        let renderer = Renderer::new(&hud.canvas, bytes)?;
+        let renderer = Renderer::new(&hud.canvas, bytes, gpu)?;
         let mut world = ClientWorld::backdrop()?;
         world.state_mut().ui.locale = i18n::Locale::from_code(&hud.language.value());
         hud.localize(world.state().ui.locale)?;
@@ -441,7 +441,7 @@ impl Game {
 
     /// Replace one of the neutral nature textures with a decoded atlas.
     pub fn stream_nature(&self, index: usize, bitmap: &web_sys::ImageBitmap) -> JsResult {
-        self.0.borrow().renderer.stream_nature(index, bitmap)
+        self.0.borrow_mut().renderer.stream_nature(index, bitmap)
     }
 
     /// Freeze environmental animation when the system requests reduced motion.

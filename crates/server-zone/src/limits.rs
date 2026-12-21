@@ -1,7 +1,10 @@
 //! Admission is charged before the database or room mailbox. An address always
 //! comes from the socket. Proxy-supplied forwarding headers are not credentials.
 
-use crate::auth_http::{Auth, bearer};
+use crate::{
+    auth_http::{Auth, bearer},
+    quota::{Bucket, Rate},
+};
 use axum::{
     extract::{ConnectInfo, Request, State},
     http::{Method, StatusCode, header},
@@ -35,6 +38,30 @@ pub(super) struct Runtime {
     limits: Mutex<Table>,
 }
 
+/// Network of the connected peer, recorded by [`admit`] for every request.
+#[derive(Clone, Copy)]
+pub(super) struct Peer(pub IpAddr);
+
+impl Peer {
+    // A private or loopback peer is our own TLS proxy. It stands for every
+    // player at once, so a budget there would lock out all of them together.
+    fn is_proxy(self) -> bool {
+        match self.0 {
+            IpAddr::V4(ip) => {
+                let carrier = ip.octets()[0] == 100 && ip.octets()[1] & 0xc0 == 64;
+                ip.is_loopback() || ip.is_private() || ip.is_link_local() || carrier
+            }
+            IpAddr::V6(ip) => {
+                // Masked to its /64, the loopback address reads as unspecified.
+                ip.is_loopback()
+                    || ip.is_unspecified()
+                    || ip.is_unique_local()
+                    || ip.is_unicast_link_local()
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Hash, Eq, PartialEq)]
 enum Principal {
     Address(IpAddr),
@@ -55,21 +82,26 @@ enum Class {
     Chat,
     Emote,
     Upgrade,
+    Session,
+    Guest,
 }
 
 impl Class {
-    // (burst, milliseconds per token). Keep enough headroom for reconnect
-    // replays and multi-action turns. Reads never consume mutation credit.
-    fn policy(self) -> (u64, u64) {
+    // Keep enough headroom for reconnect replays and multi-action turns.
+    // Reads never consume mutation credit.
+    const fn rate(self) -> Rate {
         match self {
-            Self::Login => (16, 2000),
-            Self::Revoke | Self::Chat => (16, 1000),
-            Self::Write => (48, 150),
-            Self::Read => (96, 50),
-            Self::Movement => (60, 40),
-            Self::Action => (64, 80),
-            Self::Emote => (12, 500),
-            Self::Upgrade => (16, 250),
+            // The client only reconnects on a click, so sessions pace like logins.
+            Self::Login | Self::Session => Rate::every(2000, 16),
+            Self::Revoke | Self::Chat => Rate::every(1000, 16),
+            Self::Write => Rate::every(150, 48),
+            Self::Read => Rate::every(50, 96),
+            Self::Movement => Rate::every(40, 60),
+            Self::Action => Rate::every(80, 64),
+            Self::Emote => Rate::every(500, 12),
+            Self::Upgrade => Rate::every(250, 16),
+            // Counts new durable rosters, never retries of an existing guest.
+            Self::Guest => Rate::every(20_000, 32),
         }
     }
 
@@ -86,34 +118,15 @@ impl Class {
     }
 }
 
-struct Bucket {
-    credit: u64,
-    updated: Instant,
-}
-
-impl Bucket {
-    fn new(now: Instant) -> Self {
-        Self {
-            credit: u64::MAX,
-            updated: now,
-        }
-    }
-
-    fn take(&mut self, now: Instant, class: Class, scale: u64) -> Result<(), u64> {
-        let (burst, cost) = class.policy();
-        let delta = u64::try_from(now.saturating_duration_since(self.updated).as_nanos())
-            .unwrap_or(u64::MAX);
-        let unit = cost * 1_000_000;
-        self.updated = now;
-        self.credit = self
-            .credit
-            .saturating_add(delta.saturating_mul(scale))
-            .min(unit * burst * scale);
-        if self.credit < unit {
-            return Err((unit - self.credit).div_ceil(1_000_000_000 * scale));
-        }
-        self.credit -= unit;
-        Ok(())
+impl Principal {
+    // An address is evidence of a shared household, campus or carrier, never
+    // of one person. It gets more room and is only ever slowed for a while.
+    fn rate(self, class: Class) -> Rate {
+        class.rate().times(if matches!(self, Self::Address(_)) {
+            2
+        } else {
+            1
+        })
     }
 }
 
@@ -130,7 +143,7 @@ impl Table {
             .is_none_or(|t| now.duration_since(t) > Duration::from_secs(60))
         {
             self.entries
-                .retain(|_, b| now.duration_since(b.updated) < Duration::from_secs(120));
+                .retain(|(who, class), b| !b.refilled(now, who.rate(*class)));
             self.swept = Some(now);
         }
         let key =
@@ -139,15 +152,10 @@ impl Table {
             } else {
                 principal
             };
-        let scale = if matches!(key, Principal::Address(_)) {
-            2
-        } else {
-            1
-        };
         self.entries
             .entry((key, class))
-            .or_insert_with(|| Bucket::new(now))
-            .take(now, class, scale)
+            .or_insert_with(|| Bucket::full(now))
+            .take(now, key.rate(class), 1)
     }
 }
 
@@ -169,6 +177,29 @@ impl Runtime {
     pub fn privy(&self, identity: &auth::privy::VerifiedPrivy) -> Result<(), u64> {
         let id = auth::crypto::sha256(identity.subject().as_bytes());
         self.charge(Principal::Privy(id), Class::Login)
+    }
+
+    /// Charge a new durable guest to its network. Automated rosters start here.
+    /// Behind a proxy only the shared login budget applies.
+    pub fn guest(&self, peer: Peer) -> Result<(), u64> {
+        if peer.is_proxy() {
+            return Ok(());
+        }
+        self.charge(Principal::Address(peer.0), Class::Guest)
+    }
+
+    /// Charge an authenticated play session, whichever transport carries it.
+    pub fn session(&self, owner: AccountId) -> bool {
+        let admitted = self.charge(Principal::Owner(owner), Class::Session).is_ok();
+        if !admitted {
+            self.limited();
+        }
+        admitted
+    }
+
+    pub fn shadow_muted(&self, owner: AccountId) {
+        self.shadow_muted_total.fetch_add(1, Ordering::Relaxed);
+        eprintln!("chat: account {} shadow muted", owner.0);
     }
 
     pub fn quic(&self, ip: IpAddr) -> bool {
@@ -213,7 +244,13 @@ fn network(ip: IpAddr) -> IpAddr {
     }
 }
 
-pub(super) async fn admit(State(auth): State<Arc<Auth>>, req: Request, next: Next) -> Response {
+pub(super) async fn admit(State(auth): State<Arc<Auth>>, mut req: Request, next: Next) -> Response {
+    let ip = req
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map_or(IpAddr::V4(Ipv4Addr::LOCALHOST), |addr| addr.0.ip());
+    let peer = Peer(network(ip));
+    req.extensions_mut().insert(peer);
     let runtime = &auth.accounts.runtime;
     let path = req.uri().path();
     if runtime.draining.load(Ordering::Acquire) && path != "/health" {
@@ -223,11 +260,7 @@ pub(super) async fn admit(State(auth): State<Arc<Auth>>, req: Request, next: Nex
     if let Some(class) =
         Class::http(path, req.method()).or_else(|| has_bearer.then_some(Class::Read))
     {
-        let ip = req
-            .extensions()
-            .get::<ConnectInfo<SocketAddr>>()
-            .map_or(IpAddr::V4(Ipv4Addr::LOCALHOST), |addr| addr.0.ip());
-        if let Err(delay) = runtime.charge(Principal::Address(network(ip)), class) {
+        if let Err(delay) = runtime.charge(Principal::Address(peer.0), class) {
             return runtime.retry(delay);
         }
         let token = if path == "/ws/world" {
@@ -266,7 +299,7 @@ impl SocketLimits {
 
     pub fn new(runtime: Arc<Runtime>, owner: Option<AccountId>) -> Self {
         Self {
-            buckets: std::array::from_fn(|_| Bucket::new(Instant::now())),
+            buckets: std::array::from_fn(|_| Bucket::full(Instant::now())),
             owner,
             runtime,
         }
@@ -280,7 +313,9 @@ impl SocketLimits {
             Intent::TriggerEmote(_) => (2, Class::Emote),
             _ => (1, Class::Action),
         };
-        let allowed = self.buckets[index].take(Instant::now(), class, 1).is_ok()
+        let allowed = self.buckets[index]
+            .take(Instant::now(), class.rate(), 1)
+            .is_ok()
             && self
                 .owner
                 .is_none_or(|id| self.runtime.charge(Principal::Owner(id), class).is_ok());
@@ -379,6 +414,39 @@ mod tests {
                 .charge(Principal::Owner(AccountId(999_999)), Class::Revoke, now)
                 .is_ok()
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn guest_rosters_and_session_churn_are_slowed_without_ever_refusing_for_good() {
+        let runtime = Runtime::default();
+        let campus = Peer(network("2001:db8::7".parse().unwrap()));
+        let other = Peer(network("198.51.100.4".parse().unwrap()));
+        assert!((0..64).all(|_| runtime.guest(campus).is_ok()));
+        assert_eq!(runtime.guest(campus), Err(10));
+        assert!(runtime.guest(other).is_ok());
+        // Waiting out a sweep is not a way to buy a second burst.
+        tokio::time::advance(Duration::from_secs(150)).await;
+        assert_eq!(
+            (0..64)
+                .take_while(|_| runtime.guest(campus).is_ok())
+                .count(),
+            15
+        );
+        tokio::time::advance(Duration::from_secs(10)).await;
+        assert!(runtime.guest(campus).is_ok());
+
+        for proxy in ["127.0.0.1", "10.2.0.9", "100.64.0.3", "::1", "fd00::2"] {
+            let peer = Peer(network(proxy.parse().unwrap()));
+            assert!((0..500).all(|_| runtime.guest(peer).is_ok()), "{proxy}");
+        }
+
+        let hero = AccountId(1);
+        assert!((0..16).all(|_| runtime.session(hero)));
+        assert!(!runtime.session(hero));
+        assert!(runtime.session(AccountId(2)));
+        tokio::time::advance(Duration::from_secs(2)).await;
+        assert!(runtime.session(hero));
+        assert_eq!(runtime.rate_limited_total.load(Ordering::Relaxed), 1);
     }
 
     #[tokio::test(start_paused = true)]

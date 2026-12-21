@@ -119,10 +119,33 @@ fn distance(a: WorldPos, b: WorldPos) -> Option<u32> {
     (x <= LEAVE && z <= LEAVE).then(|| x * x + z * z)
 }
 
-type Rank = (u8, u32, CharId);
+/// Priority, squared distance, identity, then grid row, from the highest bit.
+/// One integer comparison ranks two peers. The identity is unique, so the row
+/// is only cargo and can never decide an order.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Rank(u128);
+
+impl Rank {
+    const ROW_BITS: u32 = 30;
+
+    fn new(priority: u8, distance: u32, id: CharId, row: usize) -> Self {
+        debug_assert!(priority < 4 && row < 1 << Self::ROW_BITS);
+        let near = (u128::from(priority) << 32) | u128::from(distance);
+        Self((((near << 64) | u128::from(id.0)) << Self::ROW_BITS) | row as u128)
+    }
+
+    #[expect(clippy::cast_possible_truncation, reason = "Unpacks the low 64 bits")]
+    fn id(self) -> CharId {
+        CharId((self.0 >> Self::ROW_BITS) as u64)
+    }
+
+    fn row(self) -> usize {
+        (self.0 & ((1 << Self::ROW_BITS) - 1)) as usize
+    }
+}
 
 pub(super) struct AoiScratch {
-    nearest: BinaryHeap<(Rank, usize)>,
+    nearest: BinaryHeap<Rank>,
     cells: Vec<(Rank, usize)>,
 }
 
@@ -221,15 +244,12 @@ impl<'a> Grid<'a> {
         }
         let inspected = s.search(me, scope, &known.peers, scratch);
         // Consume and restore the same backing allocation even on empty views.
-        let mut sorted = std::mem::take(&mut scratch.nearest).into_sorted_vec();
+        let mut sorted = std::mem::take(&mut scratch.nearest).into_vec();
+        sorted.sort_unstable();
         known.peers.clear();
-        known.peers.reserve(sorted.len());
-        let rows = std::iter::once(me).chain(sorted.iter().map(|&(rank, row)| {
-            known.peers.push(rank.2);
-            row
-        }));
+        known.peers.extend(sorted.iter().map(|rank| rank.id()));
+        let rows = std::iter::once(me).chain(sorted.iter().map(|rank| rank.row()));
         refresh(out, rows.map(|row| self.peers[row]));
-        known.peers.sort_unstable();
         sorted.clear();
         scratch.nearest = BinaryHeap::from(sorted);
         inspected

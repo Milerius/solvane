@@ -265,3 +265,25 @@ async fn configured_google_url_matches_the_browser_bound_pkce_verifier() -> Test
     assert!(pending.consume(state, &binding, time).is_err());
     Ok(())
 }
+
+#[tokio::test]
+async fn an_exhausted_network_cannot_mint_rosters_but_its_existing_guests_return() -> TestResult {
+    let auth = Arc::new(Auth::in_memory());
+    let address = std::net::Ipv4Addr::new(198, 51, 100, 7);
+    let socket = axum::extract::ConnectInfo(std::net::SocketAddr::from((address, 9)));
+    let app = crate::routes_with_auth(auth.clone()).layer(axum::Extension(socket));
+    let body = json!({"request_id": 9});
+    let first = request(&app, GUEST, "", &body, 200).await?;
+    let (cookie, _) = first.cookie.split_once(';').ok_or("no retry cookie")?;
+    let headers = format!("Cookie: {cookie}\r\n");
+    let network = crate::limits::Peer(address.into());
+    while auth.accounts.runtime.guest(network).is_ok() {}
+    let refused = request(&app, GUEST, "", &body, 429).await?;
+    assert_eq!(refused.body, "rate_limited");
+    let resumed = json!({"session_token": first.body["session_token"]});
+    for (headers, body) in [(headers.as_str(), &body), ("", &resumed)] {
+        let again = request(&app, GUEST, headers, body, 200).await?;
+        assert_eq!(again.body["account_id"], first.body["account_id"]);
+    }
+    Ok(())
+}
