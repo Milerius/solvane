@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { record, reflect } from './gl_trace.mjs';
 import { gpuHost } from './gpu_device.mjs';
 import { borrowFrames, replayBattle } from './battle_replay.mjs';
+import { replayHall } from './guild_replay.mjs';
 import { replayMounts } from './mount_replay.mjs';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
@@ -54,7 +55,7 @@ class Context {
     if(name==='keeper' || name==='climate') this.uniforms.set(name,v);
   }
   uniform4fv({name},v) {
-    if(name==='climate' || name==='u_cam_pos') this.uniforms.set(name,[...v]);
+    if(name==='climate' || name==='u_cam_pos' || name==='u_lanterns[0]') this.uniforms.set(name,[...v]);
   }
   createShader(type) {return {type}}
   shaderSource(shader,code) {shader.code=code}
@@ -271,6 +272,13 @@ for(const quality of ['low','cinema4k']) test(quality+' published WASM borrows i
   game.free();
   assert.equal(calls.destroyed,1);
 });
+
+for(const quality of ['webgl2','low','cinema4k']) {
+  test(quality+' published Guild Hall draws both flights and lights the entrance',async()=>{
+    const start=makeBridge=>bootstrap(binary,'hall-'+quality,makeBridge);
+    await replayHall(quality,start,()=>gl,output);
+  });
+}
 
 test('native frames do not require a GL context, and losing both offers one retry',async()=>{
   const {prepareWebGPU}=await import(new URL('js/gpu/webgpu_bridge.js',output));

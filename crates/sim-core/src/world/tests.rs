@@ -1,5 +1,6 @@
 use super::*;
 mod crowd;
+mod guild_hall;
 mod lifecycle;
 use crate::{POND_CENTER, SHRINE_DOOR_POS, WAYSTONE_ARCH_POS, continent_map::*};
 use FreeWorldMap as Map;
@@ -388,13 +389,13 @@ fn shrine_routes_stay_inside_and_exit_requires_approaching_the_door() {
     set_player_destination(&mut world, ID, entry.x_mm, entry.z_mm);
     step_free_world(&mut world, 5_000);
     assert_eq!(toggle_shrine_door(&mut world, ID), Ok(ShrineInterior));
-    let route = set_player_destination(&mut world, ID, -3250, -2250);
-    assert_eq!(route.last(), Some(&(-3250, -2250)));
+    let route = set_player_destination(&mut world, ID, -9750, 1250);
+    assert_eq!(route.last(), Some(&(-9750, 1250)));
     step_free_world(&mut world, 4_000);
     assert_eq!(toggle_shrine_door(&mut world, ID), Err("travel_too_far"));
     let hall = snapshot_free_world(&mut world);
     assert_eq!(hall[0].space, ShrineInterior);
-    assert_eq!((hall[0].pos.x_mm, hall[0].pos.z_mm), (-3250, -2250));
+    assert_eq!((hall[0].pos.x_mm, hall[0].pos.z_mm), (-9750, 1250));
     set_player_destination(&mut world, ID, SHRINE_EXIT_POS.x_mm, SHRINE_EXIT_POS.z_mm);
     step_free_world(&mut world, 4_000);
     assert_eq!(toggle_shrine_door(&mut world, ID), Ok(Exterior));

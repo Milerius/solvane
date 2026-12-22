@@ -437,3 +437,51 @@ fn authoritative_hatch_reach_and_story_ack_follow_the_world_sequence() {
     snapshot(&mut client, vec![peer], 5);
     assert_ne!(client.state().interaction(), Some(Poi::Site(19)));
 }
+
+#[test]
+fn client_climbs_one_flight_and_descends_the_other_with_server_snapshots() {
+    let (mut client, mut p) = joined();
+    let mut server = sim::spawn_valdoria_world();
+    sim::add_free_player(&mut server, p.char_id, p.name.clone(), p.class);
+    let entry = sim::SHRINE_ENTRANCE_POS;
+    sim::set_player_destination(&mut server, p.char_id, entry.x_mm, entry.z_mm);
+    sim::step_free_world(&mut server, 5000);
+    sim::toggle_shrine_door(&mut server, p.char_id).unwrap();
+    p.space = crate::zone_view::SHRINE;
+    p.pos = sim::SHRINE_SPAWN_POS;
+    let mut tick = 2;
+    snapshot_tick(&mut client, vec![p.clone()], 2, tick);
+    client.frame(0.02);
+    for (seq, x_mm, z_mm, y_mm) in [
+        (3, -4750, -8750, 3360),
+        (4, 4750, -8750, 3360),
+        (5, 4750, 1250, 0),
+    ] {
+        let goal = WorldPos { x_mm, y_mm, z_mm };
+        travel_to(&mut client, seq, goal);
+        sim::set_player_destination(&mut server, p.char_id, x_mm, z_mm);
+        for _ in 0..70 {
+            for _ in 0..6 {
+                let before = client.state().hero.local.pos;
+                client.frame(1. / 60.);
+                let s = client.state();
+                assert!(s.hero.local.pos.distance(before) < 0.12);
+                assert!(s.camera.target.distance(focus(s.hero.local.pos)) < 0.8);
+            }
+            tick += 1;
+            sim::step_free_world(&mut server, 100);
+            let peers = sim::snapshot_free_world(&mut server);
+            assert!(
+                client
+                    .state()
+                    .hero
+                    .local
+                    .pos
+                    .distance(position(peers[0].pos))
+                    < 0.18
+            );
+            snapshot_tick(&mut client, peers, seq, tick);
+        }
+        assert!(client.state().hero.local.pos.distance(position(goal)) < 0.002);
+    }
+}

@@ -6,6 +6,7 @@ from subprocess import run
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "crates/sim-core/src/continent_map.rs"
+TERRAIN = OUT.with_suffix("") / "terrain.rs"
 REGIONS = ("Valdoria", "Solmere", "Aethelwood")
 AUDIO = {
     "valdoria_waterfall": "ValdoriaWaterfall",
@@ -38,18 +39,29 @@ def grid(data, prefix, expected):
     cells = list(zip(data["surfaces"], data["regions"], data["heights_mm"], strict=True))
     assert len(cells) == w * h and w <= 256 and data["cell_size"] == 0.5
     rows, runs, heights = [0], [], []
+    # Level floors and paired flights share identical sample spans. Reuse
+    # their offsets without changing the general terrain reader or movement.
+    samples = [y for surface, _, y in cells if surface not in (0, 4)]
+    assert len(samples) == expected
+    shared = {}
     for z in range(h):
         x = 0
         row = cells[z * w:(z + 1) * w]
         for (surface, region), group in groupby(row, key=lambda cell: cell[:2]):
             segment = list(group)
             assert 0 <= surface <= 5 and 0 <= region < len(REGIONS)
-            runs.append((x, surface << 2 | region, len(heights)))
-            if surface in (1, 2, 3, 5):
-                heights.extend(cell[2] for cell in segment)
+            offset = len(heights)
+            if surface not in (0, 4):
+                span = tuple(cell[2] for cell in segment)
+                if prefix and span in shared:
+                    offset = shared[span]
+                else:
+                    if prefix:
+                        shared[span] = offset
+                    heights.extend(span)
+            runs.append((x, surface << 2 | region, offset))
             x += len(segment)
         rows.append(len(runs))
-    assert len(heights) == expected
     # Round-trip every cell using the offsets emitted into Rust.
     for z in range(h):
         for i in range(rows[z], rows[z + 1]):
@@ -61,16 +73,22 @@ def grid(data, prefix, expected):
                 if surface not in (0, 4):
                     assert heights[base + x - start] == height
     size = 2 * len(rows) + 4 * len(runs) + 2 * len(heights)
-    print(f"{prefix or 'EXTERIOR'} {w}x{h}, {len(heights)} walkable, {size} bytes")
-    return "\n".join([
+    print(f"{prefix or 'EXTERIOR'} {w}x{h}, {len(samples)} walkable, {size} bytes")
+    dimensions = "\n".join([
         f"/// Grid width in cells.\npub const {prefix}GRID_WIDTH: u16 = {w};",
         f"/// Grid depth in cells.\npub const {prefix}GRID_DEPTH: u16 = {h};",
         f"/// West edge.\npub const {prefix}ORIGIN_X_MM: i32 = {mm(data['origin_x'])};",
         f"/// North edge.\npub const {prefix}ORIGIN_Z_MM: i32 = {mm(data['origin_z'])};",
+    ])
+    tables = [
         table(prefix + "ROWS", "u16", rows, 16),
         table(prefix + "RUNS", "(u8, u8, u16)", runs, 6),
-        table(prefix + "HEIGHTS", "i16", heights, 16),
-    ]), size
+    ]
+    if prefix:
+        tables.append(table(prefix + "LEVELS", "i16", heights, 16))
+        tables.append("#[cfg(test)]")
+    tables.append(table(prefix + "HEIGHTS", "i16", samples, 16))
+    return dimensions, "\n".join(tables), size
 
 
 def landmarks(data):
@@ -112,8 +130,8 @@ def landmarks(data):
 
 def main():
     data = json.loads((ROOT / "assets/runtime/continent_meta.json").read_text())
-    exterior, outside = grid(data, "", 1248)
-    interior, inside = grid(data["interior_shrine"], "SHRINE_", 194)
+    dimensions, exterior, outside = grid(data, "", 1248)
+    hall, interior, inside = grid(data["interior_shrine"], "SHRINE_", 982)
     anchors = "\n".join(landmarks(data))
     # Budget 16 bytes per position (including optional tag), four 64-bit
     # slices, and 64 bytes for the remaining scalar constants.
@@ -125,7 +143,15 @@ def main():
         "//! Each row indexes runs of (first X, surface << 2 | region, first walkable height index).",
         "use kernel::{PoiKind, RegionId, WorldPos};",
         f"/// Spacing of both grids.\npub const CELL_SIZE_MM: i32 = {mm(data['cell_size'])};",
-        exterior, interior, anchors,
+        dimensions, "mod terrain;",
+        "pub(crate) use terrain::{HEIGHTS, ROWS, RUNS, SHRINE_LEVELS, SHRINE_ROWS, SHRINE_RUNS};",
+        "#[cfg(test)]\npub(crate) use terrain::SHRINE_HEIGHTS;",
+        "pub use terrain::{SHRINE_GRID_DEPTH, SHRINE_GRID_WIDTH, SHRINE_ORIGIN_X_MM, SHRINE_ORIGIN_Z_MM};",
+        "", anchors,
+    ]))
+    TERRAIN.write_text("\n".join([
+        "//! Generated terrain samples for the continent and shrine.",
+        "", exterior, hall, interior, "",
     ]))
     run(["rustfmt", "--edition", "2024", str(OUT)], check=True)
 

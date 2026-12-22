@@ -207,12 +207,14 @@ impl FrameLight {
         // Keep the six nearest fixtures, including bridge lamps near a border.
         let mut distances = [f32::INFINITY; 6];
         let mut lamps = [[0., -100., 0.]; 6];
-        let inside = crate::zone_view::interior(s.zone.space);
+        let hearth = crate::zone_view::interior(s.zone.space)
+            .then(|| position(sim_core::AUDIO_ANCHORS[3].1));
         let fixtures = sim_core::LANTERN_POSITIONS
             .iter()
             .enumerate()
             .filter(|(i, _)| crate::zone_view::has_lamps(s.zone.space, *i))
-            .flat_map(|(_, lights)| lights.iter().copied().map(position));
+            .flat_map(|(_, lights)| lights.iter().copied().map(position))
+            .chain(hearth);
         for v in fixtures.chain(s.zone.view.lamps.iter().copied()) {
             let mut distance = v.distance_squared(s.camera.target);
             if distance >= distances[5] {
@@ -254,8 +256,6 @@ impl FrameLight {
             for (i, lamp) in lamps.iter_mut().take(4).enumerate() {
                 *lamp = super::vfx::brazier(i).to_array();
             }
-        } else if inside {
-            lamps[5] = position(sim_core::AUDIO_ANCHORS[3].1).to_array();
         }
         let mut lights = [[0.; 4]; 6];
         for ((slot, [x, y, z]), i) in lights.iter_mut().zip(lamps).zip(0_u8..) {
@@ -273,6 +273,52 @@ impl FrameLight {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_nearest_six_lights_reach_the_wings_and_both_levels() {
+        use crate::render3d::shadow::Shadow;
+        use crate::world_state::tests::{joined, snapshot_tick};
+        let (mut client, mut peer) = joined();
+        peer.pos = sim_core::SHRINE_SPAWN_POS;
+        peer.space = crate::zone_view::SHRINE;
+        snapshot_tick(&mut client, vec![peer], 2, 2);
+        client.frame(0.02);
+        let hearth = position(sim_core::AUDIO_ANCHORS[3].1);
+        let sun = Shadow::matrix(&client.state());
+        for &p in sim_core::LANTERN_POSITIONS[3] {
+            let clip = sun.project_point3(position(p)).abs();
+            assert!(clip.max_element() < 0.88, "shadow map fades at {p:?}");
+        }
+        for (x, z) in [
+            (0, 8750),
+            (250, 1750),
+            (250, -4750),
+            (-9750, 1250),
+            (9750, 1250),
+            (-4750, -3750),
+            (4750, -3750),
+            (250, -8750),
+        ] {
+            let at = crate::world_state::ground(crate::zone_view::SHRINE, (x, z)) + Vec3::Y;
+            client.state_mut().camera.target = at;
+            assert_eq!(Shadow::matrix(&client.state()), sun);
+            let frame = FrameLight::new(&client.state(), 0.2, sun);
+            assert_eq!(frame.climate[3], 1.);
+            let mut last = 0.;
+            for [lx, ly, lz, power] in frame.lamps {
+                let p = Vec3::new(lx, ly, lz);
+                let d = p.distance(at);
+                assert!(d >= last && power > 0.9);
+                if last == 0. {
+                    assert!(d < 4.2, "no light near {at:?}");
+                    if z == -4750 {
+                        assert_eq!(p, hearth);
+                    }
+                }
+                last = d;
+            }
+        }
+    }
+
     #[test]
     fn sight_projection_matches_the_fragment_equation() {
         let focus = Vec3::new(-20., 0.55, 37.);

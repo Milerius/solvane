@@ -1,0 +1,115 @@
+T-036  Wave 34  Grand Guild Hall  2026-12-22
+Branch feat/wave34-guild-hall, based on the Wave 33 merge eb8d99e.
+
+Scene and simulation
+
+$ blender -b --factory-startup --python-exit-code 1 -P tools/blender/build_guild_hall.py
+Blender 5.3.1, Cycles, 96 samples
+Guild total 53579 triangles 79 nodes
+Transit + hall 2466732 bytes
+assets/runtime/textures/guild_hall_preview.png 1920x1080, 2392004 bytes
+
+The hall uses 25 meshes with 30334 unique triangles. With transit there
+are 31 meshes, 40434 unique triangles and 63679 triangles after instancing.
+The six transit nodes and their 587280 bytes of binary data are unchanged.
+Interior_Shrine has direct children Anim_Interior_Fire and Continent_Map_Table.
+
+$ blender -b --factory-startup --python-exit-code 1 -P tools/blender/build_guild_hall.py -- --mesh
+Walkable probes 8838 max floor error (mm) 92.0 FAILED 0 []
+Clear table views 180
+Clear sightlines 1060560
+The 79542 body probes and 8838 floor probes include cell edges and corners.
+The floor difference comes from the tread steps above and below the ramp.
+The re-export matched the rendered scene and metadata byte for byte.
+
+$ python3 tooling/check_coplanar.py assets/runtime
+All 26 runtime GLBs had 0 coplanar overlapping triangle pairs.
+
+$ python3 tooling/generate_continent_map.py
+EXTERIOR 96x84, 1248 walkable, 6366 bytes
+SHRINE_ 52x44, 982 walkable, 1850 bytes
+Static data upper bound including landmarks: 9576 bytes
+Regeneration reproduced both Rust files byte for byte.
+
+All 982 walkable cells have a path from the door. The table at (0, 0)
+retains the 3000 mm reach and the (250, 1750) mm Walk There target.
+All 20 edge cells and four corners are reachable with zero network grace.
+The two 7 m flights rise 3360 mm. The server and client follow the same
+route across the gallery and back down the other flight.
+An independent sweep of the compiled simulation checked both directions
+between spawn and every other walkable cell. All 1962 trips agreed over
+175163 ticks of varying duration. The largest rise was 142 mm in one tick.
+
+$ just pr-ready
+PASS. Rust 500/500 lines, frontend 450/450 lines, sim-core 493/500 lines.
+ECS fields 11/14 in sim-core and 14/14 in client-web.
+Zero bare allows, production unwraps, forbidden dashes or missing keys.
+All five locales have 485 keys each. Formatting and workspace laws passed.
+
+$ just check
+Clippy passed for all targets with warnings denied.
+Nextest ran 986 tests, 986 passed, 2 skipped.
+
+$ cargo test --workspace
+986 passed, 0 failed, 2 ignored. All 9 doc-test targets passed.
+auth 68, client-web 214, game-xtask 14, i18n 2, kernel 5, proto 18,
+protocol-models 30, server-db 87, server-zone 358, sim-core 169, sim-math 21.
+The two ignored tests deliberately saturate every core. The workspace
+run used RUST_TEST_THREADS=1 and Nextest used two workers.
+
+Client
+
+$ just wasm-check && just wasm-build
+Cinema bc7 blocks 50266401 B
+Cinema astc blocks 48552932 B
+wasm-build OK (dist/client_web_bg.wasm = 778386 bytes <= 768 KiB)
+The shipping scene, metadata and shaders matched the built sources.
+No guild_hall_preview.png was copied into dist.
+
+$ node --test crates/client-web/*_test.mjs crates/client-web/static/js/*_test.mjs crates/client-web/test/wasm_smoke.mjs
+253 passed, 0 failed, 0 skipped. The published WASM replays include
+WebGL2, native WebGPU and Cinema 4K. Each submitted all 248 hall draw
+primitives for colour and shadow and supplied six nearby lights.
+These are command checks with test devices. Live GPU review is reserved
+for Antigravity. No browser was launched.
+
+$ python3 tools/wgsl/validate_wgsl.py
+Naga 30.0.2, 19/19 PASS, including 12 assembled Cinema modules.
+glslang linked the eight GLSL program pairs in the Rust shader test.
+The WebGL2 smoke host also linked the shaders for uniform reflection.
+
+Additional verification
+
+$ cargo test --manifest-path tooling/xtask/Cargo.toml
+14 passed, 0 failed
+$ python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+3 passed, 0 failed
+$ just formal-sync
+Formal snapshot matches all 169 recorded files.
+$ just replay-formal
+30 passed, 0 failed. 9 ECS, 5 SQLite, 11 actor and HTTP, 5 backend.
+
+Ran the statechart binary on combat_turn, combat_lifecycle_v2,
+dungeon_walkable_rooms, paperdoll_craft_economy and
+auth_revocation_and_hotreload. All five passed.
+149 + 337824 + 220 + 45738 + 69038 = 452969 states, 0 violations.
+
+Test investigation
+
+The Dawnbreak restart replay could alternate between two legal squares
+behind a pillar on generated board 13. A separate test-only fix in 896509c
+uses walkable distance when searching for a firing position. A sweep of
+336 deterministic encounters went from three unfinished battles to zero.
+The longest took 13 actions. The original 64-action limit, reward checks
+and gameplay rules are unchanged.
+
+A reconnect test timed out during concurrent builds. It passed three
+isolated runs and a serial workspace run with the original timeout.
+
+Live review route for Antigravity
+
+Enter from Valdoria. Use Walk There for the map table and circle it.
+Follow the west arch to the library, then climb the west flight. At
+(0.25, -8.75) m turn south and check the relief below the rail. Cross
+the gallery and take the east flight to the armory. Check M in each wing
+and return to Valdoria through the south arch.

@@ -123,7 +123,7 @@ export function compass(locate) {
   function frame(chart,player,points,target,pin) {
     if(last && last.chart===chart && last.points===points && last.zoom===zoom && last.x===player.x &&
       last.z===player.z && last.angle===player.angle && last.target===target && last.pin===pin) return;
-    const radius=({dawnbreak:22,continent:12,shrine:5})[chart]/(1.35**zoom);
+    const radius=({dawnbreak:22,continent:12,shrine:11})[chart]/(1.35**zoom);
     const [u,v]=project(chart,player,true);
     const half=radius*106/89*({dawnbreak:10,continent:30,shrine:53})[chart];
     attr(view,'viewBox',[u-half,v-half,2*half,2*half].join(' '));

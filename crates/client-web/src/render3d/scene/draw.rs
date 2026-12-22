@@ -1,4 +1,4 @@
-use super::{Gl, JsResult, glb};
+use super::{Gl, JsResult, Motion, glb};
 use crate::render3d::GlStateCache;
 use web_sys::WebGlVertexArrayObject;
 pub struct Draw {
@@ -91,5 +91,54 @@ impl Draw {
 
     pub fn submit(&self, gl: &GlStateCache) {
         self.submit_uncovered(gl, &[]);
+    }
+}
+
+// Assign the atlas only to exported ground groups. Within a group material
+// zero is the dry pigment layer. The other primitives are trim and lights.
+pub(super) fn surface_mode(name: &str, motion: Motion) -> i32 {
+    match name {
+        "Sanctuary_Ground"
+        | "Limestone_Strata"
+        | "Resonance_Floor"
+        | "Floating_Limestone"
+        | "Driftstone_and_Keel"
+        | "Awakening_Dais"
+        | "Sun_Dew_Meadow"
+        | "Four_Limestone_Ramps"
+        | "Resonance_Ring"
+        | "Initiate_Tally_Forge"
+        | "Sky_Pier_Court"
+        | "Env_Island"
+        | "Bridge_Valdoria_Solmere"
+        | "Sea_Arch_Bridge"
+        | "Amber_Glade"
+        | "Forest_Floor"
+        | "Ritual_Circle"
+        | "Watchtower_Terrace"
+        | "Abbey_Terrace"
+        | "Reef" => 8,
+        "Honey_Cedar_West"
+        | "Honey_Cedar_East"
+        | "Village_Quay"
+        | "Sky_Pier"
+        | "Timber_Footbridge"
+        | "Cedar_Jetty"
+        | "Bridge_Valdoria_Aethelwood"
+        | "Eastern_Cove_Timber_Pier"
+        | "Env_Bridge"
+        | "Ferry_Quay" => 9,
+        "Anim_Canopy" | "Anim_Aethel_Canopy" | "Anim_Solmere_Foliage" | "Env_FoliageStatic" => 10,
+        "Sun_Dew_Brook" => 11,
+        "Pond_Cascade" | "Southern_Cleft" => 12,
+        _ => match motion {
+            Motion::Water => 1,
+            Motion::Runes | Motion::Monolith(_) => 2,
+            Motion::Lanterns => 3,
+            Motion::Bay => 5,
+            Motion::Fire => 6,
+            Motion::Hall => 15,
+            _ => 0,
+        },
     }
 }

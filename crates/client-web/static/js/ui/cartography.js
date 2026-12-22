@@ -3,7 +3,7 @@ import { attr, get, prop, set, toggle } from '../state.js?v=32';
 export const charts = {
   dawnbreak: ['island-chart',0,0,1680,1480],
   continent: ['diamond',-130,-145,1940,1330],
-  shrine: ['shrine-chart',930,30,660,570]
+  shrine: ['shrine-chart',465,-415,1590,1325]
 };
 const grids = {dawnbreak:[840,740,10],continent:[540,1040,30],shrine:[1260,300,53]};
 export const spaces = {Dawnbreak:'dawnbreak',Exterior:'continent',ShrineInterior:'shrine'};

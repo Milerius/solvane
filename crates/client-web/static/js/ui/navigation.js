@@ -11,7 +11,7 @@ const bridge=waypoint('Dawn-Skiff · Valdoria bridge',-3.75,.75);
 const shrineDoor=waypoint('Enter the shrine · inspect the map',5.25,-.25);
 // The table blocks its own center. This is open floor on its near side.
 const table=[.25,1.75];
-const exit=waypoint('Exit the shrine',0,3.818);
+const exit=waypoint('Exit the shrine',0,9.75);
 const hatch=waypoint('Valdoria Waystone · Belfry hatch',-1.75,-4.68);
 const doors=[bridge,shrineDoor,exit];
 const cove=waypoint('Board at Aethelwood · sail to Solmere',4.75,-18.75);

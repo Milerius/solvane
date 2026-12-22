@@ -242,3 +242,59 @@ fn cast_masks_move_only_lower_head_vertices_down_at_twelve_degrees() -> Result<(
     }
     Ok(())
 }
+
+#[test]
+fn the_packed_hall_isolated_from_transit_has_animated_fire_and_light_anchors()
+-> Result<(), &'static str> {
+    use crate::world_state::tests::{joined, snapshot_tick};
+    let bytes = include_bytes!("../../../../../assets/runtime/transit_and_interior.glb");
+    assert!(bytes.len() <= 2_621_440);
+    let data = glb::parse(bytes)?;
+    validate(&data, 1)?;
+    let mut scene = Chunk::upload(None, 1, bytes).map_err(|_| "transit upload")?;
+    let (mut client, mut peer) = joined();
+    peer.space = crate::zone_view::SHRINE;
+    peer.pos = sim_core::SHRINE_SPAWN_POS;
+    snapshot_tick(&mut client, vec![peer], 2, 2);
+    client.frame(0.02);
+    let s = client.state();
+    scene.animate(&s, 0.);
+    let mut lights = vec![];
+    let mut table = false;
+    let mut stairs = 0;
+    for (node, model, mode) in scene.draws(layer::OPAQUE) {
+        assert_eq!(
+            mode,
+            if node.name == "Anim_Interior_Fire" {
+                6
+            } else {
+                15
+            }
+        );
+        if node.name.starts_with("Guild_Lantern_") || node.name.starts_with("Guild_Chandelier_") {
+            lights.push(model.w_axis.truncate());
+        }
+        if node.name == "Continent_Map_Table" {
+            table = true;
+            assert_eq!(model.transform_point3(Vec3::ZERO), Vec3::ZERO);
+        }
+        stairs += usize::from(node.name.starts_with("Guild_Stair_"));
+    }
+    assert!(table && stairs == 2);
+    assert_eq!(lights.len(), sim_core::LANTERN_POSITIONS[3].len());
+    for &p in sim_core::LANTERN_POSITIONS[3] {
+        assert!(lights.iter().any(|q| q.distance(position(p)) < 0.001));
+    }
+    let fire = |chunk: &Chunk| {
+        chunk
+            .draws(layer::OPAQUE)
+            .find_map(|(n, m, _)| (n.name == "Anim_Interior_Fire").then_some(m))
+            .ok_or("fire")
+    };
+    let cold = fire(&scene)?;
+    scene.animate(&s, 0.2);
+    let hot = fire(&scene)?;
+    assert_eq!(cold.w_axis, hot.w_axis);
+    assert_ne!(cold.y_axis, hot.y_axis);
+    Ok(())
+}

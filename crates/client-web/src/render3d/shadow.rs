@@ -47,23 +47,23 @@ impl Shadow {
     }
 
     pub fn matrix(s: &State) -> Mat4 {
-        let inside = crate::zone_view::interior(s.zone.space);
-        // A 13 by 13 board needs 9.2 m through its diagonal plus the guard band.
-        let radius = if inside {
-            7.
-        } else if s.combat.battle.is_some() || s.hero.preview.is_some() {
-            11.
-        } else if s.camera.close_up() {
-            5.
+        // Keep the entire 26 by 22 m hall in one stable light volume. A
+        // moving 7 m radius used to leave the opposite wing unshadowed.
+        let (target, radius) = if crate::zone_view::interior(s.zone.space) {
+            (Vec3::new(0., 3.36, -1.), 15.)
+        } else if let Some(battle) = &s.combat.battle {
+            // The board needs 9.2 m through its diagonal plus a guard band.
+            (crate::world_state::arena_center(battle), 11.)
         } else {
-            15.
+            let radius = if s.hero.preview.is_some() {
+                11.
+            } else if s.camera.close_up() {
+                5.
+            } else {
+                15.
+            };
+            (s.camera.target, radius)
         };
-        // The battle radius covers the board only from its center.
-        let target = s
-            .combat
-            .battle
-            .as_ref()
-            .map_or(s.camera.target, crate::world_state::arena_center);
         let mut view = glam::camera::rh::view::look_at_mat4(
             target + super::environment::sun_axis(super::environment::climate(s)[0]) * 22.,
             target,

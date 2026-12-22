@@ -109,7 +109,7 @@ impl Grid {
 }
 
 /// Reach of a story stand. Every shrine step happens at the Map Table. Its
-/// collider is 3.7 m by 2.4 m, so the corners stand 2.85 m from the center.
+/// 3 m by 2 m collider leaves a walkable circuit inside the 3 m reach.
 /// The room accepts [`crate::STORY_GRACE_MM`] more, because an intent arrives
 /// a few ticks after the pose that offered it.
 pub fn story_reach_mm(space: SpaceId) -> u16 {
@@ -202,7 +202,7 @@ impl ZoneRegistry {
             display_name: "Guild Shrine",
             local_map_id: "shrine",
             default_spawn: map::SHRINE_SPAWN_POS,
-            default_camera_yaw_deg: -45,
+            default_camera_yaw_deg: 0,
             sky_preset: 1,
             music_track: "shrine",
             ambience_track: "shrine_hall",
@@ -215,7 +215,7 @@ impl ZoneRegistry {
                 terrain: Terrain::Exported {
                     rows: &map::SHRINE_ROWS,
                     runs: &map::SHRINE_RUNS,
-                    heights: &map::SHRINE_HEIGHTS,
+                    heights: &map::SHRINE_LEVELS,
                 },
             },
             routines: &[],

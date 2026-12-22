@@ -66,7 +66,7 @@ pub struct Camera {
     pitch: f32,
     distance: f32,
     target_yaw: f32,
-    home_yaw: f32,
+    home: SpaceId,
     target_pitch: f32,
     target_distance: f32,
     exploration: Option<[f32; 3]>,
@@ -84,7 +84,7 @@ impl Camera {
         Self {
             target,
             yaw,
-            home_yaw: yaw,
+            home: crate::zone_view::MAINLAND,
             pitch,
             distance: 15.5,
             target_yaw: yaw,
@@ -99,13 +99,27 @@ impl Camera {
         }
     }
 
-    /// Center the arrival pose on the dais facing the Elder.
+    fn home_pitch(&self) -> f32 {
+        if crate::zone_view::interior(self.home) {
+            44_f32.to_radians()
+        } else {
+            35.3_f32.to_radians()
+        }
+    }
+
+    /// The hall opens toward the table. Restore the outdoor frame on exit.
     pub fn frame_spawn(&mut self, space: SpaceId, pos: kernel::WorldPos) {
-        self.home_yaw = crate::zone_view::yaw(space);
-        let zone = crate::zone_view::descriptor(space);
-        if pos == zone.default_spawn && self.exploration.is_none() {
-            self.yaw = self.home_yaw;
+        let door = crate::zone_view::interior(space) || crate::zone_view::interior(self.home);
+        self.home = space;
+        if self.exploration.is_none()
+            && (door || pos == crate::zone_view::descriptor(space).default_spawn)
+        {
+            self.yaw = crate::zone_view::yaw(space);
             self.target_yaw = self.yaw;
+            if door {
+                self.pitch = self.home_pitch();
+                self.target_pitch = self.pitch;
+            }
         }
     }
 
@@ -304,6 +318,8 @@ impl Camera {
         self.target_yaw -= dx * 0.007;
         let min = if self.return_view.is_some() {
             0.04
+        } else if crate::zone_view::interior(self.home) {
+            36_f32.to_radians()
         } else {
             22_f32.to_radians()
         };
@@ -319,9 +335,9 @@ impl Camera {
         self.aim(if self.exploration.is_some() {
             self.opening
         } else {
-            self.home_yaw
+            crate::zone_view::yaw(self.home)
         });
-        self.target_pitch = defaults.pitch;
+        self.target_pitch = self.home_pitch();
         self.target_distance = defaults.distance;
         if self.exploration.is_some() {
             self.target_pitch = ARENA_PITCH;
@@ -351,6 +367,14 @@ impl Camera {
             let scale = aspect.min(1.);
             projection.x_axis.x *= scale;
             projection.y_axis.y *= scale;
+        } else if crate::zone_view::interior(self.home)
+            && self.return_view.is_none()
+            && self.shot.feet.is_none()
+        {
+            // Look into the nave from either end. Move the frame, leaving
+            // the orbit centred on the hero for turns and stair climbing.
+            let end = self.target.z * self.yaw.cos();
+            projection.z_axis.y += ((end - 5.) * 0.09).clamp(0., 0.34);
         }
         // Keep the hero centered in the uncovered part of the canvas.
         projection.z_axis.x -= self.offset.x;
@@ -415,6 +439,8 @@ pub fn pick_terrain(space: SpaceId, origin: Vec3, dir: Vec3) -> Option<(i32, i32
     // the first crossing. Several samples per cell catch the bridge crest.
     let ceiling = if crate::zone_view::island(space) {
         10.
+    } else if crate::zone_view::interior(space) {
+        3.5
     } else {
         2.6
     };

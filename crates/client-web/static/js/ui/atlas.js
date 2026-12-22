@@ -1,3 +1,4 @@
+import { project } from './cartography.js?v=32';
 import { focusBox, survey } from './survey.js?v=32';
 import { svg } from './gilded.js?v=32';
 import { districtGuide } from './island.js?v=32';
@@ -150,8 +151,10 @@ export function createAtlas(game, travel, recipes) {
       if(goal.layer!=='pin') layer.reveal('quest');
       changeZone(readZone(game));
       if(zone.local_map_id==='shrine') {
+        const point=project('shrine',goal);
+        if(!point) return;
         const marker=get('shrine-goal');
-        marker.setAttribute('transform','translate('+(1260+53*goal.x)+' '+(300+53*goal.z)+')');
+        marker.setAttribute('transform','translate('+point.join(' ')+')');
         marker.setAttribute('visibility','visible');
         target={goal};
         set('map-title',goal.name);
