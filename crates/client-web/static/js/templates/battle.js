@@ -50,6 +50,7 @@ export default String.raw`
 <div id="resonance-badge" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 22V9l4-7 4 7v13M5 22h14M8 13h8m-4-9v5"/></svg><b></b><span></span></div>
 <div id="nameplates" aria-hidden="true"></div>
 <div id="previews" aria-hidden="true"></div>
+<div id="turn-flash" role="status" hidden></div>
 <div id="combat-floaters" aria-hidden="true"></div>
 <div id="combat-result" role="dialog" aria-labelledby="outcome" hidden>
  <div id="battle-result">

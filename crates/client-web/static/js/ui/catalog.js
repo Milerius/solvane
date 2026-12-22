@@ -65,8 +65,6 @@ const interfaceCopy={
   threat:['Attack reach','Portée d’attaque','Alcance de ataque','Alcance de ataque','攻撃範囲'],
   afterMove:['After moving','Après déplacement','Tras moverse','Após mover','移動後'],
   expected:['Expected XP','XP prévue','XP prevista','XP prevista','獲得予定XP'],
-  lethal:['Lethal','Mortel','Letal','Letal','致死'],
-  broken:['Shield break','Bouclier brisé','Escudo roto','Escudo quebrado','シールド破壊'],
   summary:['Combat summary','Bilan du combat','Resumen del combate','Resumo do combate','戦闘結果'],
   dealt:['Damage dealt','Dégâts infligés','Daño infligido','Dano causado','与ダメージ'],
   taken:['Damage taken','Dégâts subis','Daño recibido','Dano recebido','被ダメージ'],

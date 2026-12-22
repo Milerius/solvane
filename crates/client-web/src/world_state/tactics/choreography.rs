@@ -34,6 +34,14 @@ fn impact_style(sp: sim_core::ClassSpell, flags: u8) -> u8 {
     }
 }
 
+const fn tick_kind(status: u8) -> Impact {
+    match status {
+        0 => Impact::Burn,
+        1 => Impact::Poison,
+        _ => Impact::Rooted,
+    }
+}
+
 fn hit_kind(backstab: bool, flank: bool) -> Impact {
     if backstab {
         Impact::Backstab
@@ -108,24 +116,8 @@ impl Tactics {
         units[i].pos = to;
     }
 
-    fn burst(
-        &mut self,
-        unit: u8,
-        pos: Vec3,
-        kind: Impact,
-        amount: u32,
-        direction: Vec3,
-        element: u8,
-    ) {
-        self.steps.push(AnimStep::Impact(Burst {
-            unit,
-            pos,
-            kind,
-            amount,
-            direction,
-            element,
-            age: 0.,
-        }));
+    fn burst(&mut self, fx: Burst) {
+        self.steps.push(AnimStep::Impact(fx));
     }
 
     // One hero action per update. A collision is a second damage event after Push,
@@ -153,7 +145,7 @@ impl Tactics {
             second: victims.next(),
         });
         if b.events.is_empty() {
-            self.burst(caster, to, Impact::Area, 0, Vec3::ZERO, 0);
+            self.burst(Burst::new(caster, to, Impact::Area));
         }
     }
 
@@ -218,6 +210,7 @@ impl Tactics {
         }
         self.begin_action(prev, b);
         let mut spell = self.damage_spell(prev, b);
+        let mut tint = spell.map_or(0, |s| s.element as u8 + 1);
         let mut pulse = super::pulse_caster(prev, b);
         // Every blow pushes away from the body that struck it.
         let mut source = tile(b, units[usize::from(prev.active_unit)].pos);
@@ -228,6 +221,8 @@ impl Tactics {
                         && let Some(enemy) = units.get(usize::from(unit))
                     {
                         source = tile(b, enemy.pos);
+                        let element = enemy.kind.and_then(sim_core::MobKind::element);
+                        tint = element.map_or(0, |e| e as u8 + 1);
                         self.enemy_cast(source, tile(b, to), unit);
                     }
                     continue;
@@ -263,15 +258,7 @@ impl Tactics {
                     unit,
                     status,
                     amount,
-                } => (
-                    unit,
-                    match status {
-                        0 => Impact::Burn,
-                        1 => Impact::Poison,
-                        _ => Impact::Rooted,
-                    },
-                    amount,
-                ),
+                } => (unit, tick_kind(status), amount),
                 Event::Tackled {
                     unit,
                     ap_lost,
@@ -285,9 +272,14 @@ impl Tactics {
             };
             // Push collisions are a separate, non-elemental damage event.
             if kind == Impact::Push {
-                spell = None;
+                (spell, tint) = (None, 0);
             }
-            self.animate_impact(b, &mut units, event, (unit, kind, amount), source, spell);
+            let fx = Burst {
+                amount,
+                tint,
+                ..Burst::new(unit, source, kind)
+            };
+            self.animate_impact(b, &mut units, event, fx, spell);
         }
         self.enemy_playback = prev.phase == proto::BattlePhase::Active
             && (b.turn != prev.turn || b.active_unit != prev.active_unit)
@@ -313,10 +305,10 @@ impl Tactics {
         b: &BattleSnapshot,
         units: &mut [BattleUnitSnapshot],
         event: Event,
-        (unit, kind, amount): (u8, Impact, u32),
-        source: Vec3,
+        fx: Burst,
         spell: Option<sim_core::ClassSpell>,
     ) {
+        let (unit, kind) = (fx.unit, fx.kind);
         let Some(actor) = units.get_mut(usize::from(unit)) else {
             return;
         };
@@ -325,7 +317,7 @@ impl Tactics {
             actor.pos = to;
             let to = tile(b, to);
             if kind == Impact::Blink {
-                self.burst(unit, from, Impact::Departure, 0, Vec3::ZERO, 0);
+                self.burst(Burst::new(unit, from, Impact::Departure));
                 self.steps.push(AnimStep::Blink { unit, from, to });
             } else {
                 self.steps.push(AnimStep::Slide { unit, from, to });
@@ -339,27 +331,38 @@ impl Tactics {
         } else {
             0
         };
-        self.burst(
-            unit,
-            tile(b, actor.pos),
-            kind,
-            amount,
-            from - source,
+        let heavy = match kind {
+            Impact::Backstab | Impact::Defeated => true,
+            Impact::Hit | Impact::Flank => fx.amount * 4 >= actor.max_hp,
+            _ => false,
+        };
+        // Until now the position held the source of the blow.
+        self.burst(Burst {
+            pos: tile(b, actor.pos),
+            direction: from - fx.pos,
             element,
-        );
+            heavy,
+            ..fx
+        });
     }
 
-    // Health, voice, lens impulse and burst all start on the contact frame.
+    // Health, voice, lens jolt and burst all start on the contact frame.
     fn land(&mut self, b: &BattleSnapshot, mut fx: Burst, late: f32) {
-        self.visual[usize::from(fx.unit)].impact(fx.kind, fx.amount);
-        let (voice, kick) = match fx.kind {
-            Impact::Hit | Impact::Flank => (Some(1), 0.006),
-            Impact::Backstab => (Some(1), 0.014),
-            Impact::Poison | Impact::Burn => (Some(1), 0.),
-            Impact::Defeated => (Some(2), 0.014),
-            _ => (None, 0.),
+        let pose = &mut self.visual[usize::from(fx.unit)];
+        let guard = pose.shield;
+        pose.impact(fx.kind, fx.amount);
+        fx.absorbed = guard.saturating_sub(pose.shield);
+        let voice = match fx.kind {
+            Impact::Hit | Impact::Flank | Impact::Backstab | Impact::Poison | Impact::Burn => {
+                Some(1)
+            }
+            Impact::Defeated => Some(2),
+            _ => None,
         };
-        self.kick = self.kick.max(kick);
+        if fx.heavy {
+            let kick = if voice == Some(2) { 0.14 } else { 0.1 };
+            self.kick = self.kick.max(kick);
+        }
         if let (Some(cue), Some(kind)) = (voice, b.units[usize::from(fx.unit)].kind) {
             self.voices.push((kind as u8, cue));
         }

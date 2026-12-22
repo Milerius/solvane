@@ -224,11 +224,13 @@ mod battlefield;
 mod combat;
 mod lens;
 mod loadout;
+mod preview;
 pub use arena::*;
 pub use battlefield::*;
 pub use combat::*;
 pub use lens::*;
 pub use loadout::*;
+pub use preview::*;
 
 #[cfg(test)]
 mod tests;
@@ -243,3 +245,5 @@ mod kani_proofs {
 mod battlefield_proofs;
 #[cfg(kani)]
 mod lens_proofs;
+#[cfg(kani)]
+mod preview_proofs;

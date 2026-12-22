@@ -1,6 +1,7 @@
 use super::*;
 mod arenas;
 mod boards;
+mod hover;
 mod ways;
 use crate::{
     FreeWorldMap as Map, SPAWN_POS, add_free_player, remove_free_player, spawn_valdoria_world,

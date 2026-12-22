@@ -144,10 +144,7 @@ impl StateMut<'_> {
             return;
         };
         let tactics = &self.combat.tactics;
-        let kick = tactics.kick;
-        if !self.ui.reduced_motion {
-            self.camera.kick(kick);
-        }
+        self.camera.shake(tactics.kick, dt, self.ui.reduced_motion);
         let actor =
             (b.phase == proto::BattlePhase::Active).then(|| tactics.displayed_actor(b.active_unit));
         let mut living = [(Vec3::ZERO, false); 8];

@@ -121,6 +121,8 @@ void drawTile(float pulse,vec3 cyan,vec3 gold,float r){
         rock*=1.-.52*bevel-.28*step(.91,fract(uv.y*1.5));
         // Every readable view gives cover a bright edge.
         if(endpoint.z>.5)rock=mix(rock,vec3(1.,.80,.42),smoothstep(.80,.90,box));
+        // The pillar that hides the hovered target.
+        if(mod(progress,3.)>.5)rock=mix(rock,vec3(.98,.07,.18),.62+.22*pulse);
         color=vec4(rock+vec3(.34,.26,.12)*glyph,1.);
     }else if(mode==46){
         // Four inward faces below the playing plane, a dark floor and a copper lip.

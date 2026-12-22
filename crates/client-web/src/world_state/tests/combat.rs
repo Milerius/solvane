@@ -38,47 +38,6 @@ fn battle_updates_pause_prediction_and_reconcile_saved_totals() {
 }
 
 #[test]
-fn hover_forecasts_clear_blocked_and_legal_tiles_without_sending_invalid_intents() {
-    use kernel::CellCoord as Cell;
-    let (mut client, _) = joined();
-    let mut b = encounter();
-    b.units[2].pos = Cell::new(6, 4);
-    client.receive(Reply::BattleUpdate(Some(b.clone())), 0);
-    let mut s = client.state_mut();
-    let near = Cell::new(3, 5);
-    s.hover_cell(Some(near));
-    assert_eq!(s.view().forecast(), [1, 1, 0, 0]);
-    s.select_spell(Some(0));
-    s.hover_cell(Some(near));
-    assert_eq!(s.view().forecast(), [2]);
-    assert!(s.combat.tactics.intent(near).is_none());
-    let shadow = Cell::new(5, 4);
-    s.hover_cell(Some(shadow));
-    assert_eq!(s.view().forecast(), [3]);
-    assert!(s.combat.tactics.intent(shadow).is_none());
-    s.hover_cell(Some(b.units[1].pos));
-    assert_eq!(s.view().forecast(), [6, 0, 1, 35, 25, 0, 0, 100, 37, 0]);
-    s.select_spell(Some(2));
-    s.hover_cell(Some(b.units[1].pos));
-    assert_eq!(s.view().forecast(), [6, 0, 1, 27, 25, 1, 8, 100, 37, 0]);
-    assert_eq!(s.combat.tactics.hits[0].landing, Some(shadow));
-    s.hover_cell(None);
-    assert_eq!(s.view().forecast(), []);
-    assert_eq!(s.combat.tactics.hits, []);
-    s.select_spell(Some(1));
-    s.hover_cell(Some(b.units[0].pos));
-    assert_eq!(s.view().forecast(), [5, 0, 26]);
-    assert_eq!(
-        s.combat.tactics.intent(b.units[0].pos),
-        Some(Intent::CombatCast {
-            spell_slot: 1,
-            gx: 3,
-            gz: 4
-        })
-    );
-}
-
-#[test]
 fn joining_is_offered_only_for_an_open_placement_seat() {
     let (mut client, _) = joined();
     let mut s = client.state_mut();
@@ -473,7 +432,7 @@ fn turning_waits_for_the_room_and_forecast_uses_the_targets_facing() {
         state.select_spell(Some(0));
         state.hover_cell(Some(battle.units[1].pos));
         let forecast = state.view().forecast();
-        assert_eq!(forecast.get(4), Some(&bonus));
+        assert_eq!(forecast.get(3), Some(&bonus));
         assert_eq!(state.combat.battle.as_ref(), Some(&battle));
     }
 }

@@ -1,7 +1,6 @@
 import { packCard } from './packs.js?v=32';
-import { angleBadge } from './tactics.js?v=32';
-import { get, move, node, prop, tr, visible } from '../state.js?v=32';
-import { ui, words } from './catalog.js?v=32';
+import { get, move, node, prop } from '../state.js?v=32';
+import { ui } from './catalog.js?v=32';
 
 function patrolTip(game) {
   const tip=get('patrol-tip');
@@ -36,108 +35,49 @@ function patrolTip(game) {
     position();
   };
 }
-function hitPreview(game,previews,id,amount,push,collision,hp,shield,angle) {
-  const unit=game.combat_unit(id), absorbed=unit[20]-shield;
-  const box=node('div','',hp?'prediction':'prediction lethal');
-  // The current deterministic rules give identical minimum and maximum damage.
-  const total=amount+collision;
-  box.append(node('strong',game.combat_name(id+4)+' · '+total+'-'+total+' '+tr('combat_dmg')));
-  const bar=node('i','');
-  bar.style.setProperty('--now',100*unit[19]/unit[1]+'%');
-  bar.style.setProperty('--left',100*hp/unit[1]+'%');
-  const guard=absorbed?(shield?tr('shield'):ui('broken'))+' -'+absorbed:'';
-  box.append(bar,node('span',[hp?hp+' / '+unit[1]+' '+tr('hud_hp'):ui('lethal'),guard].filter(Boolean).join(' · ')));
-  const badge=angleBadge(angle);
-  if(badge) box.append(badge);
-  box.dataset.unit=id;
-  box.hidden=true;
-  previews.append(box);
-  if(push || collision) {
-    const stop=node('div','','stop');
-    stop.dataset.unit=id;
-    stop.hidden=true;
-    stop.append(node('i','','landing'));
-    if(collision) stop.append(node('span','+'+collision+' '+tr('combat_collision'),'stop-badge'));
-    previews.append(stop);
-  }
-  return absorbed;
-}
-function forecast(game,copy,previews,angles,result=game.combat_forecast()) {
-  const tr=key=>game.label(key);
-  const [kind,...data]=result;
-  if(kind===1) {
-    const [total,ap,mp]=data;
-    const warning=ap || mp?' · ⚠ '+tr('combat_tackled')+' -'+ap+' '+tr('combat_ap')+' / -'+mp+' '+tr('combat_mp'):'';
-    return tr('move')+' · '+total+' '+tr('combat_mp')+warning;
-  }
-  if(kind===2) return tr('combat_in_range');
-  if(kind===3) return tr('combat_blocked');
-  if(kind===4) return tr('combat_teleport_here');
-  if(kind===5) return [(data[0] || !data[1]) && copy[3]+' +'+data[0],data[1] && tr('shield')+' +'+data[1]].filter(Boolean).join(' · ');
-  if(kind!==6) return '';
-  const heal=data.shift();
-  if(!data.length) return tr('combat_no_foes');
-  const damage=n=>n+' '+tr('combat_dmg');
-  const affinity=n=>n===100?'':words()[n<100?4:5]+' '+Math.abs(n-100)+'%';
-  const hit=([id,amount,angle,push,collision,resist,hp,shield])=>{
-    const absorbed=hitPreview(game,previews,id,amount,push,collision,hp,shield,angle);
-    const badge=angleBadge(angle);
-    if(badge) angles.push(badge);
-    return [game.combat_name(id+4),damage(amount),affinity(resist),
-      push && '+ '+copy[6]+' '+push,collision && '+'+collision+' '+tr('combat_collision'),
-      absorbed && tr('shield')+' −'+absorbed].filter(Boolean).join(' · ');
-  };
-  const hits=[];
-  while(data.length) hits.push(hit(data.splice(0,8)));
-  return (hits.length>1?tr('combat_two_foes'):hits[0])+(heal?' · '+copy[3]+' +'+heal:'');
-}
 // Share of maximum health decides the size. A backstab lands with a punch.
 function weight(kind,amount,limit) {
   if(kind>2) return '';
   const part=limit?amount/limit:0;
   return 'hit '+(part<.1?'light':part<.25?'solid':'heavy')+(kind===2?' punch':kind===1?' flank':'');
 }
+// A blow bends right, its guard, its collision and any aid bend left, a KO goes straight up.
+const lean=(kind,tint)=>kind===7?0:kind>=10 || kind<3 && (kind || tint)?1:-1;
 function floaters(game,layer,effects,data=game.combat_floaters(),plates) {
-  let used=0;
-  const anchors=get('previews').children;
-  let placed,shown;
+  const captions=[], crowd=new Map();
+  const add=(unit,...caption)=>{
+    crowd.set(unit,(crowd.get(unit) ?? 0)+1);
+    captions.push([unit,...caption]);
+  };
   for(let i=0;i<data.length;i+=5) {
-    const x=data[i],y=data[i+1],kind=data[i+2]&255,unit=data[i+2]>>8,amount=data[i+3],age=data[i+4];
-    // Plate anchors and kinds from a newer module have no caption.
-    if(kind>15) continue;
-    if(kind===14 || kind===15) {
-      for(const anchor of anchors) {
-        if(+anchor.dataset.unit!==amount || anchor.classList.contains('stop')!==(kind===15)) continue;
-        // Sit above the nameplate of the same fighter.
-        const plate=plates?.top(amount);
-        let top=plate===undefined?y:plate-34;
-        if(kind===14) {
-          placed ??=[];
-          for(const [px,py] of placed) if(Math.abs(x-px)<155 && Math.abs(top-py)<75) top=py-75;
-          placed.push([x,top]);
-        }
-        (shown ??= new Set()).add(anchor);
-        move(anchor,'translate('+x+'px,'+top+'px)');
-      }
-      continue;
-    }
-    const node=layer.children[used] || layer.appendChild(document.createElement('b'));
-    const prefix=kind<3 || kind===10 || kind===11?'−'+amount:kind<5?'+'+amount:'';
+    const code=data[i+2], kind=code&255, unit=code>>8&255, tint=code>>16, at=[data[i],data[i+1],data[i+4]];
+    // Plate and tile anchors have no caption.
+    if(kind>13) continue;
+    const wound=kind<3 || kind===10 || kind===11, amount=wound?data[i+3]&0xffff:data[i+3], absorbed=wound?data[i+3]>>>16:0;
+    if(absorbed) add(unit,-1,...at,'−'+absorbed+' '+effects[3],'absorbed',0,false);
+    if(absorbed && absorbed===amount) continue;
+    const prefix=wound?'−'+(amount-absorbed):kind<5?'+'+amount:'';
     const text=kind===13?[effects[kind],'−'+(amount>>8),game.label('combat_ap'),'−'+(amount&255),game.label('combat_mp')].join(' '):
       (prefix+' '+effects[kind]).trim();
-    if(node.textContent!==text) node.textContent=text;
-    prop(node,'className',kind>=10?['burn','poison','root','tackle'][kind-10]:kind>=3 && kind<=5?'support':
-      weight(kind,amount,plates?.limit(unit)));
-    // Keep simultaneous healing, guard and defeat captions off the damage baseline.
-    const lane=kind>=10?(kind-10)*30:kind===7?48:kind===3?34:kind===6?32:0;
-    const lift=age*.15+lane, scale=1+(kind===2?.55:.22)*Math.exp(-age/(kind===2?70:140));
-    move(node,'translate('+x+'px,'+(y-lift)+'px) translate(-50%,-50%) scale('+scale+')');
-    prop(node.style,'opacity',Math.min(1,(1100-age)/300));
-    used++;
+    add(unit,lean(kind,tint),...at,text,kind===7?'ko':kind>=10?['burn','poison','root','tackle'][kind-10]:kind>=3 && kind<=5?'support':
+      weight(kind,amount,plates?.limit(unit)),wound?tint:0,kind===2 || kind===7);
   }
-  for(const anchor of anchors) visible(anchor,shown?.has(anchor));
-  while(layer.children.length>used) layer.lastElementChild.remove();
+  captions.forEach(([unit,side,x,y,age,text,style,tint,punch],i)=>{
+    const node=layer.children[i] || layer.appendChild(document.createElement('b'));
+    if(node.textContent!==text) node.textContent=text;
+    prop(node,'className',style);
+    prop(node.dataset,'element',tint?tint-1:'');
+    // Every caption of one fighter has its own line, the newest is the lowest.
+    const stack=crowd.get(unit)-1;
+    crowd.set(unit,stack);
+    // A thrown number rises fast, bends outwards and slows near the top.
+    const t=age/1100, rise=30*stack+66*t*(2-t), drift=side*(8+38*t);
+    const scale=1+(punch?.55:.22)*Math.exp(-age/(punch?70:140));
+    move(node,'translate('+Math.round(x+drift)+'px,'+Math.round(y-rise)+'px) translate(-50%,-50%) scale('+scale.toFixed(3)+')');
+    prop(node.style,'opacity',Math.min(1,(1100-age)/300));
+  });
+  while(layer.children.length>captions.length) layer.lastElementChild.remove();
 }
 
-export { floaters, forecast, patrolTip };
+export { floaters, patrolTip };
 export { inspectTarget } from './inspection.js?v=32';

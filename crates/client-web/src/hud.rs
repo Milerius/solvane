@@ -132,21 +132,29 @@ pub(super) fn plate_anchors(s: &State, vp: Mat4, w: i32, h: i32, out: &mut Vec<i
     }
 }
 
-// Preview anchors share the live floaters' projection. Kind 14 identifies
-// a recipient and 15 a stop, both keyed by stable unit ID.
-pub(super) fn forecast_anchors(s: &State, vp: Mat4, w: i32, h: i32, out: &mut Vec<i32>) {
-    let Some(b) = &s.combat.battle else { return };
-    for hit in &s.combat.tactics.hits {
-        let pos = s.combat.tactics.visual[usize::from(hit.unit)].pos;
-        if let Some((x, y)) = head_pixel(vp, pos, w, h) {
-            out.extend([x, y, 14, hit.unit.into(), 0]);
+// Preview anchors share the live floaters' projection. Kind 15 is the stop of a
+// shoved fighter, 17 a path tile counted back from the goal, 18 the blocker.
+pub(super) fn forecast_anchors(state: &State, vp: Mat4, w: i32, h: i32, out: &mut Vec<i32>) {
+    let Some(b) = &state.combat.battle else {
+        return;
+    };
+    let t = &state.combat.tactics;
+    let mut mark = |p, kind, data| {
+        let ground = crate::world_state::tile(b, p) - Vec3::Y * 1.35;
+        if let Some((x, y)) = head_pixel(vp, ground, w, h) {
+            out.extend([x, y, kind, data, 0]);
         }
-        if let Some(p) = hit.landing
-            && let Some((x, y)) =
-                head_pixel(vp, crate::world_state::tile(b, p) - Vec3::Y * 1.35, w, h)
-        {
-            out.extend([x, y, 15, hit.unit.into(), 0]);
+    };
+    for hit in &t.hits {
+        if let Some(p) = hit.landing {
+            mark(p, 15, hit.unit.into());
         }
+    }
+    t.blocker.into_iter().for_each(|p| mark(p, 18, 0));
+    let walk = t.selected_spell.is_none();
+    let back = |&p: &_| t.predecessor(p).filter(|_| walk);
+    for (left, p) in (0..).zip(std::iter::successors(t.hover, back)) {
+        mark(p, 17, left);
     }
 }
 

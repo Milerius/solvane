@@ -24,7 +24,7 @@ pub const fn arena_cell(x: u8, y: u8) -> Option<(u8, u16)> {
     }
 }
 
-/// Next axes crossed by a `clear_line` ray. Inputs are absolute spans and
+/// Next axes crossed by a `line_blocker` ray. Inputs are absolute spans and
 /// completed steps. At a corner both side neighbours must also be in bounds.
 pub const fn ray_step(dx: u8, dy: u8, x: u8, y: u8) -> Option<(u8, u8)> {
     if dx >= 13 || dy >= 13 || x > dx || y > dy || (x == dx && y == dy) {

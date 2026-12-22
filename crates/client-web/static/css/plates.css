@@ -32,6 +32,51 @@
 #combat-floaters .heavy{font-size:34px}
 #combat-floaters .flank{color:#ffce70}
 #combat-floaters .punch{color:#ffe07a;-webkit-text-stroke-color:#7a1622;rotate:-4deg;text-shadow:0 0 14px #ff8b2f,0 3px 4px #35100999}
+#combat-floaters .absorbed{color:#d8f5ff;font-size:17px;-webkit-text-stroke-color:#1d4663}
+#combat-floaters .ko{color:#fff1c0;font-size:36px;-webkit-text-stroke:5px #7a1622;text-shadow:0 0 18px #ff5a2c,0 3px 4px #35100999}
+/* Element color and glyph of a number. The shape also tells them apart without color. */
+[data-element="0"]{--glyph:polygon(50% 0,61% 24%,85% 15%,76% 39%,100% 50%,76% 61%,85% 85%,61% 76%,50% 100%,39% 76%,15% 85%,24% 61%,0 50%,24% 39%,15% 15%,39% 24%)}
+[data-element="1"]{--glyph:polygon(50% 0,80% 45%,88% 66%,75% 90%,50% 100%,25% 90%,12% 66%,20% 45%)}
+[data-element="2"]{--glyph:polygon(0 30%,62% 0,46% 34%,100% 24%,38% 100%,50% 60%,8% 72%)}
+[data-element="3"]{--glyph:polygon(50% 0,86% 26%,90% 60%,56% 84%,56% 100%,44% 100%,44% 84%,10% 60%,14% 26%)}
+#combat-floaters [data-element]:is([data-element="0"],[data-element="1"],[data-element="2"],[data-element="3"]){color:color-mix(in srgb,var(--tone) 72%,#fff)}
+:is(#combat-floaters b,.chip):is([data-element="0"],[data-element="1"],[data-element="2"],[data-element="3"]):before{content:'';display:inline-block;
+ width:.72em;height:.72em;margin-right:.22em;background:var(--tone);clip-path:var(--glyph);filter:drop-shadow(0 0 2px #0a1016)}
+/* A short burst behind a backstab or a defeat. */
+#combat-floaters :is(.punch,.ko):after{content:'';position:absolute;inset:-60% -30%;z-index:-1;border-radius:50%;
+ background:radial-gradient(#ffe9a855,#ff7a2e33 45%,transparent 70%);animation:burst .32s ease-out both}
+@keyframes burst{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.5)}}
+/* The cast in one line, on the plate of each fighter that it changes. */
+.chip{position:absolute;bottom:calc(100% + 3px);left:50%;translate:-50%;display:flex;align-items:center;padding:3px 7px;white-space:pre;border-radius:7px;
+ color:#ffe3d2;background:#2a1216f2;box-shadow:inset 0 0 0 1px var(--tone,#ff9883),0 2px 7px #000a;font:750 12px/1 system-ui}
+.chip b{font-size:15px;color:#fff}
+.chip.aid{color:#d2ffe9;background:#0b2f2cf2;box-shadow:inset 0 0 0 1px #6cf0bd,0 2px 7px #000a}
+.chip.ko{color:#fff0c4;background:#6d1220f5;box-shadow:inset 0 0 0 1px #ffcf6a,0 0 12px #ff4934}
+.nameplate.mending .life:after{content:'';position:absolute;inset:0 auto 0 var(--life);width:calc(var(--left) - var(--life));border-radius:4px;
+ background:repeating-linear-gradient(115deg,#d9ffe9 0 3px,#3fc78c 3px 6px)}
+/* Path, cover and readout share one projected point per tile. */
+#previews>*{position:absolute;top:0;left:0}
+.crumb{position:absolute;translate:-50% -50%;width:21px;height:21px;display:grid;place-items:center;border-radius:50%;font:800 11px/1 system-ui;
+ color:#04272a;background:radial-gradient(#eafff4,#62f0c4 62%,#1fae8f);box-shadow:0 0 0 2px #06302f,0 0 11px #5effc4}
+.walk .cost{position:absolute;translate:-50% 15px;padding:3px 9px;white-space:nowrap;border-radius:9px;color:#d5ffee;background:#0a2f30f2;
+ box-shadow:inset 0 0 0 1px #62f0c4,0 2px 7px #000a;font:800 13px/1 system-ui}
+.walk small{position:absolute;translate:-50% 39px;padding:2px 7px;white-space:nowrap;border-radius:7px;color:#ffd9b0;background:#4a1d12f2;font:700 11px/1.2 system-ui}
+.tackled .crumb{color:#331004;background:radial-gradient(#fff3df,#ffb15e 62%,#d3622c);box-shadow:0 0 0 2px #40190b,0 0 11px #ff934a}
+.tackled .cost{color:#ffe7c4;background:#4a1d12f2;box-shadow:inset 0 0 0 1px #ffa35c,0 2px 7px #000a}
+.readout{position:absolute;translate:-50% 20px;display:flex;align-items:center;gap:6px;padding:4px 8px;white-space:nowrap}
+.readout .element{font-size:11px;padding:1px 6px}
+.readout .cost{color:var(--cyan)}
+.refused .readout{border-color:#ff5f66;background:linear-gradient(140deg,#4d1620f7,#220a10f7)}
+.refused .reason{color:#ffb9b1}
+.cover i{position:absolute;translate:-50% -50%;width:30px;height:30px;rotate:45deg;background:#ff2f4a;filter:drop-shadow(0 0 7px #ff2f4a);
+ clip-path:polygon(40% 0,60% 0,60% 40%,100% 40%,100% 60%,60% 60%,60% 100%,40% 100%,40% 60%,0 60%,0 40%,40% 40%)}
+#turn-flash{position:fixed;top:calc(var(--top) + 50px);left:0;right:0;z-index:4;display:grid;justify-items:center;pointer-events:none}
+#turn-flash b{padding:9px 54px;font:600 clamp(20px,2.4vw,31px)/1.1 var(--serif);text-shadow:0 2px 5px #000c;
+ background:linear-gradient(90deg,transparent,var(--band) 22% 78%,transparent);animation:turn .85s ease-out both}
+#turn-flash.mine b{--band:#5b3a09e6;color:#ffe08a}
+#turn-flash.ally b{--band:#23404de6;color:#cfeaf2}
+#turn-flash.foe b{--band:#58131de6;color:#ffc2b4}
+@keyframes turn{from{opacity:0;transform:translateX(-26px)}16%,76%{opacity:1;transform:none}to{opacity:0;transform:translateX(20px)}}
 .fighter-card{position:fixed;left:var(--edge);top:calc(var(--top) + 150px);width:236px;display:grid;gap:8px;padding:10px 12px;color:var(--ink);
  border-radius:10px;border:1px solid #6fa69c;border-top:3px solid #7edcff;background:linear-gradient(150deg,#163740f5,#08141df5);
  box-shadow:0 6px 22px #020b15a0;font:600 12px/1.35 system-ui}
@@ -57,10 +102,14 @@
  .nameplate{width:72px}
  .nameplate i{height:6px}
  .nameplate .guard{height:4px}
+ .chip{font-size:11px}
+ .chip b{font-size:13px}
+ #turn-flash b{padding:7px 30px}
  .fighter-card{top:auto;bottom:210px;width:min(236px,60vw);gap:5px;padding:8px}
 }
 @media(prefers-reduced-motion:reduce){
  .nameplate .life:before{transition:none}
- .nameplate.threatened .life:before,.nameplate .spent{animation:none}
+ .nameplate.threatened .life:before,.nameplate .spent,#turn-flash b,#combat-floaters :is(.punch,.ko):after{animation:none}
+ #combat-floaters :is(.punch,.ko):after{display:none}
  #combat-floaters .punch{rotate:none}
 }

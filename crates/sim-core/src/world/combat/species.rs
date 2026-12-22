@@ -77,6 +77,16 @@ impl MobKind {
         }
     }
 
+    /// Affinity of the natural attack. A pursuer bites without one.
+    pub const fn element(self) -> Option<super::Element> {
+        match self.archetype() {
+            AiArchetype::Controller => Some(super::Element::Solar),
+            AiArchetype::Skirmisher => Some(super::Element::Tide),
+            AiArchetype::Protector => Some(super::Element::Root),
+            AiArchetype::Pursuer => None,
+        }
+    }
+
     /// Percentage reduction in Solar, Tide, Gale and Root order.
     pub const fn resistances(self) -> [i16; 4] {
         match self {

@@ -3,20 +3,12 @@ use kernel::deck::Deck;
 type Result = std::result::Result<(), &'static str>;
 
 #[test]
-fn directional_forecast_matches_the_structural_opcode_for_every_way() -> Result {
+fn only_the_72_way_ids_have_a_rule_and_a_spell() {
     for id in u8::MIN..=u8::MAX {
-        if !(32..104).contains(&id) {
-            assert!(spell_rule(id).is_none());
-            assert!(way_spell(id).is_none());
-            continue;
-        }
-        let s = way_spell(id).ok_or("missing spell")?;
-        assert_eq!(
-            s.pulls(),
-            s.program().any(|(op, _)| matches!(op, EffectOp::Pull(_)))
-        );
+        let known = (32..104).contains(&id);
+        assert_eq!(spell_rule(id).is_some(), known);
+        assert_eq!(way_spell(id).is_some(), known);
     }
-    Ok(())
 }
 
 fn build(id: u8) -> std::result::Result<ActiveBattle, &'static str> {
@@ -97,7 +89,7 @@ fn all_ways_execute_from_slot_ten_and_validate_before_debit() -> Result {
             assert!(after.after(cast(9, p)).is_err());
         }
         if spell.damage != 0 {
-            assert_eq!(hits.len(), 1, "spell {id}");
+            assert_eq!(hits.iter().filter(|h| h.unit == 1).count(), 1, "spell {id}");
             assert_eq!(hits[0].hp_after, after.units[1].hp, "spell {id}");
         }
         let mut short = b;

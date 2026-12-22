@@ -1,5 +1,6 @@
 //! Snapshot presentation. Only an accepted action creates a new batch of effects.
 mod board_view;
+mod burst;
 mod choreography;
 mod life;
 use super::ecology::{FOLLOWERS, Packs, PatrolPose};
@@ -7,6 +8,7 @@ use super::{State, StateMut, ground, position};
 use crate::{camera::millimeters, zone_view::arena_space};
 use bevy_math::Vec3;
 pub use board_view::{BoardView, TacticalMode};
+pub use burst::{Burst, Impact};
 pub use choreography::RELEASE;
 use choreography::{AnimStep, VisualUnit};
 use kernel::{CellCoord as Cell, Team, WorldPos};
@@ -62,36 +64,6 @@ pub fn facing(direction: proto::Facing) -> f32 {
     f32::from(direction.axis()) * FRAC_PI_2
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-#[repr(u8)]
-pub enum Impact {
-    Hit,
-    Flank,
-    Backstab,
-    Shield,
-    Heal,
-    Blink,
-    Push,
-    Defeated,
-    Departure,
-    Area,
-    Burn,
-    Poison,
-    Rooted,
-    Tackled,
-}
-
-#[derive(Clone, Copy)]
-pub struct Burst {
-    pub pos: Vec3,
-    pub age: f32,
-    pub direction: Vec3,
-    pub kind: Impact,
-    pub element: u8,
-    pub amount: u32,
-    pub unit: u8,
-}
-
 #[derive(Default)]
 pub struct Tactics {
     pub patrols: Packs<PatrolPose>,
@@ -107,6 +79,8 @@ pub struct Tactics {
     pub hover: Option<Cell>,
     pub hits: Vec<HitPreview>,
     pub footprint: [u16; 13],
+    /// Pillar or fighter that hides the hovered tile from the armed spell.
+    pub blocker: Option<Cell>,
     pub(super) pending_bursts: Vec<Burst>,
     pub bursts: Vec<Burst>,
     pub pending: Option<u64>,
@@ -118,7 +92,7 @@ pub struct Tactics {
     pub card: Option<u8>,
     /// Browser time of the latest battle frame, in milliseconds.
     pub announced: u64,
-    /// Largest lens impulse of the current frame.
+    /// Largest lens jolt of the current frame, in metres.
     pub kick: f32,
     pub visual: [VisualUnit; 8],
     steps: Vec<AnimStep>,
@@ -180,6 +154,19 @@ impl Tactics {
                 self.summary[4] += absorbed;
             }
         }
+    }
+
+    #[cfg(test)]
+    pub fn playing(&self) -> bool {
+        !self.steps.is_empty()
+    }
+
+    fn clear_forecast(&mut self) {
+        self.hover = None;
+        self.blocker = None;
+        self.hits.clear();
+        self.footprint = [0; 13];
+        self.threats = [[sim_core::Threat::None; 13]; 13];
     }
 
     pub fn changed(&mut self) {
@@ -335,27 +322,27 @@ impl StateMut<'_> {
         if self.combat.tactics.hover == cell {
             return;
         }
-        self.combat.tactics.hover = cell;
-        self.combat.tactics.hits.clear();
-        self.combat.tactics.footprint = [0; 13];
-        self.combat.tactics.threats = [[sim_core::Threat::None; 13]; 13];
-        if let (Some(b), Some(p)) = (&self.combat.battle, cell)
-            && self.combat.tactics.selected_spell.is_none()
-            && let Some(u) = b
-                .units
-                .iter()
-                .find(|u| u.pos == p && u.kind.is_some() && u.hp > 0)
-        {
-            self.combat.tactics.threats = sim_core::threat_rows(b, u.id);
-        }
-        if let (Some(b), Some(sp), Some(p)) = (&self.combat.battle, self.view().spell(), cell)
-            && self.combat.tactics.mark(p) == TileMark::SpellValidTarget
-        {
-            let footprint = forecast::footprint(b, sp, p);
-            if sp.damage > 0 {
-                self.combat.tactics.hits = sim_core::preview_hit(b, sp, p);
+        let spell = self.view().spell();
+        let combat = &mut *self.combat;
+        let t = &mut combat.tactics;
+        t.clear_forecast();
+        t.hover = cell;
+        let (Some(b), Some(p)) = (&combat.battle, cell) else {
+            return;
+        };
+        let Some(sp) = spell else {
+            let foe = |u: &&proto::BattleUnitSnapshot| u.pos == p && u.kind.is_some() && u.hp > 0;
+            if let Some(u) = b.units.iter().find(foe) {
+                t.threats = sim_core::threat_rows(b, u.id);
             }
-            self.combat.tactics.footprint = footprint;
+            return;
+        };
+        match t.mark(p) {
+            TileMark::SpellBlockedLoS => t.blocker = sim_core::sight_blocker(b, p),
+            TileMark::SpellValidTarget => {
+                (t.hits, t.footprint) = sim_core::preview_cast(b, sp, p);
+            }
+            _ => {}
         }
     }
 
@@ -414,10 +401,7 @@ impl StateMut<'_> {
         t.resolve();
         t.level_up = false;
         t.targets = None;
-        t.hover = None;
-        t.hits.clear();
-        t.footprint = [0; 13];
-        t.threats = [[sim_core::Threat::None; 13]; 13];
+        t.clear_forecast();
         t.patrol_hover = None;
         t.selected_spell = None;
         // A fast follow-up can overtake a projectile. Land pending effects once

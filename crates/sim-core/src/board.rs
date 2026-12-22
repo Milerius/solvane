@@ -42,15 +42,17 @@ impl TacticalBoard {
 
     /// Symmetric integer Line-of-Sight check between `from` and `to`.
     pub fn has_line_of_sight(&self, from: CellCoord, to: CellCoord) -> bool {
-        self.clear_line(from, to, |_| false)
+        self.line_blocker(from, to, |_| false).is_none()
     }
 
-    pub(crate) fn clear_line(
+    /// First tile that stops the ray, or None for a clear line. A corner pinched
+    /// by two tiles reports the one beside the ray's column.
+    pub(crate) fn line_blocker(
         &self,
         from: CellCoord,
         to: CellCoord,
         occupied: impl Fn(CellCoord) -> bool,
-    ) -> bool {
+    ) -> Option<CellCoord> {
         let blocked = |p| self.is_pillar(p) || occupied(p);
         let dx = i32::from(to.x.abs_diff(from.x));
         let dy = i32::from(to.y.abs_diff(from.y));
@@ -62,12 +64,9 @@ impl TacticalBoard {
         let mut p = from;
         while p != to {
             let (east, south) = (error <= 0, error >= 0);
-            if east
-                && south
-                && blocked(CellCoord::new(p.x + sx, p.y))
-                && blocked(CellCoord::new(p.x, p.y + sy))
-            {
-                return false;
+            let beside = CellCoord::new(p.x + sx, p.y);
+            if east && south && blocked(beside) && blocked(CellCoord::new(p.x, p.y + sy)) {
+                return Some(beside);
             }
             if east {
                 p.x += sx;
@@ -78,10 +77,10 @@ impl TacticalBoard {
                 error -= 2 * dx;
             }
             if p != to && blocked(p) {
-                return false;
+                return Some(p);
             }
         }
-        true
+        None
     }
 }
 
@@ -144,6 +143,35 @@ mod tests {
                 board.has_line_of_sight(start, end),
                 reference(&board, start, end)
             );
+        }
+    }
+
+    #[test]
+    fn a_blocker_lies_between_both_ends_and_its_removal_lets_the_ray_go_farther() {
+        let steps = |a: CellCoord, b: CellCoord| a.x.abs_diff(b.x).max(a.y.abs_diff(b.y));
+        let cells = || (0..9).flat_map(|x| (0..9).map(move |y| CellCoord::new(x, y)));
+        for salt in 0..24 {
+            let mut board = TacticalBoard {
+                width: 9,
+                height: 9,
+                pillars: vec![],
+            };
+            board.pillars = cells()
+                .filter(|p| (p.x * 7 + p.y * 11 + p.x * p.y * salt) % 5 == 0)
+                .collect();
+            for (a, b) in cells().flat_map(|a| cells().map(move |b| (a, b))) {
+                let mut open = board.clone();
+                let mut last = 0;
+                while let Some(p) = open.line_blocker(a, b, |_| false) {
+                    assert!(open.is_pillar(p) && p != a && p != b);
+                    assert!((a.x.min(b.x)..=a.x.max(b.x)).contains(&p.x));
+                    assert!((a.y.min(b.y)..=a.y.max(b.y)).contains(&p.y));
+                    assert!(steps(a, p) >= last);
+                    last = steps(a, p);
+                    open.pillars.retain(|&q| q != p);
+                }
+                assert!(reference(&open, a, b));
+            }
         }
     }
 }
