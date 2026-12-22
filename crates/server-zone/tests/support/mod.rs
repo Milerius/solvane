@@ -212,7 +212,7 @@ pub async fn join(socket: &mut Socket) -> Result<Frame> {
         .await?
         .ok_or("socket closed")??;
     let frame = proto::decode_world_server(&message.into_data())?;
-    assert!(matches!(frame, Frame::Welcome { version: 13, .. }));
+    assert!(matches!(frame, Frame::Welcome { version: 14, .. }));
     Ok(frame)
 }
 

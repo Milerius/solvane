@@ -18,8 +18,8 @@ export function frame(count=65) {
     for(let c=0;c<4;c++) transforms[4*(c*n+i)+c]=1;
     surfaces.set([1,1,1,1,.5,0,0,0,0,0,0,0,i===1?0:-1],40*i);
   }
-  const bones=new Float32Array(384);
-  for(let i=0;i<24;i++) bones.set(identity,16*i);
+  const bones=new Float32Array(512);
+  for(let i=0;i<32;i++) bones.set(identity,16*i);
   const commands=[
     0,0,3,0,1,3, 26<<16,0,3,1,1,3, 6<<16,0,3,2,1,3,
     15<<16,0,24,3,1,4, 0,0,3,3,1,8, 0,0,4,0,760,16

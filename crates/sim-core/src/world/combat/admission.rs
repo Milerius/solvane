@@ -105,6 +105,7 @@ pub fn commit_placement(
     lease.battle_id = Some(battle.battle_id);
     gait.steer(0, 0);
     gait.moving = false;
+    gait.dismount();
     super::commit_encounter(world, battle);
     Ok(())
 }

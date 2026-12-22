@@ -5,7 +5,7 @@ layout(location=2) in vec4 a_tangent;
 layout(location=3) in vec2 a_uv;
 layout(location=4) in vec4 a_joints;
 layout(location=5) in vec4 a_weights;
-uniform mat4 u_vp, u_model, u_bones[24];
+uniform mat4 u_vp, u_model, u_bones[32];
 uniform int u_skinned;
 uniform float u_breeze;
 uniform vec4 u_gait;

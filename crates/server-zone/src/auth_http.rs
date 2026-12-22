@@ -21,6 +21,7 @@ mod realms;
 mod sign_in;
 mod social;
 mod spells;
+mod stables;
 pub(crate) use discovery::base_guide;
 pub(crate) use spells::spell_passives;
 mod workshop;
@@ -301,6 +302,7 @@ pub(super) fn routes(auth: Arc<Auth>, world: Mailbox) -> Router {
         .merge(bot_routes(&auth, world.clone()))
         .route("/api/environment", get(environment::read))
         .route("/api/dev/environment", post(environment::preview))
+        .route("/api/dev/mounts", post(stables::unlock))
         .route(
             "/api/dev/reload-content",
             post(crate::content_reload::reload),

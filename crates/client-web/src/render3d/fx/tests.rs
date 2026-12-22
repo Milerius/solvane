@@ -45,6 +45,7 @@ fn all_ring_subdivisions_follow_the_island_plane() {
 #[test]
 fn recorded_battle_frames_match_the_protocol() -> Result<(), Box<dyn std::error::Error>> {
     use crate::Reply;
+    use kernel::mount::{Mount, Ride};
     use std::fmt::Write;
     let (_, peer) = crate::world_state::tests::joined();
     let mut battle = crate::world_state::tests::encounter();
@@ -76,6 +77,16 @@ fn recorded_battle_frames_match_the_protocol() -> Result<(), Box<dyn std::error:
             flank: false,
         },
     ];
+    // Last, the hero and a neighbor ride past for mount_replay.mjs.
+    let mut riders = vec![peer.clone(), peer.clone()];
+    riders[1].char_id = kernel::CharId(9);
+    riders[1].pos.x_mm += 2500;
+    for (rider, mount) in riders.iter_mut().zip([Mount::SkyDrake, Mount::ReefSkimmer]) {
+        rider.ride = Ride {
+            mount: Some(mount),
+            mounted: true,
+        };
+    }
     let mut text = String::new();
     for frame in [
         Reply::Welcome {
@@ -96,6 +107,18 @@ fn recorded_battle_frames_match_the_protocol() -> Result<(), Box<dyn std::error:
         },
         Reply::BattleUpdate(Some(battle)),
         Reply::BattleUpdate(Some(cast)),
+        Reply::Snapshot {
+            total_online: 2,
+            server_tick_us: 400,
+            mobs: vec![],
+            satchel: [0; 3],
+            harvest_ready_mask: 4095,
+            emotes: vec![],
+            players: riders,
+            last_seq: 1,
+            tick: 1,
+            skiff: (&sim_core::SkiffState::default()).into(),
+        },
     ] {
         for byte in proto::encode_world_server(&frame)? {
             write!(text, "{byte:02x}")?;

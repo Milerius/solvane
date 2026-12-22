@@ -204,6 +204,7 @@ fn plaza_peer(i: i32) -> sim_core::WorldPeerState {
         yaw_mrad: 0,
         surface: SurfaceKind::Bridge,
         moving: true,
+        ride: kernel::mount::Ride::default(),
     }
 }
 

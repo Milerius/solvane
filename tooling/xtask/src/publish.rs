@@ -185,9 +185,11 @@ fn collect_code(dir: &Path, files: &mut Vec<PathBuf>) -> std::io::Result<()> {
 
 // Both files are required at bootstrap. Never let a retired copy mask an
 // incomplete export, even when building over an existing dist directory.
-const ACT_ONE: [&str; 2] = [
+const ACT_ONE: [&str; 4] = [
     "equipment_act1_ext_pack.glb",
     "equipment_act1_ext_meta.json",
+    "mounts_pack.glb",
+    "mounts_meta.json",
 ];
 
 pub(super) fn copy_runtime_assets(root: &Path, dist: &Path) -> Result<(), String> {

@@ -7,7 +7,7 @@ pub fn rarity_factor(grade: u8) -> Option<u32> {
         .copied()
 }
 
-/// Before signature reserve. Companion is a disabled zero-budget preview.
+/// Before signature reserve. Mounts carry fixed stats outside the budget.
 pub fn slot_budget(slot: u8, grade: u8, level: u8, two_handed: bool) -> Option<u32> {
     if !(1..=45).contains(&level) {
         return None;
@@ -36,7 +36,7 @@ pub const fn legal_paperdoll(
     two_handed: bool,
     rings: [u8; 2],
 ) -> bool {
-    occupied < (1 << 11)
+    occupied < (1 << 12)
         && relics & !occupied == 0
         && epics & !occupied == 0
         && relics & epics == 0
@@ -46,4 +46,19 @@ pub const fn legal_paperdoll(
         && (rings[0] != 0) == (occupied & 256 != 0)
         && (rings[1] != 0) == (occupied & 512 != 0)
         && (rings[0] == 0 || rings[0] != rings[1])
+}
+
+/// Whole-number ground speed with a bonus in thousandths, saturated at the
+/// storage limit. A bonus never slows the rider.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "The branch above keeps the value within u16"
+)]
+pub const fn ride_speed(base_mm_s: u16, bonus_permille: u16) -> u16 {
+    let speed = (base_mm_s as u32).saturating_mul(1000 + bonus_permille as u32) / 1000;
+    if speed > u16::MAX as u32 {
+        u16::MAX
+    } else {
+        speed as u16
+    }
 }

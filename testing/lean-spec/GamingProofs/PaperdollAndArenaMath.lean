@@ -72,6 +72,23 @@ theorem hands_exclusive {g final : Loadout} (ok : equipCandidate g = some final)
     simp
     grind
 
+/-- Ground speed with a bonus in thousandths, before the u16 storage limit. -/
+def rideSpeed (base bonus : Nat) : Nat := base * (1000 + bonus) / 1000
+
+/-- A saddle never slows its rider, and a larger bonus never loses to a smaller. -/
+theorem ride_speed_order (base : Nat) {low high : Nat} (h : low ≤ high) :
+    base ≤ rideSpeed base low ∧ rideSpeed base low ≤ rideSpeed base high := by
+  unfold rideSpeed
+  constructor
+  · rw [Nat.le_div_iff_mul_le (by decide)]
+    exact Nat.mul_le_mul_left base (by omega)
+  · exact Nat.div_le_div_right (Nat.mul_le_mul_left base (by omega))
+
+/-- The three stalls at a run (4400 mm/s) and at a walk (2600 mm/s). -/
+theorem stable_speeds :
+    [400, 450, 550].map (rideSpeed 4400) = [6160, 6380, 6820] ∧
+    [400, 450, 550].map (rideSpeed 2600) = [3640, 3770, 4030] := by decide
+
 def itemBudget (level factor weight : Nat) :=
   (7 + (level - 1) / 3) * factor * weight / 10000
 

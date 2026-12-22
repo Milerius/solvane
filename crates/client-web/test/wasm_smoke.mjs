@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { record, reflect } from './gl_trace.mjs';
 import { gpuHost } from './gpu_device.mjs';
 import { borrowFrames, replayBattle } from './battle_replay.mjs';
+import { replayMounts } from './mount_replay.mjs';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 const root=new URL('../../../',import.meta.url), output=new URL((process.env.GAME_WASM_OUT_DIR || 'dist')+'/',root);
@@ -100,8 +101,7 @@ function checkPiece(index,passes,label) {
 function host() {
   gl=record(new Context());
   const all=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,new Surface()]));
-  gl.lookups=0;
-  gl.pinReads=0;
+  gl.lookups=gl.pinReads=0;
   const document={documentElement:new Surface(),getElementById:id=>{gl.lookups++;return all.get(id);},createElement:()=>new Surface(),
     querySelectorAll:()=>({length:0}),addEventListener:noop};
   Object.assign(globalThis,{document,window:globalThis,devicePixelRatio:1,addEventListener:noop,
@@ -154,8 +154,7 @@ async function run(bytes,label) {
   ['transit_and_interior','solmere_chunk','aethelwood_chunk','heroes_pack','world_dawnbreak_v2',
     'dawnbreak_cast_pack','dawnbreak_v2_foliage'].forEach((pack,i)=>game.stream(i+1,asset(pack+'.glb')));
   for(const key of Object.keys(gl.calls)) gl.calls[key]=0;
-  gl.lookups=0;
-  gl.pinReads=0;
+  gl.lookups=gl.pinReads=0;
   const summary=[];
   let time=16;
   for(const [id,hero] of classes.entries()) {
@@ -185,6 +184,7 @@ async function run(bytes,label) {
     }
     game.leave_world();
   }
+  await replayMounts({game,api,gl,output,time});
   game.free();
   return summary;
 }
@@ -247,7 +247,7 @@ for(const quality of ['low','cinema4k']) test(quality+' published WASM borrows i
   }
   assert.equal(calls.submit,38);
   if(quality==='cinema4k') assert.ok(calls.draws.some(([name])=>name==='cloak'));
-  const total=38+replayBattle(game,api,gl,time);
+  const total=38+replayBattle(game,api,gl,time)+await replayMounts({game,api,gl,output,time:time+2000,native:()=>frames.last});
   assert.equal(badge.textContent,'WebGPU');
   assert.equal(renderer.graphics().mode,quality,renderer.graphics().reason);
   const completed=calls.passes.filter(label=>label==='AgX, FXAA and upscale');
@@ -338,9 +338,7 @@ if(process.env.LIVE_ZONE) test('a server-confirmed guest keeps the mesh en route
   t.after(()=>{game.leave_world();game.free()});
   upload(game,7,'monsters_pack.glb');
   upload(game,8,'world_npcs_and_altars.glb');
-  game.stream(5,asset('world_dawnbreak_v2.glb'));
-  game.stream(6,asset('dawnbreak_cast_pack.glb'));
-  game.stream(7,asset('dawnbreak_v2_foliage.glb'));
+  ['world_dawnbreak_v2','dawnbreak_cast_pack','dawnbreak_v2_foliage'].forEach((pack,i)=>game.stream(i+5,asset(pack+'.glb')));
   gl.upload=0;
   const meta=await (await fetch('/api/zone-meta/dawnbreak')).json();
   const {x,z}=meta.npcs.find(n=>n.key==='elder_bellkeeper').stand;

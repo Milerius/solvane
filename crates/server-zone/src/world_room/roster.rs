@@ -157,6 +157,9 @@ impl FreeWorldActor {
         let checkpoint = self
             .return_point(owner, saved.id, char_id, realm.id)
             .await?;
+        let mount = self
+            .wait_for_db(None, accounts.db.mount(owner, saved.id))
+            .await?;
         let lease = if let Some(node) = &self.routing.node {
             Some(
                 node.claim(self, socket, owner, saved.id, realm.id, checkpoint)
@@ -191,6 +194,8 @@ impl FreeWorldActor {
                 )
             })
             .unwrap_or(player);
+        let mounted = checkpoint.is_some_and(|p| p.mounted);
+        sim_core::restore_ride(&mut self.world, char_id, mount, mounted);
         self.disconnected.remove(&char_id);
         session.lease = lease;
         session.owner = Some(owner);

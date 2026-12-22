@@ -13,7 +13,7 @@ const tonic={...herb,id:'tonic_sundew',name:'Sun-Dew Tonic',kind:'tonic'};
 const all=[...items,herb,key,tonic];
 const panoplies=Array.from({length:8},(_,i)=>({id:i,name:'Set '+(i+1),required_count:5,
   pieces:items.slice(i*5,i*5+(i===2?6:5)).map(p=>p.id),thresholds:[{ap:1},{lock:5},{dodge:5},{mp:1}]}));
-const snapshot={...catalog,items:all,panoplies,catalog_rev:'act1.27.1'};
+const snapshot={...catalog,items:all,panoplies,catalog_rev:'act1.29.1'};
 const worn=Array(12).fill(null),equipment=[0,0,0,0];
 const current={...hero,version:4,level:45,worn,slots:worn,equipment_items:worn,equipment,equipment_bytes:equipment,
   stats:{...hero.stats,resist:[0,0,0,0]},inventory:Object.fromEntries(all.map(i=>[i.id,i.kind==='gear'?1:2]))};

@@ -232,6 +232,7 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
     }
     if(fighting() && !escape && combatKey(game,e)) return;
     if(!fighting() && !blockingDialog() && !mapOpen() && hud.deck?.keyboard?.(e)) return;
+    if(!fighting() && !blockingDialog() && hud.stables?.key(e)) return;
     const code=e.code || 'Key'+(e.key || '').toUpperCase(), id=shortcuts[code];
     if(id && (e.altKey || e.ctrlKey || e.metaKey)) return;
     if(code==='KeyC' && !get('combat-result').hidden && !get('level-toast').hidden) {

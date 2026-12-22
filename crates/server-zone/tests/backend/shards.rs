@@ -40,6 +40,7 @@ async fn heroes(n: u64) -> Result<(Fixture, Server, Vec<String>)> {
             pos: sim_core::WAYSTONES[0].1,
             yaw_mrad: 10,
             attuned: 7,
+            mounted: false,
         };
         db.save_positions(vec![(AccountId(i), CharId(i), point, 0)])
             .await?;

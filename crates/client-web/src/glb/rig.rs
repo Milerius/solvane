@@ -5,8 +5,12 @@ use bevy_math::Vec3;
 use std::f32::consts::TAU;
 
 mod locomotion;
+mod seat;
+pub use seat::RIDER_JOINTS;
 
 pub const BONES: usize = 24;
+// The drake has 29 joints. Heroes leave the last eight matrices at zero.
+pub const PALETTE: usize = 32;
 pub const WAVE_SECONDS: f32 = 1.4;
 const SOCKETS: [(&str, &str); 4] = [
     ("Socket_Head", "Head"),
@@ -41,6 +45,7 @@ const WEARABLES: [&str; 6] = [
     "weapon_canopy_maul",
     "offhand_bark_sun",
 ];
+const MOUNTS: [&str; 3] = ["Mount_SunStrider", "Mount_ReefSkimmer", "Mount_SkyDrake"];
 const ITEMS: [&str; 16] = [
     "Equip_Helm_1",
     "Equip_Helm_2",
@@ -82,7 +87,7 @@ struct Frame {
 }
 
 pub struct Palette {
-    pub bones: [[f32; 16]; BONES],
+    pub bones: [[f32; 16]; PALETTE],
     pub sockets: [Mat4; 4],
 }
 
@@ -149,6 +154,7 @@ pub(super) fn validate(
             Layout::WorldProps => &WORLD_PROPS[..],
             Layout::Nature => &NATURE[..],
             Layout::Wearables => &WEARABLES[..],
+            Layout::Mounts => &MOUNTS[..],
             _ => &ITEMS[..],
         };
         if meshes != names.len() || nodes.len() != meshes || roots.len() != meshes {
@@ -338,20 +344,28 @@ impl Rig {
             gait(2)
         };
         self.locomotion(&mut pose, time, phase, stride);
-        let gesture = &self.clips[3];
-        if let Some(age) = wave.filter(|&age| (0.0..gesture.duration()).contains(&age)) {
-            let weight = ease(age.min(gesture.duration() - age) / 0.18);
-            let wave = gesture.sample(age);
+        if let Some((wave, weight)) = self.gesture(wave) {
             // An emote never takes control of a moving hero's planted leg.
             if stride > 0.001 {
-                for i in self.right_hand - 3..=self.right_hand {
-                    pose.rotations[i] = pose.rotations[i].slerp(wave.rotations[i], weight);
-                }
+                self.raise(&mut pose, &wave, weight);
             } else {
                 pose = pose.blend(&wave, weight);
             }
         }
         pose
+    }
+
+    fn gesture(&self, age: Option<f32>) -> Option<(Frame, f32)> {
+        let clip = &self.clips[3];
+        let age = age.filter(|age| (0.0..clip.duration()).contains(age))?;
+        let weight = ease(age.min(clip.duration() - age) / 0.18);
+        Some((clip.sample(age), weight))
+    }
+
+    fn raise(&self, pose: &mut Frame, wave: &Frame, weight: f32) {
+        for i in self.right_hand - 3..=self.right_hand {
+            pose.rotations[i] = pose.rotations[i].slerp(wave.rotations[i], weight);
+        }
     }
 
     pub fn sample(&self, time: f32, phase: f32, stride: f32, wave: Option<f32>) -> Palette {
@@ -387,7 +401,7 @@ impl Rig {
 
     fn evaluate(&self, frame: &Frame) -> Palette {
         let mut world = [Mat4::IDENTITY; BONES];
-        let mut bones = [[0.; 16]; BONES];
+        let mut bones = [[0.; 16]; PALETTE];
         for i in 0..BONES {
             let offset = match i {
                 1 => frame.hips,

@@ -13,6 +13,7 @@ import { altarDrawer, battleRewards, characterRequests, sheetActions } from './c
 import { chronicles } from './codex.js?v=32';
 import { questActions, questDialogue } from './dialogue.js?v=32';
 import { equipmentSlots, heroSheet } from './inventory.js?v=32';
+import { mountStables } from './stables.js?v=32';
 import { bus, fighting, get, inWorld, ledgerDialogs, notice, sessionState, set, tr } from '../state.js?v=32';
 import { deckBuilder } from './deck.js?v=32';
 import { actQuests, itemsById, loadCatalog, loadQuests, request } from '../api.js?v=32';
@@ -56,12 +57,14 @@ function worldHud(game,record,audio) {
     closed(id) {
       if(id==='char-modal') {
         equipment.cancel();
+        stables.show(false);
         preview.clear(get(id));
       }
       if(document.activeElement===document.body) focusWorld();
     }
   });
-  const quests=chronicles(record,advance,game,atelier,goal=>atlas.locateQuest(goal)), equipment=equipmentSlots(actions.equip,preview,atelier);
+  const quests=chronicles(record,advance,game,atelier,goal=>atlas.locateQuest(goal)), equipment=equipmentSlots(actions.equip,preview,atelier,()=>stables.open());
+  const stables=mountStables(game,actions.equip,atelier);
   const rewards=battleRewards(game,requests,record);
   const workshop=artisan(game,requests,record,preview);
   const story=questActions(game,{...requests,...rewards,record,workshop,focus,speech,accept:quests.accept});
@@ -80,6 +83,7 @@ function worldHud(game,record,audio) {
     game.wearables?.(visualGear(hero));
     heroSheet(hero,actions.allocate,actions.busy);
     equipment.render(hero);
+    stables.render();
     quests.paint();
     if(!fighting()) void deck();
   }
@@ -113,6 +117,7 @@ function worldHud(game,record,audio) {
     rewards.resetRewards();
     actions.reset();
     equipment.reset();
+    stables.show(false);
     sky.reset();
     arrival.enter();
     atlas.enter();
@@ -134,7 +139,7 @@ function worldHud(game,record,audio) {
     return guide(monster);
   }
   return {deck,atelier,sky,arrival,speech,accept:quests.accept,encyclopedia:guide,achievements:achievements(game,requests,openMonster),
-    ...requests,...rewards,dungeon,focus,preview,story,workshop,atlas,glyphs,enter,render,record,ensureCatalog,talk:quests.talk,equipment,busy:actions.busy};
+    ...requests,...rewards,dungeon,focus,preview,story,workshop,atlas,glyphs,stables,enter,render,record,ensureCatalog,talk:quests.talk,equipment,busy:actions.busy};
 }
 function worldOverlays(game,hud,chat) {
   const npc=get('npc-modal'), altar=get('altar-modal'), quest=get('quest-modal');

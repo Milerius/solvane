@@ -51,12 +51,13 @@ impl super::Programs {
         time: f32,
     ) {
         let class = usize::from(look[0]);
-        let Some((rig, _)) = actors.bodies.get(class).and_then(Option::as_ref) else {
+        let Some((Some(rig), _)) = actors.bodies.get(class).and_then(Option::as_ref) else {
             return;
         };
         let key = DrawKey {
             root: Vec3::ZERO,
             aboard: false,
+            seated: false,
             shadow: false,
             gear,
             class: look[0],

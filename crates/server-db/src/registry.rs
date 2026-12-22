@@ -1,5 +1,8 @@
 //! Act I. Only visual model numbers cross the public pose boundary.
-use kernel::paperdoll::Grants;
+use kernel::{
+    mount::Mount,
+    paperdoll::{Grants, Slot},
+};
 use serde::Serialize;
 
 /// Immutable equipment recipe output.
@@ -48,13 +51,47 @@ macro_rules! entry {
                 riders: $sig,
                 resist: [0; 4],
                 mastery: 0,
+                initiative: 0,
             },
         }
     };
 }
-/// All live pieces including four starter alternatives.
+// Vitality is flat health, speed is turn priority. The ground speed bonus
+// belongs to `kernel::mount::Mount`.
+const fn mount(
+    code: u8,
+    mount: Mount,
+    name: &'static str,
+    rarity_id: u8,
+    [max_hp, initiative, mastery]: [u16; 3],
+) -> Item {
+    Item {
+        code,
+        id: mount.key(),
+        name,
+        slot_id: Slot::Mount as u8,
+        two_handed: false,
+        level: 1,
+        rarity_id,
+        piece_index: mount as u8,
+        set: None,
+        stats: Grants {
+            max_hp: max_hp as u32,
+            initiative,
+            mastery,
+            lock: 0,
+            dodge: 0,
+            ap: 0,
+            mp: 0,
+            elements: [0; 4],
+            resist: [0; 4],
+            riders: 0,
+        },
+    }
+}
+/// All live pieces including four starter alternatives and three mounts.
 #[rustfmt::skip]
-pub static GEAR:[Item;44]=[
+pub static GEAR:[Item;47]=[
 entry!(21,"helm_thistledown","Thistledown Cap",0,false,1,0,1,Some(4),[15, 0, 0, 0, 0, 2, 0, 0, 0, 0]),
 entry!(22,"boots_hopstep","Hopstep Boots",7,false,2,0,0,Some(4),[0, 0, 4, 0, 0, 2, 0, 0, 0, 0]),
 entry!(23,"belt_pollen","Pollen Sash",6,false,4,1,0,Some(4),[15, 0, 0, 2, 0, 0, 0, 0, 0, 0]),
@@ -99,6 +136,9 @@ entry!(58,"weapon_practice_mallet","Practice Mallet",2,true,1,0,1,None,[24, 0, 0
 entry!(59,"weapon_reed_rod","Reed Rod",2,false,1,0,2,None,[6, 0, 0, 0, 5, 0, 0, 0, 0, 0]),
 entry!(60,"weapon_ferry_knife","Ferry Knife",2,false,1,0,3,None,[0, 0, 2, 0, 0, 5, 0, 0, 0, 0]),
 entry!(61,"offhand_pier_board","Pier Board",3,false,1,0,2,None,[9, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
+mount(49,Mount::SunStrider,"Sun Strider",2,[60, 20, 10]),
+mount(50,Mount::ReefSkimmer,"Reef Skimmer",3,[80, 15, 15]),
+mount(51,Mount::SkyDrake,"Sky Drake",4,[90, 25, 20]),
 ];
 /// An ordered set of incremental, cumulative thresholds.
 #[derive(Clone, Copy, Serialize)]
@@ -141,6 +181,7 @@ const fn grant(
         elements: [solar as u16, tide as u16, gale as u16, root as u16],
         resist: [rs, rt, rg, rr],
         riders,
+        initiative: 0,
     }
 }
 #[test]
@@ -158,6 +199,7 @@ fn all_panoply_columns_map_to_their_named_stats() {
             elements: [7, 8, 9, 10],
             resist: [11, 12, 13, 14],
             riders: 15,
+            initiative: 0,
         }
     );
 }

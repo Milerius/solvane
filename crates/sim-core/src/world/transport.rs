@@ -170,6 +170,9 @@ impl Travel<'_> {
     pub(super) fn arrive(&mut self, space: SpaceId, pos: WorldPos) {
         self.stop();
         self.gait.aboard_skiff = false;
+        if space != SpaceId::Exterior {
+            self.gait.dismount();
+        }
         self.zone.space = space;
         self.pose.pos = pos;
         self.pose.surface = Map::surface_at_mm(space, pos.x_mm, pos.z_mm);
@@ -287,6 +290,7 @@ pub fn toggle_skiff_boarding(world: &mut World, id: CharId) -> Result<bool, &'st
             return Err("travel_too_far");
         }
         player.stop();
+        player.gait.dismount();
         player.gait.aboard_skiff = true;
         player.ride(skiff);
         player.update_region();

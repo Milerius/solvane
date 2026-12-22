@@ -395,6 +395,13 @@ fn shrink_web(root: &Path, wasm: &Path) -> Result<(), String> {
         ],
         reloop,
         reloop,
+        // Fold small constants into load offsets. rustc links the 1 MiB stack
+        // first, so only an overflowing stack could ever touch bytes 0..1024.
+        &[
+            "--low-memory-unused",
+            "--optimize-added-constants-propagate",
+            "-Oz",
+        ],
     ];
     for pass in passes {
         let mut args = pass.to_vec();

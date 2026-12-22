@@ -20,6 +20,7 @@ pub(crate) fn peer(id: u64, x_mm: i32, z_mm: i32) -> Peer {
         yaw_mrad: 0,
         surface: SurfaceKind::Bridge,
         moving: true,
+        ride: kernel::mount::Ride::default(),
     }
 }
 

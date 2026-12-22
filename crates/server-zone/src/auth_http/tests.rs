@@ -8,6 +8,7 @@ mod discovery;
 mod guests;
 mod inventory;
 mod loadout;
+mod mounts;
 mod social;
 mod world;
 

@@ -52,6 +52,7 @@ export function borrowFrames(bridge,memory) {
       assert.equal(view.buffer,memory.buffer);
     }
     frames.sizes.push(views.map(view=>view.byteLength));
+    frames.last=views.map(view=>view.slice());
     frames.outfit=[];
     frames.body=new Set();
     const commands=views[5];

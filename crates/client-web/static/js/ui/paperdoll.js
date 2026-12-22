@@ -8,13 +8,13 @@ import { setBadge } from './sets.js?v=32';
 export const slotKeys=['head','main_hand','offhand','cloak'];
 export const socketNames=['helm','weapon','offhand','cloak'];
 export const socketName=i=>tr('equip_'+socketNames[i]);
-const keys=['head','cloak','main_hand','offhand','amulet','breastplate','belt','boots','ring1','ring2','charm','companion'];
-const labels=['Head','Cloak','Main Hand','Offhand','Amulet','Breastplate','Belt','Boots','Ring 1','Ring 2','Charm','Companion'];
+const keys=['head','cloak','main_hand','offhand','amulet','breastplate','belt','boots','ring1','ring2','charm','mount'];
+const labels=['Head','Cloak','Main Hand','Offhand','Amulet','Breastplate','Belt','Boots','Ring 1','Ring 2','Charm'];
 const positions=[0,4,5,6,7,10,1,2,3,8,9,11];
 export const worn=hero=>hero.worn ?? hero.slots ?? hero.equipment_items;
 export const full=hero=>worn(hero).length===12;
 export const model=item=>slotKeys.indexOf(item.slot==='weapon'?'main_hand':item.slot);
-export const label=(hero,i)=>full(hero)?labels[i]:socketName(i);
+export const label=(hero,i)=>full(hero)?labels[i] ?? tr('equip_mount'):socketName(i);
 export function itemSlot(hero,item,filter=null) {
   if(!full(hero)) return model(item);
   const old=worn(hero).indexOf(item.id);
@@ -106,7 +106,7 @@ export function renderSockets(hero,select,commit,compare,icon,leave) {
     const item=itemsById.get(gear[i]), name=label(hero,i);
     const row=node('div','','socket'), button=node('button','',item?'tile worn':'tile');
     const lock=full(hero) && i===3 && hero.offhand_locked;
-    const reason=lock?'Locked by 2H Weapon':i===11?'Act I Reserved':'';
+    const reason=lock?'Locked by 2H Weapon':'';
     row.style.gridArea=(n%6+1)+' / '+(1+Math.floor(n/6));
     button.dataset.slot=i;
     if(lock) button.append(symbol('lock'),node('b','2H','chain'));

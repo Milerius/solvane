@@ -12,7 +12,7 @@ async fn catalog_is_public_and_matches_both_server_catalogs() -> TestResult {
         .await?
         .body;
     let items = catalog["items"].as_array().ok_or("missing catalog")?;
-    assert_eq!(items.iter().filter(|v| v["kind"] == "gear").count(), 44);
+    assert_eq!(items.iter().filter(|v| v["kind"] == "gear").count(), 47);
     for (id, rarity, base) in [
         ("mat_resonant_pearl", "uncommon", "mat_tide_pearl"),
         ("mat_chiming_amber", "rare", "mat_amber_shard"),

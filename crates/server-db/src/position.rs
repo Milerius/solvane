@@ -16,6 +16,9 @@ pub struct SavedPosition {
     pub yaw_mrad: i16,
     /// Unlocked waystones.
     pub attuned: u8,
+    /// In the saddle. Receipts written before mounts were on foot.
+    #[serde(default)]
+    pub mounted: bool,
 }
 
 /// An actor records the submitting generation with the pose, before any I/O.
@@ -111,11 +114,11 @@ pub(super) fn save(
 ) -> crate::DbResult<()> {
     let mut query = db.prepare_cached(
         "INSERT INTO character_positions
-            (char_id,space_id,x_mm,y_mm,z_mm,yaw_mrad,attuned,updated_at)
-            SELECT char_id,?,?,?,?,?,?,unixepoch() FROM characters WHERE char_id=? AND account_id=?
+            (char_id,space_id,x_mm,y_mm,z_mm,yaw_mrad,attuned,mounted,updated_at)
+            SELECT char_id,?,?,?,?,?,?,?,unixepoch() FROM characters WHERE char_id=? AND account_id=?
             ON CONFLICT(char_id) DO UPDATE SET space_id=excluded.space_id,x_mm=excluded.x_mm,
             y_mm=excluded.y_mm,z_mm=excluded.z_mm,yaw_mrad=excluded.yaw_mrad,
-            attuned=excluded.attuned,updated_at=excluded.updated_at",
+            attuned=excluded.attuned,mounted=excluded.mounted,updated_at=excluded.updated_at",
     )?;
     for (owner, id, p, visits) in poses {
         if query.execute(params![
@@ -125,6 +128,7 @@ pub(super) fn save(
             p.pos.z_mm,
             p.yaw_mrad,
             p.attuned,
+            p.mounted,
             id.0,
             owner.0
         ])? != 0
@@ -146,7 +150,7 @@ pub(super) fn read(
 ) -> crate::DbResult<Option<SavedPosition>> {
     Ok(db
         .row_cached(
-            "SELECT space_id,x_mm,y_mm,z_mm,yaw_mrad,attuned FROM character_positions
+            "SELECT space_id,x_mm,y_mm,z_mm,yaw_mrad,attuned,mounted FROM character_positions
                JOIN characters USING(char_id) WHERE account_id=? AND char_id=?",
             params![owner.0, id.0],
             |r| {
@@ -165,6 +169,7 @@ pub(super) fn read(
                     },
                     yaw_mrad: r.get(4)?,
                     attuned: r.get(5)?,
+                    mounted: r.get(6)?,
                 })
             },
         )

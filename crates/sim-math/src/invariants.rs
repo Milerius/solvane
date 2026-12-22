@@ -57,7 +57,7 @@ fn validated_slots_and_budget() {
 fn final_equipment_exact() {
     let (slots, r, e, heavy, rings): (u16, u16, u16, bool, [u8; 2]) = kani::any();
     let limited = |bits: u16| bits == 0 || bits.is_power_of_two();
-    let valid = slots <= 2047
+    let valid = slots <= 4095
         && limited(r)
         && limited(e)
         && slots & r == r
@@ -303,4 +303,17 @@ fn proof_manhattan_symmetric() {
         manhattan_distance(x0, y0, x1, y1),
         manhattan_distance(x1, y1, x0, y0)
     );
+}
+
+/// Any gait up to the 4.4 m/s run on each of the three stalls. The unit test
+/// `ride_speed_rounds_down_for_every_base` enumerates the rest of the u16 range
+/// and Lean proves order for arbitrary bonuses in `ride_speed_order`.
+#[kani::proof]
+fn ride_speed_is_bounded_by_its_bonus() {
+    let base: u16 = kani::any();
+    kani::assume(base <= 4400);
+    let bonus = [400, 450, 550][usize::from(kani::any::<u8>() % 3)];
+    let speed = ride_speed(base, bonus);
+    assert!(speed >= base);
+    assert!(speed <= 6820);
 }

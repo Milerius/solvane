@@ -194,7 +194,7 @@ async fn creation_cannot_grant_a_nonstarter_piece() -> Result {
     let (a, c) = db
         .create_guest(2, "Mira".into(), [0; 12], Some([1, 1, 1, 0]))
         .await?;
-    assert_eq!(db.character_sheet(a, c).await?.inventory.len(), 5);
+    assert_eq!(db.character_sheet(a, c).await?.inventory.len(), 6);
     assert_eq!(
         db.create_character_in_realm(
             a,

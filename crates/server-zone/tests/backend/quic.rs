@@ -31,7 +31,7 @@ impl Browser {
         let discovery = app.json("/api/transport", "", None).await?;
         assert_eq!(discovery["webtransport_enabled"], true);
         assert_eq!(discovery["ws_fallback"], "/ws/world");
-        assert_eq!(discovery["protocol_version"], 13);
+        assert_eq!(discovery["protocol_version"], 14);
         assert_eq!(discovery["region"], "eu-west");
         let hash = discovery["cert_sha256_base64"].as_str().ok_or("no pin")?;
         assert_eq!(hash.len(), 44);
@@ -74,7 +74,7 @@ impl Browser {
     async fn open(&self, token: &str) -> Result<(Connection, SendStream, RecvStream)> {
         let c = self.connect(&self.url, &self.origin).await?;
         let (mut tx, rx) = c.open_bi().await?.await?;
-        let mut auth = vec![0, 13, 0, 76, 4];
+        let mut auth = vec![0, 14, 0, 76, 4];
         auth.extend(token.as_bytes());
         let [lo, hi] = u16::try_from(auth.len())?.to_le_bytes();
         tx.write_all(&[lo]).await?;
@@ -99,7 +99,7 @@ async fn read(rx: &mut RecvStream) -> Result<Vec<u8>> {
 
 fn message(seq: u64, intent: Intent) -> Result<Vec<u8>> {
     let payload = proto::encode_world_client(&WorldClientEnvelope {
-        version: 13,
+        version: 14,
         seq,
         intent,
     })?;
@@ -115,7 +115,7 @@ fn word(bytes: &[u8], start: usize) -> Result<u32> {
 
 async fn play(browser: &Browser, token: &str) -> Result<(Connection, SendStream, RecvStream)> {
     let (conn, mut tx, mut rx) = browser.open(token).await?;
-    assert_eq!(read(&mut rx).await?, [128, 13, 0]);
+    assert_eq!(read(&mut rx).await?, [128, 14, 0]);
     let mut data = message(
         1,
         Intent::Join {
@@ -135,7 +135,7 @@ async fn play(browser: &Browser, token: &str) -> Result<(Connection, SendStream,
         let packet = read(&mut rx).await?;
         match packet[0] {
             129 => match proto::decode_world_server(&packet[1..])? {
-                Frame::Welcome { version: 13, .. } => joined = true,
+                Frame::Welcome { version: 14, .. } => joined = true,
                 Frame::Pong { client_ms: 927 } => pong = true,
                 frame => return Err(format!("unexpected {frame:?}").into()),
             },
@@ -210,7 +210,7 @@ async fn quic_loopback_handshake_movement_revocation_and_sigterm() -> Result {
     timeout(DEADLINE, live.closed()).await?;
     assert!(app.child.wait()?.success());
     println!(
-        "QUIC authenticated handshake, world Pong, chat, applied steer 42, revocation, stale denial, simultaneous v13 WS and SIGTERM exit 0"
+        "QUIC authenticated handshake, world Pong, chat, applied steer 42, revocation, stale denial, simultaneous v14 WS and SIGTERM exit 0"
     );
     Ok(())
 }
@@ -235,7 +235,7 @@ async fn quic_enforces_origin_path_and_frame_bounds() -> Result {
     let token = app.guest().await?;
     for len in [0_u16, 4097] {
         let (conn, mut tx, mut rx) = browser.open(&token).await?;
-        assert_eq!(read(&mut rx).await?, [128, 13, 0]);
+        assert_eq!(read(&mut rx).await?, [128, 14, 0]);
         tx.write_all(&len.to_le_bytes()).await?;
         timeout(DEADLINE, conn.closed()).await?;
     }
@@ -259,7 +259,7 @@ async fn regional_discovery_legacy_ws_and_local_guest_placement() -> Result {
             app.json("/api/transport", "", None).await?,
             json!({
                 "region":region,"webtransport_enabled":false,"ws_fallback":"/ws/world",
-                "wt_url":null,"cert_sha256_base64":null,"protocol_version":13
+                "wt_url":null,"cert_sha256_base64":null,"protocol_version":14
             })
         );
         let token = app.guest().await?;
@@ -414,7 +414,7 @@ async fn automatic_luau_reload_installs_the_new_hook_then_a_broken_edit_keeps_th
         422
     );
     let (conn, mut tx, mut rx) = browser.open(&app.guest().await?).await?;
-    assert_eq!(read(&mut rx).await?, [128, 13, 0]);
+    assert_eq!(read(&mut rx).await?, [128, 14, 0]);
     tx.write_all(&message(
         1,
         Intent::Join {

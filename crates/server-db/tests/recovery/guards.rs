@@ -81,6 +81,7 @@ async fn checkpoint_reads_reject_unknown_spaces_and_foreign_accounts_after_a_res
         },
         yaw_mrad: 1157,
         attuned: 3,
+        mounted: false,
     };
     db.save_positions(vec![(a, c, pose, 0)]).await?;
     db.close().await?;

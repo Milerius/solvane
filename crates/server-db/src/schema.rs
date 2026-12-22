@@ -253,6 +253,7 @@ pub(super) fn open(path: Option<&Path>, legacy: Option<&Path>) -> io::Result<Con
     migrate_title(&tx).map_err(io::Error::other)?;
     migrate_draws(&tx).map_err(io::Error::other)?;
     crate::builds::migrate(&tx).map_err(io::Error::other)?;
+    crate::builds::migrate_mounts(&tx).map_err(io::Error::other)?;
     if let Some(path) = legacy
         && !tx
             .query_row("SELECT EXISTS(SELECT 1 FROM accounts)", [], |r| {

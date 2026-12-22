@@ -110,7 +110,7 @@ async fn hands_unique_rings_relic_and_epic_are_atomic() -> Result {
 
 #[tokio::test]
 async fn eight_panoplies_add_each_eligible_threshold_once() -> Result {
-    assert_eq!(GEAR.len(), 44);
+    assert_eq!(GEAR.len(), 47);
     assert_eq!(PANOPLIES.len(), 8);
     let mut fifth = 0;
     for (index, set) in PANOPLIES.iter().enumerate() {
@@ -147,7 +147,7 @@ async fn level_up_preserves_custom_slots_and_unlocked_badges() -> Result {
     let db = DbReactor::in_memory()?;
     let (a, c) = db.create_guest(5, "Mira".into(), [0; 12], None).await?;
     let h = db.build(a, c).await?;
-    assert_eq!(h.sheet.inventory.len(), 5);
+    assert_eq!(h.sheet.inventory.len(), 6);
     assert_eq!(h.slots[2], Some("weapon_practice_mallet"));
     let mut custom = h.deck;
     custom.slots.swap(0, 9);

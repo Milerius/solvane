@@ -1,9 +1,11 @@
 //! Directly owned browser prediction. No ECS world or scheduler is linked into this path.
 
 use super::{
-    Actor, CharId, ClassId, Locomotion, RUN_MM_S, SpaceMembership, Travel, WALK_MM_S,
-    WorldPeerState, WorldTransform, validate_player_appearance,
+    Actor, CharId, ClassId, Locomotion, RUN_MM_S, SpaceMembership, Travel, WorldPeerState,
+    WorldTransform, gait_speed, validate_player_appearance,
 };
+
+use kernel::mount::Ride;
 
 /// A local peer with unacknowledged movement input. Never stored on room entities.
 #[derive(Debug)]
@@ -78,6 +80,7 @@ impl FreePlayer {
             aboard_skiff: self.aboard_skiff,
             moving: self.moving,
             speed_mm_s: self.speed_mm_s,
+            ride: self.ride,
             sprint: self.sprint,
             waypoints: std::mem::take(&mut self.waypoints),
             steer_x: self.steer_x,
@@ -132,7 +135,13 @@ impl FreePlayer {
     /// Set gait without interrupting the route.
     pub fn set_run_mode(&mut self, sprint: bool) {
         self.sprint = sprint;
-        self.speed_mm_s = if sprint { RUN_MM_S } else { WALK_MM_S };
+        self.speed_mm_s = gait_speed(sprint, self.ride);
+    }
+
+    /// Adopt the authoritative saddle. Only the server mounts a hero.
+    pub fn set_ride(&mut self, ride: Ride) {
+        self.ride = ride;
+        self.set_run_mode(self.sprint);
     }
 
     /// Change Order without resetting travel.

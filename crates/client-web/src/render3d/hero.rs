@@ -4,7 +4,9 @@ mod gpu;
 mod wearables;
 pub(crate) use wearables::visual_equipment;
 mod nature;
+mod saddle;
 pub(super) use nature::under_tree;
+use saddle::Saddle;
 
 use super::{
     Cached, Dyes, Environment, Gl, GlStateCache, JsResult, Mat4, Material, Program, State, Uniform,
@@ -15,7 +17,7 @@ use crate::glb::{
     rig::{Palette, Rig},
 };
 
-use crate::camera::Frustum;
+use crate::{camera::Frustum, world_state::Pose};
 use bevy_math::Vec3;
 use js_sys::Array;
 use kernel::Team;
@@ -27,6 +29,9 @@ mod rigids;
 use rigids::Rigids;
 mod pack;
 use pack::{Pack, textures};
+// Body slot after the classes. Its pack has one mesh per mount and no rig.
+const MOUNTS: usize = 8;
+
 struct Rigid {
     tint: [f32; 3],
     gait: (f32, f32, f32),
@@ -73,10 +78,19 @@ impl Rigid {
 // candidate never pulls in the 24 bone matrices and four socket transforms.
 struct DrawKey {
     root: Vec3,
+    // Eight and above are the three mount meshes.
     class: u8,
     aboard: bool,
+    seated: bool,
     shadow: bool,
     gear: [u8; 4],
+}
+
+impl DrawKey {
+    fn body(&self) -> (usize, usize) {
+        let class = usize::from(self.class);
+        (class.min(MOUNTS), class.saturating_sub(MOUNTS))
+    }
 }
 
 struct Instance {
@@ -169,10 +183,7 @@ impl Pass {
         for (class, body) in heroes.bodies.iter().enumerate() {
             let Some((_, pack)) = body else { continue };
             let mut bind = true;
-            for (k, h) in bodies
-                .clone()
-                .filter(|(k, _)| usize::from(k.class) == class)
-            {
+            for (k, h) in bodies.clone().filter(|(k, _)| k.body().0 == class) {
                 if bind && env.is_some() {
                     pack.bind(gl);
                     bind = false;
@@ -189,7 +200,7 @@ impl Pass {
                 if wearables::covers_hair(k.gear[0]) {
                     pack.hooded(gl, class, env, k.gear[0]);
                 } else {
-                    pack.draw(gl, 0, env);
+                    pack.draw(gl, k.body().1, env);
                 }
             }
         }
@@ -225,7 +236,7 @@ impl Pass {
 }
 
 pub struct Heroes {
-    bodies: [Option<(Rig, Pack)>; 8],
+    bodies: [Option<(Option<Rig>, Pack)>; MOUNTS + 1],
     gear: Option<Pack>,
     wearables: Option<Pack>,
     monsters: Option<Pack>,
@@ -283,7 +294,7 @@ impl Programs {
 impl Heroes {
     pub fn new() -> Self {
         Self {
-            bodies: [const { None }; 8],
+            bodies: [const { None }; MOUNTS + 1],
             gear: None,
             wearables: None,
             monsters: None,
@@ -316,6 +327,7 @@ impl Heroes {
             8 => (Layout::WorldProps, self.world_props.is_some()),
             9 => (Layout::Nature, self.nature.is_some()),
             10..=14 | 16 => (Layout::Skinned, self.bodies[index - 10].is_some()),
+            18 => (Layout::Mounts, self.bodies[MOUNTS].is_some()),
             _ => return Err("unknown textured asset".into()),
         };
         if loaded {
@@ -334,10 +346,10 @@ impl Heroes {
                 .transpose()?
                 .unwrap_or_default(),
         };
-        if let Some(rig) = scene.rig {
-            self.bodies[index - 10] = Some((rig, pack));
-        } else if index == 17 {
+        if index == 17 {
             self.wearables = Some(pack);
+        } else if index >= 10 {
+            self.bodies[index - 10] = Some((scene.rig, pack));
         } else if index == 9 {
             self.plants = nature::layout();
             self.nature = Some(pack);
@@ -356,14 +368,19 @@ impl Heroes {
             .props
             .roots()
             .filter(|&(_, mesh)| usize::from(mesh) < sim_core::NPC_COUNT);
-        let roots = self.keys.iter().map(|k| (k.root, 0.51, k.aboard));
+        let feet = self.keys.iter().filter(|k| !k.seated);
+        let roots = feet.map(|k| {
+            let radius = if k.body().0 == MOUNTS { 0.95 } else { 0.51 };
+            (k.root, radius, k.aboard)
+        });
         roots
             .chain(guides.map(|(p, _)| (p, 0.47, false)))
             .chain(self.enemies.positions.iter().map(|p| (p, 0.65, false)))
     }
 
     pub fn visible_peers(&self) -> u32 {
-        u32::try_from(self.instances.len()).unwrap_or_default()
+        let heroes = self.keys.iter().filter(|k| k.body().0 != MOUNTS);
+        u32::try_from(heroes.count()).unwrap_or_default()
     }
 
     pub fn prepare(&mut self, state: &State, t: f32, view: &Frustum) {
@@ -381,7 +398,7 @@ impl Heroes {
             if !remote && state.camera.close_up() {
                 continue;
             }
-            let Some((class, (rig, _))) = body_for(&self.bodies, look[0], remote) else {
+            let Some((class, (Some(rig), _))) = body_for(&self.bodies, look[0], remote) else {
                 continue;
             };
             let participant = !remote || state.peers.partners.iter().any(|p| p.id == hero.id);
@@ -399,34 +416,25 @@ impl Heroes {
             {
                 continue;
             }
-            let pose = if combat.cast_age > 0. {
-                rig.cast(t, combat.cast_age)
-            } else if state.hero.preview.is_some() && !state.in_studio() {
-                rig.sample(t, 0., 0., None)
-            } else {
-                // Offset idle breathing without changing walk phases or gesture timing.
-                let offset = if remote {
-                    f32::from(hero.id.0.to_le_bytes()[0]) * 0.37
-                } else {
-                    0.
-                };
-                rig.travelling(
-                    t + offset,
-                    hero.phase,
-                    hero.stride,
-                    hero.wave.map(|(_, age)| age),
-                    hero.turn,
-                )
+            let ground = model(hero.pos, hero.yaw, combat.lunge());
+            let shadow = casts_shadow(self.target, hero.pos);
+            let saddle = self.bodies[MOUNTS]
+                .as_ref()
+                .and_then(|_| Saddle::sample(state, hero, t));
+            let pose = match &saddle {
+                Some(s) => rig.seated(t, &s.joints, hero.wave.map(|(_, age)| age)),
+                None => saddle::attitude(rig, state, hero, combat.cast_age, t),
             };
+            let seated = saddle.is_some();
+            let seat = saddle.map_or(Mat4::IDENTITY, |s| self.mount(s, hero.pos, ground, shadow));
             let scale = if look[1] == 1 { 0.95 } else { 1. };
-            let model = model(hero.pos, hero.yaw, combat.lunge())
-                * Mat4::from_scale(Vec3::splat(scale * (1. - combat.shrink)));
-            let root = model.w_axis.truncate();
+            let model = ground * seat * Mat4::from_scale(Vec3::splat(scale * (1. - combat.shrink)));
             self.keys.push(DrawKey {
-                root,
+                root: ground.w_axis.truncate(),
                 aboard: hero.aboard,
+                seated,
                 class,
-                shadow: casts_shadow(self.target, root),
+                shadow,
                 gear: state.equip(hero),
             });
             self.instances.push(Instance {

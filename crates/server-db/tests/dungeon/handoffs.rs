@@ -14,6 +14,7 @@ fn order(source: ShardLease) -> TravelOrder {
             },
             yaw_mrad: -1234,
             attuned: 3,
+            mounted: false,
         },
         combat: None,
         visits: 2,

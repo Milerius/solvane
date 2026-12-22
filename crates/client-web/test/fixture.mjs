@@ -43,7 +43,7 @@ async function loadFrontend(env) {
   }
   Object.assign(globalThis, env);
   fixtureId++;
-  const modules = ['state', 'api', 'assets', 'session', 'ui/bestiary', 'ui/hud', 'ui/character', 'ui/combat',
+  const modules = ['state', 'mounts', 'ui/stables', 'api', 'assets', 'session', 'ui/bestiary', 'ui/hud', 'ui/character', 'ui/combat',
     'ui/order_profile', 'ui/spell_rules', 'ui/spell_grid', 'ui/spell_art', 'ui/spell_rehearsal',
     'ui/compass', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
   const loaded = await Promise.all(modules.map(file => import(staticRoot + file + '.js?v=32')));
@@ -106,6 +106,7 @@ class Element {
   toggleAttribute(name, on) { this[name] = on; }
   addEventListener(name, fn) { this['on' + name] = fn; }
   focus() {}
+  contains(el) { return el===this || [...this.descendants()].includes(el); }
   close() { this.open = false; }
   showModal() { this.open = true; }
   click() { if (!this.disabled) return this.onclick?.(); }
@@ -233,7 +234,7 @@ async function fixture(initial = hero, space = 0, items = catalog, spellbook, ov
     stream_nature:(index,bitmap)=>textures.push([index,bitmap.size]),
     enter_crypt:rehearsal=>crypt.push(rehearsal), island_glyphs:()=>[],
     stream: (index, bytes) => uploads.push([index, bytes.length]),
-    is_tactical_mode: () => false, patrol_hover: () => 255, label: key => labels.get(key), notify: () => {},
+    mounted:()=>0, toggle_mount:()=>{}, is_tactical_mode: () => false, patrol_hover: () => 255, label: key => labels.get(key), notify: () => {},
     save: (name, look, gear) => saves.push([name, [...look], [...gear]]), wallet() {} };
   const fetch = async (url, { method, headers, body }) => {
     if (url === '/api/zone-meta/belfry') {

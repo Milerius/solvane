@@ -3,6 +3,7 @@
 use kernel::{
     AccountId, CharId, MatchId, RegionId,
     dungeon::SILENT_CRYPT,
+    mount::Mount,
     paperdoll::{Rarity, Slot},
 };
 use server_db::{
@@ -63,6 +64,37 @@ async fn caps_rings_hands_and_stale_version() -> Result {
             1
         );
     }
+    Ok(())
+}
+
+// Stall, claim and stale-write steps of the slot 11 model. The saddle and its
+// battle exit are replayed on the ECS in tests/replay.rs.
+#[tokio::test]
+async fn a_locked_stall_opens_once_and_claims_one_mount() -> Result {
+    let db = DbReactor::in_memory()?;
+    let (a, c) = db
+        .create_guest(1, "Wren".into(), [0; 12], Some([0; 4]))
+        .await?;
+    let saddle = Slot::Mount as usize;
+    let wear = |key: Option<&str>, version| db.equip(a, c, saddle, key.map(Into::into), version);
+    let strider = wear(Some("sun_strider"), None).await?;
+    assert_eq!(strider.mount(), Some(Mount::SunStrider));
+    assert_eq!(strider.stalls(), [true, false, false]);
+    assert!(wear(Some("reef_skimmer"), None).await.is_err());
+    assert_eq!(db.build(a, c).await?.version, strider.version);
+    db.story_action(a, c, |h| {
+        h.milestones.insert("quest_done:Q2.1".into(), 1);
+        Ok(())
+    })
+    .await?;
+    assert!(wear(None, Some(strider.version - 1)).await.is_err());
+    let skimmer = wear(Some("reef_skimmer"), None).await?;
+    assert_eq!(db.mount(a, c).await?, Some(Mount::ReefSkimmer));
+    assert_eq!(skimmer.sheet.inventory["reef_skimmer"], 1);
+    wear(None, None).await?;
+    let again = wear(Some("reef_skimmer"), None).await?;
+    assert_eq!(again.sheet.inventory["reef_skimmer"], 1);
+    assert!(wear(Some("sky_drake"), None).await.is_err());
     Ok(())
 }
 

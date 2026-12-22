@@ -7,7 +7,8 @@ use kernel::{AccountId, CharId};
 use proto::{WorldClientEnvelope, WorldClientIntent as Intent, WorldServerEnvelope as Reply};
 use sim_core::{
     CombatRoom, commit_harvest, queue_player_destination, set_player_class, set_player_run_mode,
-    set_player_steering, stage_harvest, toggle_shrine_door, trigger_emote, warp_waystone,
+    set_player_steering, stage_harvest, toggle_mount, toggle_shrine_door, trigger_emote,
+    warp_waystone,
 };
 
 impl FreeWorldActor {
@@ -280,6 +281,9 @@ fn apply_action(world: &mut World, id: CharId, action: &Intent) -> Result<(), &'
         Intent::SwitchClass(class) if class.playable() => set_player_class(world, id, class),
         Intent::SwitchClass(_) => return Err("invalid_class"),
         Intent::SetRunMode(run) => set_player_run_mode(world, id, run),
+        Intent::ToggleMount => {
+            toggle_mount(world, id)?;
+        }
         Intent::WarpWaystone(target) => warp_waystone(world, id, target)?,
         Intent::ToggleShrineDoor => {
             toggle_shrine_door(world, id)?;
@@ -333,6 +337,7 @@ impl FreeWorldActor {
                 b.sheet.equipment_bytes,
                 None,
             );
+            sim_core::equip_mount(&mut self.world, live, b.mount());
         }
         Ok(b)
     }

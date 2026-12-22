@@ -5,7 +5,7 @@ use crate::render3d::webgpu::{Packet, Passes, Surface, textured};
 impl Heroes {
     pub(in crate::render3d) fn pack_gpu(&self, out: &mut Packet) {
         for (k, h) in self.keys.iter().zip(&self.instances) {
-            let class = usize::from(k.class);
+            let (class, mesh) = k.body();
             let Some((_, body)) = &self.bodies[class] else {
                 continue;
             };
@@ -16,12 +16,12 @@ impl Heroes {
                 instance: h,
                 passes,
             };
-            for (p, draw) in body.meshes[0].iter().enumerate() {
+            for (p, draw) in body.meshes[mesh].iter().enumerate() {
                 let hidden = wearables::hidden_hair(k.gear[0], class, p);
                 let mut surface = actor.surface(body, draw.material);
                 surface.0[12] = base;
                 out.instance(h.model, &surface);
-                let key = [textured(10 + class), 0, p];
+                let key = [textured(10 + class), mesh, p];
                 draw.uncovered(hidden, |first, count| {
                     out.draw(key, first, count, out.len() - 1, passes);
                 });

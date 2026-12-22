@@ -175,7 +175,7 @@ fn pose(id: u32, position: vec3<f32>, normal: vec3<f32>, j: vec4<u32>, w: vec4<f
     let mode = surfaces[id].finish.z;
     let v = Local(position,normal);
     if (rig.x >= 0.0) {
-        let k = u32(rig.x) + min(j,vec4<u32>(23u));
+        let k = u32(rig.x) + min(j,vec4<u32>(31u));
         let skin = bones[k.x]*w.x + bones[k.y]*w.y + bones[k.z]*w.z + bones[k.w]*w.w;
         return place(model*skin,v);
     }

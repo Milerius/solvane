@@ -33,6 +33,9 @@ const paths={
  map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15m6-12v15',
  spell:'M12 2v20M3 6l18 12M3 18 21 6M12 6l6 3v6l-6 3-6-3V9ZM9 2l3 3 3-3M9 22l3-3 3 3',
  paw:'M6 16q6-10 12 0t-6 4Q2 24 6 16ZM3 7q-3 6 2 5t-2-5M8 3q-2 6 2 5t-2-5M16 3q2 6-2 5t2-5M21 7q3 6-2 5t2-5',
+ sun_strider:'M5 13q3-4 8-3l3-6 2-1 3 2-3 1-1 7q-1 4-5 4l1 5h-2l-2-5H8l-2 5H4l2-6q-3 0-5 2 0-3 4-5ZM17 4l-2-3 1 0 2 2 2-2 0 1-1 2Z',
+ reef_skimmer:'M2 10q3 1 6 2 4-3 7-1l2-4 3-1 2 3-3 1q0 5-3 6l1 4h-2l-2-4H9l-2 4H5l1-5q-2-2-4-6ZM9 10q2-6 8-7-4 3-4 7Z',
+ sky_drake:'M2 19q4-1 5-4-3 0-6 2Q2 7 10 2q-1 5 1 8l4 1 3-5 4-1 1 3-4 2q0 5-4 6l1 4h-2l-3-4-2 4H6l1-4q-2 2-5 1ZM12 9q2-5 7-7-4 4-4 8Z',
  trophy:'M6 3h12q0 12-6 12T6 3ZM6 5H2q0 7 6 6m10-6h4q0 7-6 6M12 15v5m-5 1h10M10 8l2-2 2 2-2 2Z',
  gear:'M9 2h6l1 3 3 1 3 5-2 2v4l-4 3-4-1-3 2-5-3v-4l-2-3 3-5 3-1ZM12 8a4 4 0 1 0 .1 0',
  chat:'M3 4h18v13H10l-6 5v-5H3ZM7 9h10M7 13h7',
@@ -126,6 +129,7 @@ const inventory=`<div id="paperdoll">
   </div>
   <div class="line wallet purse"><div id="inv-wallet"></div><span id="pods"></span>
    <button id="collection-toggle" data-caption="collections" aria-expanded="false" aria-controls="collections">Collections</button>
+   <button id="stables-toggle" data-key="stables_title" aria-expanded="false" aria-controls="stables"></button>
   </div>
  </div>
  <div id="collections" hidden>
@@ -134,6 +138,11 @@ const inventory=`<div id="paperdoll">
   <details><summary data-key="hud_charms"></summary><div class="charm-list" id="sheet-charms"></div><div id="inv-charms"></div></details>
   <details id="professions"><summary id="jobs-heading"></summary><div id="sheet-jobs" class="jobs" aria-live="polite"></div></details>
  </div>
+ <section id="stables" aria-labelledby="stables-heading" hidden>
+  <div class="line"><h3 id="stables-heading" data-key="stables_title"></h3>${control('stables-close','Close stables','close','data-label="close"')}</div>
+  <p data-key="stables_hint"></p>
+  <div id="stable-list"></div>
+ </section>
  <div class="notice" role="status" id="equip-note"></div>
 </div>`;
 export default `${symbols}

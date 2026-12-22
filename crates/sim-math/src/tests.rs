@@ -239,13 +239,14 @@ fn final_masks_include_ring_identity_and_occupied_slots() {
         2047,
         2048,
         4095,
+        4096,
         u16::MAX,
     ] {
         for relic in [0, 1, 2, 3, 4, 8, 16, 256, 512] {
             for epic in [0, 1, 2, 3, 4, 8, 16, 256, 512] {
                 for rings in [[0, 0], [1, 0], [0, 2], [1, 1], [1, 2]] {
                     for heavy in [false, true] {
-                        let valid = mask <= 2047
+                        let valid = mask <= 4095
                             && (relic == 0 || u16::is_power_of_two(relic))
                             && (epic == 0 || u16::is_power_of_two(epic))
                             && mask & relic == relic
@@ -322,4 +323,34 @@ fn translations_preserve_distances_and_facing() {
     assert_eq!(lock_dodge_loss(40, 55), (0, 1));
     assert!(buckets_within_range(4, 5, 5, 5, 1));
     assert!(buckets_within_range(-8, -9, -8, -9, 0));
+}
+
+#[test]
+fn ride_speed_is_exact_and_saturates() {
+    for (base, bonus, expected) in [
+        (4400, 0, 4400),
+        (4400, 400, 6160),
+        (4400, 450, 6380),
+        (4400, 550, 6820),
+        (2600, 400, 3640),
+        (3, 500, 4),
+        (0, 550, 0),
+        (65_535, 0, 65_535),
+        (65_534, 1, 65_535),
+        (u16::MAX, u16::MAX, u16::MAX),
+    ] {
+        assert_eq!(ride_speed(base, bonus), expected);
+    }
+}
+
+#[test]
+fn ride_speed_rounds_down_for_every_base() {
+    for bonus in [0, 400, 450, 550] {
+        for base in 0..=u16::MAX {
+            let speed = u64::from(ride_speed(base, bonus));
+            let exact = u64::from(base) * (1000 + u64::from(bonus));
+            assert!(speed >= u64::from(base) && speed * 1000 <= exact);
+            assert!(speed == u64::from(u16::MAX) || exact < (speed + 1) * 1000);
+        }
+    }
 }

@@ -59,6 +59,7 @@ pub struct Pose {
     pub turn: f32,
     pub wave: Option<(u64, f32)>,
     pub aboard: bool,
+    pub ride: kernel::mount::Ride,
 }
 
 impl Pose {
@@ -70,6 +71,7 @@ impl Pose {
             pos: position(p.pos),
             yaw: radians(p.yaw_mrad),
             aboard: p.aboard_skiff,
+            ride: p.ride,
             ..Self::idle(p.char_id, p.class)
         }
     }
@@ -89,6 +91,7 @@ impl Pose {
             turn: 0.,
             wave: None,
             aboard: false,
+            ride: kernel::mount::Ride::default(),
         }
     }
 
@@ -207,8 +210,15 @@ impl State<'_> {
     }
 
     pub fn visible_heroes(&self, view: &crate::camera::Frustum) -> impl Iterator<Item = &Pose> {
-        self.heroes()
-            .filter(move |h| h.id == self.hero.local.id || view.actor(h.pos))
+        self.heroes().filter(move |h| {
+            h.id == self.hero.local.id
+                || if h.ride.mounted {
+                    // Wide enough for spread wings and a rider's crown.
+                    view.sphere(h.pos + Vec3::Y * 1.3, 2.4)
+                } else {
+                    view.actor(h.pos)
+                }
+        })
     }
 
     pub fn ally_slot(&self, id: CharId) -> u8 {

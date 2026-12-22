@@ -55,6 +55,7 @@ fn identity(p: &Peer, previous: &Peer) -> bool {
         && p.equipment == previous.equipment
         && p.appearance == previous.appearance
         && p.space == previous.space
+        && p.ride == previous.ride
         && p.region == previous.region
         && p.attuned_mask == previous.attuned_mask
 }

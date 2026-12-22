@@ -1,0 +1,37 @@
+T-033  Worker 29-Mounts  2026-12-22T07:29:32Z
+
+All commands ran in the feat/wave29-mounts worktree. python3 is blocked on this
+host, so scripts ran through uv run python. Browser automation was not allowed.
+Rendering was checked through recorded GL calls and an injected WebGPU device
+that replays the published binary. Nobody has seen the pixels yet.
+
+An earlier workspace run under a load average above 200 had two failures:
+shards::a_blocked_field_commit_cannot_starve_the_private_actor hit its 2 s
+timeout, and world_room::tests::departing_ally_does_not_forfeit_the_host saw
+one extra message. The latter then passed 40 of 40 repeats. The complete
+rerun below passed without changing server code, assertions or time limits.
+
+$ cargo nextest run --workspace --locked --no-fail-fast -j 6
+908 tests run: 908 passed, 2 skipped
+$ cargo test --manifest-path tooling/xtask/Cargo.toml
+11 passed
+$ cargo clippy --workspace --all-targets --locked -- -D warnings
+exit 0 (and exit 0 for client-web on wasm32-unknown-unknown)
+$ node --test crates/client-web/*_test.mjs
+tests 200, pass 200, fail 0
+$ node --test crates/client-web/test/wasm_smoke.mjs
+tests 3, pass 3, fail 0
+$ just wasm-check && just wasm-build
+wasm-build OK (dist/client_web_bg.wasm = 782789 bytes <= 768 KiB)
+$ uv run python tools/wgsl/validate_wgsl.py   (naga 30.0.2 on PATH)
+7/7 PASS (100%)
+$ statechart, five models
+149 + 168228 + 220 + 45738 + 69038 = 283373 states, 0 violations
+$ replay: 5 ECS, 5 SQLite, 11 actor and HTTP, 5 backend passed
+$ cargo kani -p sim-math
+Complete - 23 successfully verified harnesses, 0 failures, 23 total.
+$ lake build: 15 jobs, 38 theorems, 0 sorry
+$ cargo mutants -p sim-math
+344 tested: 332 caught, 2 unviable, 10 equivalent boundary survivors
+$ check_sync.py
+Formal snapshot matches all 163 recorded files.

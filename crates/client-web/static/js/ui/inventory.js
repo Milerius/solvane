@@ -78,6 +78,7 @@ function itemIcon(item) {
   if(tile) return tile;
   if(item.kind==='gear') {
     if(model(item)>=0 && item.piece_index) return pieceIcon(model(item),item.piece_index);
+    if(item.slot==='mount') return symbol(item.id,'mount-art');
     const glyph={amulet:'moon',breastplate:'shield',belt:'rune',boots:'wings',ring1:'sun',charm:'crystal'};
     return illustration('art-'+(glyph[item.slot] ?? 'lotus'),'var(--quality)');
   }
@@ -323,7 +324,7 @@ function renderBag(hero,bind) {
 }
 const grades=['common','uncommon','rare','mythic','legendary','epic','relic'];
 const categories={gear:1,tonic:2,consumable:2,material:3,key:4,token:4,quest:4};
-function equipmentSlots(commit,preview,atelier) {
+function equipmentSlots(commit,preview,atelier,stables=()=>{}) {
   const group=get('gear-slots'), filter=get('slot-filter'), search=get('bag-search'), dots=get('rarity-filter');
   const sheet=get('char-modal'), tabs=get('bag-tabs'), bag=get('bag-grid');
   let slot=null, category=0, grade='';
@@ -364,6 +365,8 @@ function equipmentSlots(commit,preview,atelier) {
     pin(null);
   }
   function choose(i,item) {
+    // Slot 11 has its own drawer with locked stalls and the ride button.
+    if(i===11) return stables();
     slot=slot===i?null:i;
     category=1;
     search.value=grade='';
