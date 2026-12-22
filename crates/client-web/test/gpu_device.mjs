@@ -232,7 +232,7 @@ export function gpuHost(options={}) {
       arrayBuffer:()=>readFile(new URL('../../..'+file,import.meta.url)),
       text:()=>readFile(new URL('../../..'+file,import.meta.url),'utf8')};
   }
-  const supported=actual=>[3,2048,4,64,64,464,393216,393216].every((n,i)=>actual[i]>=n);
+  const supported=actual=>[3,2048,4,64,64,480,393216,393216].every((n,i)=>actual[i]>=n);
   const badge={};
   return {boot:{navigator,canvas,badge,load,supported},badge,surface,calls,device,lost,listeners};
 }

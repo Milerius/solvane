@@ -7,7 +7,7 @@ pub(crate) use gait::step_length;
 mod island;
 mod resources;
 mod rooms;
-pub use rooms::seat;
+pub use rooms::{ROOM_PACK, seat};
 mod schedule;
 mod sync;
 mod tactics;

@@ -194,7 +194,7 @@ impl Effects {
         self.quad(gl, mode, ground(space, (x, z)) + Vec3::Y * 0.055, size, 1);
     }
 
-    fn room(&self, gl: &GlStateCache, s: &State, v: &sim_core::RoomView) {
+    fn room(&self, gl: &GlStateCache, s: &State, v: &sim_core::RoomView, t: f32) {
         let at = |cell| position(v.point(cell));
         gl.depth_mask(true);
         gl.uniform1fv_with_f32_array(Some(&self.heights), &v.floor.map(f32::from));
@@ -218,8 +218,12 @@ impl Effects {
             if v.flags & 4 == 0 { 0. } else { s.combat.seal },
             2,
         );
-        for &(_, cell, _) in &v.pack {
-            self.mark(gl, s, 24, at(cell), 0.52);
+        for (i, p) in s.staged(t).iter().enumerate() {
+            // Only the bodies that fight stand on a team ring.
+            if i < v.pack.len() {
+                self.mark(gl, s, 24, p.pos, 0.52);
+            }
+            self.quad(gl, 58, p.pos, p.nap, 3);
         }
         if let Some(cell) = v.guide {
             self.mark(gl, s, 3, at(cell), 0.42);
@@ -271,7 +275,7 @@ impl Effects {
         // The shot endpoint doubles as the fixed board center and display flag during the tile pass.
         let center = self.patches[84].center;
         self.endpoint
-            .set(gl, [center.x, center.z, f32::from(t.tactical())]);
+            .set(gl, [center.x, center.z, f32::from(t.view.tactical as u8)]);
         let hazards = b.crypt_hazards().map_or(b.warning, |(_, rows)| rows);
         let pad = b.active_pillar.map(crate::world_state::bell_pad);
         for (threat, patch) in t.threats.iter().flatten().zip(&self.patches) {
@@ -424,7 +428,7 @@ impl Effects {
             0.28 * (t * 0.8).sin(),
         );
         if let Some(v) = &s.combat.room {
-            self.room(gl, s, v);
+            self.room(gl, s, v, t);
         }
         if let Some(p) = s.motion.hover {
             self.mark(gl, s, 1, p, 0.3);

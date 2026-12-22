@@ -166,12 +166,11 @@ body.combat #interact,body:has(#combat-result:not([hidden]),#map.visible,#char-m
 #action-bar #combat-forecast .element{font-size:10px;padding:1px 5px}
 #action-bar #combat-forecast.warning{border-color:#ff8464;color:#ffd2a7}
 #combat-forecast mark{padding:2px 5px;background:#1a4350;color:var(--cyan);border-radius:4px}
-#console #turn-actions{grid-template-columns:26px minmax(0,1fr) 26px;gap:3px}
-#turn-actions svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
-#tactical[aria-pressed=true]{color:#a7fff5;background:#0d5358;border-color:var(--cyan);box-shadow:inset 0 0 10px #36ffda55}
+#console #turn-actions{grid-template-columns:minmax(0,1fr) 26px;gap:3px}
+#turn-actions svg,#view-tools svg,#recenter svg,#pack-wheel svg,#resonance-badge svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
 #turn-label{font-size:clamp(9px,.8vw,11px)}
 #turn-actions kbd{font-size:9px;padding:2px}
-@media(max-width:850px){#console #turn-actions{grid-template-columns:22px minmax(0,1fr) 22px;gap:2px}}
+@media(max-width:850px){#console #turn-actions{grid-template-columns:minmax(0,1fr) 22px;gap:2px}}
 #target-inspector,#patrol-tip,.prediction,.stop-badge{
  background:linear-gradient(140deg,#163740f7,#08141df7);border:1px solid #6fa69c;border-radius:8px;
  box-shadow:inset 0 1px #eff4ce44,0 3px 12px #020b1580;pointer-events:none;color:var(--ink);font:650 12px/1.35 system-ui}
@@ -207,16 +206,23 @@ body.combat #combat-floaters{position:fixed;inset:0;display:block;pointer-events
 #combat-floaters b{position:absolute;top:0;left:0;white-space:nowrap;color:#fff4af;font:900 clamp(17px,2vw,26px)/1 system-ui;
  -webkit-text-stroke:3px #60241e;paint-order:stroke fill;text-shadow:0 3px 4px #35100999}
 #combat-floaters .support{color:#8dffdb;-webkit-text-stroke-color:#153e50}
-#combat-result{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:14px;background:radial-gradient(ellipse,#020e1b45,transparent 70%);
+/* A banner over the live room. Only the card takes the pointer. */
+#combat-result{position:fixed;inset:calc(var(--top) + 54px) 0 auto;z-index:5;display:grid;justify-items:center;padding:0 14px;pointer-events:none;
  animation:reveal .24s both}
 @keyframes reveal{from{opacity:0}to{opacity:1}}
 #combat-floaters .burn{color:#ffb260}#combat-floaters .poison{color:#caff71;-webkit-text-stroke-color:#244728}
 #combat-floaters .root{color:#92ffbc;-webkit-text-stroke-color:#21453c}
 #combat-floaters .tackle{color:#f1ddff;-webkit-text-stroke-color:#37234c;font-size:clamp(15px,1.8vw,22px)}
-#result-card{width:min(416px,93vw);max-height:92dvh;overflow:auto;display:grid;justify-items:center;gap:8px;text-align:center;
- padding:26px 20px;background:radial-gradient(circle at 50% 0,#235363,#0d1c26 67%);border:2px solid #e8c26b}
-#battle-result #result-card{padding:16px 18px;background:radial-gradient(ellipse at 50% 0,#154352,#081923 75%) padding-box,var(--rim) border-box}
+#result-card{width:min(520px,93vw);max-height:min(58dvh,560px);overflow:auto;display:grid;justify-items:center;gap:7px;text-align:center;pointer-events:auto;
+ padding:12px 18px;border:2px solid #e8c26b}
+#battle-result #result-card{padding:12px 18px;background:radial-gradient(ellipse at 50% 0,#154352,#081923 75%) padding-box,var(--rim) border-box}
 #result-time{color:var(--muted);font:600 12px system-ui}
+#result-facts{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px 12px}
+#result-resonance{color:#c9f7ff;font:700 12px system-ui;padding:2px 9px;border:1px solid #5fb9c8;border-radius:10px;background:#0c3a47}
+#result-pack{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;width:100%;margin:0;padding:0;list-style:none;font:600 12px/1.3 system-ui}
+#result-pack li{display:flex;align-items:center;gap:5px;color:var(--ink)}
+#result-pack small{color:var(--muted)}
+#result-pack .beast-art{width:26px;height:26px;min-width:26px;border-radius:5px;filter:grayscale(.55)}
 #result-xp{height:18px;width:100%;border-radius:4px;overflow:hidden}
 #result-xp i{opacity:.63}
 #drop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:5px;width:100%}
@@ -225,12 +231,11 @@ body.combat #combat-floaters{position:fixed;inset:0;display:block;pointer-events
 #battle-summary summary{cursor:pointer;color:var(--cyan);padding:3px}
 #battle-summary dl{display:grid;grid-template-columns:1fr auto;text-align:left;gap:2px 12px;margin:4px 8px}
 #battle-summary dd{color:var(--gold);margin:0;text-align:right}
-#result-card .crest{width:38px;height:38px;filter:drop-shadow(0 1px 10px #e9af3d88)}
-#result-card h2{margin:0;font:600 29px/1.1 Georgia,serif;color:var(--gold);letter-spacing:-.7px}
+#result-card h2{margin:0;font:600 24px/1.1 Georgia,serif;color:var(--gold);letter-spacing:-.7px}
 #result-card h2:before,#result-card h2:after{content:"✦";color:#bb8535;font-size:17px;margin:0 9px;vertical-align:middle}
 #loot{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-items:stretch}
-#loot span{padding:7px 4px;font-size:12px;display:grid;place-items:center;gap:4px;color:#ffe7ab;font-weight:650;overflow-wrap:anywhere}
-#loot span:before{content:'✦';font-size:23px;color:var(--cyan);text-shadow:0 0 10px currentColor}
+#loot span{padding:4px;font-size:12px;display:grid;place-items:center;gap:4px;color:#ffe7ab;font-weight:650;overflow-wrap:anywhere}
+#loot span:before{content:'✦';font-size:16px;color:var(--cyan);text-shadow:0 0 10px currentColor}
 #loot #coins:before{content:'◉';color:var(--gold)}
 #loot #seal:before{content:'◆';color:#9ed4ff}
 #level-up{color:var(--cyan)}
@@ -246,14 +251,13 @@ body.combat #combat-floaters{position:fixed;inset:0;display:block;pointer-events
 #open-stats{padding:6px 12px;font-size:12px}
 body>#level-toast{position:fixed;z-index:2;top:calc(var(--top) + 46px);left:50%;translate:-50%;width:max-content;max-width:94vw}
 body:not([data-screen="world"]) #level-toast,body:is(.combat,.fitting)>#level-toast{display:none}
-#continue{padding:11px 28px;font-size:15px}
+#continue{padding:7px 26px;position:sticky;bottom:0;font-size:15px}
 
 /* The free turn uses the same slot as the ready / end-turn controls. */
 #console #action-bar:has(#facing-compass:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(126px,38%,145px)}
 #console #turn-actions:has(#facing-compass:not([hidden])){
  grid-template-columns:24px 56px minmax(0,1fr);grid-template-rows:1fr 1fr;gap:2px}
-#turn-actions:has(#facing-compass:not([hidden])) #tactical kbd{display:none}
-#turn-actions:has(#facing-compass:not([hidden])) #retreat{grid-area:2/1}
+#turn-actions:has(#facing-compass:not([hidden])) #retreat{grid-area:1/1/3/2}
 #turn-actions:has(#facing-compass:not([hidden])) #end-turn{grid-area:1/3/3/4}
 #facing-compass{grid-area:1/2/3/3;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);align-items:stretch;
  background:radial-gradient(closest-side,#0c2127,#1f5358 87%,#d1a462 92%,transparent);border-radius:50%}

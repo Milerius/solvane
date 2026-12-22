@@ -16,9 +16,11 @@ bool inMask(vec2 delta,int layer){
     return (row&(1<<cell.x))!=0;
 }
 float box(vec2 p){return max(abs(p.x),abs(p.y));}
+// Exterior dimming, occluder opacity, tactical mode and x-ray radius.
+uniform vec4 u_combat_fx;
 vec3 exteriorTint(vec3 rgb,bool insideBoard){
-    if(arena.w==0. || insideBoard)return rgb;
-    return rgb*vec3(.39,.49,.59);
+    if(u_combat_fx.x<=.001 || insideBoard)return rgb;
+    return rgb*mix(vec3(1.),vec3(.50,.50,.52),u_combat_fx.x);
 }
 #ifdef HERO
 in vec3 geoNorm;
@@ -407,7 +409,7 @@ void main(){
     bool terrain=u_fx_mode==8 || u_fx_mode==9;
     s.actor=u_fx_mode==7 || u_fx_mode==16 || u_fx_mode>=19;
     s.exterior=(u_fx_mode==0 || terrain || u_fx_mode==10) && biome.w<.5 && !any(greaterThan(u_emissive,vec3(0.)));
-    if(!s.actor)cutBoard(view);
+    s.cover=s.actor?1.:cutBoard(view,insideBoard);
     s.base=sceneryBase();
     s.geom=normalize(normal);
     s.n=gl_FrontFacing?s.geom:-s.geom;

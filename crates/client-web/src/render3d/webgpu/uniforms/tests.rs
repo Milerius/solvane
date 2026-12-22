@@ -32,15 +32,15 @@ fn wgsl_frame_fields_are_identical_to_the_rust_abi() {
         };
     }
     layout!(view_proj=>0, light_vp=>64, cam_pos=>128, cam_ray_inv_dist=>144,
-        climate=>160, biome=>176, arena=>192, arena_rows=>208, lanterns=>336, u_time=>432, sun_dir=>448);
+        climate=>160, biome=>176, arena=>192, arena_rows=>208, lanterns=>336, u_time=>432, sun_dir=>448, combat_fx=>464);
     assert_eq!(align_of::<FrameUniforms>(), 16);
-    assert_eq!(size_of::<FrameUniforms>(), 464);
+    assert_eq!(size_of::<FrameUniforms>(), 480);
     assert_eq!(size_of::<Lane>(), 16);
 }
 
 #[test]
 fn every_word_in_the_borrowed_slice_reaches_its_little_endian_byte_offset() {
-    let mut next = (1_u16..=116).map(f32::from);
+    let mut next = (1_u16..=120).map(f32::from);
     let mut word = || next.next().unwrap_or_default();
     let frame = FrameUniforms {
         view_proj: std::array::from_fn(|_| word()),
@@ -54,9 +54,10 @@ fn every_word_in_the_borrowed_slice_reaches_its_little_endian_byte_offset() {
         lanterns: std::array::from_fn(|_| std::array::from_fn(|_| word())),
         u_time: std::array::from_fn(|_| word()),
         sun_dir: std::array::from_fn(|_| word()),
+        combat_fx: std::array::from_fn(|_| word()),
     };
     let actual = frame.words().map(f32::to_ne_bytes);
-    let expected: Vec<_> = (1_u16..=116)
+    let expected: Vec<_> = (1_u16..=120)
         .flat_map(|i| f32::from(i).to_le_bytes())
         .collect();
     assert_eq!(actual.as_flattened(), &expected);

@@ -116,22 +116,21 @@ export function timeline(game) {
 const read=key=>{try { return localStorage.getItem(key); } catch { return null; }};
 const save=(key,value)=>{try { localStorage.setItem(key,value); } catch { /* Session only. */ }};
 
-export function toggleFollow(game,on=!game.combat_camera?.(255,0,0)) {
-  game.combat_camera?.(2,on?1:0,0);
-  save('solvane.follow',on?'1':'0');
-  paintFollow(on);
-}
-function paintFollow(on) {
+// The profile code of `Camera::profile`, in the same order.
+const profiles=['tight','soft','lock'];
+export function followProfile(game,next=(+get('follow-active').dataset.profile+1)%3) {
   const button=get('follow-active');
-  prop(button,'title',tr(on?'fight_follow_on':'fight_follow_off')+' [V]');
+  game.combat_camera?.(2,next,0);
+  save('solvane.lens',next);
+  prop(button.dataset,'profile',next);
+  prop(button,'title',tr('fight_follow_'+profiles[next])+' [V]');
   attr(button,'aria-label',button.title);
-  attr(button,'aria-pressed',on);
 }
 
 // Each fight starts with a clean lens. Restore the player's own choices.
 export function timelineTools(game) {
   const section=get('timeline'), fold=get('timeline-fold'), recenter=get('recenter');
-  get('follow-active').onclick=()=>toggleFollow(game);
+  get('follow-active').onclick=()=>followProfile(game);
   recenter.onclick=()=>game.combat_camera?.(1,0,0);
   fold.onclick=()=>{
     const compact=!section.classList.contains('compact');
@@ -140,15 +139,13 @@ export function timelineTools(game) {
     attr(fold,'aria-expanded',!compact);
   };
   return ()=>{
-    const compact=read('solvane.timeline')==='compact', on=read('solvane.follow')!=='0';
+    const compact=read('solvane.timeline')==='compact', saved=profiles[read('solvane.lens')]?+read('solvane.lens'):0;
     toggle(section,'compact',compact);
     attr(fold,'aria-expanded',!compact);
-    for(const [button,key,hotkey] of [[fold,'fight_fold',''],[recenter,'fight_recenter',' [Home]']]) {
-      prop(button,'title',tr(key)+hotkey);
-      attr(button,'aria-label',button.title);
-    }
+    prop(fold,'title',tr('fight_fold'));
+    attr(fold,'aria-label',fold.title);
+    text(recenter.lastElementChild,tr('fight_recenter')+' (C)');
     set('timeline-title',tr('fight_timeline'));
-    game.combat_camera?.(2,on?1:0,0);
-    paintFollow(on);
+    followProfile(game,saved);
   };
 }

@@ -91,7 +91,7 @@ function layouts(device) {
     });
     return cache.get(key);
   }
-  const view=group([464,16,cameraBytes].map((minBindingSize,binding)=>({
+  const view=group([480,16,cameraBytes].map((minBindingSize,binding)=>({
     binding,visibility:V|F|C,buffer:{type:'uniform',minBindingSize}
   })));
   return ({materials=[],storage,compute})=>{

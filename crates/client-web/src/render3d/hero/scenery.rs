@@ -66,7 +66,7 @@ impl Heroes {
     }
 
     fn showcase(&mut self, s: &State, kind: u8) {
-        let mut body = Rigid::patrol(kind, s.hero.local.pos, s.hero.local.yaw, 0.);
+        let mut body = Rigid::at(kind, s.hero.local.pos, s.hero.local.yaw);
         let scale = match kind {
             7 => 1.65,
             0 | 5 | 9 => 1.25,
@@ -134,10 +134,11 @@ impl Heroes {
         {
             return;
         }
-        if let Some(v) = &s.combat.room {
-            for &(kind, cell, _) in &v.pack {
-                let p = crate::world_state::position(v.point(cell));
-                self.enemy(kind, Rigid::patrol(kind, p, 0., t));
+        if s.combat.room.is_some() {
+            for p in s.staged(t) {
+                let mut animal = Rigid::at(p.kind as u8, p.pos, p.yaw);
+                animal.model *= p.body;
+                self.enemy(p.kind as u8, animal);
             }
             return;
         }

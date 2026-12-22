@@ -1,6 +1,7 @@
 fn world_hole(input: WorldPixel) -> bool {
     let finish=surfaces[input.id].finish;
-    return (finish.w<=0.0 && scenery_cutaway(input.pos,input.clip.xy,finish.z)) || arena_cut(input.pos,finish.z);
+    return (finish.w<=0.0 && scenery_cutaway(input.pos,input.clip.xy,finish.z)) ||
+        arena_cut(input.pos,finish.z,input.clip.xy);
 }
 
 @fragment
@@ -128,7 +129,7 @@ fn shade_world(input: WorldPixel, front: bool) -> ScenePixel {
     lit+=lamp_light(p,base,n,reflection);
     lit+=emission(p,mode,glow)*select(1.0,2.4,mode==2.0 || mode==3.0 || mode==6.0);
     if (mode==18.0) { lit+=vec3<f32>(0.18,1.18,0.92)*(1.12+0.35*wave(4.0*frame.u_time.x)+rim); }
-    return scene_pixel(lit,p,n,material.rough,material.coverage);
+    return scene_pixel(lit*arena_glass(p,mode),p,n,material.rough,material.coverage);
 }
 
 @fragment

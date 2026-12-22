@@ -57,8 +57,10 @@ fn echo_tracks_the_patrol_and_the_ring_in_both_battle_views() {
     client.receive(crate::Reply::BattleUpdate(Some(b)), 0);
     let mut s = client.state_mut();
     assert_eq!(at(&s.view(), 0.), Some(target));
-    s.combat.tactics.toggle_style();
-    assert_eq!(at(&s.view(), 0.), Some(target));
+    for _ in 0..2 {
+        s.combat.tactics.cycle_tactical();
+        assert_eq!(at(&s.view(), 0.), Some(target));
+    }
     s.combat.tactics.visual[1].hp = 0;
     assert!(at(&s.view(), 0.).is_none());
 }

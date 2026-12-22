@@ -33,8 +33,8 @@ fn tactical_crypt_omits_botanical_color_and_shadow_passes() {
     client.receive(crate::Reply::BattleUpdate(Some(b)), 0);
     let mut s = client.state_mut();
     s.zone.space = ISLE;
-    for _ in 0..2 {
+    for _ in 0..3 {
         assert_eq!(botanical::visible(&s.view()), !s.combat.tactics.tactical());
-        s.combat.tactics.toggle_style();
+        s.combat.tactics.cycle_tactical();
     }
 }

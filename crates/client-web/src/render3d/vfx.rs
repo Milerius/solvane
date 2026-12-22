@@ -373,7 +373,9 @@ mod tests {
             }
         }
         assert_eq!(peak, 32);
-        client.state_mut().combat.tactics.toggle_style();
+        for _ in 0..2 {
+            client.state_mut().combat.tactics.cycle_tactical();
+        }
         let s = client.state();
         assert_eq!(pool.fill(&s, s.camera.view_proj(1.6), 3., [0.; 2]).len(), 0);
     }
@@ -430,8 +432,8 @@ fn simultaneous_beams_blossoms_dust_and_rings_fit_the_existing_draw() {
     }
     client.receive(Reply::BattleUpdate(Some(encounter())), 0);
     for tactical in [false, true] {
-        if tactical {
-            client.state_mut().combat.tactics.toggle_style();
+        for _ in 0..2 * usize::from(tactical) {
+            client.state_mut().combat.tactics.cycle_tactical();
         }
         let s = client.state();
         let cards = pool.fill(&s, s.camera.view_proj(1.6), 1., [0.; 2]);

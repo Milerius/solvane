@@ -18,6 +18,7 @@ js-sys.workspace = true
 kernel.workspace = true
 proto.workspace = true
 sim-core.workspace = true
+sim-math.workspace = true
 wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = [
     "BinaryType",

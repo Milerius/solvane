@@ -9,13 +9,12 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 pub const FIT_HEIGHT: f32 = 0.86;
 const FIT_PITCH: f32 = 0.19;
 const STUDIO_FAR: f32 = 5.2;
-const ARENA_PITCH: f32 = 46_f32.to_radians();
-// The closest frame that keeps all 169 cells in the safe area.
-const ARENA_DISTANCE: f32 = 30.;
+/// Steady fight pitch, about 44.7 degrees.
+const ARENA_PITCH: f32 = 0.78;
 const SHOULDER: f32 = 0.44;
 
 mod fight;
-pub use fight::Action;
+pub use fight::Shot;
 
 #[derive(Default)]
 struct Cinematic {
@@ -69,6 +68,7 @@ pub struct Camera {
     home: SpaceId,
     target_pitch: f32,
     target_distance: f32,
+    // The player's own yaw, pitch and distance, saved for the length of a fight.
     exploration: Option<[f32; 3]>,
     opening: f32,
     return_view: Option<[f32; 3]>,
@@ -138,15 +138,19 @@ impl Camera {
             feet + Vec3::Y * eye
         });
         self.target = self.target.lerp(target, k);
-        self.offset = self.offset.lerp(self.target_offset, k);
-        self.yaw += (self.target_yaw - self.yaw) * k;
-        self.pitch += (self.target_pitch - self.pitch) * k;
+        self.ease(k);
         // A high orbit brings the tip of a forward-pointing staff toward the eye.
         let mut distance = self.target_distance;
         if self.return_view.is_some() {
             distance *= 1. + 0.12 * (self.target_pitch - FIT_PITCH).max(0.);
         }
         self.distance += (distance - self.distance) * k;
+    }
+
+    fn ease(&mut self, k: f32) {
+        self.offset = self.offset.lerp(self.target_offset, k);
+        self.yaw += (self.target_yaw - self.yaw) * k;
+        self.pitch += (self.target_pitch - self.pitch) * k;
     }
 
     /// Circle the plaza and falls, limiting jumps when a hidden tab resumes.
@@ -190,13 +194,6 @@ impl Camera {
         self.backdrop_orbit(0.);
     }
 
-    pub fn reframing(&self) -> bool {
-        self.exploration.is_some()
-            && (self.shot.track.framing
-                || (self.yaw - self.target_yaw).abs() > 0.08
-                || (self.distance - self.target_distance).abs() > 0.55)
-    }
-
     pub fn battle(&mut self, view: Option<f32>) {
         if let Some(yaw) = view {
             self.unfit();
@@ -204,8 +201,6 @@ impl Camera {
             self.opening = yaw;
             self.aim(yaw);
             self.target_pitch = ARENA_PITCH;
-            self.target_distance = ARENA_DISTANCE;
-            self.target_offset.y = 0.10;
         } else if let Some([yaw, pitch, distance]) = self.exploration.take() {
             self.aim(yaw);
             self.target_pitch = pitch;
@@ -341,14 +336,19 @@ impl Camera {
         self.target_distance = defaults.distance;
         if self.exploration.is_some() {
             self.target_pitch = ARENA_PITCH;
-            self.target_distance = ARENA_DISTANCE;
+            self.release(true);
         }
     }
 
     pub fn zoom(&mut self, delta: f32) {
         if self.return_view.is_none() {
-            let far = if self.exploration.is_some() { 47. } else { 25. };
-            self.target_distance = (self.target_distance + delta).clamp(7.5, 47.).min(far);
+            let (near, far) = if self.exploration.is_some() {
+                (sim_math::MIN_FIGHT_DIST, sim_math::MAX_FIGHT_DIST)
+            } else {
+                (7.5, 25.)
+            };
+            self.target_distance = (self.target_distance + delta).max(near).min(far);
+            self.shot.track.fitted = false;
         }
     }
 

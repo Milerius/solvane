@@ -47,7 +47,7 @@ async function loadFrontend(env) {
   fixtureId++;
   const modules = ['state', 'mounts', 'ui/stables', 'api', 'assets', 'session', 'ui/bestiary', 'ui/hud', 'ui/character', 'ui/combat',
     'ui/order_profile', 'ui/spell_rules', 'ui/spell_grid', 'ui/spell_art', 'ui/spell_rehearsal',
-    'ui/compass', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/timeline', 'ui/plates', 'ui/states', 'ui/inspection', 'ui/fight_controls', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
+    'ui/compass', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/packs', 'ui/timeline', 'ui/plates', 'ui/states', 'ui/inspection', 'ui/fight_controls', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
   const loaded = await Promise.all(modules.map(file => import(staticRoot + file + '.js?v=32')));
   return Object.assign({}, ...loaded);
 }
@@ -237,7 +237,7 @@ async function fixture(initial = hero, space = 0, items = catalog, spellbook, ov
     stream_nature:(index,bitmap)=>textures.push([index,bitmap.size]),
     enter_crypt:rehearsal=>crypt.push(rehearsal), island_glyphs:()=>[],
     stream: (index, bytes) => uploads.push([index, bytes.length]),
-    mounted:()=>0, toggle_mount:()=>{}, is_tactical_mode: () => false, patrol_hover: () => 255, label: key => labels.get(key), notify: () => {},
+    mounted:()=>0, toggle_mount:()=>{}, board_view: () => 0, patrol_hover: () => 255, label: key => labels.get(key), notify: () => {},
     save: (name, look, gear) => saves.push([name, [...look], [...gear]]), wallet() {} };
   const fetch = async (url, { method, headers, body }) => {
     if (url === '/api/zone-meta/belfry') {

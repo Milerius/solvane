@@ -7,3 +7,8 @@ wasm-check:
 [group('wasm')]
 wasm-build:
     {{XTASK}} wasm-build
+
+# Needs Naga 30.0.2 on PATH, or its path in NAGA.
+[group('wasm')]
+wgsl-check:
+    python3 tools/wgsl/validate_wgsl.py

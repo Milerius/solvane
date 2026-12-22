@@ -16,6 +16,7 @@ struct FrameUniforms {
     lanterns: array<Lantern, 6>,
     u_time: vec4<f32>, // visual seconds, step seconds, wind seconds, portrait flag
     sun_dir: vec4<f32>,
+    combat_fx: vec4<f32>, // exterior dimming, occluder opacity, tactical mode, x-ray radius
 }
 
 struct Surface {
@@ -185,7 +186,9 @@ fn on_board(p: vec3<f32>) -> bool {
 }
 
 fn exterior_tint(rgb: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
-    return select(rgb, rgb * vec3<f32>(0.39,0.49,0.59), frame.arena.w > 0.0 && !on_board(p));
+    let dim = frame.combat_fx.x;
+    if (dim <= 0.001 || on_board(p)) { return rgb; }
+    return rgb * mix(vec3<f32>(1.0), vec3<f32>(0.50,0.50,0.52), dim);
 }
 
 // A blended window opens the nearest leaf layer of a crown over the hero.

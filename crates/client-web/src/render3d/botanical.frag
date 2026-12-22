@@ -3,7 +3,7 @@ precision highp float;
 precision highp sampler2DShadow;
 in vec3 pos,normal,sunCoord,tint;
 in vec2 uv;
-uniform vec4 camera[2];
+uniform vec4 camera[2],u_combat_fx;
 in vec4 sight;
 uniform highp int material;
 uniform highp sampler2D leaves,bark;
@@ -74,5 +74,7 @@ void main(){
     if(material==4)lit+=(.12+climate.w)*vec3(1.86,.56,.056);
     vec3 rgb=film(lit);
     float haze=1.-exp(-(.023+.068*hazeDensity)*max(0.,dist-camera[0].w-1.8));
-    color=vec4(mix(rgb,mistTint,haze),clamp(.6-pos.y*.1,0.,1.));
+    // Plants never stand on the board. Dim them like the ground around it.
+    rgb=mix(rgb,mistTint,haze)*mix(vec3(1.),vec3(.50,.50,.52),u_combat_fx.x);
+    color=vec4(rgb,clamp(.6-pos.y*.1,0.,1.));
 }

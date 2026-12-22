@@ -1,4 +1,4 @@
-import { packDetails } from './formation.js?v=32';
+import { packCard } from './packs.js?v=32';
 import { angleBadge } from './tactics.js?v=32';
 import { get, move, node, prop, tr, visible } from '../state.js?v=32';
 import { ui, words } from './catalog.js?v=32';
@@ -32,9 +32,7 @@ function patrolTip(game) {
       tip.replaceChildren(node('strong',id===6?'Hollow Echo':'Latchback'),node('span',detail));
       return position();
     }
-    const [name,...members]=game.patrol_info(id).split('\n');
-    const [xp,tier=1+Math.floor(id/2)]=(members.pop()||'').split(' ');
-    packDetails(game,id,tip,name,members,tier,xp,{level:ui('level'),expected:ui('expected')});
+    packCard(game,id,tip,ui('expected'));
     position();
   };
 }

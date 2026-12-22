@@ -57,34 +57,27 @@ pub(super) fn enemy(s: &State, kind: MobKind, t: f32) -> Option<Mat4> {
         };
         return (selected == kind as u8).then(|| display_model(s, scale));
     }
-    if let Some(v) = &s.combat.room {
-        let m = v.pack.iter().find(|p| p.0 == kind as u8)?;
-        let p = crate::world_state::position(v.point(m.1));
-        let phase = if s.ui.reduced_motion {
-            0.
-        } else {
-            (t * 1.9 + p.x).sin()
-        };
-        return Some(
-            Mat4::from_translation(p)
-                * Mat4::from_rotation_y(PI + 0.06 * phase)
-                * Mat4::from_rotation_x(0.018 * phase),
-        );
-    }
-    let b = s.belfry()?;
-    let unit = b.units.iter().find(|u| u.kind == Some(kind))?;
-    let pose = s.combat.tactics.visual.get(usize::from(unit.id))?;
-    let life = s.combat.tactics.life(b, unit.id);
-    let clock = if s.ui.reduced_motion { 0. } else { t };
-    // The body faces +Z. These exports face the other way.
-    (!life.gone).then(|| {
-        Mat4::from_translation(pose.pos + life.recoil + Vec3::Y * pose.hop)
-            * Mat4::from_rotation_y(pose.yaw)
-            * Mat4::from_translation(Vec3::Z * pose.lunge())
+    let (pos, yaw, body) = if s.combat.room.is_some() {
+        let p = s.staged(t).into_iter().find(|p| p.kind == kind)?;
+        (p.pos, p.yaw, p.body)
+    } else {
+        let b = s.belfry()?;
+        let unit = b.units.iter().find(|u| u.kind == Some(kind))?;
+        let pose = s.combat.tactics.visual.get(usize::from(unit.id))?;
+        let life = s.combat.tactics.life(b, unit.id);
+        if life.gone {
+            return None;
+        }
+        let clock = if s.ui.reduced_motion { 0. } else { t };
+        let body = Mat4::from_translation(Vec3::Z * pose.lunge())
             * Mat4::from_rotation_z(-pose.tilt)
-            * life.body(kind, clock, unit.id)
-            * Mat4::from_rotation_y(PI)
-    })
+            * life.body(kind, clock, unit.id);
+        (pose.pos + life.recoil + Vec3::Y * pose.hop, pose.yaw, body)
+    };
+    // The body faces +Z. These exports face the other way.
+    Some(
+        Mat4::from_translation(pos) * Mat4::from_rotation_y(yaw) * body * Mat4::from_rotation_y(PI),
+    )
 }
 
 impl Chunk {

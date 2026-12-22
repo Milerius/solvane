@@ -1,16 +1,19 @@
 #ifndef HERO
-void cutBoard(vec3 view){
+float cutBoard(vec3 view,bool insideBoard){
     // Cut through raised scenery projecting across the board. Mode 7 carries
     // vertex-colored actors, which must keep their silhouettes in combat.
+    float cover=1.;
     if(arena.w>0. && pos.y>arena.y-.63){
         if(inMask(pos.xz-arena.xz,4))discard;
         vec2 projected=pos.xz-arena.xz+view.xz*(arena.y-pos.y)/max(.1,view.y);
-        if(u_fx_mode<17 && pos.y>arena.y+.04 && inMask(projected,0))discard;
-        // Only cut the near parapet and overhead architecture where they
-        // obscure playable cells. Keep the four resonant pillars intact.
-        if(u_fx_mode==17 && pos.y>arena.y+.55 && inMask(projected,0) &&
-           (box(pos.xz-arena.xz)>6.4 || pos.y>arena.y+2.25))discard;
+        bool parapet=u_fx_mode==17 && pos.y>arena.y+.55 &&
+            (box(pos.xz-arena.xz)>6.4 || pos.y>arena.y+2.25);
+        if(((u_fx_mode<17 && pos.y>arena.y+.04) || parapet) && inMask(projected,0)){
+            cover=u_fx_mode<17 && insideBoard?1.-u_combat_fx.x:u_combat_fx.y;
+            if(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>=cover)discard;
+        }
     }
+    return cover;
 }
 
 vec3 emission(){
@@ -132,6 +135,7 @@ struct Surface {
     bool exterior;
     float foliage;
     float wet;
+    float cover;
 #endif
 };
 
@@ -187,6 +191,7 @@ void shade(Surface s,vec3 v,float dist,bool insideBoard,float pixel){
         lit=inkAndGlow(lit,s.base.rgb,v,s.metal,s.geom);
     }else lit+=emission();
     if(u_fx_mode==18)lit+=vec3(.18,1.18,.92)*(u_focus.w+rim);
+    lit*=mix(.30,1.,s.cover);
 #endif
     color=finishLight(lit,s.base.a,s.n,light,dist,insideBoard);
 #ifdef HERO

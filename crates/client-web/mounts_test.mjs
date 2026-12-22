@@ -122,7 +122,7 @@ test('WebGPU stages the stable and draws each mount with a full 32-bone palette'
   bridge.resize(1440,900);
   bridge.stage(34,pack,json(pack).images.map(()=>({width:512,height:512})));
   const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
-  const frame=new Float32Array(116);
+  const frame=new Float32Array(120);
   frame.set(identity);
   frame.set(identity,16);
   frame.set([0,2,4,0,0,0,1,.25,470,0,0,0,1],32);

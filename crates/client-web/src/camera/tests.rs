@@ -229,37 +229,6 @@ fn fitting_keeps_the_default_orbit_close_and_pulls_back_above_the_staff() {
 }
 
 #[test]
-fn nine_tile_arena_fits_the_orbit_and_allows_free_zoom() {
-    let mut c = Camera::new(Vec3::ZERO);
-    c.battle(Some(-FRAC_PI_4));
-    for aspect in [16. / 9., 1., 0.46] {
-        for _ in 0..4 {
-            c.turn(1.);
-            c.follow(Vec3::ZERO, 3.);
-            let vp = c.view_proj(aspect);
-            for x in [-4.5, 4.5] {
-                for z in [-4.5, 4.5] {
-                    for y in [0., 1.65] {
-                        let p = vp.project_point3(Vec3::new(x, y, z));
-                        assert!(
-                            p.x.abs() < 1. && p.y > -0.65 && p.y < 0.92,
-                            "{aspect}: {p:?}"
-                        );
-                    }
-                }
-            }
-        }
-    }
-    let d = c.distance;
-    c.zoom(-2.);
-    c.follow(Vec3::ZERO, 3.);
-    assert!(c.distance < d);
-    c.battle(None);
-    c.follow(Vec3::ZERO, 3.);
-    assert!((c.distance - 15.5).abs() < 0.01 && c.offset.length() < 0.01);
-}
-
-#[test]
 fn steering_uses_camera_axes() {
     assert_eq!(wasd_to_world_steer(0., 0., 0.), (0, 0));
     assert_eq!(wasd_to_world_steer(1., 0., 0.), (0, -100));

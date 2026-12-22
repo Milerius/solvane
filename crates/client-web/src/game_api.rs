@@ -27,20 +27,6 @@ impl Game {
         }
     }
 
-    /// Switch the local arena display without changing aim or sending an intent.
-    pub fn toggle_tactical_mode(&self) {
-        let mut app = self.0.borrow_mut();
-        let mut s = app.world.state_mut();
-        if s.combat.battle.is_some() {
-            s.combat.tactics.toggle_style();
-        }
-    }
-
-    /// The local display preference survives leaving a fight.
-    pub fn is_tactical_mode(&self) -> bool {
-        self.0.borrow().world.state().combat.tactics.tactical()
-    }
-
     /// Disarm even a self-only spell. No gameplay action is dispatched.
     pub fn cancel_selection(&self) -> bool {
         self.0.borrow_mut().world.state_mut().cancel_selection()
@@ -49,60 +35,6 @@ impl Game {
     /// Validate the actual pointer press against the latest snapshot.
     pub fn combat_click(&self, x: i32, y: i32) -> JsResult<bool> {
         self.0.borrow_mut().combat_click(x, y)
-    }
-
-    /// Hovered patrol or 255 when off a challengeable model.
-    pub fn patrol_hover(&self) -> u8 {
-        self.0
-            .borrow()
-            .world
-            .state()
-            .combat
-            .tactics
-            .patrol_hover
-            .unwrap_or(255)
-    }
-
-    /// Localized group name, roster and guaranteed XP, separated by newlines.
-    pub fn patrol_info(&self, id: usize) -> String {
-        let app = self.0.borrow();
-        let s = app.world.state();
-        let Some(m) = s.combat.mobs.iter().find(|m| usize::from(m.id) == id) else {
-            return String::new();
-        };
-        let locale = s.ui.locale;
-        let (key, xp) = if let Some(spec) = sim_core::ROAMING_MOBS.get(id) {
-            (spec.key, spec.loot().xp_gained)
-        } else {
-            (
-                sim_core::MobKind::ALL[usize::from(m.kind)].name_key(m.id, true),
-                sim_core::sanctuary_loot(m.id).map_or(0, |loot| loot.xp_gained),
-            )
-        };
-        let mut info = crate::locales::translate(locale, key).to_owned();
-        for (i, u) in m
-            .pack
-            .members
-            .iter()
-            .take(usize::from(m.pack.count))
-            .enumerate()
-        {
-            let Some(k) = sim_core::MobKind::ALL.get(usize::from(u.kind)) else {
-                continue;
-            };
-            info.push('\n');
-            if u.archmonster != 0 {
-                info.push('★');
-            }
-            info.push_str(crate::locales::translate(locale, k.name_key(m.id, i == 0)));
-            info.push(' ');
-            info.push_str(&u.level.to_string());
-        }
-        info.push('\n');
-        info.push_str(&xp.to_string());
-        info.push(' ');
-        info.push_str(&m.pack.level.to_string());
-        info
     }
 
     /// Invalidate the HTML bar only when the room or the selection changes.

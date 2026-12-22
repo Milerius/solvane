@@ -52,7 +52,7 @@ test('auto selects WebGPU and compiles the complete versioned WGSL bundle before
   assert.deepEqual(calls.draws.at(-1),['sky',3]);
   assert.deepEqual(calls.images.map(([,format])=>format),['rgba8unorm-srgb','rgba8unorm','rgba8unorm','rgba8unorm']);
   const bound=label=>calls.bindings.flatMap(group=>group.entries.filter(e=>e.resource.buffer?.label===label));
-  assert.ok(bound('FrameUniforms').every(e=>e.binding===0 && e.resource.size===464));
+  assert.ok(bound('FrameUniforms').every(e=>e.binding===0 && e.resource.size===480));
   assert.ok(bound('Player').some(e=>e.binding===1 && e.resource.size===16));
   assert.ok(bound('Storage 0').some(e=>e.binding===0 && e.resource.size===69*64));
   assert.ok(bound('Storage 5').some(e=>e.binding===5 && e.resource.size===69*160));

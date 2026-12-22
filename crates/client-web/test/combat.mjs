@@ -53,7 +53,7 @@ test('the C shortcut follows the toast during victory and stays blocked during a
 async function encounter() {
   const f = await fixture();
   const { get, game, env, app, hud } = f;
-  const packets = [], state = { phase: 1, mine: 1, slot: 255, tactical: false, cell: 255,
+  const packets = [], state = { phase: 1, mine: 1, slot: 255, view: 0, cell: 255,
     pending: 0, playback: 0, forecast: [], floaters: [], revision: 1 };
   const enemy = [30, 72, 10, 1, 3, 0, 0, 0, 2, 0, 0, 40, 35, 20, 1, 115, 85, 100, 100, 30, 10];
   Object.assign(game, {
@@ -68,8 +68,7 @@ async function encounter() {
     combat_hover: () => state.cell,
     combat_forecast: () => state.forecast,
     combat_floaters: () => state.floaters,
-    is_tactical_mode: () => state.tactical,
-    toggle_tactical_mode() { state.tactical = !state.tactical; state.revision++; },
+    board_view: op => state.view = op ? state.view : (state.view + 1) % 3,
     cancel_selection() {
       const armed = state.slot < 10;
       state.slot = 255;
@@ -117,15 +116,10 @@ test('AZERTY top row and numpad use physical slots, with AZERTY and QWERTY key f
   assert.deepEqual(packets, []);
 });
 
-test('invalid press, right click, context menu and Escape disarm even self casts without retreat or movement', async () => {
+test('invalid press and Escape disarm even self casts without retreat or movement', async () => {
   const { press, click, state, get, packets, calls } = await encounter();
   const start = calls.length;
-  for (const cancel of [() => click(0), () => click(2, 40, 20), () => press('Escape', 'Escape'),
-    () => press('', 'Escape'), () => {
-      let prevented = false;
-      get('world-canvas').oncontextmenu({ preventDefault() { prevented = true; } });
-      assert.ok(prevented);
-    }]) {
+  for (const cancel of [() => click(0), () => press('Escape', 'Escape'), () => press('', 'Escape')]) {
     press('Digit2', 'é');
     assert.equal(state.slot, 1);
     cancel();
@@ -144,13 +138,13 @@ test('tactical shortcut and grid button preserve armed state and issue no gamepl
   press('Digit3', '"');
   press('KeyT', 't');
   frame();
-  assert.equal(get('tactical').getAttribute('aria-pressed'), 'true');
+  assert.equal(get('tactical').dataset.state, 1);
   press('KeyT', 't', { repeat: true });
-  assert.equal(state.tactical, true);
+  assert.equal(state.view, 1);
   state.mine = 0;
   get('tactical').click();
   frame();
-  assert.equal(get('tactical').getAttribute('aria-pressed'), 'false');
+  assert.equal(get('tactical').dataset.state, 2);
   assert.equal(state.slot, 2);
   assert.deepEqual(packets, []);
   assert.equal(calls.length, start);
@@ -228,7 +222,7 @@ test('overworld patrol hover shows the localized group and reward without engagi
     patrol_hover: () => 2, patrol_info: () => 'Abbey Watch\nTide-Sentinel\nBell-Hound\n55' });
   const frame = app.combatHud(game, () => {}, hud, { combat() {} });
   frame();
-  assert.match(get('patrol-tip').textContent, /Abbey Watch.*Tide-Sentinel.*Bell-Hound.*Level 2.*Expected XP \+55/);
+  assert.match(get('patrol-tip').textContent, /Abbey Watch.*Tide-Sentinel.*Bell-Hound.*Total level 2.*Expected XP \+55/);
   game.patrol_hover = () => 255;
   frame();
   assert.ok(get('patrol-tip').hidden);

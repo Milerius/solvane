@@ -7,7 +7,23 @@
 #timeline-title{font:600 12px var(--serif);color:var(--gold);padding:0 5px}
 #timeline.compact #timeline-title{display:none}
 #timeline-tools button{width:26px;min-height:26px;padding:0;justify-content:center;color:var(--muted);background:none;border-color:transparent}
-#timeline-tools button[aria-pressed=true]{color:var(--cyan)}
+#follow-active[data-profile="0"]{color:var(--cyan)}
+#follow-active[data-profile="1"]{color:var(--gold)}
+#follow-active[data-profile="2"]{color:#ff9d8a}
+/* The pill floats under the turn banner while the player holds the lens. */
+#recenter{flex:0 0 auto;margin-inline:auto;pointer-events:auto;min-height:28px;padding:4px 14px;border-radius:16px;
+ font:700 12px system-ui;color:#10252b;background:linear-gradient(#b9fff2,#4fd8c5);border-color:#d6fff8}
+#view-tools{position:fixed;right:var(--edge);bottom:calc(env(safe-area-inset-bottom) + 134px);display:flex;gap:6px}
+#view-tools button{width:42px;height:42px;padding:0;color:var(--ink)}
+#view-tools svg{width:24px;height:24px}
+#view-tools kbd{position:absolute;right:-4px;top:-5px}
+/* One dot for each of the three states. The lit one is the current state. */
+#view-tools button:after{content:'';position:absolute;bottom:4px;left:50%;width:4px;height:4px;border-radius:50%;translate:-50%;
+ background:var(--lit,#fff3);box-shadow:-7px 0 var(--first,#fff3),7px 0 var(--third,#fff3)}
+#view-tools [data-state="0"]{--first:var(--cyan)}
+#view-tools [data-state="1"]{--lit:var(--cyan)}
+#view-tools [data-state="2"]{--third:var(--cyan)}
+body:not(.combat) :is(#view-tools,#recenter){display:none}
 #timeline-fold[aria-expanded=false] svg{rotate:180deg}
 #initiative{display:grid;gap:5px;margin:0;padding:0;list-style:none}
 #initiative>li{position:relative;color:#7edcff;transition:translate .18s ease-out}

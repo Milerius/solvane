@@ -97,15 +97,28 @@ fn triplanar(p: vec3<f32>, n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
     return result;
 }
 
-fn arena_cut(p: vec3<f32>, mode: f32) -> bool {
+// Opacity of scenery that covers the board. One everywhere else. Props on the
+// tiles leave with the surroundings, foreground scenery takes the player's choice.
+// The resonant pillars (modes 18 and 19) are never cut.
+fn arena_cover(p: vec3<f32>, mode: f32) -> f32 {
     let a = frame.arena;
-    if (a.w == 0.0 || p.y <= a.y-0.63) { return false; }
+    if (a.w == 0.0 || p.y <= a.y-0.63) { return 1.0; }
     let delta = p.xz-a.xz;
-    if (in_arena_mask(delta,4u)) { return true; }
+    if (in_arena_mask(delta,4u)) { return 0.0; }
     let view = frame.cam_pos.xyz-p;
     let projected = delta + view.xz*(a.y-p.y)/max(0.1,view.y);
     let parapet = mode == 17.0 && p.y > a.y+0.55 && (max(abs(delta.x),abs(delta.y)) > 6.4 || p.y > a.y+2.25);
-    return ((mode < 17.0 && p.y > a.y+0.04) || parapet) && in_arena_mask(projected,0u);
+    if (!((mode < 17.0 && p.y > a.y+0.04) || parapet) || !in_arena_mask(projected,0u)) { return 1.0; }
+    return select(frame.combat_fx.y,1.0-frame.combat_fx.x,mode < 17.0 && in_arena_mask(delta,0u));
+}
+
+fn arena_cut(p: vec3<f32>, mode: f32, pixel: vec2<f32>) -> bool {
+    return noise(pixel) >= arena_cover(p,mode);
+}
+
+// Dark glass, so a ghost stays readable against the lit board.
+fn arena_glass(p: vec3<f32>, mode: f32) -> f32 {
+    return mix(0.30,1.0,arena_cover(p,mode));
 }
 
 fn wetness(p: vec3<f32>, up: f32) -> f32 {
@@ -156,7 +169,7 @@ fn world_fs(input: WorldPixel, @builtin(front_facing) front: bool) -> @location(
     let finish = surfaces[input.id].finish;
     let mode = finish.z;
     let clearance = finish.w;
-    if ((clearance <= 0.0 && scenery_cutaway(p,input.clip.xy,mode)) || arena_cut(p,mode)) { discard; }
+    if ((clearance <= 0.0 && scenery_cutaway(p,input.clip.xy,mode)) || arena_cut(p,mode,input.clip.xy)) { discard; }
     let glow = surfaces[input.id].emission_zone.xyz;
     let exterior = (mode == 0.0 || mode == 8.0 || mode == 9.0 || mode == 10.0)
                 && frame.biome.w < 0.5 && all(glow == vec3<f32>(0.0));
@@ -206,7 +219,7 @@ fn world_fs(input: WorldPixel, @builtin(front_facing) front: bool) -> @location(
     lit += foliage*rim*light*vec3<f32>(0.22,0.13,0.025)*(0.5+0.5*ndl);
     lit += lamp_light(p,base,n,reflected*(1.0-rough*0.62)) + emission(p,mode,glow);
     if (mode == 18.0) { lit += vec3<f32>(0.18,1.18,0.92)*(1.12+0.35*wave(4.0*frame.u_time.x)+rim); }
-    let color = finish_light(lit,p,input.clip.xy,n,light,a);
+    let color = finish_light(lit*arena_glass(p,mode),p,input.clip.xy,n,light,a);
     // Opaque alpha encodes height for the bed. A faded crown needs its coverage.
     return vec4<f32>(color.rgb,select(color.a,crown_alpha(p,clearance),clearance > 0.0));
 }
