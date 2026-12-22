@@ -392,10 +392,11 @@ vec4 sceneryBase(){
         vec3 rel=pos-u_focus.xyz;
         float front=dot(rel.xz,u_sight.xz);
         float tread=min(3.36+.11,u_focus.y-.44+max(0.,-.48*rel.z));
-        if(front>.04 && pos.y>tread){
-            float wall=smoothstep(.10,.54,front)*smoothstep(1.65,2.15,rel.y);
+        if(front>.04 && pos.y>max(tread,u_focus.y+.22)){
+            float wall=.68*smoothstep(.10,.54,front)*smoothstep(1.75,2.35,rel.y);
             float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-            if(dither>=min(1.-wall,smoothstep(1.95,2.8,sight.y))) discard;
+            float keep=max(.35,min(1.-wall,smoothstep(.75,1.45,sight.y)));
+            if(dither>=keep) discard;
         }
     }else if(u_fx_mode!=7 && u_fx_mode<16)cutaway(sight);
     return base;
@@ -409,7 +410,10 @@ vec3 dyedAlbedo(out vec4 mask){
 }
 
 vec3 mappedNormal(vec3 N){
-    vec3 T=normalize(v_tangent.xyz-N*dot(N,v_tangent.xyz));
+    vec3 tRaw=v_tangent.xyz-N*dot(N,v_tangent.xyz);
+    float tLen=dot(tRaw,tRaw);
+    vec3 tFallback=normalize(cross(abs(N.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),N));
+    vec3 T=tLen>1e-8?tRaw*inversesqrt(tLen):tFallback;
     vec3 B=cross(N,T)*v_tangent.w;
     vec3 relief=texture(u_normal_tex,uv).xyz;
     vec3 n=normalize(mat3(T,B,N)*vec3(relief.xy*2.-1.,relief.z));

@@ -7,7 +7,7 @@ struct PlantVertex {
 }
 
 struct PlantPixel {
-    @builtin(position) clip: vec4<f32>,
+    @invariant @builtin(position) clip: vec4<f32>,
     @location(0) pos: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) pigment: vec3<f32>,
@@ -16,7 +16,7 @@ struct PlantPixel {
 }
 
 struct PlantDepth {
-    @builtin(position) clip: vec4<f32>,
+    @invariant @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) @interpolate(flat) mode: f32,
 }

@@ -7,7 +7,7 @@ const over={
   color:{srcFactor:'one',dstFactor:'one-minus-src-alpha'},
   alpha:{srcFactor:'one',dstFactor:'one-minus-src-alpha'}
 };
-const shadow=['less',true], prepass=['greater',true], opaque=['equal',false];
+const shadow=['less',true], prepass=['greater',true], opaque=['greater-equal',false], skyDepth=['equal',false];
 const late=['greater',false], blend=['greater-equal',false];
 const stone=[0,1,2,3,5,6,11,12,13,14,15,16,17,18,19,20,21,33];
 const actor=[0,5,6,7,8,9,20,21];
@@ -55,7 +55,7 @@ function screens(add,cinema,format) {
   screen('atmosphere','scatter_fs',[27,30]);
   screen('atmosphere','sky_table_fs',[27,28,30]);
   screen('clouds','clouds_fs',[0,3,21,29,30]);
-  screen('atmosphere','sky_hdr',[25,29,30],{depth:opaque});
+  screen('atmosphere','sky_hdr',[25,29,30],{depth:skyDepth});
   if(cinema) screen('reflections','puddle_fs',[21,22,23,24,30]);
   screen('reflections','shafts_fs',[5,6,22]);
   screen('reflections','resolve_fs',[22,23,24,25,26,29,30]);

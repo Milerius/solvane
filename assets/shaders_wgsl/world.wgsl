@@ -6,7 +6,7 @@ struct WorldVertex {
 }
 
 struct WorldPixel {
-    @builtin(position) clip: vec4<f32>,
+    @invariant @builtin(position) clip: vec4<f32>,
     @location(0) pos: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) pigment: vec3<f32>,
@@ -136,12 +136,13 @@ fn scenery_cutaway(p: vec3<f32>, pixel: vec2<f32>, mode: f32) -> bool {
     // Keep 11 cm above the rising floor for nosings, up to the landing.
     let front = dot(rel.xz,ray.xz);
     let tread = min(3.36+0.11,subject.y-0.44+max(0.0,-0.48*rel.z));
-    if (front <= 0.04 || p.y <= tread) { return false; }
-    // Lower tall foreground walls across the frame when looking out from
-    // the gallery. Open just the sightline through low furniture and rails.
-    let wall = smoothstep(0.10,0.54,front)*smoothstep(1.65,2.15,rel.y);
+    // Keep low furniture (desks, chairs, tables) solid; only ghost tall occluders.
+    if (front <= 0.04 || p.y <= max(tread,subject.y+0.22)) { return false; }
+    // Softly ghost tall foreground walls/columns without erasing furniture.
+    let wall = 0.68*smoothstep(0.10,0.54,front)*smoothstep(1.75,2.35,rel.y);
     let r = length(rel-ray.xyz*depth)/max(0.25,1.0-depth*ray.w);
-    return noise(pixel) >= min(1.0-wall,smoothstep(1.95,2.8,r));
+    let keep = max(0.35,min(1.0-wall,smoothstep(0.75,1.45,r)));
+    return noise(pixel) >= keep;
 }
 
 // @part world_classic

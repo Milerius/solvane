@@ -26,7 +26,10 @@ fn couture_fs(input: HeroPixel,@builtin(front_facing) front: bool) -> ScenePixel
     let relief=textureSample(hero_normal,linear_repeat,input.uv).rgb;
     let base=max(vec3<f32>(0),pigment*input.pigment*dye(id,mask)*s.color.rgb);
     let geo=unit(input.normal);
-    let tangent=unit(input.tangent.xyz-geo*dot(geo,input.tangent.xyz));
+    let t_raw=input.tangent.xyz-geo*dot(geo,input.tangent.xyz);
+    let t_len=dot(t_raw,t_raw);
+    let t_fallback=unit(cross(select(vec3<f32>(0,1,0),vec3<f32>(1,0,0),abs(geo.y)>0.95),geo));
+    let tangent=select(t_fallback,t_raw*inverseSqrt(t_len),t_len>1e-8);
     let bitangent=cross(geo,tangent)*input.tangent.w;
     let mapped=mat3x3<f32>(tangent,bitangent,geo)*vec3<f32>(relief.xy*2.0-1.0,relief.z);
     let n=unit(select(-mapped,mapped,front));
