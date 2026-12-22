@@ -1,0 +1,66 @@
+T-038  Solvane Master Lore Bible  2026-12-22T19:27:36Z
+feat/solvane-lore-bible on b382efa
+
+Six manuscripts, master index, roadmap and tracking only. The new voyages,
+recordings and Library interactions are proposals. No browser session,
+runtime change or new game asset was needed.
+
+$ just pr-ready
+pr-ready PASS (14349 ms)
+- ratchets OK (AGENTS.md=3034B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- client_web_max_ecs_struct_fields=14/14, client_web_zone_leak_matches_max=0/0, ecs_schedule_and_bus_required=1/1, forbidden_dashes_max=0/0, max_frontend_file_lines=450/450, max_rust_file_lines=500/500, sim_core_max_ecs_struct_fields=11/14, sim_core_max_file_lines=493/500, sim_core_zone_leak_matches_max=0/0
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 506 keys each, 16 deferred)
+- cargo fmt OK
+
+$ node --test crates/client-web/{quest_audit,discovery,atlas,voices,spellbook,capstone,dungeon,stables,wearables,environment}_test.mjs
+1..95
+# tests 95
+# suites 0
+# pass 95
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16505.688708
+
+Additional manuscript checks
+
+Checked local Markdown links and heading targets, table widths, five act
+titles and sequential numbering for 18 chapters, 10 crossings, 16 side
+stories and 15 leaves in five cases. Verified the binding puzzle in case
+order and parsed the L01 sample. Compared exact names against en.ftl,
+quest_catalog.json, content TOML and the server registries. Compared
+key sets and decoded sizes across all five core catalogs.
+
+Followed adjacent half-meter ground cells from the south door in
+continent_meta.json to all five proposed reading positions. This checks
+the floor grid only. The shelf interactions still need in-game testing.
+
+172 links incl anchors, 29 tables, 39439 words across six books
+exact bands: 9/9
+quest titles: 22/22
+Dawnbreak NPC names: 10/10
+catalog: 490 keys, 58720 decoded bytes, 6815 left
+FTL spell_: 24/24
+FTL mob_: 25/25
+FTL recipe_: 6/6
+FTL quest_[1-4]_title: 4/4
+FTL npc_(bellkeeper|ferrymaster|archivist): 3/3
+FTL poi_.*title: 4/4
+FTL mount_(sun_strider|reef_skimmer|sky_drake): 3/3
+FTL guild_(?!map): 7/7
+active spells: 72/72
+passives: 12/12
+base species: 17/17
+named archmonsters: 5/5
+families: 9/9
+family mapping: 9/9
+gear and mounts: 47/47
+panoplies: 8/8
+Ground-floor grid from south door: 726 cells, 5 accessible shelf stands
+fitting patterns: 12/12
+original kit names: 8/8
+family materials: 8/8
+other supplies: 10/10
+Findings: 0
