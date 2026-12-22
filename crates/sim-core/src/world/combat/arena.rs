@@ -42,6 +42,10 @@ pub(super) struct Arena {
     pub pits: [u16; 13],
     pub board_id: kernel::BoardId,
     pub rotation: u8,
+    /// Seed of a generated board. Authored templates and old saves have none.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[serde(default)]
+    pub genesis: Option<super::generator::Genesis>,
 }
 
 impl Arena {
@@ -76,6 +80,8 @@ impl Arena {
             pits,
             board_id: kernel::BoardId(0),
             rotation: 0,
+            #[cfg(not(target_arch = "wasm32"))]
+            genesis: None,
             board: TacticalBoard {
                 width: 13,
                 height: 13,

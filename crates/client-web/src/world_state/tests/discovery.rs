@@ -60,9 +60,13 @@ fn interleaved_monster_voices_follow_initiative_and_report_hits_and_defeats() {
     b.turn += 1;
     b.units[1].ap = 0;
     b.units[2].ap = 1;
-    b.events = vec![strike(0), strike(0)];
+    let hero = b.units[0].pos;
+    b.events = vec![claw(2, hero), strike(0), claw(1, hero), strike(0)];
     client.receive(Reply::BattleUpdate(Some(b.clone())), 0);
     client.frame(0.05);
+    assert_eq!(client.state().combat.tactics.displayed_actor(0), 2);
+    // The performer keeps the turn through its own impact and hit-stop.
+    until(&mut client, |t| !t.bursts.is_empty());
     assert_eq!(client.state().combat.tactics.displayed_actor(0), 2);
     for _ in 0..6 {
         client.frame(0.10);

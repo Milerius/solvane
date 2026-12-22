@@ -65,7 +65,8 @@ impl Patch {
             return 19;
         }
         match t.mark(self.cell) {
-            TileMark::None | TileMark::SpellBlockedLoS => 14,
+            TileMark::None => 14,
+            TileMark::SpellBlockedLoS => 48,
             TileMark::MoveReachable => {
                 if hover {
                     18
@@ -303,7 +304,9 @@ impl Effects {
     fn battle(&mut self, gl: &GlStateCache, s: &State, b: &BattleSnapshot) {
         self.board(gl, s, b);
         let t = &s.combat.tactics;
+        // The next hero's path preview must not appear under an enemy action.
         if t.selected_spell.is_none()
+            && !t.enemy_playback
             && let Some(mut p) = t.hover
         {
             while let Some(prev) = t.predecessor(p) {
@@ -313,6 +316,8 @@ impl Effects {
                 p = prev;
             }
         }
+        let acting =
+            (b.phase == proto::BattlePhase::Active).then(|| t.displayed_actor(b.active_unit));
         for (u, pose) in b.units.iter().zip(t.visual) {
             if pose.hp == 0 || pose.shrink >= 1. {
                 continue;
@@ -320,6 +325,11 @@ impl Effects {
             // Four facing orientations for each team.
             let mode = if u.team == Team::Ally { 20 } else { 24 } + i32::from(u.facing.axis());
             self.mark(gl, s, mode, pose.pos, 0.57);
+            if acting == Some(u.id) {
+                self.mark(gl, s, 3, pose.pos, 0.74);
+            } else if t.hover == Some(u.pos) {
+                self.mark(gl, s, 1, pose.pos, 0.7);
+            }
         }
         // A forced landing can lie outside the spell diamond. A gold marker
         // shows the actual stop, including an early collision with terrain.

@@ -329,7 +329,9 @@ fn patrol_profile(m: sim_core::MobSnapshot) -> Option<Value> {
         .collect::<Vec<_>>();
     Some(
         json!({"id":m.id,"zone_id":zone,"x_mm":m.pos.x_mm,"z_mm":m.pos.z_mm,"level":p.level,
-        "members":members,"board_id":p.board_id,"recommended_seats":p.count,
+        "members":members,
+        // Zero means a varied arena, drawn at reservation (ADR-0034).
+        "board_id":if m.id==sim_core::HOLLOW_ECHO.id{p.board_id.0}else{0},"recommended_seats":p.count,
         "base_xp":grant.xp_gained,"sunmarks":grant.kamas_gained,
         "one_time":m.id>=6,"max_stars":if m.id<6{3}else{0}}),
     )

@@ -403,3 +403,10 @@ pub(super) fn publish_catalog(root: &Path, dist: &Path) -> Result<(), String> {
     }
     fs::write(dist.join("assets/locales.tsv"), catalog).map_err(|e| e.to_string())
 }
+
+/// `f32::clamp` prints both limits when the compiler cannot order them. That
+/// message alone keeps the whole float formatter in the module.
+pub(super) fn links_float_formatter(module: &[u8]) -> bool {
+    const PANIC: &[u8] = b"either was NaN";
+    module.windows(PANIC.len()).any(|bytes| bytes == PANIC)
+}

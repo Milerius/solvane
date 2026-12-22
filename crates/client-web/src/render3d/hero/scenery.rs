@@ -75,6 +75,50 @@ impl Heroes {
         self.enemy(kind, body);
     }
 
+    fn fighters(&mut self, s: &State, b: &proto::BattleSnapshot, view: &Frustum) {
+        for (unit, pose) in b
+            .units
+            .iter()
+            .zip(s.combat.tactics.visual)
+            .filter(|(u, _)| u.team == Team::Enemy)
+        {
+            let flash = s.combat.tactics.flash(unit.id);
+            let life = s.combat.tactics.life(b, unit.id);
+            if let Some(kind) = unit.kind
+                && kind != MobKind::HollowEcho
+                && !life.gone
+                && view.actor(pose.pos)
+            {
+                let rotation = match kind {
+                    MobKind::BellHound
+                    | MobKind::BellPup
+                    | MobKind::WildBellHound
+                    | MobKind::Briarback => Mat4::from_rotation_x(pose.tilt),
+                    MobKind::TideSentinel
+                    | MobKind::ChalkBeetle
+                    | MobKind::CloisterSentinel
+                    | MobKind::Latchback => Mat4::from_rotation_z(pose.tilt),
+                    _ => Mat4::from_rotation_z(pose.tilt) * Mat4::from_rotation_y(pose.tilt * 1.6),
+                };
+                self.enemy(
+                    kind as u8,
+                    Rigid {
+                        tint: [1.; 3],
+                        gait: Default::default(),
+                        mesh: kind as u16,
+                        model: model(
+                            pose.pos + life.recoil + Vec3::Y * pose.hop,
+                            pose.yaw,
+                            pose.lunge(),
+                        ) * rotation
+                            * life.body(kind, self.wind, unit.id),
+                        flash,
+                    },
+                );
+            }
+        }
+    }
+
     pub(super) fn monsters(&mut self, s: &State, t: f32, view: &Frustum) {
         self.enemies.clear();
         if let Some(kind) = s.hero.preview_monster {
@@ -96,45 +140,7 @@ impl Heroes {
             return;
         }
         if let Some(b) = &s.combat.battle {
-            for (unit, pose) in b
-                .units
-                .iter()
-                .zip(s.combat.tactics.visual)
-                .filter(|(u, _)| u.team == Team::Enemy)
-            {
-                let flash = s.combat.tactics.flash(unit.id);
-                if let Some(kind) = unit.kind
-                    && kind != MobKind::HollowEcho
-                    && (pose.hp > 0 || flash > 0.)
-                    && view.actor(pose.pos)
-                {
-                    let rotation = match kind {
-                        MobKind::BellHound
-                        | MobKind::BellPup
-                        | MobKind::WildBellHound
-                        | MobKind::Briarback => Mat4::from_rotation_x(pose.tilt),
-                        MobKind::TideSentinel
-                        | MobKind::ChalkBeetle
-                        | MobKind::CloisterSentinel
-                        | MobKind::Latchback => Mat4::from_rotation_z(pose.tilt),
-                        _ => {
-                            Mat4::from_rotation_z(pose.tilt)
-                                * Mat4::from_rotation_y(pose.tilt * 1.6)
-                        }
-                    };
-                    self.enemy(
-                        kind as u8,
-                        Rigid {
-                            tint: [1.; 3],
-                            gait: Default::default(),
-                            mesh: kind as u16,
-                            model: model(pose.pos + Vec3::Y * pose.hop, pose.yaw, pose.lunge())
-                                * rotation,
-                            flash,
-                        },
-                    );
-                }
-            }
+            self.fighters(s, b, view);
         }
         for (mob, pose) in s.combat.mobs.iter().zip(s.combat.tactics.patrols) {
             if mob.alive

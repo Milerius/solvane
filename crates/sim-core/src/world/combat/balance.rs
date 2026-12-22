@@ -49,7 +49,7 @@ impl BattleRules {
         self.digest
     }
 
-    /// Production v13 prediction requires parity with the compiled program.
+    /// Production v14 prediction requires parity with the compiled program.
     pub fn parity(&self) -> bool {
         self.changes.is_empty()
     }

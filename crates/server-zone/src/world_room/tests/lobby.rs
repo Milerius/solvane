@@ -174,6 +174,9 @@ async fn maximum_combat_event_batch_fits_one_frame_and_invalid_boards_fail_close
             seals: [u16::MAX; 3],
         },
     });
+    // A generated arena and a full shared clock fit beside every event.
+    assert!(frame.board_id.0 > 7);
+    frame.turn_ticks = 450;
     let encode = |b| encode_world_server(&Reply::BattleUpdate(Some(b)));
     let bytes = encode(frame.clone()).unwrap();
     assert!(bytes.len() <= 4096);
@@ -191,6 +194,11 @@ async fn maximum_combat_event_batch_fits_one_frame_and_invalid_boards_fail_close
     frame.walkable_mask[4] |= 1 << 13;
     assert!(encode(frame.clone()).is_err());
     frame.walkable_mask[4] &= 8191;
+    let pads = frame.placement_slots;
+    frame.placement_slots[1] = pads[0];
+    assert!(encode(frame.clone()).is_err());
+    frame.placement_slots = pads;
+    assert!(encode(frame.clone()).is_ok());
     frame.units[0].pos = frame.units[1].pos;
     assert!(encode(frame).is_err());
 }
@@ -360,5 +368,39 @@ async fn both_dungeon_seats_and_drop_terms_transfer_only_after_final_readiness()
     }
     room.drain().await?;
     db.close().await?;
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
+async fn json_checkpoints_keep_the_seed_and_accept_saves_without_one()
+-> Result<(), Box<dyn std::error::Error>> {
+    use sim_core::EncounterCheckpoint;
+    let mut room = FreeWorldActor::new(Accounts::new(server_db::DbReactor::in_memory()?));
+    let mut host = guest(&mut room, 1, ClassId::AEGISWARDEN).await;
+    send(&mut room, 1, Intent::ChallengeMob(0)).await;
+    update(&mut host);
+    let b = room
+        .world
+        .resource::<CombatRoom>()
+        .battle(CharId(1))
+        .ok_or("battle")?;
+    let saved = serde_json::to_string(&EncounterCheckpoint::capture(&room.world, b))?;
+    let mut fresh = sim_core::spawn_valdoria_world();
+    serde_json::from_str::<EncounterCheckpoint>(&saved)?.restore(&mut fresh)?;
+    assert_eq!(
+        fresh.resource::<CombatRoom>().battle(CharId(1)),
+        Some(b),
+        "the 64-bit seed survives JSON"
+    );
+
+    let mut data: serde_json::Value = serde_json::from_str(&saved)?;
+    let arena = data["battle"]["arena"].as_object_mut().ok_or("arena")?;
+    let genesis = arena.remove("genesis").ok_or("missing seed")?;
+    assert_eq!(genesis["version"], 1);
+    // Saves from protocol 13 have no such field. It must still decode, and the
+    // room must then refuse generated terrain that has lost its seed.
+    let old: EncounterCheckpoint = serde_json::from_value(data)?;
+    let mut fresh = sim_core::spawn_valdoria_world();
+    assert_eq!(old.restore(&mut fresh), Err("combat_unavailable"));
     Ok(())
 }

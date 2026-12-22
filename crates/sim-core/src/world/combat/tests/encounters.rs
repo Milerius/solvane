@@ -244,6 +244,10 @@ fn two_players_share_one_victory_and_both_release_the_patrol() -> Result<(), &'s
         .after(CombatReady)?;
     assert_eq!(b.units[2].hp, 108);
     assert_eq!(b.units[3].hp, 69);
+    // Stage the clash on authored ground. Each generated board differs here.
+    let layout = Layout::new(kernel::BoardId(4), 0).ok_or("layout")?;
+    b.arena = Arena::instance(b.arena.origin, Exterior, layout);
+    b.units[2].pos = layout.red[0];
     b.units[0].pos = Cell::new(6, 6);
     b.units[1].pos = Cell::new(6, 7);
     b.units[2].hp = 1;

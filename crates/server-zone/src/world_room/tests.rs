@@ -347,8 +347,9 @@ async fn harvest_credits_each_region_once_and_rolls_back_a_failed_write()
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn departing_ally_does_not_forfeit_the_host() {
+    let _clock = hold_clock_for_writer();
     let mut room = FreeWorldActor::new(Accounts::new(server_db::DbReactor::in_memory().unwrap()));
     let mut host = guest(&mut room, 1, ClassId::AEGISWARDEN).await;
     let mut ally = guest(&mut room, 2, ClassId::HEARTHDRUID).await;
@@ -378,7 +379,8 @@ async fn departing_ally_does_not_forfeit_the_host() {
         send(&mut room, 1, Intent::CombatRetreat).await;
         assert_eq!(host.try_recv(), Ok(Reply::BattleUpdate(None)));
         assert!(room.sessions[&1].battle_id.is_none());
-        assert!(host.try_recv().is_err());
+        let extra = host.try_recv();
+        assert!(extra.is_err(), "{retreat} {extra:?}");
     }
 }
 

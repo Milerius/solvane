@@ -160,6 +160,18 @@ pub(super) fn displace_by(
     (to, 0)
 }
 
+// Rosters hold at most eight fighters. The general library sort adds more than
+// two kilobytes to the browser module for this one key type.
+fn sort_few(rows: &mut [(u8, usize)]) {
+    for end in 1..rows.len() {
+        let mut i = end;
+        while i > 0 && rows[i] < rows[i - 1] {
+            rows.swap(i, i - 1);
+            i -= 1;
+        }
+    }
+}
+
 // The authoritative roster is bounded to eight slots. BattleView can also
 // be supplied by an external preview, so preserve larger inputs without truncation.
 pub(super) fn targets<'a>(
@@ -174,7 +186,7 @@ pub(super) fn targets<'a>(
         .map(|(index, unit)| (unit.actor_id, index));
     if units.len() > scratch.len() {
         let mut all = selected.collect::<Vec<_>>();
-        all.sort_unstable();
+        sort_few(&mut all);
         return std::borrow::Cow::Owned(all);
     }
     let mut len = 0;
@@ -182,7 +194,7 @@ pub(super) fn targets<'a>(
         scratch[len] = entry;
         len += 1;
     }
-    scratch[..len].sort_unstable();
+    sort_few(&mut scratch[..len]);
     std::borrow::Cow::Borrowed(&scratch[..len])
 }
 

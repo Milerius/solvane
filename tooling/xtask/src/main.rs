@@ -345,9 +345,15 @@ fn wasm_build(root: &Path) -> Result<String, String> {
     publish::publish_shaders(root, &dist)?;
     publish::version_runtime(&dist).map_err(|e| format!("version runtime: {e}"))?;
 
-    let bytes = fs::metadata(&bg_wasm)
-        .map_err(|e| format!("stat WASM: {e}"))?
-        .len();
+    let module = fs::read(&bg_wasm).map_err(|e| format!("read WASM: {e}"))?;
+    if publish::links_float_formatter(&module) {
+        return Err(
+            "a clamp with runtime bounds linked the float formatter (22 KiB). \
+             Use constant bounds, or min and max"
+                .into(),
+        );
+    }
+    let bytes = module.len() as u64;
     let cfg = parse_ratchets(root)?;
     let max_kib = cfg
         .get("wasm_gzip_kib_max")

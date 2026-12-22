@@ -82,7 +82,13 @@ fn check_mount(index: u8, slot: usize, node: &str, triangles: i32) -> Result<(),
         for pose in [
             idle,
             rig.travelling(0.5, 0.7, 1., None, 0.1),
-            rig.cast(1., 0.4),
+            rig.fight(
+                1.,
+                [0.; 3],
+                0.2,
+                kernel::ClassId(u8::try_from(class).unwrap()),
+                &crate::world_state::Life::default(),
+            ),
         ] {
             let mount = model(Vec3::new(1., 0., 1.), 0.5, 0.) * pose.sockets[slot];
             assert!(mount.is_finite() && (mount.determinant() - 1.).abs() < 1e-4);

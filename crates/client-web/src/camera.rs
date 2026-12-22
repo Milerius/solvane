@@ -10,8 +10,12 @@ pub const FIT_HEIGHT: f32 = 0.86;
 const FIT_PITCH: f32 = 0.19;
 const STUDIO_FAR: f32 = 5.2;
 const ARENA_PITCH: f32 = 46_f32.to_radians();
-const ARENA_DISTANCE: f32 = 40.;
+// The closest frame that keeps all 169 cells in the safe area.
+const ARENA_DISTANCE: f32 = 30.;
 const SHOULDER: f32 = 0.44;
+
+mod fight;
+pub use fight::Action;
 
 #[derive(Default)]
 struct Cinematic {
@@ -20,6 +24,7 @@ struct Cinematic {
     remaining: f32,
     mouth: f32,
     flying: bool,
+    track: fight::Track,
 }
 
 impl Cinematic {
@@ -173,7 +178,8 @@ impl Camera {
 
     pub fn reframing(&self) -> bool {
         self.exploration.is_some()
-            && ((self.yaw - self.target_yaw).abs() > 0.08
+            && (self.shot.track.framing
+                || (self.yaw - self.target_yaw).abs() > 0.08
                 || (self.distance - self.target_distance).abs() > 0.55)
     }
 
@@ -301,7 +307,11 @@ impl Camera {
         } else {
             22_f32.to_radians()
         };
-        self.target_pitch = (self.target_pitch + dy * 0.006).clamp(min, 62_f32.to_radians());
+        // Constant bounds only. A clamp with runtime bounds links the float
+        // formatter for its panic text, which costs 22 KiB of WASM.
+        self.target_pitch = (self.target_pitch + dy * 0.006)
+            .clamp(0.04, 62_f32.to_radians())
+            .max(min);
     }
 
     pub fn reset(&mut self) {
@@ -321,8 +331,8 @@ impl Camera {
 
     pub fn zoom(&mut self, delta: f32) {
         if self.return_view.is_none() {
-            self.target_distance = (self.target_distance + delta)
-                .clamp(7.5, if self.exploration.is_some() { 47. } else { 25. });
+            let far = if self.exploration.is_some() { 47. } else { 25. };
+            self.target_distance = (self.target_distance + delta).clamp(7.5, 47.).min(far);
         }
     }
 

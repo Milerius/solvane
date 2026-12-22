@@ -17,6 +17,10 @@ mod fighters;
 pub use fighters::*;
 
 const RECONNECT_MS: u16 = 30_000;
+/// An offline fighter passes after this wait.
+const OFFLINE_TURN_MS: u16 = 20_000;
+/// A shared fight passes any idle turn after this wait (ADR-0034).
+const SHARED_TURN_MS: u16 = 45_000;
 
 /// The committed state of a single encounter, never a speculative transition.
 #[derive(Component, Debug)]
@@ -38,6 +42,8 @@ impl ActiveEncounter {
 pub struct EncounterBinding {
     reconnect_ms: [Option<u16>; 4],
     offline_turn_ms: u16,
+    // Never saved. A recovered fight restarts the current turn's clock.
+    turn_ms: u16,
     recovery_ms: u32,
 }
 
@@ -60,19 +66,28 @@ impl EncounterBinding {
         self.reconnect_ms = timers;
         if previous.turn != next.turn || previous.active_unit != next.active_unit {
             self.offline_turn_ms = 0;
+            self.turn_ms = 0;
         }
+    }
+
+    /// The active seat has used its whole turn.
+    fn turn_over(&self) -> bool {
+        self.offline_turn_ms >= OFFLINE_TURN_MS || self.turn_ms >= SHARED_TURN_MS
     }
 
     fn advance(&mut self, b: &ActiveBattle, dt: u16) -> bool {
         if b.walk.is_some() {
             return false;
         }
-        let offline = self.remaining_ms(usize::from(b.active_unit)).is_some()
-            && (b.dungeon.run == 0
-                || b.participants().any(|id| {
-                    b.hero_index(id)
-                        .is_some_and(|i| self.reconnect_ms[i].is_none())
-                }));
+        let attended = b.dungeon.run == 0
+            || b.participants().any(|id| {
+                b.hero_index(id)
+                    .is_some_and(|i| self.reconnect_ms[i].is_none())
+            });
+        let offline = attended && self.remaining_ms(usize::from(b.active_unit)).is_some();
+        if attended && b.timed() {
+            self.turn_ms = self.turn_ms.saturating_add(dt);
+        }
         self.offline_turn_ms = if offline {
             self.offline_turn_ms.saturating_add(dt)
         } else {
@@ -170,7 +185,7 @@ impl EncounterIndex {
             if let Some(old) = world.get::<ActiveEncounter>(entity) {
                 binding.rebind(old.battle(), view);
             }
-            if let Some(action) = view.timeout(&binding.reconnect_ms, binding.offline_turn_ms) {
+            if let Some(action) = view.timeout(&binding.reconnect_ms, binding.turn_over()) {
                 self.due.insert(key, action);
             }
             fighters::project(world, entity, view);
@@ -194,6 +209,20 @@ impl EncounterIndex {
             }
         }
     }
+}
+
+/// Room ticks left in the current turn, or zero when the fight has no deadline.
+pub fn turn_ticks(world: &World, b: &ActiveBattle) -> u16 {
+    let index = &world.resource::<CombatRoom>().encounters;
+    if !b.timed() {
+        return 0;
+    }
+    let elapsed = index
+        .entities
+        .get(&b.battle_id)
+        .and_then(|&entity| world.get::<EncounterBinding>(entity))
+        .map_or(0, |clocks| clocks.turn_ms);
+    SHARED_TURN_MS.saturating_sub(elapsed).div_ceil(100).max(1)
 }
 
 /// Install an accepted transition synchronously at an actor command boundary.
@@ -243,7 +272,7 @@ impl CombatRoom {
             let b = encounter.battle();
             if binding.advance(b, dt) {
                 expired.push(encounter.0.clone());
-            } else if let Some(action) = b.timeout(&binding.reconnect_ms, binding.offline_turn_ms) {
+            } else if let Some(action) = b.timeout(&binding.reconnect_ms, binding.turn_over()) {
                 index.due.insert(key, action);
             }
         }

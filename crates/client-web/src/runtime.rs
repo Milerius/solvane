@@ -182,6 +182,7 @@ impl App {
             self.next_ping = now + 2000.;
         }
         self.steer()?;
+        self.world.state_mut().camera.lens(aspect);
         self.world.frame(elapsed);
         self.hover(aspect);
         let mut state = self.world.state_mut();
@@ -207,7 +208,7 @@ impl App {
     clippy::cast_sign_loss,
     reason = "Date.now returns integral Unix milliseconds"
 )]
-fn now_ms() -> u64 {
+pub(crate) fn now_ms() -> u64 {
     js_sys::Date::now() as u64
 }
 

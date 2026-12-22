@@ -363,6 +363,9 @@ impl FreeWorldActor {
             .map(|b| BattleSnapshot::for_viewer(b, char_id));
         if let Some(b) = &mut battle {
             b.events.clear();
+            b.turn_ticks = combat
+                .battle(char_id)
+                .map_or(0, |b| sim_core::turn_ticks(&self.world, b));
         }
         Reply::Welcome {
             total_online: self.total_online(),

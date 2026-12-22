@@ -89,10 +89,7 @@ impl Heroes {
     }
 }
 
-pub(super) fn attitude(rig: &Rig, state: &State, hero: &Pose, cast: f32, t: f32) -> Palette {
-    if cast > 0. {
-        return rig.cast(t, cast);
-    }
+pub(super) fn attitude(rig: &Rig, state: &State, hero: &Pose, t: f32) -> Palette {
     if state.hero.preview.is_some() && !state.in_studio() {
         return rig.sample(t, 0., 0., None);
     }

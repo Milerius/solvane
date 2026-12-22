@@ -354,3 +354,71 @@ fn ride_speed_rounds_down_for_every_base() {
         }
     }
 }
+
+#[test]
+fn half_turns_and_floods_match_a_cell_by_cell_reference() {
+    // Independent pseudo-random mask with an uneven shape in every row.
+    let floor: BoardRows = std::array::from_fn(|y| {
+        let y = u64::try_from(y).unwrap_or_default();
+        u16::try_from(mix_seed(y) & 8191).unwrap_or_default()
+    });
+    let has = |m: &BoardRows, x: i16, y: i16| {
+        (0..13).contains(&x)
+            && usize::try_from(y)
+                .ok()
+                .and_then(|y| m.get(y))
+                .is_some_and(|row| row & (1 << x) != 0)
+    };
+    let turned = half_turn_rows(&floor);
+    let mut seed = [0; 13];
+    seed[0] = 1;
+    seed[6] = 1 << 6;
+    seed[12] = 1 << 12;
+    let step = flood_step(&floor, &seed);
+    let mut cut = floor;
+    cut_pair(&mut cut, 2, 5);
+    cut_pair(&mut cut, 13, 5);
+    cut_pair(&mut cut, 5, 13);
+    for y in 0..13 {
+        for x in 0..13 {
+            let (u, v) = half_turn_cell(x, y);
+            assert_eq!(has(&turned, x, y), has(&floor, u, v));
+            let near = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)]
+                .into_iter()
+                .any(|(dx, dy)| has(&seed, x + dx, y + dy));
+            assert_eq!(has(&step, x, y), near && has(&floor, x, y));
+            let removed = (x, y) == (2, 5) || (x, y) == (10, 7);
+            assert_eq!(has(&cut, x, y), has(&floor, x, y) && !removed);
+        }
+    }
+    assert_eq!(mirror_row(0xffff), 8191);
+    assert_eq!(mirror_row(1), 1 << 12);
+    assert_eq!(flood_row(0xe000, 0xe000, 0xe000, 0xffff), 1 << 12);
+    // Sources that reach the same cell add up. They never cancel out.
+    assert_eq!(flood_row(0, 0b11, 0, 8191), 0b111);
+    assert_eq!(flood_row(0, 0b101, 0, 8191), 0b1111);
+    assert_eq!(flood_row(1, 0b10, 0, 8191), 0b111);
+    assert_eq!(flood_row(8, 0, 8, 8191), 8);
+}
+
+#[test]
+fn seeds_avalanche_and_separation_covers_all_36_pairs() {
+    // Published SplitMix64 outputs for the state sequence that starts at zero.
+    assert_eq!(mix_seed(0), 0xE220_A839_7B1D_CDAF);
+    assert_eq!(mix_seed(0x9E37_79B9_7F4A_7C15), 0x6E78_9E6A_A1B9_65F4);
+    let mut seen = [0_u32; 7];
+    for state in 0..7000 {
+        seen[draw_below(state, 7) as usize] += 1;
+    }
+    assert!(seen.iter().all(|&n| (850..1150).contains(&n)), "{seen:?}");
+    assert_eq!(draw_below(9, 1), 0);
+    let blue = [(2, 6), (3, 4), (2, 8), (1, 5), (1, 7), (0, 6)];
+    assert!(teams_separated(&blue, 7));
+    // (3, 4) faces (9, 8) and (10, 4): the closest opposing pads are 7 apart.
+    assert!(!teams_separated(&blue, 8));
+    for i in 0..6 {
+        let mut close = blue;
+        close[i] = (6, 6);
+        assert!(!teams_separated(&close, 7), "{i}");
+    }
+}

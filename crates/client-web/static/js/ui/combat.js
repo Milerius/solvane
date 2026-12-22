@@ -7,6 +7,10 @@ import { attr, bus, fighting, get, node, openDialogs, prop, sessionState, set, t
 import { combatCopy, elements, studioWords, ui, words } from './catalog.js?v=32';
 import { elementBadge, gauge, resources, statusChips, vitality } from './widgets.js?v=32';
 import { floaters, forecast, inspectTarget, patrolTip } from './targets.js?v=32';
+import { nameplates } from './plates.js?v=32';
+import { closeFighter, paintFighter } from './inspection.js?v=32';
+import { panFrame, releaseKeys } from './fight_controls.js?v=32';
+import { timelineTools } from './timeline.js?v=32';
 import { paintSpell, spellById } from './deck.js?v=32';
 
 function meter(id,[hp,max,shield]) {
@@ -160,11 +164,13 @@ function turnControls(game,{turn,heroTurn,phase,enemyPlayback,pending,copy,label
   prop(get('end-turn'),'disabled',(!mine && !placing) || !!pending || phase===2);
   prop(flag,'disabled',!!pending || phase===2);
 }
-function drawForecast(game,cell,copy,previews,pill,selectedCard,tip) {
+function drawForecast(game,cell,copy,previews,pill,selectedCard,tip,plates) {
   if(previews.firstElementChild) previews.replaceChildren();
   inspectTarget(game,cell,copy);
   const angles=[];
-  const text=cell===255?'':forecast(game,copy,previews,angles);
+  const result=cell===255?undefined:game.combat_forecast();
+  plates.forecast(result);
+  const text=result?forecast(game,copy,previews,angles,result):'';
   toggle(pill,'warning',text.includes(tr('combat_tackled')));
   visible(pill,text);
   if(!text) {
@@ -209,6 +215,7 @@ function combatHud(game,closeOverlays,hud,chat) {
   const controls=document.querySelectorAll('#mmorpg-dock button:not([aria-controls="system-modal"]),#portrait,#hero-name');
   const cards=Array.from(get('spells').children);
   const result=get('combat-result'), layer=get('combat-floaters'), locale=get('language');
+  const plates=nameplates(game), begin=timelineTools(game);
   let revision=-1, language, copy, active=false, effects, started=0, duration;
   const previews=get('previews'), patrol=patrolTip(game);
   const tip=spellControls(game,cards),pill=get('combat-forecast');
@@ -221,6 +228,8 @@ function combatHud(game,closeOverlays,hud,chat) {
     get('world-canvas').focus();
     layer.replaceChildren();
     previews.replaceChildren();
+    plates.clear();
+    closeFighter();
     tip.hide();
     for(const id of ['combat-forecast','target-inspector','facing-compass','challenge','patrol-tip','boss-phase','tonic-bar']) get(id).hidden=true;
     if(get('retreat-modal').open) get('retreat-modal').close();
@@ -254,12 +263,14 @@ function combatHud(game,closeOverlays,hud,chat) {
     dungeon(turn,phase,local,enabled);
     intro(turn,phase);
     sound(turn,lost,xp);
-    team.paint({phase,local,acting,pending});
+    team.paint({phase,local,acting,pending,enemyPlayback});
     if(active!==!!turn) {
       tip.hide();
       combatMode(!!turn,closeOverlays,hud,chat,controls);
       active=!!turn;
+      releaseKeys();
       if(active) {
+        begin();
         started=performance.now();
         duration=undefined;
         get('battle-summary').open=false;
@@ -277,6 +288,8 @@ function combatHud(game,closeOverlays,hud,chat) {
     if(!active || terminal) {
       if(previews.firstElementChild) previews.replaceChildren();
       visible(get('target-inspector'),false);
+      plates.clear();
+      closeFighter();
       tip.hide();
       visible(pill,false);
       if(!document.body.classList.contains('walking') && get('retreat-modal').open) get('retreat-modal').close();
@@ -302,6 +315,10 @@ function combatHud(game,closeOverlays,hud,chat) {
       prop(get(key),'title',extra?'+'+extra+' '+tr('combat_'+key)+' · '+ui('gear'):'');
     });
 
+    if(!terminal) {
+      plates.paint({phase,acting,selected});
+      paintFighter(game);
+    }
     selectedCard=cards[selected];
     cards.forEach((card,i)=>spellCard(game,card,i,{hero,enabled,selected,copy}));
     tip.refresh();
@@ -329,9 +346,12 @@ function combatHud(game,closeOverlays,hud,chat) {
     const cell=game.combat_hover();
     if(cell!==hovered) {
       hovered=cell;
-      drawForecast(game,cell,copy,previews,pill,selectedCard,tip);
+      drawForecast(game,cell,copy,previews,pill,selectedCard,tip,plates);
     }
-    floaters(game,layer,effects);
+    panFrame(game);
+    const anchors=game.combat_floaters();
+    plates.frame(anchors);
+    floaters(game,layer,effects,anchors,plates);
   };
 }
 export { combatHud, combatOutcome };

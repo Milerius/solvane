@@ -30,6 +30,8 @@ mod admission;
 mod encounters;
 pub use encounters::*;
 mod forecast;
+#[cfg(not(target_arch = "wasm32"))]
+mod generator;
 mod leases;
 mod patrol;
 pub use admission::*;
@@ -393,8 +395,16 @@ impl ActiveBattle {
             BattleAction::CombatPlace(to)
                 if phase == BattlePhase::Placement && self.dungeon.ready & (1 << index) == 0 =>
             {
-                if !self.placement_slots.contains(&to) || self.units.iter().any(|u| u.pos == to) {
+                if !self.placement_slots.contains(&to) {
                     return Err("invalid_cell");
+                }
+                if let Some(held) = self.units.iter().position(|u| u.pos == to) {
+                    // Only an unowned companion yields its pad. Humans consent
+                    // by moving themselves (ADR-0026).
+                    if held >= self.anchors.len() || self.units[held].owner.is_some() {
+                        return Err("invalid_cell");
+                    }
+                    next.units[held].pos = self.units[index].pos;
                 }
                 next.units[index].pos = to;
                 next.face_teams();

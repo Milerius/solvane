@@ -1,0 +1,31 @@
+T-033  Wave 32 Living Tactical Combat  ADR-0034  2026-12-22
+
+just pr-ready                      PASS
+just formal-sync                   PASS
+just wasm-check                    PASS
+just wasm-build                    PASS, 767,733 bytes raw, 18,699 below 786,432
+wasm_smoke.mjs dist                PASS on the published binary
+cargo clippy --workspace           PASS, all targets, -D warnings
+cargo test --workspace             907 passed, 1 failed, 2 ignored. See below
+cargo test -p server-zone          344 passed, 0 failed on the final tree
+cargo kani -p sim-math             33 of 33 harnesses
+just statechart-all                149 + 337824 + 220 + 15036 + 69038 states, 0 violations
+just replay-formal                 8 ECS, 4 SQLite, 11 actor and HTTP, 5 backend
+just lean-check                    15 jobs
+sim-vopr                           3 passed
+xtask tests                        12 passed
+node --test *_test.mjs             200 passed, 0 failed
+validate_wgsl.py                   7 of 7, no shader changed
+cargo mutants battlefield.rs       74 of 74 caught
+
+The one workspace failure is automatic_luau_reload in tests/backend/quic.rs.
+It timed out. The unmodified commit 5b0c6d1 timed out in 8 of 40 loaded runs
+and this tree in 4 of 40, so the flake predates the wave.
+
+Not run: a mutation sweep of sim-core generator.rs. It was stopped because a
+6 minute baseline and 181 mutants overloaded the shared machine. A planted
+defect in its acceptance rule was caught, and 20,000 seeds pass an
+independent audit.
+
+No browser session was run, by request. Readability, comfort and motion need a
+review on WebGPU and WebGL2 at 1440x900, 1280x720 and 390x844.

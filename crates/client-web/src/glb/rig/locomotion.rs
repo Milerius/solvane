@@ -4,7 +4,7 @@ use super::{Frame, Quat, Rig, Vec3, ease};
 use crate::world_state::step_length;
 use std::f32::consts::{PI, TAU};
 
-struct Leg {
+pub(super) struct Leg {
     joint: usize,
     upper: Vec3,
     lower: Vec3,
@@ -14,7 +14,7 @@ struct Leg {
 }
 
 impl Leg {
-    fn new(rig: &Rig, joint: usize, cycle: f32, stride: f32) -> Self {
+    pub(super) fn new(rig: &Rig, joint: usize, cycle: f32, stride: f32) -> Self {
         let offset = |i: usize| rig.rest[i].w_axis.truncate();
         let hip = offset(joint);
         let upper = offset(joint + 1);
@@ -54,7 +54,7 @@ impl Leg {
         frame.hips.y + delta.y + vertical
     }
 
-    fn solve(&self, frame: &mut Frame) {
+    pub(super) fn solve(&self, frame: &mut Frame) {
         let pelvis = frame.rotations[1];
         let axis = self.ankle - frame.hips - pelvis * self.hip;
         let distance = axis.length().max(0.001);

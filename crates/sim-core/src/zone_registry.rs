@@ -25,6 +25,8 @@ pub struct ZoneDescriptor {
     pub music_track: &'static str,
     /// Ambient soundscape cue.
     pub ambience_track: &'static str,
+    /// Generated battlefield theme by region: meadow, coast, forest, crag.
+    pub arena_themes: [u8; 3],
     /// Offer an explicit switch from the local map to the atlas.
     pub shows_world_atlas_toggle: bool,
     /// Timed residents in exported ID order.
@@ -165,6 +167,7 @@ impl ZoneRegistry {
             sky_preset: 0,
             music_track: "valdoria",
             ambience_track: "continent",
+            arena_themes: [0, 1, 2],
             shows_world_atlas_toggle: true,
             grid: Grid {
                 width: map::GRID_WIDTH,
@@ -191,6 +194,7 @@ impl ZoneRegistry {
             sky_preset: 1,
             music_track: "shrine",
             ambience_track: "shrine_hall",
+            arena_themes: [0; 3],
             shows_world_atlas_toggle: false,
             grid: Grid {
                 width: map::SHRINE_GRID_WIDTH,
@@ -217,6 +221,7 @@ impl ZoneRegistry {
             sky_preset: 2,
             music_track: "dawnbreak",
             ambience_track: "sky_sanctuary",
+            arena_themes: [3; 3],
             shows_world_atlas_toggle: true,
             grid: Grid {
                 width: isle::GRID_WIDTH,

@@ -75,6 +75,10 @@ pub(super) fn stage_seat(
             .rules
             .clone_from(&world.resource::<CombatRoom>().rules);
         world.resource_mut::<CombatRoom>().reserve(&mut battle)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if public(mob) {
+            battle.rearrange();
+        }
         let tick = world.resource::<crate::FreeWorldClock>().tick;
         battle.challenge = super::challenge::Objective::new(
             battle

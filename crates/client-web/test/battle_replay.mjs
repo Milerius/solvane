@@ -35,11 +35,19 @@ export function replayBattle(game,api,gl,time) {
   assert.deepEqual([total(20,21,22,23),total(24,25,26,27)],[1,2],'team rings');
   assert.ok(total(0),'contact shadow');
   socket.onmessage(cast);
+  let struck, extra=0;
+  for(let i=0;i<60 && struck===undefined;i++,extra++) {
+    draw();
+    const data=Array.from(game.combat_floaters());
+    for(let j=0;j<data.length;j+=5) if((data[j+2]&255)===0) struck=data[j+2]>>8;
+  }
+  assert.equal(struck,1,'a damage number names its recipient');
+  socket.onmessage(cast);
   draw(120);
   const spells=[...seen.keys()].filter(mode=>mode===29 || mode>=30 && mode<40 || mode>=50 && mode<54);
   assert.ok(spells.includes(29) && spells.length>1,'projectile and impact, saw '+[...seen.keys()]);
   globalThis.connectWorld=connect;
-  return 122; // Frames drawn.
+  return 122+extra; // Frames drawn.
 }
 
 // Observe the exact borrowed WASM views, then keep only scalar sizes and draw ranges.

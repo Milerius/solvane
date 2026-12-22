@@ -4,6 +4,7 @@ use super::{Accessor, Format, Layout, Mat4, Node, Quat, Result, Value, attribute
 use bevy_math::Vec3;
 use std::f32::consts::TAU;
 
+mod fight;
 mod locomotion;
 mod seat;
 pub use seat::RIDER_JOINTS;
@@ -380,7 +381,17 @@ impl Rig {
         wave: Option<f32>,
         turn: f32,
     ) -> Palette {
-        let mut frame = self.motion(time, phase, stride, wave);
+        self.drape(
+            self.motion(time, phase, stride, wave),
+            time,
+            phase,
+            stride,
+            turn,
+        )
+    }
+
+    // Cloak, tail and back socket trail the gait and the turn.
+    fn drape(&self, mut frame: Frame, time: f32, phase: f32, stride: f32, turn: f32) -> Palette {
         let twist = -0.22 * turn + 0.117 * stride * stride * (phase - 0.57).sin();
         let trail = stride * stride * (0.32 + 0.083 * (phase * 2. - 0.74).sin())
             + 0.022 * (time * 1.72).sin();
@@ -390,13 +401,6 @@ impl Rig {
         let mut palette = self.evaluate(&frame);
         palette.sockets[3] *= Mat4::from_rotation_y(twist) * Mat4::from_rotation_x(trail);
         palette
-    }
-
-    pub fn cast(&self, time: f32, age: f32) -> Palette {
-        let rest = self.motion(time, 0., 0., None);
-        let raise = self.clips[3].sample(0.30 + 0.45 * (age / 0.22).min(1.));
-        let weight = ease(age / 0.085) * ease((0.38 - age) / 0.16);
-        self.evaluate(&rest.blend(&raise, weight))
     }
 
     fn evaluate(&self, frame: &Frame) -> Palette {

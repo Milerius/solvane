@@ -106,7 +106,7 @@ flowchart LR
 | Workspace Rust + JS + xtask Tests | **793 Rust + 124 Node JS + 9 xtask PASS** (`99.59%` backend line cov) | `just check` |
 | Raw Optimized WASM Bundle | **`778,635 B`** (`7,797 B` below `768 KiB` ceiling) | `just wasm-build` |
 | Stateright Exhaustive Models | **`252,671` unique states** across 5 models (`0` violations) + `24/24` replays | `just statechart-all` |
-| Kani Bounded Model Checking | **`22/22` harnesses PASS** (`cargo-kani`) | `just kani` |
+| Kani Bounded Model Checking | **`33/33` harnesses PASS** (`cargo-kani`) | `just kani` |
 | Lean 4 Machine-Checked Proofs | **`36` theorems PASS** (`0` `sorry`, `0` axioms) | `just lean-check` |
 | Mutation Testing (`sim-math`) | **`100%` non-equivalent kill rate** (`322/331` viable; 9 proved equivalent in Lean) | `just mutants-sim` |
 | 200 Live QUIC Clients (`10 Hz`) | **`5.273 KB/s`** peak downlink per client (`< 15 KB/s` target) | `cargo test -p server-zone` |
@@ -136,7 +136,7 @@ Open **http://127.0.0.1:4200/** in Chrome, Dia, Firefox, or Safari and click **P
 just pr-ready        # Fast (< 5s) ratchets, workspace laws, i18n, fmt
 just check           # Format, strict Clippy (-D warnings) & full workspace tests
 just wasm-build      # Compile WASM, run wasm-opt -Oz, verify <= 768 KiB ceiling
-just verify-formal   # Stateright (5 models), Kani (22/22) & Lean 4 (36 theorems)
+just verify-formal   # Stateright (5 models), Kani (33/33) & Lean 4 (36 theorems)
 just mutants-sim     # Run cargo-mutants against crates/sim-math
 ```
 

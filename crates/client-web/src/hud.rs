@@ -113,6 +113,25 @@ pub(super) fn head_pixel(vp: Mat4, pos: Vec3, width: i32, height: i32) -> Option
     Some((x.round() as i32, y.round() as i32))
 }
 
+/// One plate anchor per living fighter: head point, kind 16, stable unit ID
+/// and the body's facing in degrees clockwise from the top of the screen.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "A wrapped angle fits in nine bits"
+)]
+pub(super) fn plate_anchors(s: &State, vp: Mat4, w: i32, h: i32, out: &mut Vec<i32>) {
+    let Some(b) = &s.combat.battle else { return };
+    for (u, pose) in b.units.iter().zip(&s.combat.tactics.visual) {
+        if pose.hp > 0
+            && pose.shrink < 1.
+            && let Some((x, y)) = head_pixel(vp, pose.pos + Vec3::Y * 0.35, w, h)
+        {
+            let away = 180. - (pose.yaw - s.camera.yaw).to_degrees();
+            out.extend([x, y, 16, u.id.into(), away.rem_euclid(360.) as i32]);
+        }
+    }
+}
+
 // Preview anchors share the live floaters' projection. Kind 14 identifies
 // a recipient and 15 a stop, both keyed by stable unit ID.
 pub(super) fn forecast_anchors(s: &State, vp: Mat4, w: i32, h: i32, out: &mut Vec<i32>) {

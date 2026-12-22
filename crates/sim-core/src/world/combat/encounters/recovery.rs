@@ -1,6 +1,6 @@
 //! Portable checkpoints contain stable IDs only, never process-local entity handles.
 use super::{ActiveBattle, CombatRoom, EncounterBinding, RECONNECT_MS, World, commit_encounter};
-use crate::world::combat::{Arena, BELFRY_DUNGEON, Layout, SILENT_CRYPT, Team, patrol::public};
+use crate::world::combat::{Arena, BELFRY_DUNGEON, SILENT_CRYPT, Team, patrol::public};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -105,12 +105,10 @@ impl ActiveBattle {
         {
             return Err(INVALID);
         }
-        let mut layout = Layout::new(self.arena.board_id, self.arena.rotation).ok_or(INVALID)?;
-        if self.mob_id == BELFRY_DUNGEON {
-            // Belfry chambers add fixed line-of-sight pillars to the base template.
-            layout = layout.chamber(self.dungeon.room);
-        }
-        if self.arena != Arena::instance(self.arena.origin, self.arena.space, layout)
+        let layout = self.expected_layout().ok_or(INVALID)?;
+        let mut arena = Arena::instance(self.arena.origin, self.arena.space, layout);
+        arena.genesis = self.arena.genesis;
+        if self.arena != arena
             || self.pack.board_id != self.arena.board_id
             || self.placement_slots != layout.blue
             || self.red_slots != layout.red

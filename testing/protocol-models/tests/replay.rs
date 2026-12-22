@@ -6,10 +6,11 @@ use kernel::{
 use sim_core::{
     ActiveBattle, ActorIdentity,
     BattleAction::{self, *},
-    BattlePhase, BattlePreview, BattleStatus, CombatLease, CombatRoom, Facing, HeroStats,
-    SILENT_CRYPT, SpaceMembership, TileMark, WorldTransform, add_free_player, challenge_mob,
-    descend, equip_mount, join_battle, player_state, remove_free_player, spawn_valdoria_world,
-    step_free_world, toggle_mount,
+    BattlePhase, BattlePreview, BattleStatus, CombatLease, CombatRoom, EncounterCheckpoint, Facing,
+    HeroStats, SILENT_CRYPT, SpaceMembership, TileMark, WorldTransform, add_free_player,
+    challenge_mob, commit_encounter, descend, equip_mount, join_battle, player_state,
+    remove_free_player, snapshot_free_world, spawn_valdoria_world, step_free_world, toggle_mount,
+    turn_ticks,
 };
 
 const A: CharId = CharId(101);
@@ -328,5 +329,148 @@ fn a_battle_empties_the_saddle_and_refuses_it_until_release() -> Replay {
     assert!(toggle_mount(&mut world, A)?.mounted);
     equip_mount(&mut world, A, None);
     assert_eq!(saddle(&mut world), Some(Ride::default()));
+    Ok(())
+}
+
+fn at_patrol(ids: &[CharId]) -> Replay<(bevy_ecs::world::World, u8)> {
+    let mut world = spawn_valdoria_world();
+    world.resource_mut::<CombatRoom>().independent_seats();
+    let mob = world.resource::<CombatRoom>().mobs()[1];
+    for &id in ids {
+        add_free_player(&mut world, id, "Mage".into(), ClassId::RIFTWEAVER);
+    }
+    for (actor, mut pose) in world
+        .query::<(&ActorIdentity, &mut WorldTransform)>()
+        .iter_mut(&mut world)
+    {
+        if ids.contains(&actor.char_id) {
+            pose.pos = mob.pos;
+        }
+    }
+    challenge_mob(&mut world, ids[0], mob.id, stats())?;
+    for &id in &ids[1..] {
+        join_battle(&mut world, id, mob.id, stats())?;
+    }
+    Ok((world, mob.id))
+}
+
+/// The complete terrain and both deployments.
+fn digest(b: &ActiveBattle) -> impl PartialEq + std::fmt::Debug + use<> {
+    let s = proto::BattleSnapshot::from(b);
+    (
+        (s.board_id, s.rotation, s.walkable_mask),
+        (s.pillar_mask, s.pit_mask),
+        (s.placement_slots, s.red_slots),
+    )
+}
+
+/// Reserve, disconnect, Recover: the board and its pads never change.
+#[test]
+fn recovery_rebuilds_the_reserved_board() -> Replay {
+    let (world, _) = at_patrol(&[A, B])?;
+    let b = world.resource::<CombatRoom>().battle(A).ok_or("host")?;
+    assert!(b.board().0.0 > 7, "a public patrol owns a generated arena");
+    let active = ready(b)?;
+    for saved in [b, &active] {
+        let mut fresh = spawn_valdoria_world();
+        EncounterCheckpoint::capture(&world, saved).restore(&mut fresh)?;
+        let room = fresh.resource::<CombatRoom>();
+        for id in [A, B] {
+            let restored = room.battle(id).ok_or("recover")?;
+            assert_eq!(digest(restored), digest(b));
+            assert_eq!(restored.battle_id(), b.battle_id());
+        }
+    }
+    Ok(())
+}
+
+/// Victory, Release, Rematch: a new reservation draws a new board.
+#[test]
+fn a_rematch_after_release_changes_the_board() -> Replay {
+    let (mut world, mob) = at_patrol(&[A])?;
+    let b = world.resource::<CombatRoom>().battle(A).ok_or("host")?;
+    let first = digest(b);
+    let won = win(b.after_for(A, CombatReady)?)?;
+    world.resource_mut::<CombatRoom>().commit(won);
+    assert!(challenge_mob(&mut world, A, mob, stats()).is_err());
+    step_free_world(&mut world, 24_900);
+    step_free_world(&mut world, 100);
+    challenge_mob(&mut world, A, mob, stats())?;
+    let again = world.resource::<CombatRoom>().battle(A).ok_or("rematch")?;
+    assert_ne!(digest(again), first);
+    Ok(())
+}
+
+/// Place on the companion's tile, Ready, then a rejected second swap.
+#[test]
+fn a_companion_swap_is_exact_and_ends_with_consent() -> Replay {
+    let (mut world, _) = at_patrol(&[A])?;
+    let host = world
+        .query::<&ActorIdentity>()
+        .iter(&world)
+        .any(|a| a.char_id == A);
+    assert!(host);
+    let peer = snapshot_free_world(&mut world)
+        .into_iter()
+        .find(|p| p.char_id == A)
+        .ok_or("peer")?;
+    let mut b = world
+        .resource::<CombatRoom>()
+        .battle(A)
+        .ok_or("host")?
+        .clone();
+    b.companion(&peer, Some(ClassId::AEGISWARDEN))?;
+    let (mine, theirs) = (b.units()[0].pos, b.units()[1].pos);
+    let swapped = b.after_for(A, CombatPlace(theirs))?;
+    assert_eq!(
+        (swapped.units()[0].pos, swapped.units()[1].pos),
+        (theirs, mine)
+    );
+    let ready = swapped.after_for(A, CombatReady)?;
+    assert!(ready.after_for(A, CombatPlace(mine)).is_err());
+    Ok(())
+}
+
+/// Two seats share a 45 second clock. It passes only the active one.
+#[test]
+fn the_shared_deadline_passes_only_the_active_seat() -> Replay {
+    let (mut world, _) = at_patrol(&[A, B])?;
+    let b = ready(world.resource::<CombatRoom>().battle(A).ok_or("host")?)?;
+    let actor = b.units()[usize::from(b.active_unit())]
+        .owner
+        .ok_or("hero")?;
+    commit_encounter(&mut world, b.clone());
+    assert_eq!(turn_ticks(&world, &b), 450);
+    for _ in 0..449 {
+        step_free_world(&mut world, 100);
+    }
+    let room = world.resource::<CombatRoom>();
+    assert_eq!(room.due(), []);
+    // An accepted action does not refill the clock.
+    let turned = b.after_for(actor, FaceDirection(Facing::North))?;
+    commit_encounter(&mut world, turned.clone());
+    assert_eq!(turn_ticks(&world, &turned), 1);
+    step_free_world(&mut world, 100);
+    let due = world.resource::<CombatRoom>().due();
+    assert_eq!(due, [(actor, CombatEndTurn)]);
+    let next = turned.after_for(actor, CombatEndTurn)?;
+    commit_encounter(&mut world, next.clone());
+    if next.status() == BattleStatus::Active {
+        assert_eq!(turn_ticks(&world, &next), 450);
+    }
+
+    // A solo fight stays untimed.
+    let (mut world, _) = at_patrol(&[A])?;
+    let b = world
+        .resource::<CombatRoom>()
+        .battle(A)
+        .ok_or("solo")?
+        .after_for(A, CombatReady)?;
+    commit_encounter(&mut world, b.clone());
+    for _ in 0..1000 {
+        step_free_world(&mut world, 100);
+    }
+    assert_eq!(turn_ticks(&world, &b), 0);
+    assert_eq!(world.resource::<CombatRoom>().due(), []);
     Ok(())
 }

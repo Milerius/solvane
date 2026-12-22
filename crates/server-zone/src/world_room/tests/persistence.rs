@@ -317,8 +317,9 @@ async fn exact_pose_survives_disconnect_and_room_replacement() {
     assert!(battle.is_none());
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn four_seats_recover_exact_live_turn_then_pass_only_the_offline_hero() {
+    let _clock = hold_clock_for_writer();
     let mut room = FreeWorldActor::new(Accounts::new(server_db::DbReactor::in_memory().unwrap()));
     let mut readers = vec![];
     for socket in 1..=4 {
@@ -343,7 +344,15 @@ async fn four_seats_recover_exact_live_turn_then_pass_only_the_offline_hero() {
             assert_eq!(update(r).ready_mask, (1 << socket) - 1);
         }
     }
-    send(&mut room, 1, Intent::CombatMove { gx: 4, gz: 6 }).await;
+    // Every reservation draws its own arena, so ask it for a legal step.
+    let battle = room.world.resource::<CombatRoom>().battle(CharId(1));
+    let moves = sim_core::BattlePreview::for_view(battle.unwrap(), None);
+    let (gx, gz) = (0..169)
+        .map(|n| CellCoord::new(n % 13, n / 13))
+        .find(|&p| moves.mark(p) == sim_core::TileMark::MoveReachable)
+        .map(coords)
+        .unwrap();
+    send(&mut room, 1, Intent::CombatMove { gx, gz }).await;
     let mut frame = update(&mut readers[0]);
     frame.events.clear();
     assert_eq!(frame.phase, BattlePhase::Active);

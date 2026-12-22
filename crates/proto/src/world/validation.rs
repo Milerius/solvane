@@ -13,10 +13,24 @@ impl BattleSnapshot {
         valid(p) && self.walkable_mask[usize::try_from(p.y).unwrap_or_default()] & (1 << p.x) != 0
     }
 
+    /// Generated boards must name twelve different deployment pads.
+    fn distinct_pads(&self) -> bool {
+        let pads = || self.placement_slots.iter().chain(&self.red_slots);
+        pads()
+            .enumerate()
+            .all(|(i, p)| pads().take(i).all(|q| q != p))
+    }
+
     fn valid_event(&self, e: Event) -> bool {
         let id = match e {
             Event::CastStarted { unit, spell_id, to } => {
-                if !self.floor(to) || sim_core::spell_rule(spell_id).is_none() {
+                // Zero is the natural attack of an automatic enemy.
+                let natural = spell_id == 0
+                    && self
+                        .units
+                        .get(usize::from(unit))
+                        .is_some_and(|u| u.kind.is_some());
+                if !self.floor(to) || !(natural || sim_core::spell_rule(spell_id).is_some()) {
                     return false;
                 }
                 unit
@@ -46,7 +60,8 @@ impl BattleSnapshot {
             || self.events.len() > 256
             || usize::from(self.active_unit) >= n
             || self.rotation > 3
-            || !(1..=7).contains(&self.board_id.0)
+            || !(1..=13).contains(&self.board_id.0)
+            || (self.board_id.0 > 7 && !self.distinct_pads())
         {
             return false;
         }

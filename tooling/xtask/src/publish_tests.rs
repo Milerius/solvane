@@ -404,3 +404,13 @@ fn pbr_release_publishes_only_versioned_objects_without_a_transcoder() -> std::i
     assert!(release.join("limestone_cobbles_1k_ormh.ktx2").exists());
     Ok(())
 }
+
+#[test]
+fn a_linked_float_formatter_is_found_anywhere_in_the_module() {
+    assert!(!crate::publish::links_float_formatter(
+        b"\0asm min > max. min = "
+    ));
+    assert!(crate::publish::links_float_formatter(
+        b"\0asm min > max, or either was NaN. min = "
+    ));
+}

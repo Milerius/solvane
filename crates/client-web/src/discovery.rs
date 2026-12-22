@@ -259,4 +259,85 @@ impl Game {
         };
         app.send(Intent::Tactics(op))
     }
+
+    /// Lens intents: 0 pans by view heights, 1 recenters on the action, 2 switches
+    /// Follow Active, 3 centers on fighter `x`, 4 zooms by `x` metres. Return
+    /// the tracking state.
+    pub fn combat_camera(&self, op: u8, x: f32, y: f32) -> bool {
+        let mut app = self.0.borrow_mut();
+        let mut s = app.world.state_mut();
+        if let Some(b) = &s.combat.battle
+            && (x + y).is_finite()
+        {
+            match op {
+                0 => s.camera.pan(x, y),
+                1 => s.camera.recenter(),
+                2 => s.camera.track(x > 0.),
+                4 => s.camera.zoom(x),
+                3 => {
+                    let center = crate::world_state::arena_center(b);
+                    if let Some(u) = b.units.iter().find(|u| (f32::from(u.id) - x).abs() < 0.5) {
+                        let pose = s.combat.tactics.visual[usize::from(u.id) & 7];
+                        s.camera.look_at(center, pose.pos);
+                    }
+                }
+                _ => {}
+            }
+        }
+        s.camera.tracking()
+    }
+
+    /// Point at a fighter from its card, or release the card with 255. With
+    /// `act` and an armed spell, send the intent of a click on its tile.
+    pub fn combat_card(&self, id: u8, act: bool) -> JsResult<bool> {
+        let mut app = self.0.borrow_mut();
+        app.world.state_mut().combat.tactics.card = (id < 8).then_some(id);
+        let s = app.world.state();
+        let intent = s
+            .combat
+            .battle
+            .as_ref()
+            .and_then(|b| b.units.get(usize::from(id)))
+            .filter(|_| act && s.combat.tactics.selected_spell.is_some())
+            .and_then(|u| s.tile_intent(u.pos));
+        let Some(intent) = intent else {
+            return Ok(false);
+        };
+        app.send(intent)?;
+        Ok(true)
+    }
+
+    /// Six allied, then six hostile deployment tiles in assignment order.
+    pub fn deployment(&self) -> Vec<u8> {
+        let app = self.0.borrow();
+        let s = app.world.state();
+        s.combat.battle.as_ref().map_or_else(Vec::new, |b| {
+            b.placement_slots
+                .iter()
+                .chain(&b.red_slots)
+                .map(|p| u8::try_from(13 * p.y + p.x).unwrap_or(255))
+                .collect()
+        })
+    }
+
+    /// Request a deployment tile. The room validates it like a board click.
+    pub fn deploy(&self, tile: u8) -> JsResult {
+        let mut app = self.0.borrow_mut();
+        let s = app.world.state();
+        let cell = kernel::CellCoord::new(i16::from(tile % 13), i16::from(tile / 13));
+        let ready = s.can_place(cell) && s.combat.tactics.pending.is_none();
+        if let Some(intent) = ready.then(|| s.tile_intent(cell)).flatten() {
+            app.send(intent)?;
+        }
+        Ok(())
+    }
+
+    /// Room ticks left in a shared turn right now, or zero without a deadline.
+    pub fn turn_clock(&self) -> u16 {
+        let app = self.0.borrow();
+        let s = app.world.state();
+        s.combat.battle.as_ref().map_or(0, |b| {
+            s.combat.tactics.turn_left(b, crate::runtime::now_ms())
+        })
+    }
 }

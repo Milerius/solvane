@@ -287,7 +287,9 @@ test('armed previews distinguish rear, side and front hits and show the full sta
   }
   assert.match(get('target-stats').textContent,/Facing West/);
   assert.match(get('target-status').textContent,/Burned 2WetShockedRootedGuardedHastedWeakenedPoisoned/);
-  assert.equal(get('target-status').textContent,get('initiative').children[1].querySelector('.chips').textContent);
+  const states=get('initiative').children.find(c=>c.dataset.unit===1).querySelector('.states');
+  assert.deepEqual(states.children.map(c=>c.title),['Burned · 2','Wet · ends after its next turn','Shocked · ends after its next turn']);
+  assert.equal(states.dataset.more,'+5');
   assert.equal(get('unit-status0').textContent,'Guarded');
   assert.match(get('spells').children[0].dataset.power,/Mastery \+7%/);
   assert.match(get('ap').title,/\+1 AP/);

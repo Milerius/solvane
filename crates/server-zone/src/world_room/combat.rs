@@ -236,6 +236,7 @@ impl FreeWorldActor {
         rewards: &[(CharId, BattleReward)],
     ) {
         self.publish_round(battle);
+        let turn_ticks = sim_core::turn_ticks(&self.world, battle);
         let mut closed = vec![];
         for (&socket, session) in &mut self.sessions {
             let Some(id) = session.character else {
@@ -259,6 +260,7 @@ impl FreeWorldActor {
                 continue;
             }
             let mut frame = BattleSnapshot::for_viewer(battle, id);
+            frame.turn_ticks = turn_ticks;
             if let Some(&(_, reward)) = rewards
                 .iter()
                 .find(|(owner, _)| *owner == saved_character(id))

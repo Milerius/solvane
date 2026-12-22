@@ -142,7 +142,7 @@ async fn start(
     active: watch::Receiver<bool>,
 ) -> Result<Meter> {
     let (conn, mut tx, mut rx) = browser.open(token).await?;
-    assert_eq!(read(&mut rx).await?, [128, 13, 0]);
+    assert_eq!(read(&mut rx).await?, [128, 14, 0]);
     tx.write_all(&message(
         1,
         Intent::Join {

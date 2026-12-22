@@ -77,6 +77,13 @@ vec4 tileColor(float pulse,vec3 cyan){
     float rim=smoothstep(.945-w,.945+w,box);
     vec3 ivory=vec3(1.,.959,.818);
     if(mode==14)return vec4(mix(vec3(.12,.22,.27),ivory,rim),.42+.24*rim);
+    if(mode==48){
+        // In range without a clear line. Bars and a cross, not only a color.
+        float bars=smoothstep(.55,.8,sin(16.*(uv.x+uv.y)));
+        float cross=1.-smoothstep(.03,.09,abs(abs(uv.x)-abs(uv.y)));
+        cross*=1.-step(.34,box);
+        return vec4(mix(vec3(.15,.13,.19),ivory,max(max(rim,cross),.26*bars)),.60+.3*rim);
+    }
     if(mode==43 || mode==44 || mode==47){
         float line=1.-smoothstep(.032,.032+w,abs(box-.84+.045*pulse));
         float light=max(line*(.61+.39*pulse),rim);
