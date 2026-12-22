@@ -11,9 +11,11 @@ just pr-ready                      PASS, 5 x 509 i18n keys, forbidden dashes 0,
                                    frontend file 450/450, Rust file 499/500
 cargo clippy --workspace           PASS, all targets, -D warnings
 just wasm-check                    PASS
-just wasm-build                    PASS, 785,815 bytes raw, 617 below 786,432
+just wasm-build                    PASS, 784,153 bytes raw, 2,279 below 786,432
                                    (the publish step rejects the float formatter)
                                    Baseline of this branch: 783,985 bytes
+                                   Trial merge with main at 0f14643: 785,206 bytes,
+                                   1,226 below. Size only, its tests were not run
 cargo nextest run --workspace      1004 passed, 0 failed, 2 skipped
 cargo test -p sim-math             28 passed
 cargo test -p sim-core             173 passed

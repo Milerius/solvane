@@ -172,6 +172,7 @@ The ceiling did not move. All text, layout, color and motion is JavaScript and C
 | Footprint and hits from one call, array defaults | 788,507 | -2,075 |
 | One indexed access in passives and effects | 787,918 | -1,486 |
 | One borrow accessor for the bridge | 785,815 | 617 |
+| One more `-Oz` round after the low-memory pass | 784,153 | 2,279 |
 
 The final number of the published file is in the [receipt](../tracker/t039-verification.txt).
 
@@ -179,7 +180,8 @@ What this taught:
 
 - **A short form can cost more than it looks.** `insert_resource(Messages::default())` is 3.6 KB smaller than `init_resource::<Messages<_>>()`. It was tried and taken back, because the gate for ADR-0022 requires the second form. The gate was not changed.
 - **Each indexed or borrowed access has its own panic site** of 16 bytes plus its check. `talents.rs` had 36 of them that the browser now links. The 83 separate `self.0.borrow()` calls of the exported methods cost 2.1 KB. They now go through `Game::app` and `Game::app_mut`. The behavior is the same, but the message of a double borrow names the accessor and no longer the exported method.
-- **Sizes before `wasm-opt` are not a guide.** The merge of footprint and hits removed code before the optimizer and added 169 bytes after it. It was kept because it is one call instead of two. The order of optimizer passes was also tested in four variants. The best saved 300 bytes, so the pipeline is unchanged.
+- **Sizes before `wasm-opt` are not a guide.** The merge of footprint and hits removed code before the optimizer and added 169 bytes after it. It was kept because it is one call instead of two. One accessor for the fighters in the passives saved 582 bytes on this branch and added 481 to the module merged with `main`, so it was dropped.
+- **The optimizer had one round left.** Other orders of the existing passes saved at most 300 bytes. A last `--low-memory-unused --converge -Oz` after the constant folding saves 1,662 here and 1,649 on the merged module. It uses only flags that the pipeline already had, and `shrink_web` keeps a pass only when its result is smaller.
 - `rotate_right` on small arrays, `trim_start` and derived array defaults each link a general routine. They were replaced by forms with the same result.
 
 ## 8. Verification
@@ -231,5 +233,5 @@ Three defects of this wave were found this way and fixed:
 - A rule change in `resolve_spell` changes the hover in the same build. `dist/` and the server must be deployed together, as before.
 - `sim_core::preview_hit` still returns the list of fighters. Its entries now hold the state after the whole cast, and it includes allies and the caster. `preview_cast` adds the area and `sight_blocker` the cover.
 - Track 1 can read `Burst.tint`, `heavy` and `absorbed` for its particles. It has very little space in the module, so effects should be shaders, assets and JavaScript.
-- `main` received ADR-0038 after this branch started. Both waves edit `fx.rs`, `fx.frag`, `tactics.rs`, `discovery.rs`, `dungeon.rs` and the combat module, and both use the same WASM budget. The size must be measured again after the merge.
+- `main` received ADR-0038 after this branch started. Both waves edit `fx.rs`, `fx.frag`, `tactics.rs`, `discovery.rs`, `dungeon.rs` and the combat module, and both use the same WASM budget. A trial merge with `main` at `0f14643` measured 786,855 bytes without the last optimizer round, which is 423 over the ceiling, and 785,206 with it, which leaves 1,226. It conflicts in five files: `world_state/schedule.rs` (both sides made the same array trim, take the one of `main`), `sim-math/src/lib.rs` (keep both module lists), the two tracker tables and the formal manifest. Only the size of that merge was checked, not its tests.
 - `HIT_STOP` and the two shake amplitudes are single constants. They are the first thing to tune after a playtest.

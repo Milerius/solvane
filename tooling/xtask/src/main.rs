@@ -408,6 +408,8 @@ fn shrink_web(root: &Path, wasm: &Path) -> Result<(), String> {
             "--optimize-added-constants-propagate",
             "-Oz",
         ],
+        // The folded offsets expose more to share: 1.6 KiB on Binaryen 134.
+        &["--low-memory-unused", "--converge", "-Oz"],
     ];
     for pass in passes {
         let mut args = pass.to_vec();
