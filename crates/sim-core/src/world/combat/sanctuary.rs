@@ -12,6 +12,8 @@ pub use kernel::dungeon::SILENT_CRYPT;
 /// Short practice against a weakened Latchback after the charm lesson.
 pub const CRYPT_REHEARSAL: u8 = 15;
 
+const SHUTTLE_MS: u16 = 6000;
+
 pub(super) fn patrol(id: u8, elapsed: u16) -> Option<MobSnapshot> {
     let index = usize::from(id.checked_sub(HOLLOW_ECHO.id)?);
     let anchor = *isle::MONSTER_PATROL_ANCHORS.get(index)?;
@@ -31,14 +33,13 @@ pub(super) fn patrol(id: u8, elapsed: u16) -> Option<MobSnapshot> {
         } else {
             -1
         };
-        let phase = i32::from(elapsed % 4000);
-        p.x_mm += direction * (2000 - (phase - 2000).abs()) / 4;
+        // Half a meter out, a stop, half a meter back and another stop.
+        let phase = elapsed % (2 * SHUTTLE_MS);
+        let walk = i32::from((phase % SHUTTLE_MS).min(1000)) / 2;
+        let out = phase < SHUTTLE_MS;
+        p.x_mm += direction * if out { walk } else { 500 - walk };
         p.y_mm = Map::sample_height_mm(space, p.x_mm, p.z_mm);
-        mob.yaw_mrad = if (phase < 2000) == (direction > 0) {
-            1571
-        } else {
-            -1571
-        };
+        mob.yaw_mrad = if out == (direction > 0) { 1571 } else { -1571 };
     }
     Some(mob)
 }

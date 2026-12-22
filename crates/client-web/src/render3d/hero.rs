@@ -26,6 +26,7 @@ use wasm_bindgen::JsCast;
 use web_sys::{ImageBitmap, WebGlTexture};
 
 mod rigids;
+mod stance;
 use rigids::Rigids;
 mod pack;
 use pack::{Pack, textures};
@@ -301,13 +302,13 @@ impl Heroes {
             world_props: None,
             nature: None,
             plants: nature::Plantings::default(),
-            foliage: Rigids::new(nature::COUNT),
+            foliage: Rigids::new(nature::COUNT + 24),
             target: Vec3::ZERO,
             focus: Vec3::ZERO,
             wind: 0.,
             bend: [0.; 4],
             props: Rigids::new(10 + super::columns::PATROLS),
-            enemies: Rigids::new(super::columns::PATROLS),
+            enemies: Rigids::new(2 * super::columns::PATROLS),
             keys: Vec::with_capacity(super::columns::HEROES),
             instances: Vec::with_capacity(super::columns::HEROES),
         }

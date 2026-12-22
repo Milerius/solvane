@@ -63,7 +63,7 @@ fn all_species_are_grounded_and_private_only_at_gates() -> Result<(), &'static s
             .len(),
         9
     );
-    for tick in 0..40 {
+    for tick in 0..120 {
         let poses = world.resource::<CombatRoom>().mobs_for(HERO, space);
         for (i, mob) in poses.into_iter().enumerate() {
             if i < 9 {

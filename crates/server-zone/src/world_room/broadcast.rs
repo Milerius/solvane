@@ -98,6 +98,7 @@ impl FreeWorldActor {
         self.synchronize_clock();
         self.steer_datagrams();
         step_free_world(&mut self.world, TICK_MS);
+        self.note_voyages();
         let tick = self.world.resource::<FreeWorldClock>().tick;
         let skiff = self.world.resource::<SkiffState>().into();
         self.publish_clock(tick);

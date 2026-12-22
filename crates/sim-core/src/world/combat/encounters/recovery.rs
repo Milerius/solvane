@@ -1,6 +1,9 @@
 //! Portable checkpoints contain stable IDs only, never process-local entity handles.
 use super::{ActiveBattle, CombatRoom, EncounterBinding, RECONNECT_MS, World, commit_encounter};
-use crate::world::combat::{Arena, BELFRY_DUNGEON, Layout, SILENT_CRYPT, Team, patrol::public};
+use crate::world::combat::{
+    Arena, BELFRY_DUNGEON, Layout, SILENT_CRYPT, Team,
+    patrol::{CIRCUIT_MS, public},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -232,7 +235,7 @@ impl EncounterCheckpoint {
         if b.battle_id.0 == 0
             || b.battle_id.0 >= i64::MAX.cast_unsigned()
             || b.dungeon.run != 0
-            || self.phase_ms >= 8000
+            || self.phase_ms >= CIRCUIT_MS
             || self
                 .reconnect_ms
                 .iter()

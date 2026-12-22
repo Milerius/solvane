@@ -1,6 +1,7 @@
 //! Advance only the predicted clock on frame callbacks. Present snapshot poses at display rate.
 use super::{
-    FreePlayer, HudState, MovementState, StateMut, SurfaceKind, Vec3, focus, position, tile,
+    FreePlayer, HudState, MovementState, StateMut, SurfaceKind, Vec3, ecology, focus, position,
+    tile,
 };
 impl HudState {
     #[expect(
@@ -49,10 +50,21 @@ impl StateMut<'_> {
             }
         }
         let combat = &mut *self.combat;
-        let (footstep, cast) =
-            combat
-                .tactics
-                .advance(&combat.mobs, combat.battle.as_ref(), self.hero.local.id, dt);
+        let tactics = &mut combat.tactics;
+        let scene = ecology::Scene {
+            hero: self.hero.local.pos,
+            space: self.zone.space,
+            tick: self.net.tick,
+            calm: self.ui.reduced_motion,
+        };
+        ecology::advance(
+            &mut tactics.patrols,
+            &mut tactics.followers,
+            &combat.mobs,
+            &scene,
+            dt,
+        );
+        let (footstep, cast) = tactics.advance(combat.battle.as_ref(), self.hero.local.id, dt);
         if let Some((_, age)) = &mut self.hero.local.wave {
             *age += dt;
         }

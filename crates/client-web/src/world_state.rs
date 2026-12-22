@@ -1,6 +1,7 @@
 //! One predicted simulation and a presentation pose per visible character.
 mod actors;
 mod animation;
+mod ecology;
 mod gait;
 pub(crate) use gait::step_length;
 mod island;
@@ -17,6 +18,7 @@ use crate::camera::{Camera, meters};
 pub use crate::zone_view::arena_space;
 use bevy_ecs::prelude::{ResMut, Resource, World};
 use bevy_math::Vec3;
+pub use ecology::{PatrolPose, followers};
 use i18n::Locale;
 use kernel::{CharId, ClassId, RegionId, SpaceId, SurfaceKind, WorldPos};
 use proto::{WorldClientIntent as Intent, WorldPeerState as Peer, WorldServerEnvelope as Reply};

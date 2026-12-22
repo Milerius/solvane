@@ -1,0 +1,50 @@
+T-035  Worker 33  2026-12-22T09:27:29Z
+
+All commands ran in the feat/wave33-quests-bots-ecology worktree, on top of
+171eef8. python3 is blocked on this host, so cargo, just and scripts ran under
+"uv run --no-project". Browser automation was not allowed and nobody has seen
+the running game yet. Task and ADR number 34 are used by Wave 32 on main.
+
+$ just pr-ready
+pr-ready PASS. bare_allow=0, prod_unwrap=0, forbidden dashes 0, largest Rust
+file 496/500, frontend 450/450, ECS fields 14/14 and 11/14, i18n 5 x 460 keys
+$ cargo nextest run --workspace --locked --no-fail-fast -j 6
+944 tests run: 944 passed, 2 skipped
+(client-web 195, sim-core 154, server-zone 357, other crates 238)
+$ cargo test --workspace --doc --locked
+exit 0, there are no doc tests
+$ cargo clippy --workspace --all-targets -- -D warnings
+exit 0
+$ cargo test --manifest-path tooling/xtask/Cargo.toml
+13 passed
+$ just wasm-check && just wasm-build
+wasm-build OK (dist/client_web_bg.wasm = 770399 bytes <= 768 KiB)
+$ node --test crates/client-web/*_test.mjs
+    crates/client-web/static/js/*_test.mjs crates/client-web/test/wasm_smoke.mjs
+tests 233, pass 233, fail 0
+$ python tools/wgsl/validate_wgsl.py   (naga)
+19/19 PASS (100%)
+$ just statechart-all
+149 + 168228 + 220 + 45738 + 69038 = 283373 states, 0 violations
+$ just replay-formal
+5 ECS, 5 SQLite, 11 actor and HTTP, 5 backend passed
+$ just kani
+23 successfully verified harnesses, 0 failures, 23 total
+$ just lean-check
+Build completed successfully (15 jobs)
+$ check_sync.py
+Formal snapshot matches all 164 recorded files.
+
+Not run: cargo mutants and Anneal. sim-math and the proofs are unchanged.
+
+Failures seen and resolved during the work
+- Two published-binary tests failed in every full run and passed alone.
+  mount_replay.mjs replaced the global MessageEvent without restoring it. It
+  now restores it. No assertion changed.
+- The binary reached 792273 bytes. Two f32::clamp calls with bounds that are
+  not constants linked the float printer. They now use max and min.
+
+Checks of the checks
+- Five defects planted in the client were all caught by quest_audit_test.mjs.
+- 60 bots, 1200 ticks, client replay: longest walk on the spot 0.117 s clean
+  and 0.250 s lossy, largest frame step 0.074 m clean and 0.162 m lossy.

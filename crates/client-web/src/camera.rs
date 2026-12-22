@@ -301,7 +301,9 @@ impl Camera {
         } else {
             22_f32.to_radians()
         };
-        self.target_pitch = (self.target_pitch + dy * 0.006).clamp(min, 62_f32.to_radians());
+        self.target_pitch = (self.target_pitch + dy * 0.006)
+            .max(min)
+            .min(62_f32.to_radians());
     }
 
     pub fn reset(&mut self) {
@@ -322,7 +324,9 @@ impl Camera {
     pub fn zoom(&mut self, delta: f32) {
         if self.return_view.is_none() {
             self.target_distance = (self.target_distance + delta)
-                .clamp(7.5, if self.exploration.is_some() { 47. } else { 25. });
+                // A clamp with a computed bound links the float printer into the bundle.
+                .max(7.5)
+                .min(if self.exploration.is_some() { 47. } else { 25. });
         }
     }
 

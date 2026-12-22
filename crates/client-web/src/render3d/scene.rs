@@ -457,7 +457,10 @@ fn echo_model(s: &super::State, t: f32) -> Option<Mat4> {
             .find(|(m, _)| m.id == sim_core::HOLLOW_ECHO.id && m.alive && !m.in_combat)?;
         (p.pos, p.yaw, 0., 0.)
     };
-    let lift = 0.026 * (t * 2. * FRAC_PI_4).sin();
+    // A slow hover on two unrelated rhythms never looks like a loop.
+    let t = if s.ui.reduced_motion { 0. } else { t };
+    let lift = 0.026 * (t * 2. * FRAC_PI_4).sin() + 0.05 * (t * 0.61).sin();
+    let tilt = tilt + 0.045 * (t * 0.83).sin();
     Some(
         Mat4::from_translation(pos + Vec3::Y * lift)
             * Mat4::from_rotation_y(yaw + PI)

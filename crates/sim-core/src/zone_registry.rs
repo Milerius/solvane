@@ -106,6 +106,18 @@ impl Grid {
     }
 }
 
+/// Reach of a story stand. Every shrine step happens at the Map Table. Its
+/// collider is 3.7 m by 2.4 m, so the corners stand 2.85 m from the center.
+/// The room accepts [`crate::STORY_GRACE_MM`] more, because an intent arrives
+/// a few ticks after the pose that offered it.
+pub fn story_reach_mm(space: SpaceId) -> u16 {
+    if space == SpaceId::ShrineInterior {
+        3000
+    } else {
+        2500
+    }
+}
+
 /// Horizontal reach of mainland work surfaces and the hatch.
 pub fn within_reach(a: WorldPos, b: WorldPos) -> bool {
     let x = i64::from(a.x_mm.abs_diff(b.x_mm));

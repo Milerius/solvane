@@ -1,16 +1,18 @@
-sync_commit = "5b0c6d1b9afb16268fc861942ee5c3fb82bb490f"
-snapshot = "Wave 29 mounts, 2026-12-22. The commit is the baseline. The mount change is uncommitted, so SHA-256 identifies the reviewed files."
+sync_commit = "171eef8b365618d91a33190ab0529a503a261410"
+snapshot = "Wave 33 quests, bots and ecology, 2026-12-22. The commit is the baseline. The wave is uncommitted, so SHA-256 identifies the reviewed files."
 command = "just verify-formal"
 drift_check = "just formal-sync"
 maintenance = "Review changed symbols, rerun affected suites, repeat negative controls and refresh receipts before replacing digests. See rust-maintain-proofs."
 charts = "See rust-statechart. No cross-label transitions suppressed. Same-label moves are merged only in the rendering."
 
 [gates]
+wave33 = "All exit 0. Five models: 149 + 168228 + 220 + 45738 + 69038 = 283373 states, 0 violations. Replay passed 5 ECS, 5 SQLite, 11 actor and HTTP, 5 backend. Kani verified 23 of 23. Lean built 15 jobs. No model, property, bound or proof changed. The recipes ran under uv run --no-project, because this host blocks python3."
+audit_wave33 = "Reviewed 6 changed inputs. patrol.rs and recovery.rs change the walk timing and the accepted phase range, mod.rs and world.rs change exports, broadcast.rs records skiff passengers, and tests/mainland.rs adds the audit module. No modeled guard changed. ecology.rs joins the coverage because patrol.rs takes its walk time from it."
 wave29 = "All exit 0. Five models: 149 + 168228 + 220 + 45738 + 69038 = 283373 states, 0 violations. Replay passed 5 ECS, 5 SQLite, 11 actor and HTTP, 5 backend. Kani verified 23 of 23. Lean built 15 jobs, 38 theorems, 0 sorry. The recipes call python3, which this host blocks, so the same scripts ran through uv run python."
 formal = "Ran individually, all exit 0. just statechart-all checked 149 + 168228 + 220 + 15036 + 69038 = 252671 states, 0 violations. just replay-formal passed 4 ECS, 4 SQLite, 11 actor and HTTP, 5 backend. just kani verified 22/22. just lean-check built 15 jobs, 36 theorems, 0 sorry."
 audit = "Reviewed 51 changed inputs (7 sim-core, 14 server-db, 28 server-zone, 2 client-web). No change to a modeled guard found within the stated bounds. All 4 additional production adapters passed. The auth, model, scalar math and Lean input hashes were unchanged."
 tests = "cargo test --locked -p sim-math -p protocol-models -p sim-core -p server-db -p auth --quiet exited 0. cargo test --locked -p server-zone --bin server-zone -- world_room::cluster:: passed 7/7."
-sync = "just formal-sync matched all 160 recorded files."
+sync = "just formal-sync matched all 164 recorded files."
 drift_negative = "In an isolated snapshot, a newline appended to starter.rs made check_sync.py exit 1 naming only that file."
 history = "Earlier model negative controls, mutation and Anneal receipts below are historical. The bounded checks do not prove full implementation equivalence."
 
@@ -33,6 +35,7 @@ covered_files = [
   "testing/protocol-models/src/chart.rs", "testing/protocol-models/src/combat_lifecycle_v2.rs",
   "testing/protocol-models/src/dungeon_walkable_rooms.rs", "testing/protocol-models/src/paperdoll_craft_economy.rs",
   "crates/sim-core/src/world/combat/mod.rs", "crates/sim-core/src/world/combat/patrol.rs",
+  "crates/sim-core/src/world/combat/ecology.rs",
   "crates/sim-core/src/world/combat/admission.rs", "crates/sim-core/src/world/combat/packs.rs",
   "crates/sim-core/src/world/combat/leases.rs", "crates/sim-core/src/world/combat/turns.rs",
   "crates/sim-core/src/world/combat/actions.rs", "crates/sim-core/src/world/combat/ways.rs",
@@ -360,7 +363,7 @@ passed = 3
 "crates/server-zone/src/room/tests.rs" = "16eaadcc4d299033d4d00c7bc45639fcd9b9094c68768deab2084514475697fa"
 "crates/server-zone/src/world_room.rs" = "3bd095fe4490cdd7d7dc8c552363964407fc409f9470967391afbb3d33c2a481"
 "crates/server-zone/src/world_room/actions.rs" = "db931d0203a815575a6a2623c83855d45f7374844de5ff6a250b322953e39666"
-"crates/server-zone/src/world_room/broadcast.rs" = "ad60cff0a2402b61455b7df1554503df3263b3061e330de56167fc9beed98315"
+"crates/server-zone/src/world_room/broadcast.rs" = "07cf29496742239ecd68b18271ffbf64f0951c5ca573ae7aa44b3f34664b86df"
 "crates/server-zone/src/world_room/cluster.rs" = "2c2838b81c09fa8e4a5df2efc32b1986a9eed43571c06f3574facb947cce5ce3"
 "crates/server-zone/src/world_room/cluster/actor.rs" = "503a691232221606985ed774727fe40fac44344fb4decc9617e5a903404674d7"
 "crates/server-zone/src/world_room/cluster/admission.rs" = "b38ea46e3613e71f138210fccdce11a0c2e018361a2f9a3871b89cea2ac3f63e"
@@ -377,7 +380,7 @@ passed = 3
 "crates/server-zone/src/world_room/sanctuary.rs" = "6c3f46f9ac715eb096d45b29f8518b8606e54d59da596601058956515026aa42"
 "crates/server-zone/src/world_room/tests.rs" = "2de50cecd78676be19528a390bb337a431b481b2926a7bc92a50d54b8c6d187a"
 "crates/server-zone/src/world_room/tests/lobby.rs" = "fc7d268c202d1a5e25e7a7fe1a378b750fdf14d6cdb19e7c7f8d80038f965d86"
-"crates/server-zone/src/world_room/tests/mainland.rs" = "45de3e17698ea5654dfecd3f9afc55a413a4f0ba75571af1a4ab2ebcf50d9538"
+"crates/server-zone/src/world_room/tests/mainland.rs" = "2d1f1523064e07cee335e384ee4ad322f8e97d9c3e11b449df57be7164d71c4a"
 "crates/server-zone/src/world_room/tests/mainland/walk.rs" = "ec4f5db6da924ddacea1680adcf917928abc5557ced56d5f63f9109ff23d3274"
 "crates/server-zone/src/world_room/tests/persistence.rs" = "e3932a9e13f03b38bc101580886edd73c045b76052e55434534c1f65d6b58e59"
 "crates/server-zone/src/world_room/tests/settlement.rs" = "fc4d5c77772544c3ead811e57e1ca5fec09c6d0a839526526e7e42bb9ebade56"
@@ -391,21 +394,22 @@ passed = 3
 "crates/sim-core/src/board.rs" = "18bad2852d7cef5abacb7896e082098e19a743235ce421cb65c1a918ff443d57"
 "crates/sim-core/src/lib.rs" = "b11d4596ec8cd4fdf7d82891b74bbd31bc3d4bd7c67aa50cef539da5806f0ba8"
 "crates/sim-core/src/starter.rs" = "ec30cb4f4423228913bd189f68f50b7d3b46407e1e90c294a446d9ba46ed471b"
-"crates/sim-core/src/world.rs" = "856f49a1b74460cdf2ffee213599c67c161a5f4f7ec26439f72d5226be75cbac"
+"crates/sim-core/src/world.rs" = "90262c2bdf46b2ca61d1cf233c7a46aa8c1fc178257e3223226b97ae4f9d759b"
 "crates/sim-core/src/world/combat/actions.rs" = "04362b120cf3d7fa39211a017ad907abfd2da20f8612d22014f1b9d925d45366"
 "crates/sim-core/src/world/combat/admission.rs" = "8a8542569edcee7ac4ff2904304b6d3479a3cec52dac96fd3eae853bcaf2d69f"
 "crates/sim-core/src/world/combat/arena.rs" = "ebab9e13b7f68ce5379b0c6b9d9e963897fe7366f7347ae365e66659722837ca"
 "crates/sim-core/src/world/combat/arena/search.rs" = "30efe1cfaa4d058a57450242815aa249c851b9200e732b5a66e309748083d7d6"
 "crates/sim-core/src/world/combat/balance.rs" = "78524970ea71112b86ba11d0fbed955a2620cb5a0ecff82fdc7d972e83f0f82a"
 "crates/sim-core/src/world/combat/descent.rs" = "1c0b6dbccbd78aed8d009e6cd81eaac44e29014e792740f528ddd7e1366800fc"
+"crates/sim-core/src/world/combat/ecology.rs" = "b53167f060addb35565e61be5a8f4d2983fb4659dbe80eb81e006c2702192b02"
 "crates/sim-core/src/world/combat/encounters.rs" = "dfb4eae0f22fcec023caa56f5251b3bd239cdde0cacf0bcb764533b24f680db1"
 "crates/sim-core/src/world/combat/encounters/fighters.rs" = "a4cdfff1060a25051124242c4b429e078ede9f086dc54437e54fd09111ef7a9c"
-"crates/sim-core/src/world/combat/encounters/recovery.rs" = "f8a6bca41ca144bffd5a1979ca8240f5db4344866ef1ba1e0b5108da9ea7377a"
+"crates/sim-core/src/world/combat/encounters/recovery.rs" = "85ea0ce9013c674069c3ba4c22c6bd23c5e3cc157a672d576ee44723fd477a7e"
 "crates/sim-core/src/world/combat/forecast.rs" = "e46dd1f095a97ce8586b62e252ded214ff7ee097f5044a7eb0a48c0205177ecb"
 "crates/sim-core/src/world/combat/leases.rs" = "475657465581399723b4bb6d03259959c167e9cfaed9c1e1ec0412dd0e5087aa"
-"crates/sim-core/src/world/combat/mod.rs" = "505b134ead38ba13092328be209b201481956bf4effbe7bb7921c301342aeea4"
+"crates/sim-core/src/world/combat/mod.rs" = "a112824ef4e5991cba05f612ab927a9b7bac73f99e1c9091642582ebeb1cfcc4"
 "crates/sim-core/src/world/combat/packs.rs" = "a4ca627ad2fd2dd90bb3071b8eff5a889bcf144b80c56dcad95b554ca98fda2e"
-"crates/sim-core/src/world/combat/patrol.rs" = "41825c4c4a05327438a438e88e589f7a6ee3e656c650cdd42b053cc7e4d6dc1a"
+"crates/sim-core/src/world/combat/patrol.rs" = "4d076a49c901068ec8acc96b97720a4ab288f1d258b5ce86cf3a21c487627138"
 "crates/sim-core/src/world/combat/resolution.rs" = "80290382cc42ecef36e3a8a751ad97ff2f2c77003f5125315ce1d80e67470eda"
 "crates/sim-core/src/world/combat/talents.rs" = "de7876b890e01fb60f867e741abe56c30efe4ef2b31f1a9e248699e20e3e5d84"
 "crates/sim-core/src/world/combat/turns.rs" = "c3ac99e97c036858f98771a93624e1aba39bb196de240e1ef883ed00b920e105"

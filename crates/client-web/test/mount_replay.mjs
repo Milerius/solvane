@@ -10,7 +10,7 @@ class Message extends Event {
 }
 
 export async function replayMounts({game,api,gl,output,time,native}) {
-  const calls={...gl.calls}, {lookups,pinReads}=gl, connect=globalThis.connectWorld, socket={close() {},send() {},readyState:1};
+  const calls={...gl.calls}, {lookups,pinReads}=gl, connect=globalThis.connectWorld, message=globalThis.MessageEvent, socket={close() {},send() {},readyState:1};
   const {installMounts,previewMount}=await import(new URL('js/mounts.js?v=32',output));
   // Published imports carry a content hash. Share the state of the mount module.
   const [,state]=/from '\.\/(state\.js[^']*)'/.exec(String(readFileSync(new URL('js/mounts.js',output))));
@@ -82,7 +82,7 @@ export async function replayMounts({game,api,gl,output,time,native}) {
   assert.deepEqual(draw(),[]);
   sessionState.character=null;
   game.leave_world();
-  Object.assign(globalThis,{connectWorld:connect,mountPose:pose});
+  Object.assign(globalThis,{connectWorld:connect,mountPose:pose,MessageEvent:message});
   Object.assign(gl,{lookups,pinReads});
   Object.assign(gl.calls,calls); // The caller measures its own frames.
   return frames;

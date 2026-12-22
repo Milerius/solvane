@@ -216,6 +216,7 @@ gait_run = Courir
 gait_walk = Marcher
 region_status_attuned = Lien établi
 region_status_explore = Explorez pour établir le lien
+quest_objective = Terminez d’abord l’étape précédente de cette quête.
 travel_too_far = Rapprochez-vous de la porte ou du ponton.
 warp = Voyager
 close = Fermer

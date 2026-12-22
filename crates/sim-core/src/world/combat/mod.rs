@@ -19,8 +19,10 @@ mod descent;
 pub use descent::*;
 pub use kernel::dungeon::BELFRY_DUNGEON;
 mod challenge;
+mod ecology;
 mod effects;
 pub use challenge::{Challenge, ChallengeStatus};
+pub use ecology::{Errand, errand};
 pub use effects::{EffectOp, StateFlag};
 pub use kernel::{
     Facing, GearId,

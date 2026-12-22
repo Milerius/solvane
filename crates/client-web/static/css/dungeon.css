@@ -21,6 +21,9 @@ body[data-screen="world"] #dungeon-modal{width:min(650px,94vw);gap:12px}
 #boss-phase{flex-basis:100%;font:700 12px/1.35 system-ui;color:#83fff0;letter-spacing:.025em;user-select:text}
 #boss-phase.pulse{color:#ffb6b2}
 #tonic-bar,#story-steps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;pointer-events:auto}
+#story-steps kbd{margin-right:8px}
+#story-steps .step-hint{padding:8px 14px;border-radius:8px;background:#061a2ae0;border:1px solid #58c4ba6b;color:#ffe8b0;font:600 13px/1.4 system-ui}
+#story-steps[data-keys]:not([hidden])~#interact kbd{display:none}
 #tonic-bar button{padding:2px 7px;font-size:11px}
 body:is(.combat,.fitting) #story-steps,body:has(dialog[open]:not(.atelier-panel),#map.visible) #story-steps{display:none}
 @media(max-width:550px){

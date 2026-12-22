@@ -1,4 +1,5 @@
 use super::*;
+mod crowd;
 mod lifecycle;
 use crate::{POND_CENTER, SHRINE_DOOR_POS, WAYSTONE_ARCH_POS, continent_map::*};
 use FreeWorldMap as Map;

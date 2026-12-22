@@ -51,22 +51,31 @@ impl Rigids {
         });
     }
 
+    pub(super) fn extend(&mut self, rigids: impl IntoIterator<Item = Rigid>) {
+        for r in rigids {
+            self.push(&r);
+        }
+    }
+
     pub(super) fn pack_gpu(&self, out: &mut Packet, pack: &super::Pack, id: usize, target: Vec3) {
         for ((pos, mesh), rigid) in self.roots().zip(&self.surfaces) {
-            // Deformation modes of hero.wgsl. Guides are 4 to 6, plants 8 to 15.
+            // Deformation modes of hero.wgsl. Guides are 4 to 6, plants 8 to 15,
+            // the three animals -1 to -3.
+            let mesh_mode = f32::from(mesh);
             let mode = if id == textured(9) {
-                8 + mesh
+                8. + mesh_mode
             } else if id == textured(8) && mesh < GUIDES {
-                4 + mesh
+                4. + mesh_mode
+            } else if id == textured(7) {
+                -1. - mesh_mode
             } else {
-                0
+                0.
             };
             let model = rigid.model(pos);
             let mesh = usize::from(mesh);
             let passes = Passes::opaque(casts_shadow(target, pos));
             for (p, d) in pack.meshes[mesh].iter().enumerate() {
-                let mut surface =
-                    GpuSurface::material(&pack.materials[d.material], f32::from(mode));
+                let mut surface = GpuSurface::material(&pack.materials[d.material], mode);
                 surface.0[..3].copy_from_slice(&rigid.tint);
                 surface.0[7] = rigid.flash;
                 surface.gait(rigid.gait);
@@ -101,7 +110,6 @@ impl Pass {
             if let Some(programs) = color {
                 pack.bind(gl);
                 if plants {
-                    programs.tone.set(gl, [1.; 3]);
                     let p = heroes.focus;
                     gl.uniform4f(Some(&programs.plant_focus), p.x, p.y, p.z, 1.);
                     programs.tint(gl, &[[1.; 3]; 4], 0.);
@@ -121,21 +129,19 @@ impl Pass {
                     };
                     self.skinned.set(gl, if crown { 3 } else { 0 });
                     self.breeze.set(gl, t);
-                } else if props {
-                    if id < GUIDES {
-                        let (phase, weight, look) = rigid.gait;
-                        self.skinned.set(gl, 2);
-                        gl.uniform1i(Some(&self.guide), i32::from(id));
-                        gl.uniform4f(Some(&self.gait), phase, weight, heroes.wind + pos.x, look);
-                    } else {
-                        self.skinned.set(gl, 0);
-                    }
+                } else if !props || id < GUIDES {
+                    let (phase, weight, look) = rigid.gait;
+                    self.skinned.set(gl, if props { 2 } else { 4 });
+                    gl.uniform1i(Some(&self.guide), i32::from(id));
+                    gl.uniform4f(Some(&self.gait), phase, weight, heroes.wind + pos.x, look);
+                } else {
+                    self.skinned.set(gl, 0);
                 }
-                if let Some(programs) = color
-                    && !plants
-                {
+                if let Some(programs) = color {
                     programs.tone.set(gl, rigid.tint);
-                    programs.tint(gl, &[[1.; 3]; 4], rigid.flash);
+                    if !plants {
+                        programs.tint(gl, &[[1.; 3]; 4], rigid.flash);
+                    }
                 }
                 matrix(gl, &self.model, rigid.model(pos));
                 pack.draw(gl, mesh, env);

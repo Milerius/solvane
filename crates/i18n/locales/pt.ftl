@@ -216,6 +216,7 @@ gait_run = Correr
 gait_walk = Caminhar
 region_status_attuned = Vínculo ativo
 region_status_explore = Explore para vincular
+quest_objective = Conclua antes a etapa anterior desta missão.
 travel_too_far = Aproxime-se da porta ou do cais.
 warp = Viajar
 close = Fechar
