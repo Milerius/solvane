@@ -81,11 +81,16 @@ impl ActiveBattle {
         Ok(())
     }
 
+    /// Two or more human seats share one turn clock. Solo fights stay untimed.
+    pub(super) fn timed(&self) -> bool {
+        self.phase() == BattlePhase::Active && self.participants().nth(1).is_some()
+    }
+
     /// The mailbox applies timeouts through the normal durable action path.
     pub(super) fn timeout(
         &self,
         offline: &[Option<u16>; 4],
-        wait: u16,
+        turn_over: bool,
     ) -> Option<(super::CharId, BattleAction)> {
         if self.walk.is_some() {
             return None;
@@ -99,7 +104,7 @@ impl ActiveBattle {
                 }
             }
         }
-        if self.phase() == BattlePhase::Active && wait >= 20000 {
+        if self.phase() == BattlePhase::Active && turn_over {
             return Some((
                 self.units[usize::from(self.active_unit)].owner?,
                 BattleAction::CombatEndTurn,

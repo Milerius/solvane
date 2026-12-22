@@ -234,6 +234,14 @@ fn verify_packs(guide: &Value, monsters: &[Value]) -> TestResult {
             assert!(p[k].is_u64());
         }
         assert!(p["zone_id"].is_string());
+        // Dungeons and the practice ring keep a fixed board. Patrols vary.
+        let board = match id {
+            6 => 1,
+            14 | 15 => 3,
+            16 => 7,
+            _ => 0,
+        };
+        assert_eq!(p["board_id"], board, "{id}");
         assert!(
             p["members"]
                 .as_array()

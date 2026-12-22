@@ -1,0 +1,75 @@
+/* Turn order. A card carries identity, team, life, guard, order and clock. */
+#timeline{--tile:62px;position:fixed;top:calc(var(--top) + 88px);right:var(--edge);display:grid;justify-items:end;gap:6px;
+ pointer-events:none}
+#timeline.compact,#timeline:has(#initiative>:nth-child(7)){--tile:46px}
+#timeline-tools{display:flex;align-items:center;gap:3px;padding:3px 5px;pointer-events:auto;border-radius:8px;
+ background:var(--glass);border:1px solid #6e735c}
+#timeline-title{font:600 12px var(--serif);color:var(--gold);padding:0 5px}
+#timeline.compact #timeline-title{display:none}
+#timeline-tools button{width:26px;min-height:26px;padding:0;justify-content:center;color:var(--muted);background:none;border-color:transparent}
+#timeline-tools button[aria-pressed=true]{color:var(--cyan)}
+#timeline-fold[aria-expanded=false] svg{rotate:180deg}
+#initiative{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+#initiative>li{position:relative;color:#7edcff;transition:translate .18s ease-out}
+#initiative>.foe{color:#ff9883}
+#initiative>.summon{scale:.8;transform-origin:right}
+#initiative>.acting{translate:-10px}
+.fighter{position:relative;display:block;width:var(--tile);height:var(--tile);min-height:0;padding:0;pointer-events:auto;color:inherit;
+ border:1px solid #0009;border-left:4px solid currentColor;border-radius:7px;background:radial-gradient(ellipse at 50% 20%,#24515a,#0a1a24 78%);
+ box-shadow:0 2px 6px #000a}
+.foe .fighter{border-left-style:double;background:radial-gradient(ellipse at 50% 20%,#573039,#170d17 78%)}
+.fighter:is(:hover,:focus-visible){filter:brightness(1.2);outline:2px solid #fffbe0;outline-offset:1px}
+.acting .fighter{box-shadow:0 0 0 2px var(--gold),0 0 16px #ffcd6388}
+.fighter .face{position:absolute;inset:2px 2px 12px;display:grid;place-items:center;overflow:hidden;border-radius:4px}
+.fighter .beast-art{width:100%;height:100%;min-width:0;border:0;border-radius:4px;background-repeat:no-repeat}
+.fighter .face .sigil{width:74%;height:74%;color:#ffdf86;stroke-width:1.4}
+.fighter>i{position:absolute;left:3px;right:3px;bottom:3px;height:6px;border-radius:3px;
+ background:linear-gradient(to right,currentColor var(--life),#ffffff1f var(--life));box-shadow:0 0 0 1px #020b12}
+.fighter>.guard{bottom:10px;height:4px;background:linear-gradient(to right,#e4f6ff var(--life),#ffffff1f var(--life))}
+.fighter .order{position:absolute;top:-4px;left:-9px;min-width:17px;padding:2px 3px;text-align:center;border-radius:9px;
+ font:800 11px/1 system-ui;color:#1c1206;background:linear-gradient(#ffe8a6,#d69e43);box-shadow:0 0 0 1px #4e300f}
+.fighter .tag{position:absolute;top:-5px;right:-3px;padding:2px 5px;border-radius:7px;font:750 9px/1 system-ui;color:#06201f;background:var(--cyan)}
+.fighter .tag:empty,.fighter .clock{display:none}
+.leader .face:after,.champion .face:after{content:'\265B';position:absolute;top:0;right:3px;font:14px/1 system-ui;color:#ffdc7d;text-shadow:0 1px 2px #000}
+.champion .face:after{content:'\2605'}
+/* The mask drains clockwise. The number keeps the clock readable without color. */
+.timed .face:before{content:'';position:absolute;inset:0;z-index:1;
+ background:conic-gradient(transparent var(--clock,100%),#04101ad6 var(--clock,100%))}
+.timed .fighter .clock{display:block;position:absolute;right:3px;bottom:13px;z-index:2;font:850 15px/1 system-ui;color:#ffe8a6;
+ -webkit-text-stroke:3px #10181d;paint-order:stroke fill}
+.late .fighter{box-shadow:0 0 0 2px #ffae42,0 0 16px #ff9b2f99}
+.urgent .fighter{box-shadow:0 0 0 3px #ff5c4d,0 0 18px #ff4b3cb0}
+.urgent .fighter .clock{color:#ff9c8c}
+/* Labels reach over the board. They must not take its clicks. */
+.fighter :is(.states,.who){pointer-events:none}
+.fighter .states{position:absolute;top:1px;right:calc(100% + 13px);width:max-content}
+.fighter .who{position:absolute;right:calc(100% + 13px);top:22px;display:none;gap:1px;padding:5px 9px;width:max-content;max-width:190px;text-align:right;
+ border-radius:7px;border-right:3px solid currentColor;background:#08161ff0;box-shadow:0 2px 8px #000a}
+.fighter:is(:hover,:focus-visible) .who,.acting .who{display:grid}
+.who b{font:650 12px/1.2 var(--serif);color:var(--gold);overflow:hidden;text-overflow:ellipsis}
+.who small{font:650 11px/1.2 system-ui;color:var(--ink)}
+.who .points{color:var(--cyan)}
+#initiative>.fallen{opacity:.45;filter:grayscale(1)}
+.fallen .face:before{content:'';position:absolute;inset:0;z-index:1;
+ background:linear-gradient(45deg,transparent 47%,#ffb5a6 47% 53%,transparent 53%)}
+.state{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;color:#ffd3a6;background:#5e2a29;
+ box-shadow:0 0 0 1px #061019}
+.states{display:flex;gap:3px;align-items:center}
+.states[data-more]:not([data-more=""]):after{content:attr(data-more);font:750 10px/1 system-ui;color:var(--ink);text-shadow:0 1px 2px #000}
+.state svg{width:13px;height:13px;stroke-width:2.2}
+.state span{position:absolute;right:-4px;bottom:-4px;min-width:11px;padding:1px 2px;border-radius:6px;font:800 9px/1 system-ui;color:#fff;background:#0a141b}
+.state span:empty{display:none}
+.state:is(.wet,.shock){color:#b4fbff;background:#134365}
+.state:is(.poison,.root){color:#c3ff8b;background:#2c4821}
+.state:is(.guard,.haste){color:#a7ffe5;background:#0d4c48}
+.state.weak{color:#f6cbff;background:#532966}
+@media(max-height:800px){#timeline{--tile:46px}}
+@media(max-width:800px){
+ #timeline{--tile:40px;top:calc(var(--top) + 96px);right:0;left:0;justify-items:center;gap:3px}
+ #timeline.compact{--tile:34px}
+ #timeline-title,.fighter .states,.acting .who{display:none}
+ #initiative{display:flex;gap:6px;padding-left:8px}
+ #initiative>.acting{translate:0 5px}
+ .fighter .who{right:auto;left:0;top:calc(100% + 6px);text-align:left}
+}
+@media(prefers-reduced-motion:reduce){#initiative>li{transition:none}}

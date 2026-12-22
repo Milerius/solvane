@@ -1,0 +1,66 @@
+/* Nameplates keep a fixed screen size. Zoom never shrinks the numbers. */
+#nameplates{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.nameplate{position:absolute;top:0;left:0;width:92px;translate:-50% -100%;display:grid;gap:2px;color:#58cdf5;--turn:0deg}
+.nameplate.foe{color:#ff7b63}
+.nameplate i{position:relative;display:block;height:8px;border-radius:4px;background:#07131be8;box-shadow:0 0 0 1px #020a10,0 0 0 2px currentColor}
+.nameplate .life:before,.nameplate .life em,.nameplate .guard:before{content:'';position:absolute;inset:0 auto 0 0;border-radius:4px}
+/* The pale trail follows slowly. The forecast hatches what the cast removes. */
+.nameplate .life:before{width:var(--life);background:#fff4cf;transition:width .3s .12s ease-out}
+.nameplate .life em{width:min(var(--life),var(--left,100%));background:linear-gradient(#ffffff55,transparent 55%),currentColor}
+.nameplate.threatened .life:before{background:repeating-linear-gradient(115deg,#fff0ba 0 3px,#c9472f 3px 6px);transition:none;
+ animation:threat .7s ease-in-out infinite alternate}
+@keyframes threat{to{filter:brightness(1.35)}}
+.nameplate.lethal .life{box-shadow:0 0 0 1px #020a10,0 0 0 2px #ff5442,0 0 12px #ff4934}
+.nameplate.wounded .life em{background:linear-gradient(#ffffff44,transparent 55%),#ff9a3c}
+.nameplate .guard{height:5px;margin:1px 0;box-shadow:0 0 0 1px #020a10}
+.nameplate .guard:before{width:var(--life);background:repeating-linear-gradient(120deg,#d8f5ff 0 4px,#7cc4ee 4px 7px)}
+.nameplate small{position:absolute;inset:-4px 0;display:none;place-items:center;font:750 11px/1 system-ui;color:#fff;
+ -webkit-text-stroke:3px #0b1a22;paint-order:stroke fill}
+.nameplate:is(.acting,.threatened,.wounded) small,body.details .nameplate small{display:grid}
+.nameplate .states{justify-content:center;min-height:18px}
+.nameplate .below{display:flex;align-items:center;justify-content:center;gap:4px;height:13px}
+.nameplate .facing{width:11px;height:11px;rotate:var(--turn);background:#ffe9a8;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+ clip-path:polygon(50% 0,100% 100%,50% 70%,0 100%)}
+.nameplate .cue{padding:2px 5px;border-radius:6px;font:750 10px/1 system-ui;color:#d4dadb;background:#222d33ee;box-shadow:inset 0 0 0 1px var(--tone)}
+.nameplate .cue.weak{color:#ffe08a;background:#4a2c0bee}
+.nameplate.acting i{box-shadow:0 0 0 1px #020a10,0 0 0 2px var(--gold),0 0 10px #ffce5a99}
+.nameplate .spent{position:absolute;top:calc(100% + 14px);left:50%;translate:-50%;white-space:nowrap;font:800 13px/1 system-ui;color:#a5e9ff;
+ -webkit-text-stroke:3px #0b2230;paint-order:stroke fill;animation:spent 1s ease-out both}
+@keyframes spent{from{opacity:0;transform:translateY(-6px)}15%,70%{opacity:1;transform:none}to{opacity:0;transform:translateY(9px)}}
+#combat-floaters .hit{color:#fff;font-size:20px;-webkit-text-stroke:4px #4b1712}
+#combat-floaters .solid{font-size:26px}
+#combat-floaters .heavy{font-size:34px}
+#combat-floaters .flank{color:#ffce70}
+#combat-floaters .punch{color:#ffe07a;-webkit-text-stroke-color:#7a1622;rotate:-4deg;text-shadow:0 0 14px #ff8b2f,0 3px 4px #35100999}
+.fighter-card{position:fixed;left:var(--edge);top:calc(var(--top) + 150px);width:236px;display:grid;gap:8px;padding:10px 12px;color:var(--ink);
+ border-radius:10px;border:1px solid #6fa69c;border-top:3px solid #7edcff;background:linear-gradient(150deg,#163740f5,#08141df5);
+ box-shadow:0 6px 22px #020b15a0;font:600 12px/1.35 system-ui}
+.fighter-card.foe{border-top-color:#ff9883}
+.fighter-card header{display:grid;grid-template-columns:1fr auto auto;gap:7px;align-items:center}
+.fighter-card strong{font:600 16px/1.15 var(--serif);color:var(--gold)}
+#fighter-close{min-height:24px;width:24px;padding:0;justify-content:center;font-size:15px}
+#fighter-life{height:19px;display:grid;place-items:center;border-radius:5px;font:750 12px/1 system-ui;text-shadow:0 1px 3px #000;
+ background:linear-gradient(#e9f8ff,#7cc4ee) left bottom/var(--guard) 4px no-repeat,
+ linear-gradient(#2bb7a0,#0e6b62) left/var(--life) 100% no-repeat,#07131b}
+.foe #fighter-life{background:linear-gradient(#e9f8ff,#7cc4ee) left bottom/var(--guard) 4px no-repeat,
+ linear-gradient(#e2604c,#97291f) left/var(--life) 100% no-repeat,#07131b}
+.fighter-card dl{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0}
+.fighter-card dl div{display:grid;justify-items:center;gap:1px;padding:4px 2px;border-radius:5px;background:#ffffff0c}
+.fighter-card dt{font-size:10px;color:var(--muted)}
+.fighter-card dd{margin:0;font-weight:750}
+.fighter-card .zero{opacity:.5}
+#fighter-elements{grid-template-columns:repeat(4,1fr)}
+#fighter-elements dt{color:var(--tone)}
+#fighter-states{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none}
+#fighter-states li{padding:2px 7px;border-radius:9px;background:#0d4c48;font-size:11px}
+@media(max-width:800px){
+ .nameplate{width:72px}
+ .nameplate i{height:6px}
+ .nameplate .guard{height:4px}
+ .fighter-card{top:auto;bottom:210px;width:min(236px,60vw);gap:5px;padding:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ .nameplate .life:before{transition:none}
+ .nameplate.threatened .life:before,.nameplate .spent{animation:none}
+ #combat-floaters .punch{rotate:none}
+}

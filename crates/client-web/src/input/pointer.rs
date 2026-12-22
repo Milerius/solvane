@@ -37,8 +37,12 @@ impl App {
     pub(crate) fn combat_click(&mut self, x: i32, y: i32) -> JsResult<bool> {
         self.input.cursor = Some((x, y));
         let s = self.world.state();
-        if s.combat.battle.is_none() || s.camera.reframing() {
+        if s.combat.battle.is_none() {
             return Ok(false);
+        }
+        // Consume the press. A moving lens must neither cast nor disarm.
+        if s.camera.reframing() {
+            return Ok(true);
         }
         let aspect = self.hud.resize(self.window.device_pixel_ratio());
         let Some(intent) = self
@@ -108,9 +112,15 @@ impl App {
     pub(crate) fn hover(&mut self, aspect: f32) {
         let ray = self.ray(aspect);
         let mut s = self.world.state_mut();
-        if s.combat.battle.is_some() {
+        if let Some(b) = &s.combat.battle {
             s.motion.hover = None;
-            s.hover_cell(ray.and_then(|r| r.target(&s.view())));
+            let card = s
+                .combat
+                .tactics
+                .card
+                .and_then(|id| b.units.get(usize::from(id)))
+                .map(|u| u.pos);
+            s.hover_cell(card.or_else(|| ray.and_then(|r| r.target(&s.view()))));
         } else if let Some(room) = &s.combat.room {
             s.motion.hover = ray.and_then(|r| r.floor(room)).map(world_state::position);
         } else {
@@ -130,8 +140,9 @@ impl App {
         if s.hero.preview.is_some()
             || s.hero.local.aboard
             || s.net.pending_travel.is_some()
-            || s.combat.tactics.pending.is_some()
-            || s.combat.tactics.enemy_playback
+            // Fighters stay inspectable during enemy turns and open requests.
+            // Every battle intent passes `tile_intent`, which rejects both.
+            || (s.combat.tactics.pending.is_some() && s.combat.battle.is_none())
         {
             return None;
         }

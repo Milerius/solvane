@@ -301,6 +301,13 @@ fn check_i18n(root: &Path) -> Result<String, String> {
     }
 }
 
+/// `f32::clamp` prints both limits when the compiler cannot order them. That
+/// message alone keeps the whole float formatter in the module.
+fn links_float_formatter(module: &[u8]) -> bool {
+    const PANIC: &[u8] = b"either was NaN";
+    module.windows(PANIC.len()).any(|bytes| bytes == PANIC)
+}
+
 fn wasm_build(root: &Path) -> Result<String, String> {
     // Verification can build the complete bundle without replacing a running client's files.
     let dist =
@@ -341,9 +348,15 @@ fn wasm_build(root: &Path) -> Result<String, String> {
     publish::publish_shaders(root, &dist)?;
     publish::version_runtime(&dist).map_err(|e| format!("version runtime: {e}"))?;
 
-    let bytes = fs::metadata(&bg_wasm)
-        .map_err(|e| format!("stat WASM: {e}"))?
-        .len();
+    let module = fs::read(&bg_wasm).map_err(|e| format!("read WASM: {e}"))?;
+    if links_float_formatter(&module) {
+        return Err(
+            "a clamp with runtime bounds linked the float formatter (22 KiB). \
+             Use constant bounds, or min and max"
+                .into(),
+        );
+    }
+    let bytes = module.len() as u64;
     let cfg = parse_ratchets(root)?;
     let max_kib = cfg
         .get("wasm_gzip_kib_max")
@@ -475,4 +488,12 @@ fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[test]
+fn a_linked_float_formatter_is_found_anywhere_in_the_module() {
+    assert!(!links_float_formatter(b"\0asm min > max. min = "));
+    assert!(links_float_formatter(
+        b"\0asm min > max, or either was NaN. min = "
+    ));
 }

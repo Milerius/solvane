@@ -11,7 +11,7 @@ pub use sim_core::{
 };
 
 /// Free-World schema negotiated independently of the combat protocol.
-pub const WORLD_PROTOCOL_VERSION: u16 = 13;
+pub const WORLD_PROTOCOL_VERSION: u16 = 14;
 
 /// Browser upgrade token. Envelope schema is negotiated separately in Join.
 pub const WORLD_SUBPROTOCOL: &str = "world.v8";

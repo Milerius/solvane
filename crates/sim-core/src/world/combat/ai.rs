@@ -239,6 +239,13 @@ impl ActiveBattle {
         }
         self.units[i].ap -= 1;
         self.units[i].facing = p.facing;
+        // Spell zero is a natural attack. Presentation needs its wind-up even
+        // when the action heals, guards or is fully absorbed.
+        self.events.push(super::CombatLogEvent::CastStarted {
+            unit: actor.id,
+            spell_id: 0,
+            to: self.units[p.target].pos,
+        });
         let apply = |battle: &mut Self, op| {
             let target = battle.units[p.target].pos;
             battle.effect(i, p.target, op, None, target);

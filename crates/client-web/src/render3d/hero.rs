@@ -385,22 +385,29 @@ impl Heroes {
                 continue;
             };
             let participant = !remote || state.peers.partners.iter().any(|p| p.id == hero.id);
-            let (combat, flash) = if participant {
+            let battle = state.combat.battle.as_ref().filter(|_| participant);
+            let (combat, flash, life) = if let Some(b) = battle {
                 let slot = state.ally_slot(hero.id);
+                let tactics = &state.combat.tactics;
                 (
-                    state.combat.tactics.visual[usize::from(slot)],
-                    state.combat.tactics.flash(slot),
+                    tactics.visual[usize::from(slot)],
+                    tactics.flash(slot),
+                    tactics.life(b, slot),
                 )
             } else {
                 Default::default()
             };
-            if combat.shrink >= 1.
-                || (participant && state.combat.battle.is_some() && combat.hp == 0 && flash == 0.)
-            {
+            if combat.shrink >= 1. || life.gone {
                 continue;
             }
-            let pose = if combat.cast_age > 0. {
-                rig.cast(t, combat.cast_age)
+            let pose = if battle.is_some() {
+                rig.fight(
+                    self.wind + f32::from(hero.id.0.to_le_bytes()[0]) * 0.37,
+                    [hero.phase, hero.stride, hero.turn],
+                    combat.cast_age,
+                    hero.class,
+                    &life,
+                )
             } else if state.hero.preview.is_some() && !state.in_studio() {
                 rig.sample(t, 0., 0., None)
             } else {
@@ -419,7 +426,8 @@ impl Heroes {
                 )
             };
             let scale = if look[1] == 1 { 0.95 } else { 1. };
-            let model = model(hero.pos, hero.yaw, combat.lunge())
+            let model = model(hero.pos + life.recoil, hero.yaw, combat.lunge())
+                * life.topple()
                 * Mat4::from_scale(Vec3::splat(scale * (1. - combat.shrink)));
             let root = model.w_axis.truncate();
             self.keys.push(DrawKey {

@@ -107,11 +107,18 @@ fn pursuer_punishes_rear_and_covers_its_own_back() -> Result<(), &'static str> {
     assert_eq!(b.units[1].facing, Facing::West);
     assert!(matches!(
         b.events(),
-        [CombatLogEvent::Damaged {
-            unit: 0,
-            backstab: true,
-            ..
-        }]
+        [
+            CombatLogEvent::CastStarted {
+                unit: 1,
+                spell_id: 0,
+                ..
+            },
+            CombatLogEvent::Damaged {
+                unit: 0,
+                backstab: true,
+                ..
+            }
+        ]
     ));
     Ok(())
 }
@@ -120,8 +127,15 @@ fn pursuer_punishes_rear_and_covers_its_own_back() -> Result<(), &'static str> {
 fn skirmisher_fires_then_kites_to_max_range() -> Result<(), &'static str> {
     let b = decision(MobKind::EchoWisp)?;
     assert!(matches!(
-        b.events()[0],
-        CombatLogEvent::Damaged { unit: 0, .. }
+        b.events()[..2],
+        [
+            CombatLogEvent::CastStarted {
+                unit: 1,
+                spell_id: 0,
+                ..
+            },
+            CombatLogEvent::Damaged { unit: 0, .. }
+        ]
     ));
     assert_eq!(distance(b.units[0].pos, b.units[1].pos), 4);
     assert_eq!(b.units[1].mp, 0);

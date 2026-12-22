@@ -1700,7 +1700,9 @@ dependencies = [
 name = "protocol-models"
 version = "0.1.0"
 dependencies = [
+ "bevy_ecs",
  "kernel",
+ "proto",
  "sim-core",
  "stateright",
 ]

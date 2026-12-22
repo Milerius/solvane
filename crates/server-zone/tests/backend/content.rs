@@ -130,7 +130,7 @@ async fn production_disables_manual_and_background_reload_and_rejects_prediction
         .env("BIND_ADDR", "not-a-listener")
         .output()?;
     assert!(!result.status.success());
-    assert!(String::from_utf8_lossy(&result.stderr).contains("protocol v13"));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("protocol v14"));
     Ok(())
 }
 

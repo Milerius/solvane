@@ -232,6 +232,14 @@ export default String.raw`
  <symbol id="sigil-6" viewBox="0 0 24 24">
   <path d="M8 14 21 2q-1 10-10 15m-5-5 7 7m-4-3-6 6M2 8q5-4 11-3M1 12l5-3m9 12 6-5"/>
  </symbol>
+ <symbol id="state-0" viewBox="0 0 24 24"><path fill="currentColor" d="M13 2q1 5 4 8 3 3 2 7-2 5-7 5t-7-5q-1-4 2-7 0 3 2 4 0-7 4-12Z"/></symbol>
+ <symbol id="state-1" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2q7 9 7 13a7 7 0 0 1-14 0q0-4 7-13Z"/></symbol>
+ <symbol id="state-2" viewBox="0 0 24 24"><path fill="currentColor" d="M14 1 4 14h6l-2 9 12-14h-7Z"/></symbol>
+ <symbol id="state-3" viewBox="0 0 24 24"><path stroke-width="3" d="M12 2v9m0 0-7 4-2 7m9-11 7 4 2 7M12 11v11M5 15l5 3m9-3-5 3"/></symbol>
+ <symbol id="state-4" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 9 3v7q-1 7-9 11-8-4-9-11V5Z"/></symbol>
+ <symbol id="state-5" viewBox="0 0 24 24"><path stroke-width="3.4" d="m4 4 8 8-8 8m8-16 8 8-8 8"/></symbol>
+ <symbol id="state-6" viewBox="0 0 24 24"><path stroke-width="3" d="M12 2v16m-6-6 6 7 6-7M4 22h16"/></symbol>
+ <symbol id="state-7" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2a9 9 0 0 0-5 16v4h10v-4A9 9 0 0 0 12 2ZM7 11a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm6 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z"/></symbol>
  <symbol id="sun" viewBox="0 0 56 56">
   <circle cx="28" cy="28" r="26" fill="#125b55" stroke="#c89341" stroke-width="2"/>
   <circle cx="28" cy="28" r="22.5" stroke-width=".75"/>

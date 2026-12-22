@@ -1,6 +1,6 @@
-import { get, node, prop, text, toggle, visible } from '../state.js?v=32';
+import { get, node, prop, set, text, toggle, tr, visible } from '../state.js?v=32';
 import { catalog } from './catalog.js?v=32';
-import { statusChips } from './widgets.js?v=32';
+import { timeline } from './timeline.js?v=32';
 
 const policies=['Open','Friends','Invite only','Closed'];
 const champions=['','Gildwing the First','Bramblemaw the Untamed','Vesper the Unrung',
@@ -57,61 +57,66 @@ function hostControls(game,box,access,watch,track,tier,companion,host) {
   box.append(classes);
 }
 
+// Sturdy orders take the pads nearest to the enemy, the others the farthest.
+const FRONT=[0,3,6];
+const span=(a,b)=>Math.abs(a%13-b%13)+Math.abs(Math.floor(a/13)-Math.floor(b/13));
+export function bestPad(pads,taken,order) {
+  const red=pads.slice(6), reach=p=>Math.min(...red.map(q=>span(p,q)));
+  const free=pads.slice(0,6).filter(p=>!taken.includes(p));
+  free.sort((a,b)=>FRONT.includes(order)?reach(a)-reach(b):reach(b)-reach(a));
+  return free[0];
+}
+
 export function formation(game) {
-  const line=get('initiative'), box=get('admission'), clock=get('deployment-time');
-  let deadline,policyKey,seconds;
-  function paint({phase,local,acting,pending}) {
-    const [ticks,ready,access,watch,track,tier,board,rotation,...order]=game.formation?.() ?? [];
+  const box=get('admission'), clock=get('deployment-time'), auto=get('auto-place'), go=get('end-turn');
+  const fighters=timeline(game);
+  let deadline,policyKey,seconds,home,urge;
+  auto.onclick=()=>{
+    const local=game.combat_stats()[7], pads=Array.from(game.deployment?.() ?? []);
+    const units=[0,1,2,3].map(id=>game.combat_unit(id)).filter(u=>u[7]);
+    const me=game.combat_unit(local), pad=bestPad(pads,units.map(u=>u[11]).filter(p=>p!==me[11]),me[31]);
+    if(pad!==undefined && pad!==me[11]) game.deploy?.(pad);
+  };
+  function banner(local,ready,order) {
+    const cell=game.combat_unit(local)[11], pads=Array.from(game.deployment?.() ?? []);
+    const pad=pads.slice(0,6).indexOf(cell)+1;
+    const team=order.filter(id=>{const u=game.combat_unit(id);return u[7] && !u[30];});
+    home ??= cell;
+    set('prepare-count',[pad && tr('fight_pad')+' '+pad+'/6',
+      tr('fight_ready_count')+' '+team.filter(id=>ready&(1<<id)).length+'/'+team.length].filter(Boolean).join(' · '));
+    text(auto,tr('fight_auto_place'));
+    urge=!(ready&(1<<local)) && cell!==home;
+    prop(auto,'disabled',!!(ready&(1<<local)));
+  }
+  function paint({phase,local,acting,pending,enemyPlayback}) {
+    const [ticks,ready,access,watch,track,tier,,,...order]=game.formation?.() ?? [];
     const deploying=phase===0;
     visible(clock,deploying);
     visible(box,deploying);
+    visible(auto,deploying && game.deployment);
     if(deploying) {
       // Selection changes can repaint the same snapshot between server ticks.
       deadline=Math.min(deadline??Infinity,performance.now()+ticks*100);
-      prop(clock,'title','Board '+board+' · '+rotation*90+'°');
+      banner(local,ready,order);
     } else {
-      deadline=policyKey=seconds=undefined;
+      deadline=policyKey=seconds=home=urge=undefined;
+      toggle(go,'urge',false);
     }
-    let companion=false,count=0;
-    for(const id of order) {
-      const unit=game.combat_unit(id);
-      const [hp,max,shield]=unit, ally=!!unit[7];
-      if(!max) continue;
-      const name=game.combat_name(4+id);
-      let actor=line.children[count++];
-      if(!actor) {
-        actor=node('div','');
-        actor.append(node('b',''),node('i',''),node('small',''),node('span','','chips'));
-        line.append(actor);
-      }
-      const [label,gauge,life,status]=actor.children;
-      prop(actor.dataset,'unit',id);
-      toggle(actor,'friend',ally);
-      toggle(actor,'foe',!ally);
-      toggle(actor,'acting',phase===1 && id===acting);
-      toggle(actor,'fallen',!hp);
-      const consent=deploying && ally && ready&(1<<id);
-      statusChips(status,unit);
-      const vitality=hp+'/'+max+(shield?' +'+shield:'');
-      prop(actor,'title',[name,vitality,status.textContent].join(' · '));
-      text(label,(consent?'✓ ':local===id?'◆ ':'')+name);
-      if(life.textContent!==vitality) {
-        gauge.style.setProperty('--life',100*hp/max+'%');
-        life.textContent=vitality;
-      }
-      if(ally && unit[30]) companion=true;
-    }
-    while(line.children.length>count) line.lastElementChild.remove();
+    fighters.paint({phase,local,acting,playback:enemyPlayback,order,ready});
     if(!deploying) return;
+    const companion=order.some(id=>{const u=game.combat_unit(id);return u[7] && u[30];});
+    prop(clock,'title',companion?tr('fight_swap_hint'):'');
     const key=[access,watch,track,tier,companion,local,game.encounter_id?.()].join();
     if(key!==policyKey) hostControls(game,box,access,watch,track,tier,companion,local===0);
     policyKey=key;
     prop(box,'inert',!!pending);
   }
   function tick() {
+    fighters.tick();
     if(deadline===undefined) return;
     const now=Math.max(0,Math.ceil((deadline-performance.now())/1000));
     if(now!==seconds) clock.textContent=now+'s';
+    toggle(go,'urge',urge || now<=10);
     seconds=now;
   }
   return {paint,tick};

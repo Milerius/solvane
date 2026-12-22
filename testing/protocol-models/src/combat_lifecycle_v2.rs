@@ -1,8 +1,9 @@
 //! One public patrol. Seat bits identify characters even after withdrawal.
 //! The mailbox runs monster turns inside `EndTurn`. A lethal hit is a choice
 //! over enemy HP, independent of the payment and receipt being checked.
-use crate::chart::StatechartView;
 use stateright::{Model, Property};
+
+mod view;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Lifecycle;
@@ -22,6 +23,9 @@ pub(crate) struct Battle {
     revision: u8,
     ready_mask: u8,
     placement: [u8; 2],
+    companion: u8,
+    fight: u8,
+    board: u8,
     seats: u8,
     online: u8,
     grace: u8,
@@ -66,9 +70,49 @@ pub(crate) enum Action {
     RetryVictory,
     Release,
     Continue(usize),
+    Rematch,
 }
 
+/// A small digest of `Genesis::layout`. The board is a function of the
+/// reservation counter and nothing else.
+fn generated(fight: u8) -> u8 {
+    fight % 3
+}
+
+/// A seat that withdrew holds no deployment tile.
+const GONE: u8 = 4;
+
 impl Battle {
+    fn reserved(fight: u8) -> Self {
+        Self {
+            phase: Phase::Placement,
+            revision: 1,
+            ready_mask: 0,
+            placement: [0, 1],
+            companion: 2,
+            fight,
+            board: generated(fight),
+            seats: 3,
+            online: 3,
+            grace: 0,
+            leases: 3,
+            ended_event: false,
+            active: 0,
+            enemies: 3,
+            ap: 6,
+            mp: 3,
+            lp: [6; 2],
+            cooldown: [0; 2],
+            casts: 0,
+            facing: 0,
+            receipt: 0,
+            credits: [0; 2],
+            modal: 0,
+            stale_change: false,
+            illegal_spend: false,
+        }
+    }
+
     fn deploy(&mut self, i: usize, revision: u8, op: Deploy) {
         if revision != self.revision {
             return;
@@ -76,6 +120,10 @@ impl Battle {
         let bit = 1 << i;
         match op {
             Deploy::Place(p) if self.ready_mask & bit == 0 && !self.placement.contains(&p) => {
+                // The unowned companion yields its tile. A human never does.
+                if p == self.companion {
+                    self.companion = self.placement[i];
+                }
                 self.placement[i] = p;
             }
             Deploy::Ready => self.ready_mask |= bit,
@@ -84,7 +132,9 @@ impl Battle {
         }
         if self.ready_mask == self.seats {
             self.phase = Phase::Active;
-            self.placement = [0; 2]; // forget starting cells after initiative
+            // Forget starting cells after initiative.
+            self.placement = [0; 2];
+            self.companion = 0;
             self.active = usize::from(self.seats == 2);
         }
     }
@@ -146,7 +196,7 @@ impl Battle {
         self.seats &= !(1 << i);
         self.leases &= !(1 << i);
         if self.phase == Phase::Placement {
-            self.placement[i] = 3;
+            self.placement[i] = GONE;
             self.ready_mask = 0;
             self.revision += 1;
         } else if self.active == i {
@@ -212,30 +262,7 @@ impl Model for Lifecycle {
     type Action = Action;
 
     fn init_states(&self) -> Vec<Battle> {
-        vec![Battle {
-            phase: Phase::Placement,
-            revision: 1,
-            ready_mask: 0,
-            placement: [0, 1],
-            seats: 3,
-            online: 3,
-            grace: 0,
-            leases: 3,
-            ended_event: false,
-            active: 0,
-            enemies: 3,
-            ap: 6,
-            mp: 3,
-            lp: [6; 2],
-            cooldown: [0; 2],
-            casts: 0,
-            facing: 0,
-            receipt: 0,
-            credits: [0; 2],
-            modal: 0,
-            stale_change: false,
-            illegal_spend: false,
-        }]
+        vec![Battle::reserved(0)]
     }
 
     fn actions(&self, s: &Battle, out: &mut Vec<Action>) {
@@ -253,6 +280,16 @@ impl Model for Lifecycle {
         }
         if s.phase == Phase::Victory {
             out.push(Action::RetryVictory);
+        }
+        // One rematch covers a changed reservation counter. The next fight
+        // starts from a complete party, so only a released victory qualifies.
+        if s.phase == Phase::Victory
+            && !s.ended_event
+            && s.modal == 0
+            && s.online == 3
+            && s.fight == 0
+        {
+            out.push(Action::Rematch);
         }
         for i in 0..2 {
             let bit = 1 << i;
@@ -277,6 +314,7 @@ impl Model for Lifecycle {
                             Deploy::Place(0),
                             Deploy::Place(1),
                             Deploy::Place(2),
+                            Deploy::Place(3),
                         ] {
                             out.push(Action::Deploy(i, r, op));
                         }
@@ -297,7 +335,8 @@ impl Model for Lifecycle {
             }
         }
         if s.phase == Phase::Active {
-            // Connected EndTurn or the offline 20 second deadline.
+            // Connected EndTurn, the offline 20 second deadline, or the 45 second
+            // clock of a shared fight. All three end only the active seat.
             out.extend([Action::End(false), Action::End(true)]);
         }
     }
@@ -337,6 +376,9 @@ impl Model for Lifecycle {
                 next.online = 0;
                 next.leases = 0;
                 next.grace = next.seats;
+                // Recovery regenerates the board from the saved seed and
+                // rejects a save whose masks differ.
+                next.board = generated(next.fight);
             }
             Action::PlacementTimeout => next.placement_timeout(),
             Action::ExpireAll => {
@@ -351,6 +393,7 @@ impl Model for Lifecycle {
                 next.ended_event = false;
                 next.leases = 0;
             }
+            Action::Rematch => next = Battle::reserved(next.fight + 1),
         }
         (next != *before).then_some(next)
     }
@@ -403,6 +446,20 @@ impl Model for Lifecycle {
                                 })
                     })
             }),
+            Property::always("board_frozen_until_release", |_, s: &Battle| {
+                s.board == generated(s.fight)
+            }),
+            Property::always("placements_distinct", |_, s: &Battle| {
+                s.phase != Phase::Placement
+                    || (s.placement[0] != s.placement[1] || s.placement[0] == GONE)
+                        && !s.placement.contains(&s.companion)
+            }),
+            Property::sometimes("companion_swapped", |_, s: &Battle| {
+                s.phase == Phase::Placement && s.companion < 2
+            }),
+            Property::sometimes("rematch_changes_board", |_, s: &Battle| {
+                s.fight == 1 && s.board != generated(0)
+            }),
             Property::sometimes("retry_at_cast_limit", |_, s: &Battle| {
                 s.phase == Phase::Active && s.casts == 2 && s.ap == 2 && s.enemies == 3
             }),
@@ -419,35 +476,5 @@ impl Model for Lifecycle {
                 s.phase == Phase::Retreat && !s.ended_event
             }),
         ]
-    }
-}
-
-impl StatechartView for Lifecycle {
-    const NAME: &'static str = "combat_lifecycle_v2";
-    fn bounds(&self) -> String {
-        "One 2 vs 2 patrol, three placement cells, Ways 32/40, lethal or surviving hits, 20/30s deadlines, cyclic retries".into()
-    }
-    fn state(s: &Battle) -> &'static str {
-        match s.phase {
-            Phase::Placement => "Placement",
-            Phase::Active if s.grace != 0 => "GracePeriod",
-            Phase::Active => "TakingTurns",
-            Phase::Victory => "Victory",
-            Phase::Defeat => "Defeat",
-            Phase::Retreat => "Retreat",
-        }
-    }
-    fn step(a: Action) -> &'static str {
-        match a {
-            Action::Deploy(..) => "all ready",
-            Action::Disconnect(_) => "connection lost",
-            Action::Reconnect(_) => "resume seat",
-            Action::Recover => "restore checkpoint",
-            Action::PlacementTimeout => "placement timeout",
-            Action::Expire(_) | Action::ExpireAll => "grace expired",
-            Action::Retreat(_) => "withdraw",
-            Action::End(_) => "enemy response",
-            _ => "last enemy down",
-        }
     }
 }

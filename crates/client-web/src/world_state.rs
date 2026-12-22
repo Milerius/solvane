@@ -23,7 +23,7 @@ use proto::{WorldClientIntent as Intent, WorldPeerState as Peer, WorldServerEnve
 pub use resources::*;
 use sim_core::{self as sim, FreePlayer, FreeWorldMap as Map};
 use std::f32::consts::{PI, TAU};
-pub use tactics::{Impact, Tactics, bell_pad, tile};
+pub use tactics::{Impact, Life, RELEASE, Tactics, arena_center, bell_pad, tile};
 pub use travel::{Cue, Poi, Skiff};
 
 pub const TALLY_ALTAR: (i32, i32) = (-4250, -2750);

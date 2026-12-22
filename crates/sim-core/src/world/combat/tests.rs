@@ -1,4 +1,5 @@
 use super::*;
+mod arenas;
 mod boards;
 mod ways;
 use crate::{

@@ -126,6 +126,9 @@ fn reconcile_network(
     mut writer: MessageWriter<ClientEvent>,
 ) {
     if let Some((reply, now)) = prediction.reply.take() {
+        if matches!(reply, Reply::Welcome { .. } | Reply::BattleUpdate(_)) {
+            state.combat.tactics.announced = now;
+        }
         state.receive(&mut prediction.player, reply, now);
         if let Some(cue) = state.net.audio.take() {
             writer.write(ClientEvent::AudioCue(AudioCue::World(cue)));

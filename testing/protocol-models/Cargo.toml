@@ -11,6 +11,8 @@ stateright.workspace = true
 [dev-dependencies]
 kernel.workspace = true
 sim-core.workspace = true
+proto.workspace = true
+bevy_ecs.workspace = true
 
 [lints]
 workspace = true

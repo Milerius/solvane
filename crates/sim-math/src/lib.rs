@@ -220,9 +220,11 @@ pub const fn lerp_i32_permille(a: i32, b: i32, t_permille: u16) -> i32 {
 }
 
 mod arena;
+mod battlefield;
 mod combat;
 mod loadout;
 pub use arena::*;
+pub use battlefield::*;
 pub use combat::*;
 pub use loadout::*;
 
@@ -235,3 +237,5 @@ mod tests;
 mod kani_proofs {
     include!("invariants.rs");
 }
+#[cfg(kani)]
+mod battlefield_proofs;

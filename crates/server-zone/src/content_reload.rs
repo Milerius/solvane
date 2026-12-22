@@ -109,7 +109,7 @@ impl ContentSnapshot {
         let rows = spells.lower()?;
         let rules = BattleRules::compile(version, [0; 32], &rows)?;
         if production && !rules.parity() {
-            return Err("production spell rules must match protocol v13");
+            return Err("production spell rules must match protocol v14");
         }
         let (guide, catalog) = bestiary::project(monsters, drops, production)?;
         let book = spells.catalog(&rules)?;

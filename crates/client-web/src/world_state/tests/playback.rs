@@ -73,6 +73,11 @@ fn event_positions_follow_push_order_and_public_frames_never_replay_effects() {
     ];
     client.receive(Reply::BattleUpdate(Some(b.clone())), 0);
     client.frame(0.06);
+    // The body gathers backwards before anything leaves the hand.
+    let t = &client.state().combat.tactics;
+    assert!(t.visual[0].lunge() < 0. && t.projectiles().count() == 0);
+    client.frame(0.1);
+    client.frame(0.05);
     let s = client.state();
     assert_eq!(s.hero.local.pos, tile(&b, b.units[0].pos));
     assert_eq!(
@@ -83,6 +88,9 @@ fn event_positions_follow_push_order_and_public_frames_never_replay_effects() {
     assert!(s.combat.tactics.visual[0].lunge() > 0.);
     assert_eq!(s.combat.tactics.projectiles().count(), 1);
     client.frame(0.1);
+    let t = &client.state().combat.tactics;
+    // Hit-stop: the wound shows at once, the slide waits for the contact pause.
+    assert!(t.flash(1) > 0. && t.visual[1].pos == from);
     client.frame(0.1);
     let s = client.state();
     assert!(s.combat.tactics.flash(1) > 0. && s.combat.tactics.visual[0].lunge() > 0.);
@@ -102,8 +110,10 @@ fn event_positions_follow_push_order_and_public_frames_never_replay_effects() {
         client.frame(0.1);
     }
     assert!(client.state().combat.tactics.bursts.is_empty());
+    // The lens rests between the board center and the acting hero.
     let center = tile(&b, kernel::CellCoord::new(6, 6));
-    assert!(client.state().camera.target.abs_diff_eq(center, 1e-5));
+    let rest = center.lerp(tile(&b, b.units[0].pos), 1. / 3.);
+    assert!(client.state().camera.target.abs_diff_eq(rest, 0.4));
     client.receive(Reply::BattleUpdate(None), 0);
     client.frame(0.1);
     assert_eq!(client.state().hero.local.pos, position(peer.pos));
@@ -173,12 +183,14 @@ fn hero_runs_cardinal_segments_and_quick_cast_starts_from_authoritative_tile() {
     b.units[0].pos = to;
     b.events = vec![proto::CombatLogEvent::Moved { unit: 0, to }];
     client.receive(Reply::BattleUpdate(Some(b.clone())), 0);
-    client.frame(0.08);
+    client.frame(0.1);
     let hero = &client.state().hero.local;
-    assert!(hero.pos.abs_diff_eq(start.lerp(middle, 0.5), 1e-5));
-    assert!(hero.stride > 0.9 && hero.phase > 0.9 && hero.yaw < 0.3);
-    client.frame(0.08);
-    assert_eq!(client.state().hero.local.pos, middle);
+    // The first tile starts from rest and joins the next one at full speed.
+    let eased = 0.5 * 0.5 * (1.75 - 0.75 * 0.5);
+    assert!(hero.pos.abs_diff_eq(start.lerp(middle, eased), 1e-5));
+    assert!(hero.stride > 0.9 && hero.phase > 0.9 && hero.yaw < 0.4);
+    client.frame(0.1);
+    assert!(client.state().hero.local.pos.abs_diff_eq(middle, 1e-5));
     client.frame(0.04);
     assert!(client.state().hero.local.pos.x > middle.x);
     client.state_mut().select_spell(Some(0));
@@ -193,7 +205,8 @@ fn hero_runs_cardinal_segments_and_quick_cast_starts_from_authoritative_tile() {
     b.units[1].hp -= 20;
     b.events = vec![strike(1)];
     client.receive(Reply::BattleUpdate(Some(b)), 0);
-    client.frame(0.05);
+    client.frame(0.1);
+    client.frame(0.08);
     assert_eq!(client.state().hero.local.pos, end);
     assert!(
         client
@@ -226,39 +239,46 @@ fn enemy_moves_and_stationary_attacks_play_in_slot_order() {
             unit: 1,
             to: b.units[1].pos,
         },
+        claw(1, b.units[0].pos),
         strike(0),
         Moved {
             unit: 2,
             to: b.units[2].pos,
         },
+        claw(2, b.units[0].pos),
         strike(0),
     ];
     client.receive(Reply::BattleUpdate(Some(b.clone())), 0);
-    client.frame(0.08);
+    client.frame(0.1);
     let poses = client.state().combat.tactics.visual;
     assert!(poses[1].hop > 0.1);
     assert_eq!(poses[2].pos, second);
     for id in [1, 2] {
-        client.frame(0.10);
+        // Step, gather, then release. An enemy action stays under half a second.
+        let waited = until(&mut client, |t| t.projectiles().count() > 0);
+        assert!((0.1..0.4).contains(&waited), "{waited}");
         let t = &client.state().combat.tactics;
         assert!(
             t.projectiles()
                 .any(|p| p.class.is_none() && p.from == tile(&b, b.units[id].pos) + Vec3::Y * 0.95)
         );
-        client.frame(0.1);
-        client.frame(0.1);
-        client.frame(0.08);
-        let t = &client.state().combat.tactics;
-        assert_eq!(t.bursts.len(), id);
+        until(&mut client, |t| t.bursts.len() == id);
+        // The blow lands on the wounded hero, who recoils while the queue rests.
+        client.frame(0.05);
+        let s = client.state();
+        let b = s.combat.battle.as_ref().unwrap();
+        assert!(s.combat.tactics.life(b, 0).recoil.length() > 0.02);
         if id == 1 {
-            assert!(t.visual[2].hop > 0.1);
-            assert_eq!(t.visual[0].hp, 52);
+            assert_eq!(client.state().combat.tactics.visual[0].hp, 52);
+            until(&mut client, |t| t.visual[2].hop > 0.1);
         }
     }
     assert_eq!(client.state().combat.tactics.visual[0].hp, 32);
-    b.events = vec![strike(0), strike(0)];
+    let hero = b.units[0].pos;
+    b.events = vec![claw(1, hero), strike(0), claw(2, hero), strike(0)];
     client.receive(Reply::BattleUpdate(Some(b.clone())), 0);
     for id in [1, 2] {
+        until(&mut client, |t| t.projectiles().count() > 0);
         assert!(
             client
                 .state()
@@ -267,9 +287,7 @@ fn enemy_moves_and_stationary_attacks_play_in_slot_order() {
                 .projectiles()
                 .any(|p| p.from == tile(&b, b.units[id].pos) + Vec3::Y * 0.95)
         );
-        for _ in 0..3 {
-            client.frame(0.08);
-        }
+        until(&mut client, |t| t.projectiles().count() == 0);
     }
 }
 
@@ -293,13 +311,11 @@ fn simultaneous_cross_kills_hold_models_until_impact_and_delay_result() {
         progression: proto::ProgressionSnapshot::default(),
     });
     client.receive(Reply::BattleUpdate(Some(b)), 0);
-    client.frame(0.1);
-    client.frame(0.1);
+    until(&mut client, |t| t.projectiles().count() == 2);
     let t = &client.state().combat.tactics;
-    assert_eq!(t.projectiles().count(), 2);
     assert_eq!(t.visual[1].hp, 20);
     assert!(t.bursts.is_empty() && t.result_pending() && !t.fanfare);
-    client.frame(0.03);
+    until(&mut client, |t| t.projectiles().count() == 0);
     let t = &client.state().combat.tactics;
     assert_eq!(t.projectiles().count(), 0);
     assert!(t.flash(1) > 0.9 && t.flash(2) > 0.9);
@@ -308,7 +324,11 @@ fn simultaneous_cross_kills_hold_models_until_impact_and_delay_result() {
     for _ in 0..4 {
         client.frame(0.1);
     }
-    assert!(client.state().combat.tactics.result_pending());
+    // The bodies are still falling when the queue rests on the result.
+    let s = client.state();
+    let life = s.combat.tactics.life(s.combat.battle.as_ref().unwrap(), 1);
+    assert!(s.combat.tactics.result_pending() && life.fall > 0.4 && !life.gone);
+    client.frame(0.1);
     client.frame(0.05);
     assert!(
         !client.state().combat.tactics.result_pending() && client.state().combat.tactics.fanfare
@@ -346,11 +366,9 @@ fn blink_disappears_before_arrival_and_self_support_shares_one_cast() {
     b.units[0].hp = 72;
     b.units[0].shield = 10;
     client.receive(Reply::BattleUpdate(Some(b)), 0);
-    client.frame(0.1);
-    assert_eq!(client.state().combat.tactics.projectiles().count(), 1);
+    until(&mut client, |t| t.projectiles().count() == 1);
     assert_eq!(client.state().combat.tactics.visual[0].hp, 50);
-    client.frame(0.1);
-    client.frame(0.03);
+    until(&mut client, |t| t.projectiles().count() == 0);
     let t = &client.state().combat.tactics;
     assert_eq!((t.visual[0].hp, t.visual[0].shield), (72, 10));
     assert!(t.bursts[2].kind == Impact::Heal && t.bursts[3].kind == Impact::Shield);
@@ -370,9 +388,8 @@ fn rapid_cast_receipts_land_previous_hit_once_and_keep_the_new_projectile() {
     let t = &client.state().combat.tactics;
     assert_eq!(t.visual[1].hp, 52);
     assert_eq!(t.bursts.len(), 1);
-    assert_eq!(t.projectiles().count(), 1);
-    client.frame(0.1);
-    client.frame(0.1);
+    until(&mut client, |t| t.projectiles().count() == 1);
+    until(&mut client, |t| t.projectiles().count() == 0);
     let t = &client.state().combat.tactics;
     assert_eq!(t.visual[1].hp, 32);
     assert_eq!(t.bursts.len(), 2);
@@ -409,9 +426,7 @@ fn resolved_impacts_use_per_recipient_flags_before_consumption_and_expire() {
             b.events.push(strike(2));
         }
         client.receive(Reply::BattleUpdate(Some(b)), 0);
-        for _ in 0..3 {
-            client.frame(0.1);
-        }
+        until(&mut client, |t| !t.bursts.is_empty());
         let effects = &client.state().combat.tactics.bursts;
         assert_eq!(effects[0].element, expected);
         if expected == 3 {

@@ -74,15 +74,17 @@ pub(super) fn enemy(s: &State, kind: MobKind, t: f32) -> Option<Mat4> {
     let b = s.belfry()?;
     let unit = b.units.iter().find(|u| u.kind == Some(kind))?;
     let pose = s.combat.tactics.visual.get(usize::from(unit.id))?;
-    if pose.hp == 0 && s.combat.tactics.flash(unit.id) == 0. {
-        return None;
-    }
-    Some(
-        Mat4::from_translation(pose.pos + Vec3::Y * pose.hop)
-            * Mat4::from_rotation_y(pose.yaw + PI)
-            * Mat4::from_translation(-Vec3::Z * pose.lunge())
-            * Mat4::from_rotation_z(pose.tilt),
-    )
+    let life = s.combat.tactics.life(b, unit.id);
+    let clock = if s.ui.reduced_motion { 0. } else { t };
+    // The body faces +Z. These exports face the other way.
+    (!life.gone).then(|| {
+        Mat4::from_translation(pose.pos + life.recoil + Vec3::Y * pose.hop)
+            * Mat4::from_rotation_y(pose.yaw)
+            * Mat4::from_translation(Vec3::Z * pose.lunge())
+            * Mat4::from_rotation_z(-pose.tilt)
+            * life.body(kind, clock, unit.id)
+            * Mat4::from_rotation_y(PI)
+    })
 }
 
 impl Chunk {

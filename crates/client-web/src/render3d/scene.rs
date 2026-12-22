@@ -430,6 +430,7 @@ fn echo_model(s: &super::State, t: f32) -> Option<Mat4> {
     if let Some(kind) = s.hero.preview_monster {
         return matches!(kind, 3 | 16).then(|| chambers::display_model(s, 1.));
     }
+    let mut body = Mat4::IDENTITY;
     let (pos, yaw, tilt, lunge) = if let Some(room) = &s.combat.room {
         let p = room
             .pack
@@ -444,10 +445,17 @@ fn echo_model(s: &super::State, t: f32) -> Option<Mat4> {
             )
         })?;
         let p = s.combat.tactics.visual.get(usize::from(u.id))?;
-        if p.hp == 0 && s.combat.tactics.flash(u.id) == 0. {
+        let life = s.combat.tactics.life(b, u.id);
+        if life.gone {
             return None;
         }
-        (p.pos + Vec3::Y * p.hop, p.yaw, p.tilt, p.lunge())
+        body = life.body(u.kind?, if s.ui.reduced_motion { 0. } else { t }, u.id);
+        (
+            p.pos + life.recoil + Vec3::Y * p.hop,
+            p.yaw,
+            p.tilt,
+            p.lunge(),
+        )
     } else {
         let (_, p) = s
             .combat
@@ -460,9 +468,11 @@ fn echo_model(s: &super::State, t: f32) -> Option<Mat4> {
     let lift = 0.026 * (t * 2. * FRAC_PI_4).sin();
     Some(
         Mat4::from_translation(pos + Vec3::Y * lift)
-            * Mat4::from_rotation_y(yaw + PI)
-            * Mat4::from_translation(-Vec3::Z * lunge)
-            * Mat4::from_rotation_z(tilt),
+            * Mat4::from_rotation_y(yaw)
+            * Mat4::from_translation(Vec3::Z * lunge)
+            * Mat4::from_rotation_z(-tilt)
+            * body
+            * Mat4::from_rotation_y(PI),
     )
 }
 

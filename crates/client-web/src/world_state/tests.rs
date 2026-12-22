@@ -130,6 +130,7 @@ pub(crate) fn encounter() -> proto::BattleSnapshot {
         exposed: 0,
         ready_mask: 0,
         tonic_mask: 0,
+        turn_ticks: 0,
         challenge_id: 0,
         challenge_status: 0,
         mob_id: 0,
@@ -145,6 +146,26 @@ pub(crate) fn encounter() -> proto::BattleSnapshot {
     }
 }
 
+/// The wind-up announcement of an automatic enemy.
+fn claw(unit: u8, to: kernel::CellCoord) -> proto::CombatLogEvent {
+    proto::CombatLogEvent::CastStarted {
+        unit,
+        spell_id: 0,
+        to,
+    }
+}
+
+/// Advance in small steps until the condition holds. Return the elapsed time.
+fn until(client: &mut ClientWorld, done: impl Fn(&Tactics) -> bool) -> f64 {
+    let mut seconds = 0.;
+    while !done(&client.state().combat.tactics) {
+        client.frame(0.005);
+        seconds += 0.005;
+        assert!(seconds < 3., "the queue never reached the condition");
+    }
+    seconds
+}
+
 fn strike(unit: u8) -> proto::CombatLogEvent {
     proto::CombatLogEvent::Damaged {
         unit,
@@ -154,6 +175,7 @@ fn strike(unit: u8) -> proto::CombatLogEvent {
     }
 }
 
+mod bodies;
 mod capstone;
 mod combat;
 mod discovery;

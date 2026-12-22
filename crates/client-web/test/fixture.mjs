@@ -45,7 +45,7 @@ async function loadFrontend(env) {
   fixtureId++;
   const modules = ['state', 'api', 'assets', 'session', 'ui/bestiary', 'ui/hud', 'ui/character', 'ui/combat',
     'ui/order_profile', 'ui/spell_rules', 'ui/spell_grid', 'ui/spell_art', 'ui/spell_rehearsal',
-    'ui/compass', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
+    'ui/compass', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/timeline', 'ui/plates', 'ui/states', 'ui/inspection', 'ui/fight_controls', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
   const loaded = await Promise.all(modules.map(file => import(staticRoot + file + '.js?v=32')));
   return Object.assign({}, ...loaded);
 }
@@ -76,6 +76,7 @@ class Element {
   get lastElementChild() { return this.children.at(-1); }
   get textContent() { return this.children.map(el => el.textContent ?? el).join(''); }
   set textContent(value) { this.replaceChildren(...(value === '' ? [] : [String(value)])); }
+  appendChild(item) { this.append(item); return item; }
   prepend(...items) { this.children.unshift(...items); }
   append(...items) {
     for (const item of items) {

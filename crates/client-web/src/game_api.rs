@@ -304,7 +304,9 @@ impl Game {
     /// Current health, cap, guard, action, movement, Ley, maximum Ley,
     /// allied flag, status turns, tile ID, lock, dodge, regional tier,
     /// four resistances biased by 100, authoritative HP and shield,
-    /// facing, flags, AP/MP bonuses and four mastery percentages.
+    /// facing, flags, AP/MP bonuses, four mastery percentages, species or
+    /// 255, unowned flag, class or 255, initiative and champion code
+    /// (named archmonster, plus eight for a leader).
     pub fn combat_unit(&self, id: usize) -> Vec<u32> {
         let app = self.0.borrow();
         let s = app.world.state();
@@ -354,6 +356,9 @@ impl Game {
             u.mastery[3].into(),
             u.kind.map_or(255, |k| k as u32),
             u32::from(u.owner.is_none()),
+            u.class.map_or(255, |c| c.0.into()),
+            u.initiative.into(),
+            u32::from(u.archmonster) + 8 * u32::from(u.leader),
         ]
     }
 
@@ -457,7 +462,7 @@ impl Game {
         self.0.borrow_mut().combat_action(action)
     }
 
-    /// Project each visible event to CSS pixels with kind, amount and age in ms.
+    /// Project each event to CSS pixels: kind plus 256 per unit, amount, age in ms.
     #[expect(
         clippy::cast_precision_loss,
         clippy::cast_possible_truncation,
@@ -467,10 +472,11 @@ impl Game {
         let app = self.0.borrow();
         let s = app.world.state();
         let mut out = vec![];
-        if !s.combat.tactics.bursts.is_empty() || !s.combat.tactics.hits.is_empty() {
+        if s.combat.battle.is_some() {
             let c = &app.hud.canvas;
             let (w, h) = (c.client_width(), c.client_height());
             let vp = s.camera.view_proj(w as f32 / h.max(1) as f32);
+            hud::plate_anchors(&s, vp, w, h, &mut out);
             hud::forecast_anchors(&s, vp, w, h, &mut out);
             for fx in &s.combat.tactics.bursts {
                 if !matches!(
@@ -482,7 +488,7 @@ impl Game {
                     out.extend([
                         x,
                         y,
-                        fx.kind as i32,
+                        fx.kind as i32 | (i32::from(fx.unit) << 8),
                         i32::try_from(fx.amount).unwrap_or(i32::MAX),
                         (fx.age * 1000.) as i32,
                     ]);

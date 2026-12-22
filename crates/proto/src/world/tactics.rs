@@ -148,6 +148,8 @@ pub struct BattleSnapshot {
     pub ready_mask: u8,
     /// Spent tonic bits in initiative order.
     pub tonic_mask: u8,
+    /// Room ticks left in a shared turn, zero without a deadline.
+    pub turn_ticks: u16,
 }
 
 impl BattleSnapshot {
@@ -241,6 +243,7 @@ impl From<&sim_core::ActiveBattle> for BattleSnapshot {
             exposed: battle.dungeon().exposed,
             ready_mask: battle.dungeon().ready,
             tonic_mask: battle.dungeon().drank,
+            turn_ticks: 0,
         }
     }
 }

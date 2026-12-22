@@ -153,9 +153,7 @@ fn check_clips(rig: &Rig) {
         assert!(middle.bones.as_flattened().iter().all(|v| v.is_finite()));
     }
     let idle = rig.sample(0., 0., 0., None);
-    assert_eq!(rig.cast(0., 0.).bones, idle.bones);
-    assert!(rig.cast(0., 0.22).sockets[1].w_axis.y > idle.sockets[1].w_axis.y + 0.3);
-    assert_eq!(rig.cast(0., 0.38).bones, idle.bones);
+    check_stance(rig);
     let wave = rig.sample(0., 0., 0., Some(0.7));
     assert!(wave.sockets[1].w_axis.y > idle.sockets[1].w_axis.y + 0.3);
     assert_eq!(idle.bones, rig.sample(0., 0., 0., Some(1.5)).bones);
@@ -165,6 +163,46 @@ fn check_clips(rig: &Rig) {
     let blend = rig.sample(0., 0., 0.65, None);
     for value in [walk, run] {
         assert_ne!(blend.bones, value.bones);
+    }
+}
+
+fn check_stance(rig: &Rig) {
+    use crate::world_state::{Life, RELEASE};
+    let foot = |pose: &Palette, i: usize| {
+        let pivot = rig.inverse[i].inverse().w_axis.truncate();
+        (
+            Mat4::from_cols_array(&pose.bones[i]).transform_point3(pivot),
+            pivot.y,
+        )
+    };
+    let hurt = Life {
+        wounded: 1.,
+        ..Life::default()
+    };
+    for class in kernel::ClassId::PLAYABLE {
+        let at = |time, age, life: &Life| rig.fight(time, [0.; 3], age, class, life);
+        let guard = at(0., 0., &Life::default());
+        let head = guard.sockets[0].w_axis.y;
+        // Breathing moves the guard, and low health lowers the head.
+        assert_ne!(guard.bones, at(0.6, 0., &Life::default()).bones);
+        assert!(at(0., 0., &hurt).sockets[0].w_axis.y < head - 0.05);
+        let gather = at(0., 0.09, &Life::default());
+        let release = at(0., RELEASE + 0.05, &Life::default());
+        assert!(release.sockets[1].w_axis.y > guard.sockets[1].w_axis.y + 0.3);
+        assert_ne!(gather.bones, release.bones);
+        assert_eq!(at(0., 0.46, &Life::default()).bones, guard.bones);
+        for pose in [&guard, &gather, &release, &at(0.4, 0.2, &hurt)] {
+            assert!(pose.bones.as_flattened().iter().all(|v| v.is_finite()));
+            // Both boots stay on the floor, one ahead of the other.
+            let [left, right] = [rig.left_thigh + 2, 20].map(|i| foot(pose, i));
+            for (p, floor) in [left, right] {
+                assert!((p.y - floor).abs() < 0.012, "{class:?} {p:?} {floor}");
+            }
+            assert!(left.0.z > right.0.z + 0.1);
+        }
+        // A full run is the ordinary gait, so tiles never show a crouched slide.
+        let run = rig.fight(0.3, [0.8, 1., 0.1], 0., class, &Life::default());
+        assert_eq!(run.bones, rig.travelling(0.3, 0.8, 1., None, 0.1).bones);
     }
 }
 

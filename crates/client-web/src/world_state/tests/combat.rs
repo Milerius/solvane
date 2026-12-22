@@ -144,7 +144,7 @@ fn second_hero_places_moves_and_casts_from_their_own_rig() -> Result<(), &'stati
     );
     b.units[1].pos = to;
     client.receive(Reply::BattleUpdate(Some(b.clone())), 0);
-    client.frame(0.08);
+    client.frame(0.1);
     assert!(
         client
             .state()
@@ -164,7 +164,7 @@ fn second_hero_places_moves_and_casts_from_their_own_rig() -> Result<(), &'stati
     assert!(client.state().tile_intent(b.units[2].pos).is_some());
     b.events = vec![strike(2)];
     client.receive(Reply::BattleUpdate(Some(b.clone())), 0);
-    client.frame(0.08);
+    until(&mut client, |t| t.projectiles().count() > 0);
     let t = &client.state().combat.tactics;
     assert!(t.visual[1].cast_age > 0. && t.visual[0].cast_age == 0.);
     assert_eq!(

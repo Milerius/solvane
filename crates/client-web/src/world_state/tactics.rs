@@ -1,44 +1,30 @@
 //! Snapshot presentation. Only an accepted action creates a new batch of effects.
 mod choreography;
+mod life;
 use super::{State, StateMut, ground, position, radians};
 use crate::{camera::millimeters, zone_view::arena_space};
 use bevy_math::Vec3;
+pub use choreography::RELEASE;
 use choreography::{AnimStep, VisualUnit};
-use kernel::{CellCoord as Cell, WorldPos};
+use kernel::{CellCoord as Cell, Team, WorldPos};
+pub use life::Life;
 use proto::{BattleSnapshot, CombatLogEvent as Event, MobSnapshot, WorldClientIntent as Intent};
 use sim_core::{BattlePreview, ClassSpell, HitPreview, TileMark};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
-/// Damage receipts identify the victim only. Resolve automatic attackers in
-/// rotation from the previous hero, excluding stale AP from earlier turns.
-fn attackers<'a>(
-    prev: &BattleSnapshot,
-    b: &'a BattleSnapshot,
-) -> impl Iterator<Item = &'a proto::BattleUnitSnapshot> {
-    let order = &b.timeline;
-    let offset = if prev.phase == proto::BattlePhase::Placement {
-        0
-    } else {
-        order
-            .iter()
-            .position(|&id| id == prev.active_unit)
-            .map_or(0, |i| i + 1)
-    };
-    order
+/// Every natural attack announces itself. Only the Archon's pulse is a room
+/// mechanism that resolves between turns, so its body still needs a wind-up.
+fn pulse_caster(prev: &BattleSnapshot, b: &BattleSnapshot) -> Option<u8> {
+    b.units
         .iter()
-        .cycle()
-        .skip(offset)
-        .take(order.len())
-        .filter_map(|&id| b.units.get(usize::from(id)))
-        .take_while(|u| u.owner.is_none() || u.hp == 0)
-        .filter(|u| {
-            u.hp > 0
-                && u.kind.is_some_and(|kind| match kind {
-                    sim_core::MobKind::Latchback => u.ap < 2,
-                    sim_core::MobKind::BellArchon => prev.pulse > 0 && prev.turn != b.turn,
-                    _ => u.ap == 0,
-                })
-        })
+        .find(|u| u.hp > 0 && u.kind == Some(sim_core::MobKind::BellArchon))
+        .filter(|_| prev.pulse > 0 && prev.turn != b.turn)
+        .map(|u| u.id)
+}
+
+/// The fixed middle tile of the current board.
+pub fn arena_center(b: &BattleSnapshot) -> Vec3 {
+    tile(b, Cell::new(6, 6))
 }
 
 pub fn tile(b: &BattleSnapshot, cell: Cell) -> Vec3 {
@@ -125,9 +111,16 @@ pub struct Tactics {
     pub level_up: bool,
     pub fanfare: bool,
     pub enemy_playback: bool,
+    /// Fighter card under the pointer. It wins over the board ray.
+    pub card: Option<u8>,
+    /// Browser time of the latest battle frame, in milliseconds.
+    pub announced: u64,
+    /// Largest lens impulse of the current frame.
+    pub kick: f32,
     pub visual: [VisualUnit; 8],
     steps: Vec<AnimStep>,
     elapsed: f32,
+    performer: Option<u8>,
     pub cast_target: Option<(Cell, u8)>,
 }
 
@@ -137,8 +130,20 @@ impl Tactics {
         match self.steps.first() {
             Some(AnimStep::Walk { unit, .. }) => *unit,
             Some(AnimStep::Cast { caster, .. }) => *caster,
-            _ => active,
+            // Impacts and slides belong to the action that caused them.
+            Some(_) => self.performer.unwrap_or(active),
+            None => active,
         }
+    }
+
+    /// Ticks left in a shared turn. The room's clock also runs through the
+    /// playback of an enemy round. Zero means no deadline.
+    pub fn turn_left(&self, b: &BattleSnapshot, now: u64) -> u16 {
+        if b.turn_ticks == 0 {
+            return 0;
+        }
+        let spent = u16::try_from(now.saturating_sub(self.announced) / 100).unwrap_or(u16::MAX);
+        b.turn_ticks.saturating_sub(spent).max(1)
     }
 
     pub fn tactical(&self) -> bool {
@@ -295,7 +300,10 @@ impl State<'_> {
             b.phase == proto::BattlePhase::Placement
                 && b.ready_mask & (1 << self.ally_slot(self.hero.local.id)) == 0
                 && b.placement_slots.contains(&cell)
-                && b.units.iter().all(|u| u.pos != cell)
+                // The room swaps the hero with an unowned companion.
+                && b.units
+                    .iter()
+                    .all(|u| u.pos != cell || (u.team == Team::Ally && u.owner.is_none()))
         })
     }
 
@@ -437,6 +445,7 @@ impl StateMut<'_> {
             t.steps.clear();
         }
         t.elapsed = 0.;
+        t.performer = None;
         t.enemy_playback = false;
         if let (Some(prev), Some(b)) = (&combat.battle, &battle) {
             let room_changed = prev.dungeon_room != b.dungeon_room
@@ -468,6 +477,7 @@ impl StateMut<'_> {
         } else {
             t.summary = [0; 5];
             t.bursts.clear();
+            t.card = None;
             t.visual = [VisualUnit::default(); 8];
             if let Some(b) = &battle {
                 t.reset_poses(b);

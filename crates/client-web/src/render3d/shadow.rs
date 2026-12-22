@@ -58,7 +58,12 @@ impl Shadow {
         } else {
             15.
         };
-        let target = s.camera.target;
+        // The battle radius covers the board only from its center.
+        let target = s
+            .combat
+            .battle
+            .as_ref()
+            .map_or(s.camera.target, crate::world_state::arena_center);
         let mut view = glam::camera::rh::view::look_at_mat4(
             target + super::environment::sun_axis(super::environment::climate(s)[0]) * 22.,
             target,

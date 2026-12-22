@@ -21,11 +21,15 @@ impl State<'_> {
                 NPCS[usize::from(id)].pos,
             )
         });
-        let stands = [5, 6, 7, 18]
-            .into_iter()
-            .map(Poi::Site)
-            .zip(FIXTURES)
-            .chain((0..).map(Poi::Workshop).zip(WORKSHOPS));
+        // One indexed range keeps a single adapter in the browser module.
+        let stands = (0_u8..11).map(|i| {
+            let n = usize::from(i);
+            if let Some(site) = [5, 6, 7, 18].get(n) {
+                (Poi::Site(*site), FIXTURES[n])
+            } else {
+                (Poi::Workshop(i - 4), WORKSHOPS[n - 4])
+            }
+        });
         nearby.chain(stands.map(move |(poi, stand)| {
             let p = position(stand.pos);
             let near = stand.contains(self.net.authoritative)

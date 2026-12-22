@@ -1,7 +1,7 @@
 //! Smooth the visual pose between accepted battle actions.
-use super::{Impact, PI, Vec3};
+use super::{Impact, RELEASE, Vec3};
 use sim_core::MobKind;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 #[derive(Default, Clone, Copy)]
 pub struct VisualUnit {
@@ -21,7 +21,7 @@ pub struct VisualUnit {
 impl VisualUnit {
     pub(super) fn turn(&mut self, angle: f32, dt: f32) {
         let delta = (angle - self.yaw + PI).rem_euclid(TAU) - PI;
-        self.yaw += delta * (1. - (-26. * dt).exp());
+        self.yaw += delta * (1. - (-18. * dt).exp());
     }
 
     pub(super) fn face(&mut self, delta: Vec3, dt: f32) {
@@ -30,7 +30,23 @@ impl VisualUnit {
         }
     }
 
-    pub(super) fn walk(&mut self, kind: Option<MobKind>, from: Vec3, to: Vec3, t: f32, dt: f32) {
+    /// `ends` marks the first and last tile of a path, which ease from and to rest.
+    pub(super) fn walk(
+        &mut self,
+        kind: Option<MobKind>,
+        [from, to]: [Vec3; 2],
+        ends: [bool; 2],
+        t: f32,
+        dt: f32,
+    ) {
+        // The eased tiles last 1.25 times longer and join at full speed.
+        let start = |t: f32| t * t * (1.75 - 0.75 * t);
+        let t = match ends {
+            [true, true] => t * t * (3. - 2. * t),
+            [true, false] => start(t),
+            [false, true] => 1. - start(1. - t),
+            _ => t,
+        };
         self.pos = from.lerp(to, t);
         self.face(to - from, dt);
         // Each cardinal metre ends at the plant that emits the step cue.
@@ -57,11 +73,15 @@ impl VisualUnit {
     }
 
     pub fn lunge(self) -> f32 {
-        if self.cast_age > 0. {
-            0.26 * (PI * (self.cast_age / 0.32).min(1.)).sin()
-        } else {
-            0.
-        }
+        let ease = |x: f32| {
+            let x = x.clamp(0., 1.);
+            x * x * (3. - 2. * x)
+        };
+        let age = self.cast_age;
+        // Gather backwards, drive through the release, then settle.
+        0.38 * ease((age - RELEASE) / 0.07)
+            - 0.10 * ease(age / 0.12)
+            - 0.28 * ease((age - RELEASE - 0.08) / 0.20)
     }
 
     pub(super) fn impact(&mut self, kind: Impact, amount: u32) {

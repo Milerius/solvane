@@ -95,8 +95,28 @@ impl StateMut<'_> {
                 h.wave = None;
             }
             self.zone.poi = None;
-            self.camera
-                .follow(tile(b, kernel::CellCoord::new(6, 6)), dt);
+            let tactics = &self.combat.tactics;
+            let kick = tactics.kick;
+            if !self.ui.reduced_motion {
+                self.camera.kick(kick);
+            }
+            let action = crate::camera::Action {
+                center: super::arena_center(b),
+                point: tactics.focus(b),
+                actor: tactics.displayed_actor(b.active_unit),
+                aiming: tactics.selected_spell.is_some(),
+                still: self.ui.reduced_motion,
+            };
+            let targets = tactics.targets.as_ref();
+            self.camera.fight(action, dt, |camera| {
+                targets.is_none_or(|map| {
+                    (0..169_i16)
+                        .map(|i| kernel::CellCoord::new(i % 13, i / 13))
+                        .filter(|&p| map.mark(p) == sim_core::TileMark::SpellValidTarget)
+                        .all(|p| camera.framed(tile(b, p)))
+                })
+            });
+            self.combat.tactics.kick = 0.;
             return false;
         }
         self.motion.correction *= (-12. * dt).exp();

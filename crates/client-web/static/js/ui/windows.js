@@ -1,5 +1,7 @@
 import { localizeAtelier } from './catalog.js?v=32';
 import { blockingDialog } from './atelier_wm.js?v=32';
+import { closeFighter } from './inspection.js?v=32';
+import { combatKey, combatPointer } from './fight_controls.js?v=32';
 import { skipIntro } from './cinematics.js?v=32';
 import { api } from '../api.js?v=32';
 import { fighting, get, inWorld, ledgerDialogs, notice, renderAccount, set, tr } from '../state.js?v=32';
@@ -148,46 +150,6 @@ function worldWindows(game,closeOverlays,closeFitting,hud) {
   }
   worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud);
 }
-function combatKey(game,e) {
-  const match=/^(?:Digit|Numpad)([0-9])$/.exec(e.code);
-  const slot=match?(Number(match[1])+9)%10:
-    [...'1234567890',...'&é"\'(-è_çà'].indexOf(e.key)%10;
-  const tactical=e.code==='KeyT' || e.key==='t' || e.key==='T';
-  const space=e.code==='Space' || e.key===' ';
-  if(slot<0 && !tactical && !space) return false;
-  if(blockingDialog() || !get('combat-result').hidden) {
-    e.stopImmediatePropagation();
-    return true;
-  }
-  e.preventDefault();
-  e.stopImmediatePropagation();
-  if(e.repeat || e.altKey || e.ctrlKey || e.metaKey) return true;
-  if(tactical) game.toggle_tactical_mode();
-  else {
-    const [,pending,turn,mine,,,phase,,,playing]=game.combat_stats();
-    if(turn && !pending && !playing && (phase===1 && mine || phase===0 && space)) {
-      game.combat_action(space?10:slot);
-    }
-  }
-  return true;
-}
-function combatPointer(game,canvas) {
-  canvas.addEventListener('pointerdown',e=>{
-    if(!fighting() || (e.button!==0 && e.button!==2)) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    if(!get('combat-result').hidden || blockingDialog()) return;
-    canvas.focus();
-    // A rejected cast consumes this press, even if the square is also walkable.
-    if(e.button===2 || !game.combat_click(e.clientX,e.clientY)) game.cancel_selection();
-  },true);
-  canvas.addEventListener('contextmenu',e=>{
-    if(fighting()) {
-      e.preventDefault();
-      game.cancel_selection();
-    }
-  },true);
-}
 function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
   const menu=get('system-modal'), upgrade=get('upgrade-modal'), retreat=get('retreat-modal');
   const editing='input,textarea,select,[contenteditable]:not([contenteditable=false])';
@@ -253,7 +215,8 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
     if(blockingDialog() || mapOpen()) return closeOverlays();
     if(hud.atelier?.escape()) return;
     if(text) return focusWorld();
-    if(fighting() && game.cancel_selection()) return;
+    // Close the pinned fighter first, then disarm, then open the menu.
+    if(fighting() && (closeFighter() || game.cancel_selection())) return;
     toggle('system-modal');
   },true);
 }

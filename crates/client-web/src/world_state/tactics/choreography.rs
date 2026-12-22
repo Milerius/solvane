@@ -4,82 +4,12 @@ use bevy_math::Vec3;
 use kernel::{CellCoord as Cell, ClassId, Team};
 use proto::{BattleSnapshot, BattleUnitSnapshot};
 use sim_core::find_battle_path;
-use std::f32::consts::PI;
-
-const CAST: f32 = 0.22;
-const SEGMENT: f32 = 0.16;
-
 mod pose;
+mod step;
 pub use pose::VisualUnit;
-
-pub(super) enum AnimStep {
-    Walk {
-        unit: u8,
-        from: Vec3,
-        to: Vec3,
-    },
-    Cast {
-        caster: u8,
-        class: Option<ClassId>,
-        from: Vec3,
-        to: Vec3,
-        second: Option<Vec3>,
-    },
-    Slide {
-        unit: u8,
-        from: Vec3,
-        to: Vec3,
-    },
-    Blink {
-        unit: u8,
-        from: Vec3,
-        to: Vec3,
-    },
-    Impact(Burst),
-    Result,
-}
-
-impl AnimStep {
-    fn duration(&self) -> f32 {
-        match self {
-            Self::Walk { .. } => SEGMENT,
-            Self::Cast { .. } => CAST,
-            Self::Slide { .. } => 0.20,
-            Self::Blink { .. } => 0.26,
-            Self::Impact(_) => 0.,
-            Self::Result => 0.45,
-        }
-    }
-
-    fn sample(&self, poses: &mut [VisualUnit; 8], b: &BattleSnapshot, t: f32, dt: f32) {
-        match *self {
-            Self::Walk { unit, from, to } => {
-                let i = usize::from(unit);
-                poses[i].walk(b.units[i].kind, from, to, t, dt);
-            }
-            Self::Cast {
-                caster, from, to, ..
-            } => {
-                let pose = &mut poses[usize::from(caster)];
-                pose.face(to - from, dt);
-                pose.cast_age = t * CAST;
-            }
-            Self::Slide { unit, from, to } => {
-                let pose = &mut poses[usize::from(unit)];
-                pose.pos = from.lerp(to, t * (2. - t));
-                pose.hop = 0.10 * (t * PI).sin();
-                pose.tilt = -0.23 * (t * PI).sin();
-            }
-            Self::Blink { unit, from, to } => {
-                let pose = &mut poses[usize::from(unit)];
-                pose.pos = if t < 0.5 { from } else { to };
-                pose.shrink = (t.min(1. - t) * 2.8).clamp(0., 1.);
-                pose.face(to - from, dt);
-            }
-            Self::Impact(_) | Self::Result => {}
-        }
-    }
-}
+pub(super) use step::AnimStep;
+pub use step::RELEASE;
+use step::{POSE, flight, hit_stop};
 
 pub struct Projectile {
     pub from: Vec3,
@@ -117,13 +47,18 @@ fn hit_kind(backstab: bool, flank: bool) -> Impact {
 impl Tactics {
     pub fn projectiles(&self) -> impl Iterator<Item = Projectile> {
         let mut shots = [None, None];
-        if let Some(AnimStep::Cast {
-            class,
-            from,
-            to,
-            second,
-            ..
-        }) = self.steps.first()
+        if let Some(
+            step @ AnimStep::Cast {
+                class,
+                from,
+                to,
+                second,
+                ..
+            },
+        ) = self.steps.first()
+            && let air = flight(*from, *to)
+            && let age = self.elapsed / step.duration() * (RELEASE + air) - RELEASE
+            && age >= 0.
         {
             for (shot, pos) in shots
                 .iter_mut()
@@ -132,7 +67,7 @@ impl Tactics {
                 *shot = Some(Projectile {
                     from: *from + Vec3::Y * 0.95,
                     to: pos + Vec3::Y * 0.80,
-                    progress: self.elapsed / CAST,
+                    progress: age / air,
                     class: *class,
                 });
             }
@@ -160,11 +95,13 @@ impl Tactics {
         let i = usize::from(unit);
         let mut from = units[i].pos;
         let path = find_battle_path(b.origin, b.walkable_mask, units, from, to);
-        for p in path {
+        let last = path.len().saturating_sub(1);
+        for (n, p) in path.into_iter().enumerate() {
             self.steps.push(AnimStep::Walk {
                 unit,
                 from: tile(b, from),
                 to: tile(b, p),
+                ends: [n == 0, n == last],
             });
             from = p;
         }
@@ -228,6 +165,7 @@ impl Tactics {
                         unit: new.id,
                         from: tile(prev, old.pos),
                         to: tile(b, new.pos),
+                        ends: [true; 2],
                     });
                 }
             }
@@ -238,7 +176,9 @@ impl Tactics {
                 .units
                 .get(usize::from(*unit))
                 .is_some_and(|u| u.team == Team::Enemy),
-            Some(Event::CastStarted { .. } | Event::Shielded { .. } | Event::Healed { .. }) => true,
+            // Spell zero is the natural attack of an automatic enemy.
+            Some(Event::CastStarted { spell_id, .. }) => *spell_id != 0,
+            Some(Event::Shielded { .. } | Event::Healed { .. }) => true,
             None => self.cast_target.is_some(),
             _ => false,
         };
@@ -278,11 +218,20 @@ impl Tactics {
         }
         self.begin_action(prev, b);
         let mut spell = self.damage_spell(prev, b);
-        let mut attackers = super::attackers(prev, b);
-        let hero = tile(b, units[usize::from(prev.active_unit)].pos);
+        let mut pulse = super::pulse_caster(prev, b);
+        // Every blow pushes away from the body that struck it.
+        let mut source = tile(b, units[usize::from(prev.active_unit)].pos);
         for &event in &b.events {
             let (unit, kind, amount) = match event {
-                Event::CastStarted { .. } => continue,
+                Event::CastStarted { unit, to, spell_id } => {
+                    if spell_id == 0
+                        && let Some(enemy) = units.get(usize::from(unit))
+                    {
+                        source = tile(b, enemy.pos);
+                        self.enemy_cast(source, tile(b, to), unit);
+                    }
+                    continue;
+                }
                 Event::Moved { unit, to } => {
                     if usize::from(unit) < units.len() {
                         self.walk(b, &mut units, unit, to);
@@ -298,15 +247,11 @@ impl Tactics {
                     if units
                         .get(usize::from(unit))
                         .is_some_and(|u| u.team == Team::Ally)
-                        && let Some(enemy) = attackers.next()
+                        && let Some(boss) = pulse.take()
                     {
-                        self.steps.push(AnimStep::Cast {
-                            caster: enemy.id,
-                            class: None,
-                            from: tile(b, units[usize::from(enemy.id)].pos),
-                            to: tile(b, units[usize::from(unit)].pos),
-                            second: None,
-                        });
+                        let at = |id: u8| tile(b, units[usize::from(id)].pos);
+                        source = at(boss);
+                        self.enemy_cast(source, at(unit), boss);
                     }
                     (unit, hit_kind(backstab, flank), amount)
                 }
@@ -342,7 +287,7 @@ impl Tactics {
             if kind == Impact::Push {
                 spell = None;
             }
-            self.animate_impact(b, &mut units, event, (unit, kind, amount), hero, spell);
+            self.animate_impact(b, &mut units, event, (unit, kind, amount), source, spell);
         }
         self.enemy_playback = prev.phase == proto::BattlePhase::Active
             && (b.turn != prev.turn || b.active_unit != prev.active_unit)
@@ -350,6 +295,17 @@ impl Tactics {
         if b.phase == proto::BattlePhase::Finished && !self.steps.is_empty() {
             self.steps.push(AnimStep::Result);
         }
+        self.steps = hit_stop(std::mem::take(&mut self.steps));
+    }
+
+    fn enemy_cast(&mut self, from: Vec3, to: Vec3, caster: u8) {
+        self.steps.push(AnimStep::Cast {
+            caster,
+            class: None,
+            from,
+            to,
+            second: None,
+        });
     }
 
     fn animate_impact(
@@ -358,7 +314,7 @@ impl Tactics {
         units: &mut [BattleUnitSnapshot],
         event: Event,
         (unit, kind, amount): (u8, Impact, u32),
-        hero: Vec3,
+        source: Vec3,
         spell: Option<sim_core::ClassSpell>,
     ) {
         let Some(actor) = units.get_mut(usize::from(unit)) else {
@@ -383,7 +339,32 @@ impl Tactics {
         } else {
             0
         };
-        self.burst(unit, tile(b, actor.pos), kind, amount, from - hero, element);
+        self.burst(
+            unit,
+            tile(b, actor.pos),
+            kind,
+            amount,
+            from - source,
+            element,
+        );
+    }
+
+    // Health, voice, lens impulse and burst all start on the contact frame.
+    fn land(&mut self, b: &BattleSnapshot, mut fx: Burst, late: f32) {
+        self.visual[usize::from(fx.unit)].impact(fx.kind, fx.amount);
+        let (voice, kick) = match fx.kind {
+            Impact::Hit | Impact::Flank => (Some(1), 0.006),
+            Impact::Backstab => (Some(1), 0.014),
+            Impact::Poison | Impact::Burn => (Some(1), 0.),
+            Impact::Defeated => (Some(2), 0.014),
+            _ => (None, 0.),
+        };
+        self.kick = self.kick.max(kick);
+        if let (Some(cue), Some(kind)) = (voice, b.units[usize::from(fx.unit)].kind) {
+            self.voices.push((kind as u8, cue));
+        }
+        fx.age = late;
+        self.pending_bursts.push(fx);
     }
 
     pub(super) fn animate(
@@ -400,7 +381,7 @@ impl Tactics {
             }
             if pose.cast_age > 0. {
                 pose.cast_age += dt;
-                if pose.cast_age >= 0.38 {
+                if pose.cast_age >= POSE {
                     pose.cast_age = 0.;
                 }
             }
@@ -410,6 +391,9 @@ impl Tactics {
         }
         // Carry frame overshoot across boundaries, including all impacts of one cast.
         while let Some(step) = self.steps.first() {
+            if let AnimStep::Walk { unit, .. } | AnimStep::Cast { caster: unit, .. } = step {
+                self.performer = Some(*unit);
+            }
             let duration = step.duration();
             if duration > 0. {
                 let used = dt.min(duration - self.elapsed);
@@ -434,22 +418,7 @@ impl Tactics {
             self.elapsed = 0.;
             self.changed();
             match self.steps.remove(0) {
-                AnimStep::Impact(mut fx) => {
-                    self.visual[usize::from(fx.unit)].impact(fx.kind, fx.amount);
-                    if let Some(kind) = b.units[usize::from(fx.unit)].kind {
-                        match fx.kind {
-                            Impact::Hit
-                            | Impact::Flank
-                            | Impact::Backstab
-                            | Impact::Poison
-                            | Impact::Burn => self.voices.push((kind as u8, 1)),
-                            Impact::Defeated => self.voices.push((kind as u8, 2)),
-                            _ => {}
-                        }
-                    }
-                    fx.age = dt;
-                    self.pending_bursts.push(fx);
-                }
+                AnimStep::Impact(fx) => self.land(b, fx, dt),
                 AnimStep::Walk { unit, .. } if b.units[usize::from(unit)].owner == Some(local) => {
                     footstep = true;
                 }

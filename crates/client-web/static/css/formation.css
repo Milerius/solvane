@@ -1,20 +1,10 @@
-#initiative{display:flex;flex:1;min-width:0;gap:4px;pointer-events:auto}
-#initiative>div{flex:1 1 94px;min-width:0;max-width:112px;padding:4px 5px;border:1px solid #ffffff25;
- border-top:2px solid currentColor;border-radius:4px;background:#020f1aaa;display:grid;align-content:start;gap:3px}
-#initiative b,#initiative small{font:650 11px/1.1 system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#initiative small{font-size:10px;color:var(--ink)}
-#initiative i{height:4px;border-radius:2px;background:linear-gradient(to right,currentColor var(--life),#ffffff16 var(--life))}
-#initiative .chips{max-height:17px;overflow:hidden;flex-wrap:nowrap}
-#initiative .chips:empty{display:none}
-#initiative .acting{border-color:var(--gold);box-shadow:0 0 9px #ffcd6359,inset 0 0 12px #f4bc5730}
-#initiative .acting b{color:var(--gold)}
-.fallen{opacity:.5}
-.friend{color:#7edcff}
-.foe{color:#ff9883}
-#combat-bar:has(#initiative>:nth-child(5)){width:min(980px,calc(100vw - 245px));max-width:calc(100vw - 245px)}
 #deployment-time{color:var(--gold);font:700 16px var(--serif);font-variant-numeric:tabular-nums}
 #preparation{grid-template-columns:1fr auto;align-items:center}
 #prepare-hint{grid-column:1/-1}
+#prepare-count{text-align:left;font:650 11px/1.2 system-ui;color:var(--ink)}
+#auto-place{justify-self:end;pointer-events:auto;min-height:24px;padding:3px 9px;font-size:11px;color:var(--cyan)}
+#end-turn.urge:not(:disabled){animation:urge 1.1s ease-in-out infinite alternate}
+@keyframes urge{to{border-color:#ffe39a;box-shadow:0 0 0 1px #ffc443,0 0 16px #ffbd2c}}
 #admission,#fight-bubble{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;pointer-events:auto}
 #admission{flex-basis:100%}
 #admission:empty{display:none}
@@ -44,16 +34,9 @@ body[data-screen="world"] :is(#quest-modal,#npc-modal)[open]{margin:auto auto 5d
 body[data-screen="world"] :is(#quest-modal,#npc-modal)::backdrop{
  background:radial-gradient(ellipse at 50% 35%,#ffb25113 5%,#38190f59 75%,#140d15aa)}
 @media(max-width:800px){
- #combat-bar:has(#initiative>:nth-child(5)){max-width:calc(100vw - 16px);width:100%;left:8px;translate:none}
- #initiative{gap:2px}
- #initiative>div{padding:3px}
- #initiative b,#initiative small{font-size:10px}
- #initiative{flex-basis:100%;justify-content:center}
- #initiative:has(>:nth-child(5)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
- #initiative>div{max-width:none}
  #admission{gap:3px}
 }
 @media(max-height:560px){
  #combat-bar.preparing .challenge,#combat-bar.preparing #prepare-hint{display:none}
 }
-@media(prefers-reduced-motion:reduce){#cinematic{animation:none}}
+@media(prefers-reduced-motion:reduce){#cinematic,#end-turn.urge{animation:none}#end-turn.urge{border-color:#ffe39a}}
