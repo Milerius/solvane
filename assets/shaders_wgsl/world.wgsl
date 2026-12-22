@@ -126,6 +126,24 @@ fn emission(p: vec3<f32>, mode: f32, glow: vec3<f32>) -> vec3<f32> {
     return glow;
 }
 
+// Shared by the classic colour pass and Cinema's opaque depth prepass.
+fn scenery_cutaway(p: vec3<f32>, pixel: vec2<f32>, mode: f32) -> bool {
+    if (mode != 15.0) { return sight_line_cutaway(p,pixel,false); }
+    let ray = frame.cam_ray_inv_dist;
+    let subject = focus();
+    let rel = p-subject;
+    let depth = dot(rel,ray.xyz);
+    // Keep 11 cm above the rising floor for nosings, up to the landing.
+    let front = dot(rel.xz,ray.xz);
+    let tread = min(3.36+0.11,subject.y-0.44+max(0.0,-0.48*rel.z));
+    if (front <= 0.04 || p.y <= tread) { return false; }
+    // Lower tall foreground walls across the frame when looking out from
+    // the gallery. Open just the sightline through low furniture and rails.
+    let wall = smoothstep(0.10,0.54,front)*smoothstep(1.65,2.15,rel.y);
+    let r = length(rel-ray.xyz*depth)/max(0.25,1.0-depth*ray.w);
+    return noise(pixel) >= min(1.0-wall,smoothstep(1.95,2.8,r));
+}
+
 // @part world_classic
 @fragment
 fn world_fs(input: WorldPixel, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
@@ -137,7 +155,7 @@ fn world_fs(input: WorldPixel, @builtin(front_facing) front: bool) -> @location(
     let finish = surfaces[input.id].finish;
     let mode = finish.z;
     let clearance = finish.w;
-    if ((clearance <= 0.0 && sight_line_cutaway(p,input.clip.xy,false)) || arena_cut(p,mode)) { discard; }
+    if ((clearance <= 0.0 && scenery_cutaway(p,input.clip.xy,mode)) || arena_cut(p,mode)) { discard; }
     let glow = surfaces[input.id].emission_zone.xyz;
     let exterior = (mode == 0.0 || mode == 8.0 || mode == 9.0 || mode == 10.0)
                 && frame.biome.w < 0.5 && all(glow == vec3<f32>(0.0));

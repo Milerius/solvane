@@ -1,3 +1,4 @@
+mod guild_hall;
 use super::*;
 
 fn in_frustum(vp: Mat4, center: Vec3, radius: f32) -> bool {
@@ -154,7 +155,7 @@ fn rays_recover_causeways_high_terrace_and_interior_floor() {
         (crate::zone_view::MAINLAND, 11_750, 1750),
         (crate::zone_view::MAINLAND, -1750, -10_250),
         (crate::zone_view::MAINLAND, -2750, -24_750),
-        (crate::zone_view::SHRINE, 250, 3250),
+        (crate::zone_view::SHRINE, 250, 8750),
     ] {
         let ground = crate::world_state::ground(space, (x, z));
         let (origin, dir) = Camera::new(ground).screen_ray(0., 0., 1.7);

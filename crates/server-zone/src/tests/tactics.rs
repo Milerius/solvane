@@ -7,6 +7,20 @@ fn distance(a: Cell, frame: Cell) -> u16 {
     a.x.abs_diff(frame.x) + a.y.abs_diff(frame.y)
 }
 
+// Manhattan distance can trap the test player behind a pillar. Rank legal
+// moves by the walk around terrain. Leave units out of this estimate so the
+// occupied target is a valid endpoint. BattlePreview checks the actual move.
+fn approach(frame: &BattleSnapshot, from: Cell, targets: &[Cell]) -> usize {
+    targets
+        .iter()
+        .map(|&to| {
+            sim_core::find_battle_path(frame.origin, frame.walkable_mask, &[], from, to).len()
+        })
+        .filter(|&steps| steps > 0)
+        .min()
+        .unwrap_or(usize::MAX)
+}
+
 pub(crate) fn choose(frame: &BattleSnapshot) -> Intent {
     let slot = usize::from(frame.active_unit);
     let hero = frame.units[slot];
@@ -69,12 +83,12 @@ pub(crate) fn choose(frame: &BattleSnapshot) -> Intent {
                 .any(|&v| shots.mark(v) == TileMark::SpellValidTarget);
             let nearest = targets.iter().map(|&v| distance(v, p)).min().unwrap();
             let danger = frame.warning[usize::try_from(z).unwrap()] & (1 << x) != 0;
-            let score = (
-                !hit,
-                danger,
-                if hit { distance(hero.pos, p) } else { nearest },
-                nearest,
-            );
+            let steps = if hit {
+                usize::from(distance(hero.pos, p))
+            } else {
+                approach(frame, p, &targets)
+            };
+            let score = (!hit, danger, steps, nearest);
             if best.is_none_or(|(s, _)| score < s) {
                 best = Some((score, p));
             }

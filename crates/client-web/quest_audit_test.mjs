@@ -223,3 +223,11 @@ test('a lost crossing routes back to the south end, and herbs route to a ready p
   const fallback=await app.destination(game,q('Q1.S1'),'span_patch_count',state.character);
   assert.ok(Number.isFinite(fallback.x+fallback.z));
 });
+
+test('the outbound guild route points to the southern threshold',async()=>{
+  const {app,game,room,state}=await world({...done(),span_map_talk:1});
+  room.space=1;
+  const q=story.find(q=>q.id==='Q1.1');
+  const goal=await app.destination(game,q,'span_line_released',state.character);
+  assert.deepEqual([goal.x,goal.z],[0,9.75]);
+});

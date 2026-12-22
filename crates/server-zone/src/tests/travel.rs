@@ -92,7 +92,7 @@ async fn shrine_separates_both_views_and_restores_exact_doorstep() -> TestResult
         .rejected(
             6,
             Intent::MoveTo {
-                x_mm: 8_000,
+                x_mm: 13_000,
                 z_mm: 0,
             },
             "world_out_of_bounds",

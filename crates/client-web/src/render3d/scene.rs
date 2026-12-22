@@ -12,6 +12,7 @@ mod chambers;
 use chambers::{HALL, MAIN_CAST};
 mod draw;
 pub use draw::Draw;
+use draw::surface_mode;
 
 const ISLAND: usize = 5;
 const CAST: usize = 6;
@@ -130,54 +131,6 @@ fn binding(name: &str) -> Motion {
     }
 }
 
-// Assign the atlas only to exported ground groups. Within a group material
-// zero is the dry pigment layer. The other primitives are trim and lights.
-fn surface_mode(name: &str, motion: Motion) -> i32 {
-    match name {
-        "Sanctuary_Ground"
-        | "Limestone_Strata"
-        | "Resonance_Floor"
-        | "Floating_Limestone"
-        | "Driftstone_and_Keel"
-        | "Awakening_Dais"
-        | "Sun_Dew_Meadow"
-        | "Four_Limestone_Ramps"
-        | "Resonance_Ring"
-        | "Initiate_Tally_Forge"
-        | "Sky_Pier_Court"
-        | "Env_Island"
-        | "Bridge_Valdoria_Solmere"
-        | "Sea_Arch_Bridge"
-        | "Amber_Glade"
-        | "Forest_Floor"
-        | "Ritual_Circle"
-        | "Watchtower_Terrace"
-        | "Abbey_Terrace"
-        | "Reef" => 8,
-        "Honey_Cedar_West"
-        | "Honey_Cedar_East"
-        | "Village_Quay"
-        | "Sky_Pier"
-        | "Timber_Footbridge"
-        | "Cedar_Jetty"
-        | "Bridge_Valdoria_Aethelwood"
-        | "Eastern_Cove_Timber_Pier"
-        | "Env_Bridge"
-        | "Ferry_Quay" => 9,
-        "Anim_Canopy" | "Anim_Aethel_Canopy" | "Anim_Solmere_Foliage" | "Env_FoliageStatic" => 10,
-        "Sun_Dew_Brook" => 11,
-        "Pond_Cascade" | "Southern_Cleft" => 12,
-        _ => match motion {
-            Motion::Water => 1,
-            Motion::Runes | Motion::Monolith(_) => 2,
-            Motion::Lanterns => 3,
-            Motion::Bay => 5,
-            Motion::Fire => 6,
-            _ => 0,
-        },
-    }
-}
-
 pub(super) mod layer {
     pub const OPAQUE: u8 = 1;
     pub const BLEND: u8 = 2;
@@ -274,7 +227,10 @@ impl Chunk {
                     cairn = Some(i);
                     continue;
                 }
-                let motion = binding(&node.name);
+                let motion = match binding(&node.name) {
+                    Motion::Static if crate::zone_view::interior(space) => Motion::Hall,
+                    other => other,
+                };
                 let model = if i == root {
                     node.transform
                 } else {
@@ -352,6 +308,12 @@ impl Chunk {
         }
         for (o, model) in self.objects.iter().zip(&mut self.models) {
             match o.motion {
+                Motion::Fire if crate::zone_view::interior(o.space) => {
+                    // Pivot below the logs, so only the tips travel appreciably.
+                    let lift = 1. + 0.06 * (t * 6.5).sin() + 0.035 * (t * 11.1).sin();
+                    *model = self.nodes[usize::from(o.node)].transform
+                        * Mat4::from_scale(Vec3::new(1., lift, 1.));
+                }
                 Motion::Skiff => {
                     *model = Mat4::from_translation(s.zone.skiff.pos)
                         * Mat4::from_rotation_y(s.zone.skiff.yaw)

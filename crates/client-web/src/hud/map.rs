@@ -119,11 +119,10 @@ impl Hud {
         Ok(())
     }
 }
-// North is -Z. World positions use tenths of a viewBox unit to keep
-// subpixel motion without linking a floating-point formatter in WASM.
+// North is -Z. Round to viewBox units without linking a floating-point formatter.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "Continent and room fit within 1680 by 1480 units"
+    reason = "All chart extents, including negative gallery coordinates, fit in i32"
 )]
 pub(super) fn project(pos: Vec3, yaw: f32, space: kernel::SpaceId) -> [i32; 3] {
     let (x, y, k) = crate::zone_view::projection(space);

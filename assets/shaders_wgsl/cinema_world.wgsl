@@ -1,6 +1,6 @@
 fn world_hole(input: WorldPixel) -> bool {
     let finish=surfaces[input.id].finish;
-    return (finish.w<=0.0 && sight_line_cutaway(input.pos,input.clip.xy,false)) || arena_cut(input.pos,finish.z);
+    return (finish.w<=0.0 && scenery_cutaway(input.pos,input.clip.xy,finish.z)) || arena_cut(input.pos,finish.z);
 }
 
 @fragment

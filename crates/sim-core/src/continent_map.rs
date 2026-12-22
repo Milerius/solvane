@@ -12,7 +12,9 @@ pub const ORIGIN_X_MM: i32 = -14000;
 /// North edge.
 pub const ORIGIN_Z_MM: i32 = -31000;
 mod terrain;
-pub(crate) use terrain::{HEIGHTS, ROWS, RUNS, SHRINE_HEIGHTS, SHRINE_ROWS, SHRINE_RUNS};
+#[cfg(test)]
+pub(crate) use terrain::SHRINE_HEIGHTS;
+pub(crate) use terrain::{HEIGHTS, ROWS, RUNS, SHRINE_LEVELS, SHRINE_ROWS, SHRINE_RUNS};
 pub use terrain::{SHRINE_GRID_DEPTH, SHRINE_GRID_WIDTH, SHRINE_ORIGIN_X_MM, SHRINE_ORIGIN_Z_MM};
 
 /// Spawn pos.
@@ -25,7 +27,7 @@ pub const SPAWN_POS: WorldPos = WorldPos {
 pub const SHRINE_SPAWN_POS: WorldPos = WorldPos {
     x_mm: 250,
     y_mm: 0,
-    z_mm: 3250,
+    z_mm: 8750,
 };
 /// Shrine entrance pos.
 pub const SHRINE_ENTRANCE_POS: WorldPos = WorldPos {
@@ -36,8 +38,8 @@ pub const SHRINE_ENTRANCE_POS: WorldPos = WorldPos {
 /// Shrine exit pos.
 pub const SHRINE_EXIT_POS: WorldPos = WorldPos {
     x_mm: 0,
-    y_mm: 31,
-    z_mm: 3818,
+    y_mm: 0,
+    z_mm: 9750,
 };
 /// Shrine map pos.
 pub const SHRINE_MAP_POS: WorldPos = WorldPos {
@@ -190,8 +192,8 @@ pub const AUDIO_ANCHORS: [(PoiKind, WorldPos); 4] = [
         PoiKind::ShrineHearth,
         WorldPos {
             x_mm: 0,
-            y_mm: 870,
-            z_mm: -2683,
+            y_mm: 970,
+            z_mm: -6230,
         },
     ),
 ];
@@ -345,64 +347,124 @@ pub const LANTERN_POSITIONS: [&[WorldPos]; 4] = [
     ],
     &[
         WorldPos {
-            x_mm: -4776,
-            y_mm: 1583,
-            z_mm: -61,
+            x_mm: 0,
+            y_mm: 4670,
+            z_mm: -10530,
         },
         WorldPos {
-            x_mm: -4776,
-            y_mm: 1583,
-            z_mm: 1691,
+            x_mm: -2200,
+            y_mm: 2370,
+            z_mm: 9400,
         },
         WorldPos {
-            x_mm: -4776,
-            y_mm: 1583,
-            z_mm: 3472,
+            x_mm: -3700,
+            y_mm: 1490,
+            z_mm: 5500,
         },
         WorldPos {
-            x_mm: -4628,
-            y_mm: 2607,
-            z_mm: -3016,
+            x_mm: -5870,
+            y_mm: 2360,
+            z_mm: 3500,
         },
         WorldPos {
-            x_mm: -4473,
-            y_mm: 2708,
-            z_mm: -1680,
+            x_mm: -3500,
+            y_mm: 1510,
+            z_mm: -250,
         },
         WorldPos {
-            x_mm: -1815,
-            y_mm: 2607,
-            z_mm: -3016,
+            x_mm: -6440,
+            y_mm: 3400,
+            z_mm: -3750,
         },
         WorldPos {
-            x_mm: 1815,
-            y_mm: 2607,
-            z_mm: -3016,
+            x_mm: -3500,
+            y_mm: 4870,
+            z_mm: -7250,
         },
         WorldPos {
-            x_mm: 4473,
-            y_mm: 2708,
-            z_mm: -1680,
+            x_mm: -11960,
+            y_mm: 1980,
+            z_mm: -4560,
         },
         WorldPos {
-            x_mm: 4628,
-            y_mm: 2607,
-            z_mm: -3016,
+            x_mm: -7070,
+            y_mm: 2120,
+            z_mm: -500,
         },
         WorldPos {
-            x_mm: 4776,
-            y_mm: 1583,
-            z_mm: -61,
+            x_mm: -11960,
+            y_mm: 1980,
+            z_mm: 3170,
         },
         WorldPos {
-            x_mm: 4776,
-            y_mm: 1583,
-            z_mm: 1691,
+            x_mm: -7460,
+            y_mm: 1980,
+            z_mm: 7250,
         },
         WorldPos {
-            x_mm: 4776,
-            y_mm: 1583,
-            z_mm: 3472,
+            x_mm: 2200,
+            y_mm: 2370,
+            z_mm: 9400,
+        },
+        WorldPos {
+            x_mm: 3700,
+            y_mm: 1490,
+            z_mm: 5500,
+        },
+        WorldPos {
+            x_mm: 5870,
+            y_mm: 2360,
+            z_mm: 3500,
+        },
+        WorldPos {
+            x_mm: 3500,
+            y_mm: 1510,
+            z_mm: -250,
+        },
+        WorldPos {
+            x_mm: 6440,
+            y_mm: 3400,
+            z_mm: -3750,
+        },
+        WorldPos {
+            x_mm: 3500,
+            y_mm: 4870,
+            z_mm: -7250,
+        },
+        WorldPos {
+            x_mm: 11960,
+            y_mm: 1980,
+            z_mm: -4560,
+        },
+        WorldPos {
+            x_mm: 7070,
+            y_mm: 2120,
+            z_mm: -500,
+        },
+        WorldPos {
+            x_mm: 11960,
+            y_mm: 1980,
+            z_mm: 3170,
+        },
+        WorldPos {
+            x_mm: 7460,
+            y_mm: 1980,
+            z_mm: 7250,
+        },
+        WorldPos {
+            x_mm: 0,
+            y_mm: 4880,
+            z_mm: 3450,
+        },
+        WorldPos {
+            x_mm: -9640,
+            y_mm: 3960,
+            z_mm: -950,
+        },
+        WorldPos {
+            x_mm: 9640,
+            y_mm: 3960,
+            z_mm: -950,
         },
     ],
 ];

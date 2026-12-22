@@ -21,8 +21,22 @@ export default `
    </g>
   </svg>
  </section>
- <svg id="shrine-chart" viewBox="930 30 660 570" hidden aria-label="Guild Shrine">
-  <use href="#room"/><use href="#player" id="shrine-player"/>
+ <svg id="shrine-chart" viewBox="465 -415 1590 1325" hidden role="img" aria-labelledby="map-title">
+  <use href="#room"/>
+  <g text-anchor="middle" fill="#ffefc2" stroke="#071a26" stroke-width="10" stroke-linejoin="round"
+     font-family="Georgia,serif" font-size="46" font-weight="bold" paint-order="stroke">
+   <text x="1260" y="-146" data-key="guild_gallery"/>
+   <text x="1260" y="160" data-key="guild_war_room"/>
+   <text x="1260" y="581" data-key="guild_hearth_hall"/>
+   <text x="743" y="309" font-size="41" data-key="guild_library"/>
+   <text x="1777" y="309" font-size="41" data-key="guild_armory"/>
+   <text x="1260" y="895" data-key="guild_exit"/>
+   <g font-size="38" fill="#b3ffed">
+    <text transform="translate(1007 137) rotate(-90)" data-key="guild_stairs"/>
+    <text transform="translate(1537 137) rotate(-90)" data-key="guild_stairs"/>
+   </g>
+  </g>
+  <use href="#player" id="shrine-player"/>
   <g id="shrine-goal" visibility="hidden" pointer-events="none">
    <circle r="34" fill="#6a142dcc" stroke="#ffce78" stroke-width="5"/>
    <path d="M0 -25 9 -9 25 0 9 9 0 25 -9 9 -25 0 -9 -9Z" fill="#ffdf91"/>
@@ -84,7 +98,7 @@ export default `
    <button id="dawnbreak-route" aria-label="Return to Dawnbreak Isle">◇ Dawnbreak Isle · Sky Sanctuary</button>
   </section>
   <section id="frontier" aria-label="Charted islands"></section>
-  <p id="shrine-index" hidden>Guild Shrine · Inspect the map, then leave by the southern doorway.</p>
+  <p id="shrine-index" data-key="guild_map_hint" hidden></p>
  </aside>
  </div>
  <div id="chart-readout">
@@ -135,10 +149,54 @@ export default `
    <circle r="86"/><path fill="#fffce1" d="M0-137L36-27 119 0 29 27 0 125-27 29-119 0-30-26Z"/>
    <path fill="#916439" d="M0-134L33-23 0 0Z M-108 0H0L-26 26Z M0 0V119L-28 25Z M0 0L25 25 113 0Z"/>
   </g>
-  <g id="room" visibility="hidden">
-   <rect x="968" y="69" width="584" height="463" rx="35" stroke="#896139" stroke-width="22" fill="#23566a"/>
-   <path d="M1184 103h152v52h-152ZM1198 260h124v92h-124Z" fill="#b16840" stroke="#624323" stroke-width="12"/>
-   <path d="M1202 526H1318" stroke="#fffacc" stroke-width="40"/>
+  <g id="room" visibility="hidden" transform="translate(1260 300) scale(53)"
+     stroke="#f8ce81" stroke-width=".11" stroke-linejoin="round">
+   <path d="M-6.5-12h13v5.5H13v15H6.5V10h-13V8.5H-13v-15h6.5Z"
+     fill="#193946" stroke="#051824" stroke-width=".64"/>
+   <path d="M-6.5-12h13v5.5H13v15H6.5V10h-13V8.5H-13v-15h6.5Z" fill="#173648" stroke-width=".23"/>
+   <path d="M-6.4-11.9H6.4v4.65H-6.4Z" fill="#397477"/>
+   <path d="M-3.5-7.25h7v1.6h-7Z M-1.6-11h3.2v.95h-3.2Z" fill="#724231"/>
+   <path d="M-3.4-5.7h6.8V.5L2 2H-2L-3.4.5Z" fill="#205366" stroke="#548995"/>
+   <path d="M-1.45-5.65h2.9l.45-.95h-3.8Z" fill="#be5425"/>
+   <path d="M0-5.8Q-1-6.2 0-7.05Q.06-6.6.45-6.5Q.65-6.1 0-5.8" fill="#ffe59e"/>
+   <g id="guild-flight" transform="translate(-5 0)">
+    <path d="M-1.38-.25v-7h2.76v7Z" fill="#1e5c60"/>
+    <path d="M-1.31-.7H1.3M-1.31-1.2H1.3M-1.31-1.7H1.3M-1.31-2.2H1.3M-1.31-2.7H1.3M-1.31-3.2H1.3
+      M-1.31-3.7H1.3M-1.31-4.2H1.3M-1.31-4.7H1.3M-1.31-5.2H1.3M-1.31-5.7H1.3M-1.31-6.2H1.3M-1.31-6.7H1.3"
+      stroke="#83b39a"/>
+    <path d="M-.68-5.85 0-7.04.68-5.85H.2v.57h-.4v-.57Z" fill="#8dffec" stroke="#08313a"/>
+   </g>
+   <use href="#guild-flight" x="10"/>
+   <path d="M-6.55-6.45h-6.4V8.44h6.4V2.8h-.36V.2h.36Z" fill="#235555" stroke="none"/>
+   <path d="M6.55-6.45h6.4V8.44h-6.4V2.8h.36V.2h-.36Z" fill="#563843" stroke="none"/>
+   <path d="M-6.5-6.5V.22m0 2.56V8.5M6.5-6.5V.22m0 2.56V8.5" stroke-width=".28"/>
+   <g fill="#a25e31">
+    <path d="M-12.65-5.97h5.14v.73h-4.44V3h-.7ZM-10.5-3.4H-8v1.4h-2.5Z"/>
+    <path d="M8.25-5.95h4.39V3h-.78v-8.2H8.25Z"/>
+    <path d="M-4.43 3.9h1.46v3.2h-1.46ZM2.97 3.9h1.46v3.2H2.97Z"/>
+   </g>
+   <path d="M-1.64 9.75v-7h3.28v7" fill="#773040"/>
+   <path d="M-1.28 9.61V3.1h2.56v6.51M-1.08 3.2 0 4.27 1.08 3.2M-1.08 7.84 0 6.77 1.08 7.84"
+     fill="none" stroke="#cc864c" stroke-width=".08"/>
+   <g fill="#e1ae5c" stroke="#68412a" stroke-width=".1">
+    <circle cx="-6.5" cy="-.2" r=".37"/><circle cx="-6.5" cy="3.2" r=".37"/>
+    <circle cx="6.5" cy="-.2" r=".37"/><circle cx="6.5" cy="3.2" r=".37"/>
+    <circle cx="-2.2" cy="9.66" r=".37"/><circle cx="2.2" cy="9.66" r=".37"/>
+   </g>
+   <path d="M-5 4v3M-2.37 4v3M5 4v3M2.37 4v3M-5.3-11.49h2.17m6.26 0H5.3"
+     stroke-width=".28" stroke-linecap="round" stroke="#c18953"/>
+   <circle r="2.29" fill="#123d49" stroke-dasharray=".46 .14"/>
+   <rect x="-1.5" y="-1" width="3" height="2" rx=".28" fill="#ae6b30" stroke-width=".17"/>
+   <path d="M0-.92.19-.26 1.2 0 .19.26 0 .92-.19.26-1.2 0-.19-.26Z" fill="#fff3ac"/>
+   <g fill="#153444" stroke="#fae29c">
+    <circle cx="-10.25" cy="5" r="1.19"/><ellipse cx="-10.25" cy="5" rx=".51" ry="1.19"/>
+    <path d="M-11.41 5h2.32M8.91 5.69q.54-.37.54-1.07a.8.8 0 0 1 1.6 0q0 .7.54 1.07Z"/>
+    <circle cx="10.25" cy="5.95" r=".22" fill="#f3bf54"/>
+    <path d="M8.4-2.15v-1.9l1.22-.46 1.22.46v1.9L9.62-1.1Z" fill="#9e373c"/>
+    <path d="M9.62-3.8v1.78M9.02-3.24h1.2"/>
+   </g>
+   <path d="M-1.5 10h3" stroke="#70ffcf" stroke-width=".4"/>
+   <path d="M0 9.75l-.65-1h1.3Z" fill="#cfffe4" stroke="none"/>
   </g>
   <g stroke-width="19"><circle id="stone0" r="37"/><circle id="stone1" r="37"/><circle id="stone2" r="37"/></g>
   <g id="boat" stroke="#63321c" stroke-width="14"><path fill="#f38a32" d="M0-80Q64-34 40 54L0 71-40 54Q-64-34 0-80Z"/><path d="M0-28V33" stroke="#fff6d8"/></g>

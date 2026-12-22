@@ -15,25 +15,45 @@ pub(crate) fn joined() -> (ClientWorld, Peer) {
 }
 
 fn welcome(s: &mut ClientWorld, p: &Peer) {
-    s.receive(
-        Reply::Welcome {
-            total_online: 1,
-            battle: None,
-            progression: proto::ProgressionSnapshot::default(),
-            mobs: vec![],
-            satchel: [0; 3],
-            harvest_ready_mask: 4095,
-            emotes: vec![],
-            version: proto::WORLD_PROTOCOL_VERSION,
-            char_id: p.char_id,
-            equipment: p.equipment,
-            region: RegionId::Valdoria,
-            tick: 0,
-            skiff: (&sim::SkiffState::default()).into(),
-            players: vec![p.clone()],
-        },
-        0,
+    s.receive(welcome_frame(p), 0);
+}
+
+fn welcome_frame(p: &Peer) -> Reply {
+    Reply::Welcome {
+        total_online: 1,
+        battle: None,
+        progression: proto::ProgressionSnapshot::default(),
+        mobs: vec![],
+        satchel: [0; 3],
+        harvest_ready_mask: 4095,
+        emotes: vec![],
+        version: proto::WORLD_PROTOCOL_VERSION,
+        char_id: p.char_id,
+        equipment: p.equipment,
+        region: RegionId::Valdoria,
+        tick: 0,
+        skiff: (&sim::SkiffState::default()).into(),
+        players: vec![p.clone()],
+    }
+}
+
+#[test]
+fn guild_hall_login_for_the_published_renderer_matches_the_wire()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::fmt::Write;
+    let (_, mut peer) = joined();
+    peer.space = crate::zone_view::SHRINE;
+    peer.pos = sim::SHRINE_SPAWN_POS;
+    let mut text = String::new();
+    for byte in proto::encode_world_server(&welcome_frame(&peer))? {
+        write!(text, "{byte:02x}")?;
+    }
+    assert_eq!(
+        text,
+        include_str!("../../test/guild_frame.txt").trim(),
+        "{text}"
     );
+    Ok(())
 }
 
 pub(super) fn snapshot(s: &mut ClientWorld, players: Vec<Peer>, last_seq: u64) {

@@ -54,6 +54,7 @@ Players authenticate, select a realm, manage a multi-hero roster, and customize 
 Players explore a continuous 3D world with real-game MMORPG UI/UX, living NPC/bot crowds, a 7-district sunlit starter island, and full Encyclopedia/Success discovery.
 
 - [x] Continuous 3-region continent (`Valdoria`, `Solmere`, `Aethelwood`) connected by bridges, Waystone Arches, Suntide Skiff, and Guild Shrine interior ([ADR-0004](docs/adr/ADR-0004-continuous-continent-and-transport.md))
+- [x] **Wave 34 Grand Guild Hall** ([ADR-0036](docs/adr/ADR-0036-grand-guild-hall.md), [Cycles preview](assets/runtime/textures/guild_hall_preview.png)). Explore the hearth hall, map chamber, library and armory. Twin stairs lead to the Guildmaster's gallery 3.36 m above the nave. The local map, server and client share the 26 by 22 m floor plan.
 - [x] Wave 9 Living World: `0..=60` authoritative moving player bots, patrolling regional NPCs, `74` Blender 3D nature foliage instances, canopy/caustics shaders, butterflies, frustum culling, and live `#net-crowd` telemetry (`120 FPS`, `1 ms` RTT, `0.1 ms` server tick) ([ADR-0013](docs/adr/ADR-0013-living-crowd-bots-and-realistic-nature.md))
 - [x] Clean-room REA benchmark suite & permanent local study skill (`ankama-cleanroom-study`):
   - [ANKAMA_UI_UX_BENCHMARK_STUDY.md](docs/design/ANKAMA_UI_UX_BENCHMARK_STUDY.md) · [ANKAMA_CONTENT_AND_ANIMATION_DEEP_DIVE.md](docs/design/ANKAMA_CONTENT_AND_ANIMATION_DEEP_DIVE.md)

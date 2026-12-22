@@ -58,7 +58,7 @@ test('island, isometric continent and shrine round-trip even under zoom and lett
   assert.equal(unproject('continent',Infinity,1),undefined);
   assert.equal(project('unknown',xy(1,1)),undefined);
   assert.deepEqual(readPin('dawnbreak',get('player')),{x:0,z:0,angle:45});
-  for(const [chart,box] of [['dawnbreak',[0,0,1680,1480]],['continent',[-130,-145,1940,1330]],['shrine',[930,30,660,570]]]) {
+  for(const [chart,box] of [['dawnbreak',[0,0,1680,1480]],['continent',[-130,-145,1940,1330]],['shrine',[465,-415,1590,1325]]]) {
     const zoom=zoomBox(box,box,project(chart,xy(0,0)),5);
     close(box[2]/zoom[2],3.8);
     const view=toViewport(zoom,719,546);
@@ -278,4 +278,37 @@ test('attuned waystones delegate one guarded intent, retry after rejection and c
   frame();
   assert.equal(calls,2);
   assert.equal(get('map').classList.contains('visible'),false);
+});
+
+test('the guild chart contains the entire walk grid and follows a player upstairs',async()=>{
+  const {app,get,frame,hud}=await setup(1);
+  const hall=JSON.parse(read('../../assets/runtime/continent_meta.json')).interior_shrine;
+  const [id,...bounds]=app.charts.shrine;
+  assert.equal(get(id).hidden,false);
+  assert.deepEqual(get(id).getAttribute('viewBox').split(' ').map(Number),bounds);
+  const view=app.toViewport(bounds,840,740);
+  const locations=[hall.spawn,hall.exit_door,hall.map_table_pos,xy(.25,1.75),xy(-9.75,1.25),
+    xy(9.75,1.25),xy(-4.75,-3.75),xy(4.75,-3.75),xy(.25,-8.75)];
+  for(const [i,surface] of hall.surfaces.entries()) {
+    if(!surface) continue;
+    locations.push(xy(hall.origin_x+(i%hall.grid_width+.5)*hall.cell_size,
+      hall.origin_z+(Math.floor(i/hall.grid_width)+.5)*hall.cell_size));
+  }
+  for(const point of locations) {
+    const [x,y]=view.xy(app.project('shrine',point));
+    assert.ok(x>0 && x<840 && y>0 && y<740,JSON.stringify(point));
+    const actual=app.unproject('shrine',...view.uv([x,y]));
+    assert.ok(app.metres(point,actual)<1e-8);
+  }
+  const gallery=xy(.25,-8.75);
+  const [x,y]=app.project('shrine',gallery).map(Math.round);
+  get('player').setAttribute('transform','translate('+x+' '+y+') rotate(180)');
+  frame();
+  assert.ok(app.metres(app.readPin('shrine',get('player')),gallery)<.015);
+  const [left,top,w,h]=get('minimap').getAttribute('viewBox').split(' ').map(Number);
+  assert.equal(left+w/2,x);
+  assert.equal(top+h/2,y);
+  hud.atlas.locateQuest({...hall.map_table_pos,name:'Map Table'});
+  assert.equal(get('shrine-goal').getAttribute('transform'),'translate(1260 300)');
+  assert.equal(get('shrine-goal').getAttribute('visibility'),'visible');
 });

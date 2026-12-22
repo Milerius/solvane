@@ -387,7 +387,17 @@ vec4 sceneryBase(){
     vec2 sight=sightLine(u_focus.xyz);
     if(u_clearance>0. && sight.x>.5)
         base.a=mix(1.,smoothstep(.58,5.,sight.y),u_clearance);
-    else if(u_fx_mode!=7 && u_fx_mode<16)cutaway(sight);
+    else if(u_fx_mode==15){
+        // Keep 11 cm above the treads and lower high walls as in Cinema.
+        vec3 rel=pos-u_focus.xyz;
+        float front=dot(rel.xz,u_sight.xz);
+        float tread=min(3.36+.11,u_focus.y-.44+max(0.,-.48*rel.z));
+        if(front>.04 && pos.y>tread){
+            float wall=smoothstep(.10,.54,front)*smoothstep(1.65,2.15,rel.y);
+            float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+            if(dither>=min(1.-wall,smoothstep(1.95,2.8,sight.y))) discard;
+        }
+    }else if(u_fx_mode!=7 && u_fx_mode<16)cutaway(sight);
     return base;
 }
 #else
