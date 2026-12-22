@@ -1,3 +1,4 @@
+// @part world_geometry
 struct WorldVertex {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -125,6 +126,7 @@ fn emission(p: vec3<f32>, mode: f32, glow: vec3<f32>) -> vec3<f32> {
     return glow;
 }
 
+// @part world_classic
 @fragment
 fn world_fs(input: WorldPixel, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let p = input.pos;

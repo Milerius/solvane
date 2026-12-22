@@ -65,6 +65,7 @@ export function environment(game) {
     else if (!forecast.fixed) forecast.day = wrap(forecast.day + Math.min(POLL,time-received) / PERMILLE_MS);
     snapshot = data;
     lastZone = key;
+    bus.emit('GraphicsForecast',{zone:key,tick:data.tick,received,override:forecast.override});
     source = shown ?? forecast;
     target = forecast;
     start = time;
@@ -112,6 +113,7 @@ export function environment(game) {
   }
 
   function reset() {
+    bus.emit('GraphicsForecast',null);
     ++revision;
     snapshot = target = shown = lastZone = undefined;
     connected = busy = false;

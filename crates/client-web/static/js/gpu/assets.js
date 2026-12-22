@@ -49,7 +49,11 @@ function geometry(device,id,bytes,zero) {
           radius=Math.max(radius,x*x+y*y+z*z);
         }
       }
-      return {id,kind,index,inputs,material,radius:Math.sqrt(radius)};
+      const {min,max}=accessors[attributes.POSITION];
+      const mount=mesh.name?.startsWith('Mount_');
+      const cloak=kind==='hero' && /^(Equip_Cloak_|cloak_)/.test(mesh.name);
+      const clump=kind==='botanical' && mesh.name?.startsWith('Cluster_');
+      return {id,kind,index,inputs,material,min,max,clump,mount,cloak,radius:Math.sqrt(radius)};
     });
   });
   const size=Math.ceil(end/4)*4;
@@ -124,6 +128,11 @@ export function createAssets(device,shadow) {
   const zero=device.createBuffer({label:'Rigid joints',size:65536*4,usage:GPUBufferUsage.VERTEX});
   const packs=new Map([[15,sea(device)]]);
   const materials=new Map();
+  let epoch=0;
+  function invalidate() {
+    materials.clear();
+    epoch++;
+  }
   const common=[
     device.createSampler({...linear,mipmapFilter:'linear',addressModeU:'repeat',addressModeV:'repeat'}),
     null,null,null,null,shadow,device.createSampler({...linear,compare:'less-equal'})
@@ -142,7 +151,7 @@ export function createAssets(device,shadow) {
     asset.buffer?.destroy();
     for(const texture of asset.textures??[]) texture.destroy();
     packs.delete(id);
-    materials.clear();
+    invalidate();
   }
   function stage(id,bytes,maps) {
     // The existing WebGL-only sprite sheet has no WGSL binding.
@@ -153,37 +162,42 @@ export function createAssets(device,shadow) {
     asset.textures=images.map((bitmap,i)=>image(device,bitmap,null,id<48 && i===0));
     asset.views=asset.textures.map(t=>t.createView({mipLevelCount:1}));
     packs.set(id,asset);
-    materials.clear();
+    invalidate();
     const current=()=>packs.get(id)===asset;
     asset.textures.forEach((texture,i)=>{
       if(texture.mipLevelCount===1) return;
       void mipChain(device,texture,images[i],current).then(ready=>{
         if(!ready || !current()) return;
         asset.views[i]=texture.createView();
-        materials.clear();
+        invalidate();
       }).catch(()=>{}); // The complete base-level view remains usable.
     });
   }
   function nature(i) { return packs.get(48+i)?.views[0]??fallback[i]; }
-  function material(group,draw) {
+  function slotFor(draw) {
     const plant=draw?.kind==='botanical', textured=draw?.kind==='hero';
-    const slot=plant?(draw.material===1?52:53):textured?draw.id:0;
+    return plant?(draw.material===1?52:53):textured?draw.id:0;
+  }
+  function resources(slot) {
+    const maps=slot>0 && slot<48?packs.get(slot).views:neutral;
+    const entries=[...common,...maps,nature(slot===52?4:5)];
+    for(let i=0;i<3;i++) entries[1+i]=nature(i);
+    return entries;
+  }
+  function material(group,draw) {
+    const slot=slotFor(draw);
     let bySlot=materials.get(group);
     if(!bySlot) materials.set(group,bySlot=new Map());
-    if(!bySlot.has(slot)) {
-      const maps=textured?packs.get(slot).views:neutral;
-      const resources=[...common,...maps,nature(slot===52?4:5)];
-      for(let i=0;i<3;i++) resources[1+i]=nature(i);
-      bySlot.set(slot,bind(device,group,resources));
-    }
+    if(!bySlot.has(slot)) bySlot.set(slot,bind(device,group,resources(slot)));
     return bySlot.get(slot);
   }
   function mesh(id) {
     return packs.get(id>>>16)?.draws?.[(id>>>8)&255]?.[id&255];
   }
-  function bed(view) {
+  function bed(view,sun=common[5]) {
     common[4]=view;
-    materials.clear();
+    common[5]=sun;
+    invalidate();
   }
-  return {stage,evict,mesh,material,bed,retire:()=>packs.clear()};
+  return {stage,evict,mesh,material,bed,resources,slotFor,get epoch(){return epoch},retire:()=>packs.clear()};
 }

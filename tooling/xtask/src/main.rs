@@ -20,7 +20,7 @@ use std::time::Instant;
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
-    let cmd = args.first().map(String::as_str).unwrap_or("pr-ready");
+    let cmd = args.first().map_or("pr-ready", String::as_str);
     let root = repo_root();
     let res = match cmd {
         "check-ratchets" => check_ratchets(&root),
@@ -295,7 +295,11 @@ fn check_i18n(root: &Path) -> Result<String, String> {
         }
     }
     if missing.is_empty() {
-        Ok(format!("i18n OK (5 locales, {} keys each)", base.len()))
+        let graphics = publish::graphics_catalog(root)?.lines().count();
+        Ok(format!(
+            "i18n OK (5 locales, {} keys each, {graphics} deferred)",
+            base.len() + graphics
+        ))
     } else {
         Err(missing.join("; "))
     }
@@ -454,7 +458,7 @@ fn run_cmd(root: &Path, bin: &str, args: &[&str]) -> Result<(), String> {
         .status()
         .map_err(|e| format!("spawn {bin}: {e}"))?;
     if !status.success() {
-        return Err(format!("{bin} {:?} failed with {status}", args));
+        return Err(format!("{bin} {args:?} failed with {status}"));
     }
     Ok(())
 }

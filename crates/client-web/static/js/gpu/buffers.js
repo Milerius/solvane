@@ -33,7 +33,7 @@ function uniforms(device) {
     if(!groups.has(layout)) groups.set(layout,bind(device,layout,resources));
     return groups.get(layout);
   }
-  return {upload,group};
+  return {upload,group,get current(){return ring[slot].resources}};
 }
 
 function validate(words,feet,models,surfaces,bones,commands) {
@@ -169,5 +169,11 @@ export function createBuffers(device) {
     }
     return cache.get(layout);
   }
-  return {frame,upload,group,culling,uploadSpheres};
+  function extra(bindings=[]) {
+    resources.length=9;
+    resources.push(...bindings);
+    groups.clear();
+    for(const batch of batches) batch.groups.clear();
+  }
+  return {frame,upload,group,culling,uploadSpheres,extra};
 }

@@ -1,9 +1,9 @@
 # ADR-0032: Sun-Ink Cinema 4K for Dawnbreak Isle
 
-Proposed on 2026-12-21 for Wave 31. The material foundry, [manifest](../../assets/runtime/textures/pbr_4k/manifest.json) and [Cycles study](../../assets/runtime/textures/pbr_4k_preview.png) accompany this record. The rendering and distribution changes below require a later integration. Frame times are acceptance targets.
+Accepted on 2026-12-22 for Wave 31. The material foundry, [manifest](../../assets/runtime/textures/pbr_4k/manifest.json), [Cycles study](../../assets/runtime/textures/pbr_4k_preview.png), Blender AgX 33x33x33 LUT (`assets/runtime/textures/agx_medium_high.rgba16f`), `12` assembled Cinema WGSL modules (`19/19` Naga 30.0.2 PASS), streaming PBR Web Worker, and full Cinema 4K HDR WebGPU runtime are integrated and verified (`783,976 B` raw WASM, `0` WASM bloat, `13.63 ms` at `2880x1620` Metal WebGPU, `206/206` Node tests PASS).
 
 ```decision
-status: proposed
+status: accepted
 ```
 
 Extends [ADR-0024](ADR-0024-dawnbreak-v2-grand-sanctuary-and-realism-engine.md) and [ADR-0031](ADR-0031-native-webgpu-backend-wgsl-and-webgl2-fallback.md). Preserve the geometric ink, cel bands and dyes in [ADR-0008](ADR-0008-sun-ink-couture-per-class-rigs.md) and the presentation boundary in [ADR-0022](ADR-0022-true-bevy-ecs-event-bus-and-architectural-ratchets.md).

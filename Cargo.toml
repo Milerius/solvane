@@ -11,6 +11,7 @@ members = [
     "crates/server-zone",
     "crates/client-web",
     "testing/protocol-models",
+    "tooling/xtask",
 ]
 default-members = [
     "crates/kernel",
@@ -23,7 +24,6 @@ default-members = [
     "crates/server-zone",
     "testing/protocol-models",
 ]
-exclude = ["tooling/xtask"]
 
 [workspace.package]
 version = "0.1.0"

@@ -63,6 +63,7 @@ export function arrivalCamera(game) {
   function stop() {
     if (!active) return;
     active = false;
+    bus.emit('GraphicsArrival',null);
     layer.hidden = true;
     document.body.classList.toggle('arriving', false);
     try { game.set_flyover(...arrivalPose(4000)); }
@@ -105,7 +106,11 @@ export function arrivalCamera(game) {
     started ??= time;
     const age = time - started;
     if (age >= 4000) return stop();
-    try { game.set_flyover(...arrivalPose(age)); }
+    try {
+      const pose=arrivalPose(age);
+      game.set_flyover(...pose);
+      bus.emit('GraphicsArrival',pose);
+    }
     catch (error) { stop(); throw error; }
   }
   return { enter, frame, stop, active: () => active };

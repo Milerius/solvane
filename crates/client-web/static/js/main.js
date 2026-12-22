@@ -43,6 +43,8 @@ try {
   installItems(JSON.parse(new TextDecoder().decode(meta)),icons);
   install_catalog(new TextDecoder().decode(locales),new Uint8Array(collision));
   const game=Game.new_backdrop(bytes,gpu);
+  bus.on('GraphicsForecast',value=>gpu?.forecast(value));
+  bus.on('GraphicsArrival',value=>gpu?.arrival(value));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   game.reduced_motion(motion.matches);
   motion.addEventListener('change',event=>game.reduced_motion(event.matches));
@@ -54,6 +56,9 @@ try {
   frontend(game,loadRig,audio);
   void stream(game,loadRig);
   loading.classList.add('ready');
+  requestAnimationFrame(()=>void import('./gpu/graphics_ui.js?v=32')
+    .then(({installGraphics})=>installGraphics(gpu,{get,bus}))
+    .catch(error=>console.warn('Graphics settings unavailable',error)));
   setTimeout(()=>loading.remove(),400);
 } catch(error) {
   console.error(error);

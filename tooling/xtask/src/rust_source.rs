@@ -283,9 +283,9 @@ pub fn client_schedule_and_bus(src: &[&str]) -> bool {
             .iter()
             .all(|(set, system)| build.contains(&format!("{system}.in_set(ClientSet::{set})")))
         && writes.iter().all(|(system, variant)| {
-            let writer = function(src, system);
-            writer.contains("MessageWriter<ClientEvent>")
-                && writer.contains(&format!("writer.write(ClientEvent::{variant}"))
+            let body = function(src, system);
+            body.contains("MessageWriter<ClientEvent>")
+                && body.contains(&format!("writer.write(ClientEvent::{variant}"))
                 && reader.contains(&format!("ClientEvent::{variant}"))
         })
         && reader.contains("MessageReader<ClientEvent>")

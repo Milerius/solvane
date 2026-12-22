@@ -11,7 +11,7 @@
 
 | Metric | Current Verified Value | Ceiling / Target |
 |---|---:|---:|
-| Raw WASM bundle (`dist/client_web_bg.wasm`) | `785,760 B` (`767.34 KiB`, `672 B` headroom, Wave 30-Parity Native WebGPU) | `<= 768 KiB` (user-approved) |
+| Raw WASM bundle (`dist/client_web_bg.wasm`) | `783,976 B` (`765.60 KiB`, `2,456 B` headroom, Wave 31 Cinema 4K Native WebGPU) | `<= 768 KiB` (user-approved) |
 | Workspace test suite (`cargo test --workspace`) | `834 passed, 0 failed` (`168/168` client Rust, `171/171` Node JS, `9/9` xtask) | `0` failures |
 | GitHub Actions CI (`Solvane CI` + `Nightly`) | Push/PR `4m20s` warm (`4/4` PASS); Nightly Stateright + Lean 4 + Kani + Mutants | `<= 5m` PR / `<= 30m` Nightly |
 | Tier-3 Stateright Models (`just statechart-all`) | `252,671` unique states (`5` models, `0` violations) + `24/24` real-code replays | `0` violations |
@@ -23,7 +23,7 @@
 | Client Shader & Frame Opts (Wave 28.5) | `0` GLSL `pow()`, `12 sin/frame`, uniforms `70,296->37,524`, culling `12.9->3.6 us`, idle DOM ops `0` | `>= 60 FPS` |
 | Live World Telemetry (`http://127.0.0.1:4200/`) | `92 FPS` Native WebGPU (`1920x1080`) / `106 FPS` Daylight WebGL2, `1 ms` RTT, `0.0 ms` Srv tick, `5.44 KB/s` @ 200 QUIC | `<= 16 ms` tick |
 | 3D Asset, Icon & Voice Libraries | `26` runtime GLBs (`0` overlaps, incl. 3 rideable mounts), `44/44` item icons, `22/22` monster portraits, `72/72` Cycles spell medallions, `57` Opus streams, `53` Kokoro-82M neural NPC voices (`6,898` visemes, `53` acting cues) | `0` overlaps |
-| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `420` keys x `5` locales (`2,100` translations in external `locales.tsv`, `0` missing) | `0` missing keys |
+| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `436` keys x `5` locales (`2,180` translations in external `locales.tsv`, `0` missing) | `0` missing keys |
 
 ---
 
@@ -145,12 +145,12 @@ Elevate Solvane into a living, breathing AAA tactical MMORPG from the very first
 
 ---
 
-## Milestone M7: Wave 31 - "Sun-Ink Cinema" 4K Realism Tier (`ADR-0032`) [IN PROGRESS]
+## Milestone M7: Wave 31 - "Sun-Ink Cinema" 4K Realism Tier (`ADR-0032`) [DONE -> LIVE VERIFYING]
 
 Elevate Solvane to an astonishing **4K painterly-real MMORPG** on top of Native WebGPU (with automatic graceful degradation on WebGL2) while enforcing strict real-time performance laws and keeping initial raw WASM **`<= 768 KiB`**.
 
 - [x] **Wave 31 Foundation COMPLETE (`0` WASM bytes):** [ADR-0032](docs/adr/ADR-0032-sun-ink-cinema-4k-pbr-hdr-bloom-ssr-and-csm.md) + Blender 5.3.1 baker ([build_4k_pbr_materials.py](tools/blender/build_4k_pbr_materials.py)) + `35` byte-deterministic seamless PBR maps (`27.58 MiB`, `.ktx2` BC7/ASTC verified + `512`/`2K`/`4K` WebP + packed `ORMH` puddles, [manifest.json](assets/runtime/textures/pbr_4k/manifest.json), [pbr_4k_preview.png](assets/runtime/textures/pbr_4k_preview.png))
-- [ ] **Wave 31 Runtime Integration:** Wire progressive `Fast 1K` / `Balanced 2K` / `Cinema 4K` streaming + HDR Kawase Bloom, wetness-driven SSR puddles, 2-3 Cascade CSM + PCSS, GTAO, POM, SSS, `@compute` bendable grass, Rayleigh/Mie sky, and dialogue DoF bokeh on top of Native WebGPU
+- [x] **Wave 31 Runtime Integration COMPLETE (`783,976 B` raw WASM, `-1,784 B` vs Wave 30, `13.63 ms` @ `2880x1620` Metal WebGPU):** Wired all 8 visual pillars on Native WebGPU (`12` Cinema WGSL modules, `19/19` Naga 30.0.2 PASS, off-thread streaming PBR Worker with BC7/ASTC + WebP fallback, HDR `rgba16float` + 5-level Dual Kawase Bloom, wetness-driven half-res SSR puddles, 2-3 Cascade CSM + PCSS, Hi-Z + GTAO + contact shadows, Steep POM, Rayleigh/Mie sky + volumetric cloud sea, SSS + `@compute` bendable grass & pollen, Blender AgX 33x33x33 LUT, dialogue DoF bokeh, dynamic resolution scaling, and `Low / Balanced / Cinema 4K` presets in `ESC` Settings & `[F3]`; `206/206` Node, `183/183` client Rust, `13/13` xtask, `4/4` HTTP cache tests PASS)
 
 ### The 8 "Sun-Ink Cinema" 4K Visual Pillars
 

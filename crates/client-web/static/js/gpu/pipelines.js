@@ -18,7 +18,7 @@ const attributes=[
   ['float32x3',12],['float32x3',12],['unorm8x4',4],['float32x2',8],
   ['uint8x4',4],['unorm8x4',4],['float32x4',16]
 ];
-function vertexInputs(slots) {
+export function vertexInputs(slots) {
   return slots.map(slot=>{
     const [format,arrayStride]=attributes[slot];
     return {arrayStride,attributes:[{format,offset:0,shaderLocation:slot===6?2:slot}]};
@@ -88,7 +88,7 @@ function layoutFactory(device) {
   };
 }
 
-export async function buildPipelines(device,format,sources) {
+export async function compileModules(device,sources) {
   const modules=new Map();
   await Promise.all(sources.map(async ([name,code])=>{
     const module=device.createShaderModule({label:name,code});
@@ -97,6 +97,11 @@ export async function buildPipelines(device,format,sources) {
     if(error) throw Error(name+' line '+error.lineNum+' '+error.message);
     modules.set(name,module);
   }));
+  return modules;
+}
+
+export async function buildPipelines(device,format,sources) {
+  const modules=await compileModules(device,sources);
   const layoutFor=layoutFactory(device);
   const pipelines={};
   await Promise.all(variants.map(async ([name,source,slots,textures,storage,blend])=>{

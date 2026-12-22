@@ -11,6 +11,7 @@ use axum::{
 };
 use std::{
     collections::HashMap,
+    fmt::Write,
     fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -20,8 +21,22 @@ use tower_http::services::ServeDir;
 
 const DAY: HeaderValue = HeaderValue::from_static("public, max-age=86400");
 const VERSIONED: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
+const PBR: &str = "/textures/pbr_4k/";
 
-#[derive(PartialEq, Eq)]
+fn file_tag(path: &Path, root: &Path, bytes: &[u8]) -> Option<HeaderValue> {
+    if !path.starts_with(root.join("textures/pbr_4k")) {
+        return validator(bytes);
+    }
+    let mut tag = String::with_capacity(66);
+    tag.push('"');
+    for octet in auth::crypto::sha256(bytes) {
+        write!(&mut tag, "{octet:02x}").ok()?;
+    }
+    tag.push('"');
+    HeaderValue::try_from(tag).ok()
+}
+
+#[derive(Clone, PartialEq, Eq)]
 struct Stamp {
     len: u64,
     modified: SystemTime,
@@ -64,7 +79,7 @@ impl Files {
         if Stamp::read(&path)? != stamp {
             return None;
         }
-        let tag = validator(&bytes)?;
+        let tag = file_tag(&path, &self.root, &bytes)?;
         let mut tags = self.tags.lock().ok()?;
         // Bound retired filenames across rolling deployments.
         if tags.len() >= 4096 {
@@ -90,6 +105,18 @@ fn file_path(root: &Path, uri: &Uri) -> Option<PathBuf> {
 }
 
 fn lifetime(uri: &Uri) -> HeaderValue {
+    if let Some(path) = uri.path().strip_prefix(PBR) {
+        return if path.split_once('/').is_some_and(|(revision, _)| {
+            revision.len() == 64
+                && revision
+                    .bytes()
+                    .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        }) {
+            HeaderValue::from_static("public, max-age=31536000, immutable, no-transform")
+        } else {
+            REVALIDATE
+        };
+    }
     let versioned = uri.query().is_some_and(|query| {
         query
             .split('&')
@@ -102,7 +129,7 @@ fn lifetime(uri: &Uri) -> HeaderValue {
     }
 }
 
-async fn headers(State(files): State<Arc<Files>>, req: Request, next: Next) -> Response {
+async fn headers(State(files): State<Arc<Files>>, mut req: Request, next: Next) -> Response {
     if !matches!(*req.method(), Method::GET | Method::HEAD) || req.uri().path().starts_with("/api/")
     {
         return next.run(req).await;
@@ -116,6 +143,23 @@ async fn headers(State(files): State<Arc<Files>>, req: Request, next: Next) -> R
     } else {
         None
     };
+    // ServeDir handles byte ranges but cannot compare our strong If-Range tag.
+    // On a miss return the whole object. Never splice two releases together.
+    if uri.path().starts_with(PBR)
+        && let Some(condition) = req.headers_mut().remove(header::IF_RANGE)
+    {
+        let same = if let Some((path, stamp)) = observed.clone() {
+            let cache = files.clone();
+            tokio::task::spawn_blocking(move || cache.lookup(path, stamp))
+                .await
+                .is_ok_and(|tag| tag.as_ref() == Some(&condition))
+        } else {
+            false
+        };
+        if !same {
+            req.headers_mut().remove(header::RANGE);
+        }
+    }
     let mut res = next.run(req).await;
     if matches!(
         res.status(),
@@ -123,6 +167,15 @@ async fn headers(State(files): State<Arc<Files>>, req: Request, next: Next) -> R
     ) {
         let headers = res.headers_mut();
         headers.insert(header::CACHE_CONTROL, REVALIDATE);
+        if uri.path().starts_with(PBR) {
+            headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+            if std::path::Path::new(uri.path())
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("ktx2"))
+            {
+                headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/ktx2"));
+            }
+        }
         if let Some((path, stamp)) = observed
             && let Ok(Some(tag)) =
                 tokio::task::spawn_blocking(move || files.lookup(path, stamp)).await

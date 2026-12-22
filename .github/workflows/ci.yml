@@ -65,7 +65,7 @@ jobs:
       - name: Run xtask tests
         run: cargo test --manifest-path tooling/xtask/Cargo.toml
       - name: Run frontend Node test suites
-        run: node --test crates/client-web/*_test.mjs
+        run: node --test crates/client-web/*_test.mjs crates/client-web/static/js/*.mjs
 
   wasm-check-and-build:
     name: WASM Clippy, Build & 768 KiB Ceiling

@@ -125,3 +125,39 @@ async fn anonymous_public_etags_do_not_validate_private_or_failed_requests() -> 
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn pbr_revalidates_its_index_and_serves_only_matching_immutable_ranges() -> TestResult {
+    let dir = TestDir::create()?;
+    let app = assets(&dir.0).layer(middleware::from_fn(policy));
+    let path = format!("textures/pbr_4k/{}", "a".repeat(64));
+    let root = dir.0.join(&path);
+    fs::create_dir_all(&root)?;
+    fs::write(dir.0.join("textures/pbr_4k/manifest.json"), b"{}")?;
+    let index = get(&app, "GET /textures/pbr_4k/manifest.json", "", 200).await?;
+    assert!(index.head.contains("cache-control: no-cache"));
+    assert!(index.head.contains("content-type: application/json"));
+    let condition = format!("If-None-Match: {}\r\n", index.tag());
+    get(&app, "GET /textures/pbr_4k/manifest.json", &condition, 304).await?;
+    let expected = "\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"";
+    for (ext, mime) in [
+        ("ktx2", "image/ktx2"),
+        ("webp", "image/webp"),
+        ("bin", "application/octet-stream"),
+    ] {
+        fs::write(root.join(format!("tile.{ext}")), b"abc")?;
+        let url = format!("GET /{path}/tile.{ext}");
+        let bytes = format!("If-Range: {expected}\r\nRange: bytes=0-1\r\n");
+        let range = get(&app, &url, &bytes, 206).await?;
+        assert_eq!(range.tag(), expected);
+        assert!(range.head.contains(&format!("content-type: {mime}")));
+        assert!(range.head.contains("content-length: 2"));
+        assert!(range.head.contains("content-range: bytes 0-1/3"));
+        assert!(range.head.contains("accept-ranges: bytes"));
+        assert!(range.head.contains(VERSIONED) && range.head.contains("no-transform"));
+        assert_eq!(range.body, b"ab");
+        let stale = "If-Range: \"old\"\r\nRange: bytes=2-\r\n";
+        assert_eq!(get(&app, &url, stale, 200).await?.body, b"abc");
+    }
+    Ok(())
+}

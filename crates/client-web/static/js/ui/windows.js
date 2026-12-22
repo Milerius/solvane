@@ -2,7 +2,7 @@ import { localizeAtelier } from './catalog.js?v=32';
 import { blockingDialog } from './atelier_wm.js?v=32';
 import { skipIntro } from './cinematics.js?v=32';
 import { api } from '../api.js?v=32';
-import { fighting, get, inWorld, ledgerDialogs, notice, renderAccount, set, tr } from '../state.js?v=32';
+import { bus, fighting, get, inWorld, ledgerDialogs, notice, renderAccount, set, tr } from '../state.js?v=32';
 
 let devToolsOpen=new URLSearchParams(location.search).get('dev')==='1';
 function crowdHud(game) {
@@ -23,9 +23,11 @@ function crowdHud(game) {
       visibleLastFrame=visibleNow;
       if(visibleNow && !buttons[0].disabled) void load();
     }
-    if(!visibleNow) return;
+    if(!visibleNow && !get('system-modal').open) return;
     if(time<next) return;
     next=time+250;
+    bus.emit('GraphicsFrame');
+    if(!visibleNow) return;
     const [,,bytes,visible,online,micros]=game.telemetry();
     set('net-peers',visible+'/'+online);
     set('net-rate',(bytes/1000).toFixed(1));

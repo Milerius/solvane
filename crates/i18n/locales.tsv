@@ -1,0 +1,16 @@
+graphics_quality	Graphics quality	Qualité graphique	Calidad gráfica	Qualidade gráfica	画質
+graphics_low	Low / Classic	Basse / Classique	Baja / Clásica	Baixa / Clássica	低 / クラシック
+graphics_balanced	Balanced 2K	Équilibrée 2K	Equilibrada 2K	Equilibrada 2K	バランス 2K
+graphics_cinema4k	Cinema 4K	Cinéma 4K	Cine 4K	Cinema 4K	シネマ 4K
+graphics_output	Output	Affichage	Salida	Saída	出力
+graphics_render	Scene	Scène	Escena	Cena	シーン
+graphics_materials	Materials	Matériaux	Materiales	Materiais	マテリアル
+graphics_atlas	Atlas	Atlas	Atlas	Atlas	アトラス
+graphics_loading	Loading shaders	Chargement des shaders	Cargando sombreadores	Carregando shaders	シェーダーを読み込み中
+graphics_fallback	Using Classic	Mode classique	Modo clásico	Modo clássico	クラシックを使用中
+graphics_active	Active	Active	Activa	Ativa	使用中
+graphics_unavailable	WebGPU unavailable	WebGPU indisponible	WebGPU no disponible	WebGPU indisponível	WebGPU は利用できません
+graphics_native	Native	Native	Nativa	Nativa	ネイティブ
+graphics_scaled	Scaled	Mise à l’échelle	Escalada	Redimensionada	スケーリング
+graphics_frame	Frame	Image	Fotograma	Quadro	フレーム
+graphics_shadows	Shadows	Ombres	Sombras	Sombras	影

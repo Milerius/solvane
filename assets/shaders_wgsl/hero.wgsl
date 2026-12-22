@@ -1,3 +1,4 @@
+// @part actor_pose
 struct HeroVertex {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -184,6 +185,9 @@ fn pose(id: u32, position: vec3<f32>, normal: vec3<f32>, j: vec4<u32>, w: vec4<f
     var out = place(model,v);
     if (plant(mode) && mode != 13.0 && mode != 14.0) {
         out.world = wind(out.world,out.world.y-model[3].y,mode <= 10.0);
+        if (mode==12.0 || mode==15.0) {
+            out.world = bent(out.world,id,position.y*select(0.924,1.923,mode==12.0));
+        }
     }
     return out;
 }
@@ -239,6 +243,7 @@ fn cel_light(sky: vec3<f32>, key: vec3<f32>, x: f32) -> vec3<f32> {
     return mix(plum,sky*0.49+key,band*0.54+0.46*smoothstep(0.06,0.91,x));
 }
 
+// @part actor_classic
 @fragment
 fn hero_fs(input: HeroPixel, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let id = input.id;

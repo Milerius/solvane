@@ -112,18 +112,35 @@ function bridge(generation) {
         return false;
       }
     },
+    setQuality(name) { return generation.active && generation.renderer.setQuality(name); },
+    graphics() { return generation.active?generation.renderer.graphics():{mode:'low',lost:true}; },
+    forecast(value) { if(generation.active) generation.renderer.forecast(value); },
+    arrival(value) { if(generation.active) generation.renderer.arrival(value); },
     shutdown(fallback) { generation.shutdown(fallback); }
   };
 }
 
-async function start(generation,navigator,supported,load) {
+async function requestDevice(gpu,adapter) {
+  const has=name=>adapter.features?.has(name);
+  const compression=['texture-compression-bc','texture-compression-astc'].find(has);
+  const requiredFeatures=[compression,has('timestamp-query')?'timestamp-query':null].filter(Boolean);
+  if(!requiredFeatures.length) return adapter.requestDevice();
+  try { return await adapter.requestDevice({requiredFeatures}); }
+  catch {
+    const fallback=await gpu.requestAdapter();
+    if(!fallback || fallback.isFallbackAdapter || fallback.info?.isFallbackAdapter) throw Error('No hardware adapter');
+    return fallback.requestDevice();
+  }
+}
+
+async function start(generation,navigator,supported,load,options) {
   const gpu=navigator?.gpu;
   if(globalThis.isSecureContext===false || !gpu?.requestAdapter) throw Error('WebGPU unavailable');
   const adapter=await gpu.requestAdapter();
   generation.check();
   if(!adapter || adapter.isFallbackAdapter || adapter.info?.isFallbackAdapter) throw Error('No hardware adapter');
   checkLimits(adapter.limits,supported);
-  const device=await adapter.requestDevice();
+  const device=await requestDevice(gpu,adapter);
   generation.watch(device);
   checkLimits(device.limits,supported);
   const format=gpu.getPreferredCanvasFormat();
@@ -137,7 +154,9 @@ async function start(generation,navigator,supported,load) {
   const ready=await validated(device,async()=>{
     const pipelines=await buildPipelines(device,format,sources);
     generation.target();
-    return createRenderer(device,format,generation.context,generation.surface,pipelines);
+    return createRenderer(device,format,generation.context,generation.surface,pipelines,{
+      ...options,sources,load,base:generation.canvas,signal:generation.controller.signal
+    });
   });
   generation.check();
   generation.renderer=ready;
@@ -146,7 +165,7 @@ async function start(generation,navigator,supported,load) {
 
 export async function prepareWebGPU({
   canvas, badge, supported, onUnavailable, search=globalThis.location?.search,
-  navigator=globalThis.navigator, load=globalThis.fetch, deadline=5000
+  navigator=globalThis.navigator, load=globalThis.fetch, deadline=5000, workerFactory
 }) {
   function report(kind,reason='',detail) {
     if(!badge) return;
@@ -161,7 +180,7 @@ export async function prepareWebGPU({
   const generation=new Generation(canvas,report,onUnavailable);
   const timer=setTimeout(()=>generation.retire('GPU timeout'),deadline);
   try {
-    return await Promise.race([start(generation,navigator,supported,load),generation.stopped]);
+    return await Promise.race([start(generation,navigator,supported,load,{search,workerFactory}),generation.stopped]);
   } catch(error) {
     const message=String(error?.message||'GPU unavailable').split('\n')[0];
     generation.retire(message.slice(0,70),message);

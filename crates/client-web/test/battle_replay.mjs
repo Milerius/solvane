@@ -5,13 +5,9 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const rows=String(readFileSync(new URL('battle_frames.txt',import.meta.url))).trim().split('\n');
 
-class Message extends Event {
-  constructor(row) { super('message'); this.data=Uint8Array.from(Buffer.from(row,'hex')).buffer; }
-}
-
 export function replayBattle(game,api,gl,time) {
   const connect=globalThis.connectWorld, socket={close() {},send() {},readyState:1};
-  Object.assign(globalThis,{MessageEvent:Message,connectWorld:()=>socket});
+  globalThis.connectWorld=()=>socket;
   game.set_studio(false,new Uint8Array(),new Uint8Array(),0,0);
   game.enter_world('Mira',new Uint8Array(12),api.starter_equipment(0));
   const seen=new Map();
@@ -27,7 +23,9 @@ export function replayBattle(game,api,gl,time) {
     }
   }
   const total=(...modes)=>modes.reduce((n,mode)=>n+(seen.get(mode)??0),0);
-  const [welcome,placed,cast]=rows.map(row=>new Message(row));
+  const [welcome,placed,cast]=rows.map(row=>new MessageEvent('message',{
+    data:Uint8Array.from(Buffer.from(row,'hex')).buffer
+  }));
   socket.onmessage(welcome);
   draw();
   assert.ok(!total(14,15),'no board in the field');
@@ -42,4 +40,27 @@ export function replayBattle(game,api,gl,time) {
   assert.ok(spells.includes(29) && spells.length>1,'projectile and impact, saw '+[...seen.keys()]);
   globalThis.connectWorld=connect;
   return 122; // Frames drawn.
+}
+
+// Observe the exact borrowed WASM views, then keep only scalar sizes and draw ranges.
+export function borrowFrames(bridge,memory) {
+  const frames={sizes:[]};
+  const submit=bridge.submit;
+  bridge.submit=(...views)=>{
+    for(const [i,view] of views.entries()) {
+      assert.ok(view instanceof (i===5?Uint32Array:Float32Array));
+      assert.equal(view.buffer,memory.buffer);
+    }
+    frames.sizes.push(views.map(view=>view.byteLength));
+    frames.outfit=[];
+    frames.body=new Set();
+    const commands=views[5];
+    for(let j=0;j<commands.length;j+=6) {
+      const key=commands[j],id=key>>>16;
+      if(id===33) frames.outfit.push([key>>8&255,key&255,...commands.slice(j+1,j+3),...commands.slice(j+4,j+6)]);
+      if(id>=26 && id<=32) frames.body.add(id-26);
+    }
+    return submit(...views);
+  };
+  return frames;
 }

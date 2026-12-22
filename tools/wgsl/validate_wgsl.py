@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Check Solvane's external shader ABI. Native WGSL tools also check shader semantics."""
+import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -228,8 +230,48 @@ def validate(name, source):
     check_entries(name, code, structs)
 
 
+CINEMA = {
+    "world": "world_vs world_shadow ground_depth stone_fs crown_fs",
+    "hero": "hero_vs hero_shadow cast_vs cast_shadow actor_depth couture_fs",
+    "botanical": "botanical_depth leaves_vs leaves_shadow leaves_depth leaves_fs",
+    "water": "water_vs fx_vs optical_fs weather_fs pollen_vs pollen_fs",
+    "grass": "bend_grass step_pollen",
+    "depth": "nearest_depth reduce_depth gtao_fs",
+    "atmosphere": "transmit_fs scatter_fs sky_table_fs sky_hdr",
+    "clouds": "clouds_fs",
+    "reflections": "puddle_fs shafts_fs resolve_fs",
+    "lens": "bokeh_fs",
+    "bloom": "bloom_down bloom_up",
+    "grade": "grade_fs",
+}
+
+
+def validate_cinema(name, source):
+    code = structure(source)
+    structs = {key: compact(body).removesuffix(",")
+               for key, body in re.findall(r"\bstruct\s+(\w+)\s*\{([^{}]*)\}", code)}
+    check_layout(structs, False)
+    view = structs.get("CinemaView", "")
+    require(view.count(MAT) == 4 and view.count(V4) == 16 and
+            view.startswith("cascades:array<mat4x4<f32>,3>,"), "invalid 640-byte CinemaView")
+    bindings = re.findall(r"@group\((\d+)\)@binding\((\d+)\)var([^;]+);", compact(code))
+    slots = {(int(g), int(b)): decl for g, b, decl in bindings}
+    require(len(slots) == len(bindings) == code.count("@binding"), "malformed or duplicate binding")
+    for i, decl in enumerate((*GROUPS[0], "<uniform>camera:CinemaView")):
+        require(slots.get((0, i)) == decl, f"invalid group zero slot {i}")
+    for i, decl in enumerate(GROUPS[2][:6]):
+        require(slots.get((2, i)) == decl, f"changed storage slot {i}")
+    require(slots.get((1, 5)) == "shadow_depth:texture_depth_2d_array", "CSM binding")
+    require(slots.get((1, 22)) == "eye_depth:texture_depth_2d", "eye depth binding")
+    stages = re.findall(r"@(vertex|fragment|compute)\s*(@workgroup_size\(\d+\))?\s*fn\s+(\w+)", code)
+    expected = ["screen_vs", *CINEMA[name].split()]
+    require([fn for _, _, fn in stages] == expected, f"incorrect stage inventory in {name}")
+    for stage, group, fn in stages:
+        require(group == ("@workgroup_size(64)" if stage == "compute" else ""), f"{fn} workgroup")
+
+
 def compile_wgsl(tool, filename, source):
-    if tool == "naga":
+    if Path(tool).name != "tint":
         # A regular stdin also works with WASI builds that cannot block on a pipe.
         with tempfile.TemporaryFile() as stream:
             stream.write(source.encode())
@@ -243,27 +285,50 @@ def compile_wgsl(tool, filename, source):
             result = subprocess.run([tool, "--format", "wgsl", str(path)],
                                     text=True, capture_output=True, timeout=30)
     require(result.returncode == 0, f"{tool} failed\n{result.stderr}{result.stdout}")
+    require(not re.search(r"\bwarning\b", result.stderr, re.I), result.stderr)
+
+
+def programs():
+    assembled = subprocess.run(["node", str(Path(__file__).with_name("assemble.mjs"))],
+                               text=True, capture_output=True, check=True, timeout=30)
+    data = json.loads(assembled.stdout)
+    files = sorted(path.name for path in ROOT.glob("*.wgsl"))
+    require(sorted(data["files"]) == files, "runtime shader inventory differs from assets")
+    common = (ROOT / f"{COMMON}.wgsl").read_text(encoding="utf-8")
+    classic = {COMMON: common, **dict(data["classic"])}
+    high = dict(data["cinema"])
+    require(classic.keys() == ENTRIES.keys() and high.keys() == CINEMA.keys(), "missing program")
+    for path in ROOT.glob("cinema_*.wgsl"):
+        raw = path.read_text(encoding="utf-8")
+        require(raw.strip() and any(raw in src for src in high.values()), f"unused {path.name}")
+    print(f"Runtime inventory: {len(files)} WGSL files, {len(high)} assembled Cinema modules")
+    return classic, high
 
 
 def main():
-    compilers = [tool for tool in ("naga", "tint") if shutil.which(tool)]
-    print("WGSL compilers:", ", ".join(compilers) or "none on PATH (structural checks only)")
-    common, failures = "", 0
-    for name in ENTRIES:
-        path = ROOT / f"{name}.wgsl"
+    naga = os.getenv("NAGA") or shutil.which("naga") or ROOT.parents[1] / "target/tools/bin/naga"
+    if not Path(naga).is_file():
+        sys.exit("Install naga-cli 30.0.2 or set NAGA to its path")
+    version = subprocess.check_output([naga, "--version"], text=True).strip()
+    require(version == "30.0.2", f"need Naga 30.0.2, got {version}")
+    compilers = [naga] + (["tint"] if shutil.which("tint") else [])
+    print("WGSL compiler: Naga", version)
+    classic, high = programs()
+    failures = 0
+    for name, source in [*classic.items(), *(("cinema_"+k, v) for k, v in high.items())]:
+        filename = name + ".wgsl"
         try:
-            raw = path.read_text(encoding="utf-8")
-            source = common + raw
-            if name == COMMON:
-                common = raw + "\n"
-            validate(name, source)
+            if name in classic:
+                validate(name, source)
+            else:
+                validate_cinema(name.removeprefix("cinema_"), source)
             for tool in compilers:
-                compile_wgsl(tool, path.name, source)
-            print(f"PASS {path.name} ({len(ENTRIES[name])} entry points)")
+                compile_wgsl(tool, filename, source)
+            print(f"PASS {filename}")
         except (ValueError, OSError, subprocess.SubprocessError) as error:
             failures += 1
-            print(f"FAIL {path.name}: {error}", file=sys.stderr)
-    total = len(ENTRIES)
+            print(f"FAIL {filename}: {error}", file=sys.stderr)
+    total = len(classic) + len(high)
     print(f"{total-failures}/{total} PASS ({100*(total-failures)//total}%)")
     return int(bool(failures))
 

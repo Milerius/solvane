@@ -14,7 +14,7 @@ fn refreshes_nested_static_files_and_drops_stale_entries_only_in_managed_trees()
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target")
         .join(format!("publish-test-{}", std::process::id()));
-    fs::create_dir(&path).map_err(|e| e.to_string())?;
+    fs::create_dir_all(&path).map_err(|e| e.to_string())?;
     let scratch = Scratch(path);
     let src = scratch.0.join("crates/client-web");
     let dist = scratch.0.join("dist");
@@ -55,7 +55,7 @@ fn sensory_assets_replace_stale_trees_and_publish_only_runtime_textures() -> std
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target")
         .join(format!("sensory-test-{}", std::process::id()));
-    fs::create_dir(&path)?;
+    fs::create_dir_all(&path)?;
     let scratch = Scratch(path);
     let src = scratch.0.join("assets/runtime");
     let dst = scratch.0.join("dist/assets");
@@ -76,17 +76,7 @@ fn sensory_assets_replace_stale_trees_and_publish_only_runtime_textures() -> std
     fs::write(src.join("audio/steps/water.ogg"), "water")?;
     fs::write(src.join("textures/nature_v2_showcase.png"), "studio")?;
     fs::write(src.join("textures/vfx_preview.png"), "studio")?;
-    let maps = [
-        "terrain_albedo.png",
-        "terrain_normal_ao.png",
-        "cloud_mist.png",
-        "vfx_sprites.png",
-        "foliage_atlas.png",
-        "bark_atlas.png",
-        "item_icons_atlas.png",
-        "monster_portraits_atlas.png",
-        "item_icons_adr27_atlas.png",
-    ];
+    let maps = MAPS;
     for name in maps {
         fs::write(src.join("textures").join(name), name)?;
     }
@@ -185,7 +175,7 @@ fn web_catalog_preserves_all_five_languages_and_rejects_mismatched_keys() -> std
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target")
         .join(format!("catalog-test-{}", std::process::id()));
-    fs::create_dir(&path)?;
+    fs::create_dir_all(&path)?;
     let scratch = Scratch(path);
     let src = scratch.0.join("crates/i18n/locales");
     let dst = scratch.0.join("dist");
@@ -212,7 +202,7 @@ fn runtime_urls_track_the_wasm_and_shader_abi_as_one_revision() -> std::io::Resu
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target")
         .join(format!("runtime-revision-{}", std::process::id()));
-    fs::create_dir(&path)?;
+    fs::create_dir_all(&path)?;
     let scratch = Scratch(path);
     let dist = &scratch.0;
     for dir in ["js/gpu", "css", "assets/shaders_wgsl"] {
@@ -232,15 +222,28 @@ fn runtime_urls_track_the_wasm_and_shader_abi_as_one_revision() -> std::io::Resu
         ] {
             fs::write(dist.join(file), text)?;
         }
+        let template = "  const x = `line\n  with spaces`;";
+        let continuation = "  const y = 'line\\\n  with spaces';";
+        fs::write(dist.join("js/literal.js"), template)?;
+        fs::write(dist.join("js/continued.js"), continuation)?;
+        fs::write(dist.join("js/indent.js"), "  f();\n    // keep\n\tg();\n")?;
         fs::write(dist.join("client_web_bg.wasm"), wasm)?;
         publish::version_runtime(dist)?;
+        assert_eq!(fs::read_to_string(dist.join("js/literal.js"))?, template);
+        assert_eq!(
+            fs::read_to_string(dist.join("js/continued.js"))?,
+            continuation
+        );
+        assert_eq!(
+            fs::read_to_string(dist.join("js/indent.js"))?,
+            "f();\n// keep\ng();\n"
+        );
         let index = fs::read_to_string(dist.join("index.html"))?;
         let revision = index
             .split_whitespace()
             .next()
             .and_then(|src| src.split_once("?v="))
-            .map(|pair| pair.1)
-            .unwrap_or_default();
+            .map_or("", |pair| pair.1);
         assert!(revision.ends_with("-32"));
         assert_eq!(index.matches(revision).count(), 2);
         assert_eq!(
@@ -268,11 +271,11 @@ fn runtime_urls_track_the_wasm_and_shader_abi_as_one_revision() -> std::io::Resu
 }
 
 #[test]
-fn publishes_all_seven_external_wgsl_sources_and_drops_retired_stages() -> std::io::Result<()> {
+fn publishes_all_external_wgsl_sources_and_drops_retired_stages() -> std::io::Result<()> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target")
         .join(format!("wgsl-test-{}", std::process::id()));
-    fs::create_dir(&path)?;
+    fs::create_dir_all(&path)?;
     let scratch = Scratch(path);
     let dist = scratch.0.join("dist");
     let output = dist.join("assets/shaders_wgsl");
@@ -292,7 +295,7 @@ fn publishes_all_seven_external_wgsl_sources_and_drops_retired_stages() -> std::
             count += 1;
         }
     }
-    assert_eq!(count, 7);
+    assert_eq!(count, 23);
     assert_eq!(fs::read_dir(output)?.count(), count);
     Ok(())
 }
@@ -302,7 +305,7 @@ fn renderer_assets_are_required_and_a_republish_replaces_stale_shaders() -> std:
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target")
         .join(format!("shader-test-{}", std::process::id()));
-    fs::create_dir(&path)?;
+    fs::create_dir_all(&path)?;
     let scratch = Scratch(path);
     let dist = scratch.0.join("dist");
     fs::create_dir_all(dist.join("assets"))?;
@@ -316,5 +319,83 @@ fn renderer_assets_are_required_and_a_republish_replaces_stale_shaders() -> std:
     fs::write(&file, "retired")?;
     publish::publish_shaders(&repo_root(), &dist).map_err(std::io::Error::other)?;
     assert_eq!(fs::read(&file)?, compiled);
+    Ok(())
+}
+
+const MAPS: [&str; 9] = [
+    "terrain_albedo.png",
+    "terrain_normal_ao.png",
+    "cloud_mist.png",
+    "vfx_sprites.png",
+    "foliage_atlas.png",
+    "bark_atlas.png",
+    "item_icons_atlas.png",
+    "monster_portraits_atlas.png",
+    "item_icons_adr27_atlas.png",
+];
+
+#[test]
+fn graphics_labels_are_complete_deferred_and_exclude_test_sources() -> std::io::Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("graphics-test-{}", std::process::id()));
+    fs::create_dir_all(&path)?;
+    let scratch = Scratch(path);
+    let root = repo_root();
+    publish_frontend(&root, &scratch.0).map_err(std::io::Error::other)?;
+    let labels = publish::graphics_catalog(&root).map_err(std::io::Error::other)?;
+    assert_eq!(
+        fs::read_to_string(scratch.0.join("js/gpu/locales.tsv"))?,
+        labels
+    );
+    assert!(!scratch.0.join("js/cinema_test.mjs").exists());
+    assert!(scratch.0.join("js/gpu/pbr_worker.js").exists());
+    fs::create_dir_all(scratch.0.join("crates/i18n"))?;
+    let table = scratch.0.join("crates/i18n/locales.tsv");
+    for invalid in [
+        labels.replace("シネマ 4K", ""),
+        labels.repeat(2),
+        String::new(),
+    ] {
+        fs::write(&table, invalid)?;
+        assert!(publish::graphics_catalog(&scratch.0).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn pbr_release_publishes_only_versioned_objects_without_a_transcoder() -> std::io::Result<()> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("pbr-test-{}", std::process::id()));
+    fs::create_dir_all(&path)?;
+    let scratch = Scratch(path);
+    let root = repo_root();
+    let result = Command::new("python3")
+        .arg(root.join("tools/wgsl/publish_pbr.py"))
+        .arg(&scratch.0)
+        .env("SOLVANE_PBR_BLOCKS", "0")
+        .output()?;
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let dir = scratch.0.join("textures/pbr_4k");
+    let pointer = fs::read_to_string(dir.join("release.json"))?;
+    let revision = pointer
+        .split('"')
+        .nth(3)
+        .ok_or_else(|| std::io::Error::other("missing revision"))?;
+    assert!(revision.len() == 64 && revision.bytes().all(|c| c.is_ascii_hexdigit()));
+    assert!(pointer.contains(r#""blocks": null"#));
+    let release = dir.join(revision);
+    assert_eq!(fs::read_dir(&release)?.count(), 36);
+    assert_eq!(
+        fs::read(release.join("manifest.json"))?,
+        fs::read(dir.join("manifest.json"))?
+    );
+    assert!(!dir.join("limestone_cobbles_1k_ormh.ktx2").exists());
+    assert!(release.join("limestone_cobbles_1k_ormh.ktx2").exists());
     Ok(())
 }

@@ -1,3 +1,4 @@
+// @part abi
 // Prepend once to each stage file. Column-major matrices use WebGPU depth [0,1].
 struct Lantern {
     position_flicker: vec4<f32>,
@@ -34,6 +35,7 @@ struct Particle {
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
 @group(0) @binding(1) var<uniform> player: vec4<f32>; // feet, speed
 
+// @part classic_textures
 @group(1) @binding(0) var linear_repeat: sampler;
 @group(1) @binding(1) var terrain_albedo: texture_2d<f32>;
 @group(1) @binding(2) var terrain_normal_ao: texture_2d<f32>;
@@ -46,6 +48,9 @@ struct Particle {
 @group(1) @binding(9) var hero_dye_mask: texture_2d<f32>;
 @group(1) @binding(10) var botanical_atlas: texture_2d<f32>;
 
+fn bent(p: vec3<f32>, id: u32, weight: f32) -> vec3<f32> { return p; }
+
+// @part geometry
 @group(2) @binding(0) var<storage, read> transforms: array<vec4<f32>>;
 @group(2) @binding(1) var<storage, read> spheres: array<vec4<f32>>;
 @group(2) @binding(2) var<storage, read> bones: array<mat4x4<f32>>;
@@ -114,6 +119,7 @@ fn decode_gamma(c: vec3<f32>) -> vec3<f32> {
     return saturate(c * (c * (c * (0.38144280 - 0.10198585*c) + 0.73636635) - 0.01582330));
 }
 
+// @part classic_film
 fn film_aces(rgb: vec3<f32>) -> vec3<f32> {
     let x = max(rgb, vec3<f32>(0.0));
     let y = saturate(x * (2.51*x + 0.03) / (x * (2.43*x + 0.59) + 0.14));
@@ -122,6 +128,7 @@ fn film_aces(rgb: vec3<f32>) -> vec3<f32> {
     return saturate(q * (q * (q * (0.13035729*q - 0.39724849) + 1.23228633) + 0.03460488));
 }
 
+// @part air
 struct Atmosphere {
     night: f32,
     amber: f32,
@@ -217,6 +224,7 @@ fn lamp_light(p: vec3<f32>, base: vec3<f32>, n: vec3<f32>, reflection: vec3<f32>
     return lit * vec3<f32>(1.0,0.42,0.095);
 }
 
+// @part classic_shadow
 // Keep all implicit derivatives in uniform control flow, even outside the light box.
 fn visibility(pos: vec3<f32>, n: vec3<f32>) -> f32 {
     let m = frame.light_vp;
@@ -239,6 +247,7 @@ fn visibility(pos: vec3<f32>, n: vec3<f32>) -> f32 {
     return select(mix(lit/16.0,1.0,smoothstep(0.44,0.5,edge)), 1.0, p.z < 0.0 || p.z >= 1.0);
 }
 
+// @part gloss
 fn hemisphere(n: vec3<f32>, a: Atmosphere) -> vec3<f32> {
     let sky = mix(vec3<f32>(0.31,0.185,0.115), vec3<f32>(0.29,0.46,0.71), n.y*0.5+0.5);
     return mix(sky, vec3<f32>(0.13,0.16,0.32), frame.biome.w)*ambient(a);
@@ -256,6 +265,7 @@ fn highlights(base: vec3<f32>, n: vec3<f32>, v: vec3<f32>, rough: f32, metal: f3
     return light*ndl*f0*min(6.0,a2/(3.14159*d*d)) + key*light*rim*(0.06+0.27*back)*(0.35+0.65*ndl);
 }
 
+// @part classic_finish
 fn finish_light(lit: vec3<f32>, p: vec3<f32>, pixel: vec2<f32>, n: vec3<f32>,
                 light: f32, a: Atmosphere) -> vec4<f32> {
     let film = film_aces(lit*0.9) + (noise(pixel)-0.5)*0.018;
@@ -269,6 +279,7 @@ fn finish_light(lit: vec3<f32>, p: vec3<f32>, pixel: vec2<f32>, n: vec3<f32>,
     return vec4<f32>(exterior_tint(fogged,p),height);
 }
 
+// @part shore
 // Signed metres inside the West Brook shoreline.
 fn bank(p: vec2<f32>) -> f32 {
     if (p.y > 26.0) { return -24.0; }

@@ -1,3 +1,4 @@
+// @part plants
 struct PlantVertex {
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
@@ -34,6 +35,7 @@ fn deform(p: vec3<f32>, weight: f32) -> vec3<f32> {
     return p + weight*vec3<f32>(shift.x,-bend*bend*1.63,shift.y);
 }
 
+// @part plant_vertices
 @vertex
 fn botanical_vs(input: PlantVertex, @builtin(instance_index) i: u32) -> PlantPixel {
     let id = instance_ids[i];
@@ -51,6 +53,7 @@ fn botanical_shadow(input: PlantVertex, @builtin(instance_index) i: u32) -> Plan
     return PlantDepth(frame.light_vp*vec4<f32>(p,1.0),input.uv,surfaces[id].finish.z);
 }
 
+// @part leaf_cutoff
 fn cut_leaf(mode: f32, alpha: f32) -> bool {
     return mode == 1.0 && alpha < 0.45;
 }
@@ -61,6 +64,7 @@ fn botanical_depth(input: PlantDepth) {
     if (cut_leaf(input.mode,texel.a)) { discard; }
 }
 
+// @part plant_classic
 @fragment
 fn botanical_fs(input: PlantPixel) -> @location(0) vec4<f32> {
     let p = input.pos;

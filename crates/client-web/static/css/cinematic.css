@@ -2,6 +2,13 @@
 #net-crowd #forecast{color:#ebc87e;font-variant-numeric:tabular-nums}
 #net-crowd{max-height:calc(100dvh - 100px);overflow:auto;z-index:16}
 #net-crowd #sky-controls button{flex:1}
+.graphics-quality{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;
+ border-top:1px solid #d5b66b4d;padding-top:8px;color:#ffdf98;font-weight:600}
+.graphics-quality select{min-width:0;max-width:100%;padding:5px 9px;color:#f9f0d7;background:#0a232b;
+ border:1px solid #b5985d;border-radius:4px;font:inherit;cursor:pointer}
+.graphics-quality select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#graphics-status{flex-basis:100%;text-align:right;font-weight:400}
+#graphics-telemetry{font-variant-numeric:tabular-nums;white-space:pre-line;line-height:1.55;color:#a8e1da}
 body.arriving :is(header,#map,#console,#atlas,#quest-tracker,#interact,#bubbles,#zone-arrival,
  #mmorpg-dock,#social,#shortcuts,#atelier,#layout-tools,#toast,#minimap){visibility:hidden}
 body[data-screen="world"] #arrival-flight{

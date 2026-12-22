@@ -27,10 +27,10 @@ function renderPass(encoder,label,depth,color,loadOp='clear') {
 // Keep the command objects across frames, but rebuild the ordered lists for
 // each frozen frame. Only foliage may consume unordered GPU visibility IDs.
 function drawLists(assets,data) {
-  const draws=[], opaque=[], casters=[], water=[], cascades=[], crowns=[], culled=[];
+  const draws=[], opaque=[], casters=[], distant=[], water=[], cascades=[], crowns=[], culled=[];
   const ambient={start:0,count:0};
   function batches(commands,models,n,frame) {
-    opaque.length=casters.length=water.length=cascades.length=crowns.length=culled.length=ambient.count=0;
+    opaque.length=casters.length=distant.length=water.length=cascades.length=crowns.length=culled.length=ambient.count=0;
     for(let i=0;i<commands.length;i+=6) {
       const first=commands[i+1],indices=commands[i+2],start=commands[i+3],count=commands[i+4],mask=commands[i+5];
       if(mask===AMBIENT) {
@@ -52,6 +52,7 @@ function drawLists(assets,data) {
       draw.count=count;
       draw.batch=null;
       if(mask&SHADOW) casters.push(draw);
+      else if(mask===COLOR) distant.push(draw);
       if(mask&COLOR) {
         if(mesh.kind==='botanical') {
           draw.batch=data.culling(culled.length,mesh,models,n,start,count,first,indices);
@@ -72,7 +73,7 @@ function drawLists(assets,data) {
     cascades.sort((a,b)=>b.distance-a.distance);
   }
 
-  return {batches,opaque,casters,water,cascades,crowns,culled,ambient};
+  return {batches,opaque,casters,distant,water,cascades,crowns,culled,ambient};
 }
 
 function encoding(pipelines,assets,data,culled) {
@@ -86,9 +87,9 @@ function encoding(pipelines,assets,data,culled) {
     }
   }
 
-  function compute(encoder) {
+  function compute(encoder,timestampWrites) {
     for(const batch of culled) encoder.clearBuffer(batch.args.buffer,4,4);
-    const pass=encoder.beginComputePass({label:'Visibility and particles'});
+    const pass=encoder.beginComputePass({label:'Visibility and particles',timestampWrites});
     for(const batch of culled) {
       select(pass,pipelines.cull,null,batch);
       pass.dispatchWorkgroups(Math.ceil(batch.candidates.size/(4*64)));
@@ -127,14 +128,15 @@ function encoding(pipelines,assets,data,culled) {
   return {compute,indexed,select};
 }
 
-export function createRenderer(device,format,context,canvas,pipelines) {
+function classic(env,draw) {
+  const {device,format,context,canvas,pipelines,assets,data,lists}=env;
   const {RENDER_ATTACHMENT,TEXTURE_BINDING,COPY_DST}=GPUTextureUsage;
-  const shadow=device.createTexture({
+  const sun=device.createTexture({
     label:'Sun',size:[2048,2048],format:'depth32float',usage:RENDER_ATTACHMENT|TEXTURE_BINDING
-  }).createView();
-  const assets=createAssets(device,shadow), data=createBuffers(device);
-  const {batches,opaque,casters,water,cascades,crowns,culled,ambient}=drawLists(assets,data);
-  const {compute,indexed,select}=encoding(pipelines,assets,data,culled);
+  });
+  const shadow=sun.createView();
+  const {batches,opaque,casters,water,cascades,crowns,ambient}=lists;
+  const {compute,indexed,select}=draw;
   let surface, drawable=false;
   function resize(w,h) {
     drawable=w>0 && h>0;
@@ -145,7 +147,7 @@ export function createRenderer(device,format,context,canvas,pipelines) {
     canvas.height=h;
     context.configure({device,format,alphaMode:'opaque',usage:RENDER_ATTACHMENT|COPY_DST});
     const next=targets(device,format,[w,h]);
-    assets.bed(next.bed.createView());
+    assets.bed(next.bed.createView(),shadow);
     surface?.destroy();
     surface=next;
   }
@@ -180,5 +182,49 @@ export function createRenderer(device,format,context,canvas,pipelines) {
     device.queue.submit([encoder.finish()]);
     return true;
   }
-  return {resize,stage:assets.stage,evict:assets.evict,submit,retire:assets.retire};
+  function dispose() {
+    surface?.destroy();
+    sun.destroy();
+    assets.bed(null,null);
+  }
+  const stats=()=>({mode:'low',size:surface?.size,output:surface?.size,scale:1,shadows:1});
+  return {mode:'low',resize,submit,dispose,stats};
+}
+
+export function createRenderer(device,format,context,canvas,pipelines,options) {
+  const assets=createAssets(device),data=createBuffers(device);
+  const lists=drawLists(assets,data);
+  const draw=encoding(pipelines,assets,data,lists.culled);
+  const env={...options,device,format,context,canvas,pipelines,assets,data,lists,visibility:draw.compute};
+  const low=()=>classic(env,draw);
+  let current=low(),width=0,height=0,loading,quality;
+  function resize(w,h) {
+    width=w;
+    height=h;
+    current.resize(w,h);
+  }
+  function replace(next) {
+    current.dispose();
+    current=next??low();
+    current.init?.();
+    current.resize(width,height);
+  }
+  const controls=()=>loading??=import('./quality.js?v=32').then(({qualityController})=>
+    quality=qualityController(env,()=>current,replace));
+  const setQuality=async name=>(await controls()).select(name);
+  function submit(...args) {
+    if(quality) return quality.submit(args);
+    const ok=current.submit(...args);
+    if(ok && !loading) void controls().then(q=>q.start()).catch(()=>{});
+    return ok;
+  }
+  function retire() {
+    quality?.retire();
+    current.dispose();
+    assets.retire();
+  }
+  const graphics=()=>quality?.stats()??{...current.stats(),reason:'',loading:false};
+  const forecast=value=>{env.snapshot=value};
+  const arrival=value=>{env.arrival=value};
+  return {resize,stage:assets.stage,evict:assets.evict,submit,retire,setQuality,graphics,forecast,arrival};
 }

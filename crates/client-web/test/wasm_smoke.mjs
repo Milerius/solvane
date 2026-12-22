@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { record, reflect } from './gl_trace.mjs';
 import { gpuHost } from './gpu_device.mjs';
-import { replayBattle } from './battle_replay.mjs';
+import { borrowFrames, replayBattle } from './battle_replay.mjs';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 const root=new URL('../../../',import.meta.url), output=new URL((process.env.GAME_WASM_OUT_DIR || 'dist')+'/',root);
@@ -206,34 +206,19 @@ test('published WASM mounts every signature on all rigs in the Studio, world and
   console.log(result.length,'draw traces,',gl.linked,'shader program pairs,',binary.length,'WASM bytes');
 });
 
-test('published WASM borrows its own frame, then replays resident gear on GL after device loss',async()=>{
+for(const quality of ['low','cinema4k']) test(quality+' published WASM borrows its own frame, then replays resident gear on GL after device loss',async()=>{
   const {prepareWebGPU}=await import(new URL('js/gpu/webgpu_bridge.js',output));
   const {boot,badge,calls,surface,lost}=gpuHost();
-  const sizes=[];
-  let outfit,body;
-  const {game,api}=await bootstrap(binary,'webgpu',async(api,memory)=>{
-    const bridge=await prepareWebGPU({...boot,supported:api.supports_webgpu,
-      load:async url=>({ok:true,text:()=>String(read(url.slice(1).split('?')[0]))})});
-    assert.ok(bridge,badge.textContent);
-    const submit=bridge.submit;
-    bridge.submit=(...views)=>{
-      for(const [i,view] of views.entries()) {
-        assert.ok(view instanceof (i===5?Uint32Array:Float32Array));
-        assert.equal(view.buffer,memory.buffer);
-      }
-      sizes.push(views.map(view=>view.byteLength));
-      outfit=[];
-      body=new Set();
-      const commands=views[5];
-      for(let j=0;j<commands.length;j+=6) {
-        const key=commands[j],id=key>>>16;
-        if(id===33) outfit.push([key>>8&255,key&255,...commands.slice(j+1,j+3),...commands.slice(j+4,j+6)]);
-        if(id>=26 && id<=32) body.add(id-26);
-      }
-      return submit(...views);
-    };
-    return bridge;
+  let frames,renderer;
+  const {game,api}=await bootstrap(binary,'webgpu-'+quality,async(api,memory)=>{
+    renderer=await prepareWebGPU({...boot,search:'?quality=low',supported:api.supports_webgpu,
+      load:async url=>new Response(read(url.slice(1).split('?')[0]))});
+    assert.ok(renderer,badge.textContent);
+    frames=borrowFrames(renderer,memory);
+    return renderer;
   });
+  const {sizes}=frames;
+  assert.ok(await renderer.setQuality(quality),renderer.graphics().reason);
   assert.equal(calls.submit,1,'backdrop before login');
   const gear=Uint8Array.of(4,0,0,0);
   game.set_studio(true,new Uint8Array(12),gear,0,0);
@@ -256,13 +241,17 @@ test('published WASM borrows its own frame, then replays resident gear on GL aft
       worn[slot]=4+i;
       game.set_studio(true,appearance,worn,0,0);
       game.frame(time+=16);
-      assert.deepEqual([...body],[id]);
-      assert.deepEqual(outfit,components[i].map(([,count],p)=>[i,p,0,count,1,3]),hero+' piece '+i);
+      assert.deepEqual([...frames.body],[id]);
+      assert.deepEqual(frames.outfit,components[i].map(([,count],p)=>[i,p,0,count,1,3]),hero+' piece '+i);
     }
   }
   assert.equal(calls.submit,38);
+  if(quality==='cinema4k') assert.ok(calls.draws.some(([name])=>name==='cloak'));
   const total=38+replayBattle(game,api,gl,time);
   assert.equal(badge.textContent,'WebGPU');
+  assert.equal(renderer.graphics().mode,quality,renderer.graphics().reason);
+  const completed=calls.passes.filter(label=>label==='AgX, FXAA and upscale');
+  assert.equal(completed.length,quality==='cinema4k'?total-1:0,'grade every high-tier frame');
   assert.equal(calls.submit,total,'every overlay follows a native frame');
   assert.equal(gl.draws.length,0);
   assert.ok(gl.occluders>0,'field geometry only primes the overlay depth');

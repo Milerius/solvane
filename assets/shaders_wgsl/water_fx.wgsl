@@ -1,3 +1,6 @@
+// @part water_vertex
+override WATER_BIAS: f32 = 0.0002;
+
 struct WaterPixel {
     @builtin(position) clip: vec4<f32>,
     @location(0) pos: vec3<f32>,
@@ -15,10 +18,11 @@ fn water_vs(@location(0) pos: vec3<f32>, @location(1) normal: vec3<f32>,
     if (mode >= 13.0) { p.y = select(-18.0,-36.0,mode == 13.0); }
     var clip = frame.view_proj*p;
     // Keep the open sea and both cloud banks behind coplanar scenery.
-    if (mode == 4.0 || mode >= 13.0) { clip.z += 0.0002*clip.w; }
+    if (mode == 4.0 || mode >= 13.0) { clip.z += WATER_BIAS*clip.w; }
     return WaterPixel(clip,p.xyz,geometric(basis(model),normal),mode);
 }
 
+// @part waves
 struct Swell {
     dx: vec3<f32>,
     dz: vec3<f32>,
@@ -80,6 +84,7 @@ fn refracted_bed(uv: vec2<f32>, height: f32, original: vec4<f32>) -> vec4<f32> {
     return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
 
+// @part classic_radiance
 // Undo the transfer curve and ACES shoulder before integrating optical depth.
 fn radiance(rgb: vec3<f32>) -> vec3<f32> {
     let y = min(vec3<f32>(0.992),decode_gamma(rgb));
@@ -88,6 +93,9 @@ fn radiance(rgb: vec3<f32>) -> vec3<f32> {
     return (sqrt(b*b+0.56*a*y)-b)/(2.0*a);
 }
 
+fn water_finish(rgb: vec3<f32>) -> vec3<f32> { return film_aces(rgb); }
+
+// @part water_optics
 fn through_water(p: vec3<f32>, ray: vec3<f32>, raw: vec4<f32>, depth: f32,
                  sky: vec3<f32>, light: f32) -> vec3<f32> {
     let vertical = max(0.32,-ray.y);
@@ -155,7 +163,7 @@ fn cascade(p: vec3<f32>, across: f32, pixel: f32, light: f32, a: Atmosphere) -> 
     let air = textureSampleLevel(cloud_mist,linear_repeat,uv,log2(max(1.0,pixel*400.0))).a;
     let froth = smoothstep(-0.95,1.41,ribbon+0.8*air+0.23*wave(44.0*y+across));
     let white = mix(vec3<f32>(0.029,0.17,0.18),vec3<f32>(1.56,1.75,1.77),froth);
-    let rgb = film_aces(white*(0.65*ambient(a)+0.35*light*daylight(a)));
+    let rgb = water_finish(white*(0.65*ambient(a)+0.35*light*daylight(a)));
     return vec4<f32>(exterior_tint(rgb,p),0.61+0.39*froth);
 }
 
@@ -171,8 +179,7 @@ fn cloud_layer(p: vec3<f32>, dx: vec2<f32>, dy: vec2<f32>, far: bool, a: Atmosph
     return vec4<f32>(mix(rgb,mist_tint(a),0.36*smoothstep(21.0,74.0,range)),alpha);
 }
 
-@fragment
-fn water_fs(input: WaterPixel) -> @location(0) vec4<f32> {
+fn water_color(input: WaterPixel) -> vec4<f32> {
     let p = input.pos;
     let view = frame.cam_pos.xyz-p;
     let v = normalize(view);
@@ -203,9 +210,10 @@ fn water_fs(input: WaterPixel) -> @location(0) vec4<f32> {
     rgb = mix(rgb,sky*vec3<f32>(1.42,1.59,1.55)*(0.65+0.35*light),foam(p,n.xz,depth,pixel,river));
     if (a.rain > 0.0) { rgb += vec3<f32>(0.29,0.44,0.53)*drop_rings(p.xz,pixel,a.rain); }
     let haze = smoothstep(19.0,69.0,length(view)*(1.0+a.haze));
-    return vec4<f32>(exterior_tint(mix(film_aces(rgb),mist_tint(a),haze),p),1.0);
+    return vec4<f32>(exterior_tint(mix(water_finish(rgb),mist_tint(a),haze),p),1.0);
 }
 
+// @part rain_fx
 struct FxPixel {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
@@ -252,8 +260,7 @@ fn fx_vs(@builtin(vertex_index) vertex: u32, @builtin(instance_index) i: u32) ->
     return FxPixel(frame.view_proj*vec4<f32>(p+offset,1.0),uv,state.tint_kind,glow);
 }
 
-@fragment
-fn fx_fs(input: FxPixel) -> @location(0) vec4<f32> {
+fn fx_color(input: FxPixel) -> vec4<f32> {
     let uv = input.uv;
     let r = length(uv);
     let kind = input.tint_kind.w;
@@ -277,3 +284,10 @@ fn fx_fs(input: FxPixel) -> @location(0) vec4<f32> {
     }
     return vec4<f32>(rgb,saturate(alpha));
 }
+
+// @part classic_water
+@fragment
+fn water_fs(input: WaterPixel) -> @location(0) vec4<f32> { return water_color(input); }
+
+@fragment
+fn fx_fs(input: FxPixel) -> @location(0) vec4<f32> { return fx_color(input); }

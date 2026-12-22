@@ -10,12 +10,29 @@ function beginPass(calls,info) {
   const groups=[];
   function check() {
     assert.ok(active && !ended);
+    if(active.vertex) {
+      const colors=info.colorAttachments;
+      assert.equal(active.fragment?.targets.length??0,colors.length,active.label+' attachment count');
+      colors.forEach(({view},i)=>{
+        assert.ok(view.texture.usage&GPUTextureUsage.RENDER_ATTACHMENT);
+        assert.equal(view.format??view.texture.format,active.fragment.targets[i].format);
+      });
+      assert.equal(active.depthStencil?.format,info.depthStencilAttachment?.view.texture.format);
+    }
     for(const [i,layout] of active.layout.bindGroupLayouts.entries()) {
       assert.equal(groups[i].layout,layout,'wrong group '+i+' on '+active.label);
       for(const {resource} of groups[i].entries) {
         if(resource.texture) {
           assert.notEqual(resource.texture,info.depthStencilAttachment?.view.texture);
           assert.ok(!resource.texture.retired);
+          assert.ok(resource.texture.usage&GPUTextureUsage.TEXTURE_BINDING);
+          for(const {view} of info.colorAttachments??[]) {
+            if(view.texture!==resource.texture) continue;
+            const first=resource.baseMipLevel??0;
+            const end=first+(resource.mipLevelCount??resource.texture.mipLevelCount??1);
+            const target=view.baseMipLevel??0;
+            assert.ok(target<first || target>=end,'read/write alias in '+info.label);
+          }
         }
         if(resource.buffer) assert.ok(!resource.buffer.retired);
       }
@@ -56,7 +73,19 @@ function recordQueue(calls,options) {
       assert.ok(start>=0 && start+size<=data.length);
       calls.writes.push([buffer.label,offset,bytes]);
     },
-    writeTexture({texture},data) { assert.ok(texture.usage&GPUTextureUsage.COPY_DST); assert.equal(data.length,4); },
+    onSubmittedWorkDone:()=>options.fence??Promise.resolve(),
+    writeTexture({texture,mipLevel=0,origin=[0,0]},data,layout,size) {
+      assert.ok(!texture.retired && (texture.usage&GPUTextureUsage.COPY_DST));
+      const compressed=/^(astc|bc7)/.test(texture.format);
+      const block=compressed?4:1;
+      const extent=Math.max(block,texture.size[0]>>mipLevel);
+      assert.ok(origin[1]%block===0 && size[1]%block===0 && size[0]===extent);
+      assert.ok(origin[1]+size[1]<=Math.max(block,texture.size[1]>>mipLevel));
+      const pitch=size[0]*(compressed?4:texture.format==='rgba16float'?8:4);
+      assert.equal(layout.bytesPerRow??4,pitch);
+      assert.equal(data.length,pitch*(size[1]/block)*(size[2]??1));
+      calls.uploads.push([texture.label,mipLevel,origin[1],data.length]);
+    },
     copyExternalImageToTexture({source,flipY},{texture,mipLevel=0,premultipliedAlpha},size) {
       assert.ok(texture.usage&GPUTextureUsage.RENDER_ATTACHMENT);
       assert.ok(!texture.retired && mipLevel<texture.mipLevelCount);
@@ -89,7 +118,7 @@ function mockDevice(limits,calls,lost,listeners,options) {
   }
   const scopes=[];
   return {
-    limits,lost:lost.promise,
+    limits,lost:lost.promise,features:new Set(options.features),
     addEventListener(name,fn) { listeners[name]=fn; },
     destroy() { calls.destroyed++; lost.resolve({reason:'destroyed'}); },
     pushErrorScope(type) { scopes.push(type); },
@@ -121,7 +150,7 @@ function mockDevice(limits,calls,lost,listeners,options) {
       calls.bindings.push(desc);
       return desc;
     },
-    createSampler:desc=>desc,
+    createSampler(desc) { calls.samplers.push(desc); return desc; },
     createBuffer(desc) {
       assert.ok(desc.size<=limits.maxBufferSize && desc.size%4===0);
       const buffer={...desc,destroy:()=>{buffer.retired=true}};
@@ -133,11 +162,14 @@ function mockDevice(limits,calls,lost,listeners,options) {
       return {
         beginRenderPass:info=>beginPass(calls,info),beginComputePass:info=>beginPass(calls,info),
         clearBuffer(buffer,offset,size) { calls.clears.push([buffer,offset,size]); },
-        copyTextureToTexture({texture:src},{texture:dst},size) {
+        copyTextureToTexture({texture:src,mipLevel:a=0},{texture:dst,mipLevel:b=0},size) {
           assert.ok(src.usage&GPUTextureUsage.COPY_SRC);
           assert.ok(dst.usage&GPUTextureUsage.COPY_DST);
           assert.equal(src.format,dst.format);
-          assert.deepEqual(src.size,size);
+          const block=/^(astc|bc7)/.test(src.format)?4:1;
+          assert.deepEqual(src.size.map(n=>Math.max(block,n>>a)),size);
+          if(dst.size) assert.deepEqual(dst.size.map(n=>Math.max(block,n>>b)),size);
+          assert.ok(!src.retired && !dst.retired);
           calls.copies.push([src.label,dst.label]);
         },
         finish:()=>'commands'
@@ -150,7 +182,7 @@ export function gpuHost(options={}) {
   globalThis.GPUShaderStage={VERTEX:1,FRAGMENT:2,COMPUTE:4};
   globalThis.GPUBufferUsage={COPY_DST:8,INDEX:16,VERTEX:32,UNIFORM:64,STORAGE:128,INDIRECT:256};
   globalThis.GPUTextureUsage={COPY_SRC:1,COPY_DST:2,TEXTURE_BINDING:4,RENDER_ATTACHMENT:16};
-  const calls={urls:[],modules:[],stages:[],writes:[],bindings:[],textures:[],submit:0,passes:[],
+  const calls={urls:[],modules:[],stages:[],writes:[],uploads:[],samplers:[],bindings:[],textures:[],submit:0,passes:[],
     copies:[],attachments:[],images:[],clears:[],dispatches:[],draws:[],destroyed:0,configured:0,requests:0};
   const lost=Promise.withResolvers(), listeners={};
   const limits={
@@ -161,11 +193,14 @@ export function gpuHost(options={}) {
   };
   const device=mockDevice(limits,calls,lost,listeners,options);
   const context={
-    configure({usage,alphaMode,format}) {
+    configure({usage,alphaMode,format,viewFormats=[]}) {
       assert.equal(alphaMode,'opaque');
       assert.ok(usage&GPUTextureUsage.COPY_DST);
       calls.configured++;
-      this.current={label:'Canvas',usage,format};
+      this.current={label:'Canvas',usage,format,createView(desc) {
+        assert.ok(viewFormats.includes(desc.format));
+        return {...desc,texture:this};
+      }};
     },
     getCurrentTexture() { return this.current; },
     unconfigure() { this.current=null; }
@@ -178,7 +213,8 @@ export function gpuHost(options={}) {
     ownerDocument:{createElement:name=>{assert.equal(name,'canvas');return surface}},
     before(node){assert.equal(node,surface);assert.ok(calls.submit);surface.attached=true}
   };
-  const adapter={limits,info:{isFallbackAdapter:!!options.software},requestDevice:async()=>{
+  const adapter={limits,features:device.features,info:{isFallbackAdapter:!!options.software},requestDevice:async desc=>{
+    calls.required=desc?.requiredFeatures;
     if(options.rejectDevice) throw Error('Device unavailable');
     return options.device??device;
   }};
@@ -191,8 +227,9 @@ export function gpuHost(options={}) {
   }};
   async function load(url) {
     calls.urls.push(url);
-    const file=url.split('?')[0];
+    const file=url.split('?')[0].replace('/assets/textures/','/assets/runtime/textures/');
     return {ok:!url.includes(options.missing??'!'),status:404,
+      arrayBuffer:()=>readFile(new URL('../../..'+file,import.meta.url)),
       text:()=>readFile(new URL('../../..'+file,import.meta.url),'utf8')};
   }
   const supported=actual=>[3,2048,4,64,64,464,393216,393216].every((n,i)=>actual[i]>=n);

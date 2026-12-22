@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
-import { mkdir, mkdtemp, copyFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, copyFile, rm, symlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -19,7 +19,7 @@ export function signed(user,links) {
   const signature=sign('sha256',Buffer.from(data),{key:privateKey,dsaEncoding:'ieee-p1363'});
   return data+'.'+signature.toString('base64url');
 }
-export async function server(t,mode='prod') {
+export async function server(t,mode='prod',published) {
   const cwd=await mkdtemp(join(client,'.contract-'));
   let child;
   t.after(async()=>{
@@ -32,6 +32,7 @@ export async function server(t,mode='prod') {
     await rm(cwd,{recursive:true,force:true});
   });
   await mkdir(join(cwd,'data/content'),{recursive:true});
+  if(published) await symlink(fileURLToPath(published),join(cwd,'dist'),'dir');
   for(const name of ['spells','drops','monsters']) {
     const file='data/content/'+name+'.toml';
     await copyFile(join(client,'../..',file),join(cwd,file));
