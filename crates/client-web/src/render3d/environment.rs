@@ -62,7 +62,8 @@ pub(super) struct Environment {
 impl Environment {
     pub(super) fn new(gl: &Gl, shader: &Program) -> JsResult<Self> {
         let u = |key| shader.uniform(gl, key);
-        gl.uniform1i(Some(&u("u_shadow")?), 0);
+        // Linked shadow samplers default to unit 0. Unit 11 is the optional detail array.
+        gl.uniform1i(Some(&u("pbr")?), 11);
         let [
             eye,
             sight,

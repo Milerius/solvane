@@ -63,4 +63,98 @@ test('both controls remain safe on WebGL2 and unavailable storage',async()=>{
   controls.live.onchange();
   assert.equal(controls.menu.value,'cinema4k');
   assert.equal(controls.status.textContent,'WebGPU unavailable');
-})
+});
+
+test('only an opted-in WebGL2 canvas starts Fast and Classic retires the worker',async t=>{
+  const {get,app,env}=await fixture();
+  env.location.search='?quality=low';
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'Worker');
+  t.after(()=>{
+    if(previous) Object.defineProperty(globalThis,'Worker',previous);
+    else delete globalThis.Worker;
+  });
+  let count=0,stopped=0,lost=false;
+  const pending=Promise.withResolvers();
+  globalThis.Worker=class {
+    constructor(url,{type}) {
+      count++;
+      assert.match(url.pathname,/pbr_worker\.js$/);
+      assert.equal(type,'module');
+    }
+    postMessage(m) { pending.resolve(m); }
+    terminate() { stopped++; }
+  };
+  get('world-canvas').getContext=type=>type==='webgl2'?{texStorage3D(){},isContextLost:()=>false}:null;
+  let onFallback;
+  const gpu={graphics:()=>({mode:'low',lost}),setQuality:()=>true,onFallback:fn=>{onFallback=fn}};
+  const {menu}=await installGraphics(gpu,{get,bus:app.bus},load);
+  assert.equal(count,0);
+  menu.value='balanced';
+  menu.onchange();
+  assert.equal(count,0);
+  lost=true;
+  onFallback();
+  const msg=await pending.promise;
+  assert.equal(msg.type,'init');
+  assert.equal(msg.preview,true);
+  assert.equal(msg.format,'rgba8unorm');
+  menu.value='cinema4k';
+  menu.onchange();
+  assert.equal(count,1);
+  menu.value='low';
+  menu.onchange();
+  assert.equal(stopped,1);
+});
+
+test('the equipment portrait releases its GL worker on close and yields to Fast on device loss',async t=>{
+  const {get,app,env}=await fixture();
+  const portrait=get('item-view');
+  portrait.hidden=true;
+  env.location.search='?quality=cinema4k';
+  const restore=['Worker','MutationObserver'].map(key=>{
+    const old=Object.getOwnPropertyDescriptor(globalThis,key);
+    return ()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key];
+  });
+  t.after(()=>restore.forEach(f=>f()));
+  let observe,lost=false,started=0,stopped=0,ready=Promise.withResolvers();
+  globalThis.MutationObserver=class {
+    constructor(fn){observe=fn}
+    observe(node,opts) {
+      assert.equal(node,portrait);
+      assert.deepEqual(opts.attributeFilter,['hidden']);
+    }
+  };
+  globalThis.Worker=class {
+    postMessage(m) { assert.equal(m.type,'init'); started++; ready.resolve(); }
+    terminate() { stopped++; }
+  };
+  get('world-canvas').getContext=()=>({texStorage3D(){},isContextLost:()=>false});
+  let mode='low';
+  const gpu={graphics:()=>({mode,lost}),setQuality:()=>true};
+  const {menu}=await installGraphics(gpu,{get,bus:app.bus},load);
+  portrait.hidden=false;
+  observe();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(started,0);
+  mode='cinema4k';
+  for(let i=0;i<2;i++) {
+    portrait.hidden=false;
+    observe();
+    await ready.promise;
+    assert.equal(started,i+1);
+    ready=Promise.withResolvers();
+    if(!i) {
+      portrait.hidden=true;
+      observe();
+      assert.equal(stopped,1);
+    }
+  }
+  lost=true;
+  app.bus.emit('GraphicsFrame');
+  await ready.promise;
+  assert.equal(started,3);
+  assert.equal(stopped,2);
+  menu.value='low';
+  menu.onchange();
+  assert.equal(stopped,3);
+});

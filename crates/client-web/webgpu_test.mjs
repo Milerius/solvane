@@ -200,6 +200,8 @@ test('device loss and uncaptured errors stop all submissions until GL has repain
     const options={};
     const {boot,calls,badge,lost,listeners,surface}=gpuHost(options);
     const bridge=await prepareWebGPU(boot);
+    let restored=0;
+    bridge.onFallback(()=>{restored++});
     stage(bridge);
     bridge.submit(...frame());
     if(failure==='device lost') lost.resolve({reason:'unknown'});
@@ -211,6 +213,9 @@ test('device loss and uncaptured errors stop all submissions until GL has repain
     assert.equal(badge.textContent,'WebGL2 · '+failure);
     assert.ok(surface.attached);
     bridge.shutdown();
+    assert.equal(restored,0,'no work inside the borrowed frame');
+    await flush();
+    assert.equal(restored,1);
     assert.equal(surface.attached,false);
     assert.equal(calls.submit,1);
     assert.equal(calls.destroyed,1);

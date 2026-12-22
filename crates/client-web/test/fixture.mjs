@@ -41,7 +41,9 @@ async function loadFrontend(env) {
   for (const key of Object.keys(env)) {
     if (!originalGlobals.has(key)) originalGlobals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
   }
-  Object.assign(globalThis, env);
+  // Node's lazy localStorage setter retains its value even after restoring
+  // the accessor. Shadow it so each test gets its own character filters.
+  Object.defineProperties(globalThis, Object.getOwnPropertyDescriptors(env));
   fixtureId++;
   const modules = ['state', 'mounts', 'ui/stables', 'api', 'assets', 'session', 'ui/bestiary', 'ui/hud', 'ui/character', 'ui/combat',
     'ui/order_profile', 'ui/spell_rules', 'ui/spell_grid', 'ui/spell_art', 'ui/spell_rehearsal',

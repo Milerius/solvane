@@ -40,6 +40,29 @@ function technical(stats,tr) {
   return lines.join('\n');
 }
 
+// The original GL canvas stays live beneath WebGPU. Its 448px turntable
+// still renders here, so request only couture while the portrait is open.
+function fallbackMaterials(get) {
+  let fast,enabled='';
+  async function start(want) {
+    try {
+      const gl=get('world-canvas')?.getContext?.('webgl2');
+      if(!gl?.texStorage3D || gl.isContextLost()) return;
+      const {startFast}=await import('./webgl_detail.js?v=32');
+      if(enabled===want && !fast) fast=startFast(gl,{portrait:want==='portrait'});
+    } catch { /* The forward shader still has the original atlases. */ }
+  }
+  return want=>{
+    if(enabled!==want) {
+      enabled=want;
+      fast?.dispose();
+      fast=null;
+      if(want) void start(want);
+    }
+    if(want==='world') return fast?.stats.size;
+  };
+}
+
 export async function installGraphics(gpu,{get,bus},load=fetch) {
   const response=await load('/js/gpu/locales.tsv?v=32');
   if(!response.ok) throw Error('Graphics catalog HTTP '+response.status);
@@ -61,11 +84,16 @@ export async function installGraphics(gpu,{get,bus},load=fetch) {
   const overlay=get('net-crowd'), sky=get('sky-controls');
   overlay.insertBefore(live.label,sky);
   overlay.insertBefore(telemetry,sky);
+  const fallback=fallbackMaterials(get);
+  const portrait=get('item-view');
   let desired=selectedQuality(globalThis.location?.search);
   function paint() {
     const stats=gpu?.graphics()??{mode:'low',lost:true};
     const active=tr('active')+' · '+tr(stats.mode);
-    const note=stats.loading?tr('loading'):stats.lost?tr('unavailable'):
+    const allow=desired!=='low' && !globalThis.navigator?.connection?.saveData;
+    const showPortrait=stats.mode!=='low' && portrait?.hidden===false;
+    const level=fallback(!allow?'':stats.lost?'world':showPortrait?'portrait':'');
+    const note=level?tr('materials')+' · WebGL2 · '+level+' px':stats.loading?tr('loading'):stats.lost?tr('unavailable'):
       stats.mode==='low' && desired!=='low'?tr('fallback'):active;
     if(status.textContent!==note) status.textContent=note;
     const info=[note,technical(stats,tr)].filter(Boolean).join('\n');
@@ -88,6 +116,10 @@ export async function installGraphics(gpu,{get,bus},load=fetch) {
   };
   for(const id of ['language','front-language']) get(id).addEventListener('change',localize);
   bus.on('GraphicsFrame',paint);
+  gpu?.onFallback?.(paint);
+  if(gpu && portrait && globalThis.MutationObserver) {
+    new MutationObserver(paint).observe(portrait,{attributeFilter:['hidden']});
+  }
   localize();
   return {menu:menu.select,live:live.select,telemetry,status};
 }

@@ -109,7 +109,7 @@ impl Effects {
         let shader = Program::new(gl, &shaders::fx_vertex()?, &shaders::fx_fragment()?)?;
         let u = |key| shader.uniform(gl, key);
         gl.uniform1i(Some(&u("vfx_sprites")?), 7);
-        gl.uniform1i(Some(&u("u_shadow")?), 0);
+        // As in the surface programs, the linked shadow sampler defaults to unit zero.
         let [
             heights,
             progress,

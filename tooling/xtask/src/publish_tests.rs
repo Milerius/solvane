@@ -402,5 +402,21 @@ fn pbr_release_publishes_only_versioned_objects_without_a_transcoder() -> std::i
     );
     assert!(!dir.join("limestone_cobbles_1k_ormh.ktx2").exists());
     assert!(release.join("limestone_cobbles_1k_ormh.ktx2").exists());
+    let detail = pointer
+        .split_once(r#""world": "#)
+        .and_then(|(_, data)| data.split('"').nth(3))
+        .ok_or_else(|| std::io::Error::other("missing detail revision"))?;
+    assert!(detail.len() == 64 && detail.bytes().all(|c| c.is_ascii_hexdigit()));
+    assert_ne!(revision, detail);
+    let world = dir.join(detail);
+    assert_eq!(fs::read_dir(&world)?.count(), 50);
+    assert_eq!(fs::metadata(world.join("detail_64.bin"))?.len(), 349_504);
+    for file in [
+        "couture_twill_1k_ormh.webp",
+        "limestone_ashlar_2k_pigment_xy.webp",
+        "veined_leaf_blossom_512_ormh.webp",
+    ] {
+        assert!(world.join(file).exists());
+    }
     Ok(())
 }

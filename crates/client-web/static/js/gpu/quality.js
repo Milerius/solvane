@@ -93,6 +93,7 @@ export function qualityController(env,current,replace) {
     reason='';
     controller?.abort();
     controller=null;
+    pending?.dispose?.();
     pending=null;
     if(name===current().mode && !current().guard?.step) return true;
     if(name==='low') {
@@ -107,7 +108,7 @@ export function qualityController(env,current,replace) {
       });
       const load=import('./cinema.js?v=32').then(({prepareCinema})=>{
         signal.throwIfAborted();
-        return prepareCinema(env,name,signal);
+        return prepareCinema(env,name,signal,current().mode==='low');
       });
       const ready=await Promise.race([load,canceled]);
       if(signal.aborted || retired) return false;
@@ -130,6 +131,7 @@ export function qualityController(env,current,replace) {
       if(pending) {
         const ready=pending;
         pending=null;
+        ready.adopt?.(current());
         replace(ready.classic?undefined:ready);
       }
       const active=current();
@@ -146,6 +148,7 @@ export function qualityController(env,current,replace) {
   function retire() {
     retired=true;
     controller?.abort();
+    pending?.dispose?.();
     pending=null;
   }
   const stats=()=>({...current().stats(),requested,reason,loading:!!controller || !!pending});

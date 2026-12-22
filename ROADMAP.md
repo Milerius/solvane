@@ -1,18 +1,18 @@
 # ROADMAP.md - Solvane Tactical MMORPG (Rust + Bevy 0.20 WASM + IT Hare Architecture)
 
 > **Orchestrator:** Antigravity | **Coding, UI/UX, Formal Verification & 3D Asset Workers:** Codex (`gpt-6.3-astra`) + Claude Code (`Opus 5.6`, `prompting-claude-opus-5-6` skill, `pdd-kit`, `opengame-gui` MCP)
-> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs, `160/160` synced) | `docs/adr/` (`ADR-0001`..`ADR-0032`)
-> **Last Updated:** 2026-12-21
+> **Tracking** in `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs, `160/160` synced) | `docs/adr/` (`ADR-0001`..`ADR-0034`)
+> **Last updated** 2026-12-22
 > **Open-Source Repo & CI:** `https://github.com/Milerius/solvane` (`<= 5m` Push/PR CI + `<= 30m` Nightly Formal CI)
 
 ---
 
-## Live Architecture, Verification & Guardrail Snapshot (2026-12-21)
+## Live Architecture, Verification & Guardrail Snapshot (2026-12-22)
 
 | Metric | Current Verified Value | Ceiling / Target |
 |---|---:|---:|
-| Raw WASM bundle (`dist/client_web_bg.wasm`) | `783,976 B` (`765.60 KiB`, `2,456 B` headroom, Wave 31 Cinema 4K Native WebGPU) | `<= 768 KiB` (user-approved) |
-| Workspace test suite (`cargo test --workspace`) | `834 passed, 0 failed` (`168/168` client Rust, `171/171` Node JS, `9/9` xtask) | `0` failures |
+| Raw WASM bundle (`dist/client_web_bg.wasm`) | `782,192 B` (`763.86 KiB`, `4,240 B` headroom, Wave 31.5) | `<= 768 KiB` (user-approved) |
+| Workspace tests (`just check`) | `922 passed, 2 skipped`. Focused gates passed `186/186` client Rust, `13/13` xtask and `246/246` Node JS | `0` failures |
 | GitHub Actions CI (`Solvane CI` + `Nightly`) | Push/PR `4m20s` warm (`4/4` PASS); Nightly Stateright + Lean 4 + Kani + Mutants | `<= 5m` PR / `<= 30m` Nightly |
 | Tier-3 Stateright Models (`just statechart-all`) | `252,671` unique states (`5` models, `0` violations) + `24/24` real-code replays | `0` violations |
 | Kani Bounded Proofs (`just kani`) | `24/24` harnesses PASS (`cargo-kani 0.67.0`, `0` failures) | `100%` PASS |
@@ -23,7 +23,7 @@
 | Client Shader & Frame Opts (Wave 28.5) | `0` GLSL `pow()`, `12 sin/frame`, uniforms `70,296->37,524`, culling `12.9->3.6 us`, idle DOM ops `0` | `>= 60 FPS` |
 | Live World Telemetry (`http://127.0.0.1:4200/`) | `92 FPS` Native WebGPU (`1920x1080`) / `106 FPS` Daylight WebGL2, `1 ms` RTT, `0.0 ms` Srv tick, `5.44 KB/s` @ 200 QUIC | `<= 16 ms` tick |
 | 3D Asset, Icon & Voice Libraries | `26` runtime GLBs (`0` overlaps, incl. 3 rideable mounts), `44/44` item icons, `22/22` monster portraits, `72/72` Cycles spell medallions, `57` Opus streams, `53` Kokoro-82M neural NPC voices (`6,898` visemes, `53` acting cues) | `0` overlaps |
-| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `436` keys x `5` locales (`2,180` translations in external `locales.tsv`, `0` missing) | `0` missing keys |
+| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `459` keys x `5` locales (`2,295` translations, `16` deferred keys, `0` missing) | `0` missing keys |
 
 ---
 
@@ -151,6 +151,12 @@ Elevate Solvane to an astonishing **4K painterly-real MMORPG** on top of Native 
 
 - [x] **Wave 31 Foundation COMPLETE (`0` WASM bytes):** [ADR-0032](docs/adr/ADR-0032-sun-ink-cinema-4k-pbr-hdr-bloom-ssr-and-csm.md) + Blender 5.3.1 baker ([build_4k_pbr_materials.py](tools/blender/build_4k_pbr_materials.py)) + `35` byte-deterministic seamless PBR maps (`27.58 MiB`, `.ktx2` BC7/ASTC verified + `512`/`2K`/`4K` WebP + packed `ORMH` puddles, [manifest.json](assets/runtime/textures/pbr_4k/manifest.json), [pbr_4k_preview.png](assets/runtime/textures/pbr_4k_preview.png))
 - [x] **Wave 31 Runtime Integration COMPLETE (`783,976 B` raw WASM, `-1,784 B` vs Wave 30, `13.63 ms` @ `2880x1620` Metal WebGPU):** Wired all 8 visual pillars on Native WebGPU (`12` Cinema WGSL modules, `19/19` Naga 30.0.2 PASS, off-thread streaming PBR Worker with BC7/ASTC + WebP fallback, HDR `rgba16float` + 5-level Dual Kawase Bloom, wetness-driven half-res SSR puddles, 2-3 Cascade CSM + PCSS, Hi-Z + GTAO + contact shadows, Steep POM, Rayleigh/Mie sky + volumetric cloud sea, SSS + `@compute` bendable grass & pollen, Blender AgX 33x33x33 LUT, dialogue DoF bokeh, dynamic resolution scaling, and `Low / Balanced / Cinema 4K` presets in `ESC` Settings & `[F3]`; `206/206` Node, `183/183` client Rust, `13/13` xtask, `4/4` HTTP cache tests PASS)
+
+### Wave 31.5 full-world materials
+
+- [x] [Eight new 2K materials](docs/adr/ADR-0034-sun-ink-world-materials.md) cover costume and saddle stitching, etched metal, masonry, plaster, roofing, bark and foliage. Buildings also use the existing cedar. Balanced and Cinema stream verified pairs after selection. WebGL2 can use the Fast 1K set.
+- [x] [Compare Classic with Cinema](assets/runtime/textures/pbr_4k_world_preview.png) on the same poses in Dawn Metal. The twelve Classic controls match the pre-upgrade images byte for byte.
+- [ ] Antigravity live GPU check for sustained frame rate and preset transitions.
 
 ### The 8 "Sun-Ink Cinema" 4K Visual Pillars
 

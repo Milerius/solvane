@@ -198,6 +198,7 @@ fn hero_pixel(id: u32, v: Posed, tangent: vec4<f32>, uv: vec2<f32>, pigment: vec
     return HeroPixel(frame.view_proj*vec4<f32>(v.world,1.0),v.world,geometric(m,v.normal),t,uv,id,pigment);
 }
 
+// @part classic_actor_vertices
 @vertex
 fn hero_vs(input: HeroVertex, @builtin(instance_index) i: u32) -> HeroPixel {
     let id = instance_ids[i];
@@ -226,6 +227,7 @@ fn cast_shadow(input: CastVertex, @builtin(instance_index) i: u32) -> @builtin(p
     return frame.light_vp * vec4<f32>(v.world,1.0);
 }
 
+// @part actor_finish
 fn dye(id: u32, mask: vec4<f32>) -> vec3<f32> {
     let zone = u32(surfaces[id].emission_zone.w);
     if (zone > 0u && zone <= 6u) { return surfaces[id].dyes[zone-1u].rgb; }

@@ -1,7 +1,7 @@
 import './mount.js?v=32';
 import { loadIslandMeta } from './api.js?v=32';
 import init, { Game, install_catalog, install_shaders, load_error, supports_webgpu } from '../client_web.js?v=32';
-import { prepareWebGPU } from './gpu/webgpu_bridge.js?v=32';
+import { prepareWebGPU, reserveDetail } from './gpu/webgpu_bridge.js?v=32';
 import { installPortraits } from './ui/bestiary.js?v=32';
 import { installItems } from './ui/items.js?v=32';
 import { asset, rigLoader, stream, streamNature, textured, upload, wardrobe } from './assets.js?v=32';
@@ -42,6 +42,7 @@ try {
   installPortraits(portraits);
   installItems(JSON.parse(new TextDecoder().decode(meta)),icons);
   install_catalog(new TextDecoder().decode(locales),new Uint8Array(collision));
+  reserveDetail(canvas);
   const game=Game.new_backdrop(bytes,gpu);
   bus.on('GraphicsForecast',value=>gpu?.forecast(value));
   bus.on('GraphicsArrival',value=>gpu?.arrival(value));

@@ -15,7 +15,11 @@ out vec3 geoNorm;
 out vec4 v_tangent;
 out vec2 uv;
 
+out vec3 rest;
+out float headWeight;
 void main(){
+    rest=a_pos;
+    headWeight=dot(a_weights,vec4(equal(a_joints,vec4(5.))));
     atmosphere();
     mat4 model=u_model;
     if(u_skinned==1){

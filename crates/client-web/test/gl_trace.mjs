@@ -11,12 +11,13 @@ export function reflect(program, output) {
 }
 
 const methods = {
-  '1404':'1i', '8b56':'1i', '8b5e':'1i', '8b62':'1i',
+  '1404':'1i', '8b56':'1i', '8b5e':'1i', '8b62':'1i', '8dc1':'1i',
   '1406':'1f', '8b50':'2f', '8b51':'3f', '8b52':'4f', '8b5c':'Matrix4fv'
 };
 
 function checkUniform(current,method,[{program,name},...values]) {
   assert.ok(current===program, name+' bound on the wrong program');
+  if(name==='pbr') assert.deepEqual(values,[11],'Fast array does not alias a 2D sampler');
   if (!program.uniforms) return;
   const {type,size} = program.uniforms.get(name.replace(/\[0\]$/,''));
   const suffix = methods[type];
@@ -66,27 +67,7 @@ function lighting() {
   };
 }
 
-export function record(context) {
-  const verifyLight=lighting();
-  let current;
-  const counts = {};
-  // Keep the trace independent of how often the same state is sent.
-  const digest=createHash('sha256');
-  let depth=true, cull=false, blend=false, next=0;
-  context.trace=()=>digest.digest('hex');
-  context.createProgram=()=>({id:next++, state:{}});
-  context.depthMask=value=>{depth=value};
-  // Depth-only draws occlude. They must not count as painted geometry.
-  Object.assign(context,{ink:true,occluders:0,effects:[],colorMask:red=>{context.ink=red},
-    drawArraysInstanced:()=>{context.effects.push([current.state.mode?.[0],context.ink])}});
-  const toggle=(cap,on)=>{
-    if(cap===0xb44) cull=on;
-    if(cap===0xbe2) blend=on;
-  };
-  context.enable=cap=>toggle(cap,true);
-  context.disable=cap=>toggle(cap,false);
-  const add=key=>{ counts[key]=(counts[key]??0)+1; };
-  const handlers={};
+function instanceUploads(context,counts) {
   let arrayBuffer;
   const streams=new WeakMap();
   counts.uploadBytes=counts.fullBytes=0;
@@ -116,6 +97,30 @@ export function record(context) {
     counts.fullBytes+=80*n;
     stream.end=0;
   };
+}
+
+export function record(context) {
+  const verifyLight=lighting();
+  let current;
+  const counts = {};
+  // Keep the trace independent of how often the same state is sent.
+  const digest=createHash('sha256');
+  let depth=true, cull=false, blend=false, next=0;
+  context.trace=()=>digest.digest('hex');
+  context.createProgram=()=>({id:next++, state:{}});
+  context.depthMask=value=>{depth=value};
+  // Depth-only draws occlude. They must not count as painted geometry.
+  Object.assign(context,{ink:true,occluders:0,effects:[],colorMask:red=>{context.ink=red},
+    drawArraysInstanced:()=>{context.effects.push([current.state.mode?.[0],context.ink])}});
+  const toggle=(cap,on)=>{
+    if(cap===0xb44) cull=on;
+    if(cap===0xbe2) blend=on;
+  };
+  context.enable=cap=>toggle(cap,true);
+  context.disable=cap=>toggle(cap,false);
+  const add=key=>{ counts[key]=(counts[key]??0)+1; };
+  const handlers={};
+  instanceUploads(context,counts);
   context.calls=counts;
   context.useProgram=p=>{ current=p; };
   context.getUniformLocation=(program,name)=>{

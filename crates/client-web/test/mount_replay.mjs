@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 const rows=String(readFileSync(new URL('battle_frames.txt',import.meta.url))).trim().split('\n');
 const SEAT=512, PARTS=4;
 
-class Message extends Event {
-  constructor(row) { super('message'); this.data=Uint8Array.from(Buffer.from(row,'hex')).buffer; }
+function message(row) {
+  return new MessageEvent('message',{data:Uint8Array.from(Buffer.from(row,'hex')).buffer});
 }
 
 export async function replayMounts({game,api,gl,output,time,native}) {
@@ -22,11 +22,11 @@ export async function replayMounts({game,api,gl,output,time,native}) {
     if(kind) poses.set(kind,args[5].slice());
     return kind;
   };
-  Object.assign(globalThis,{MessageEvent:Message,connectWorld:()=>socket});
+  globalThis.connectWorld=()=>socket;
   game.leave_world();
   game.set_studio(false,new Uint8Array(),new Uint8Array(),0,0);
   game.enter_world('Mira',new Uint8Array(12),api.starter_equipment(0));
-  socket.onmessage(new Message(rows[0]));
+  socket.onmessage(message(rows[0]));
   let frames=0;
   // Mount meshes of one frame. GL paints every part in color and in shadow.
   function draw() {
@@ -74,10 +74,10 @@ export async function replayMounts({game,api,gl,output,time,native}) {
   }
   previewMount(0);
   assert.deepEqual(draw(),[]);
-  socket.onmessage(new Message(rows[3]));
+  socket.onmessage(message(rows[3]));
   assert.equal(game.mounted(),3);
   assert.deepEqual(draw(),[1,2],'the hero and a peer ride different mounts');
-  socket.onmessage(new Message(rows[0]));
+  socket.onmessage(message(rows[0]));
   assert.equal(game.mounted(),0);
   assert.deepEqual(draw(),[]);
   sessionState.character=null;

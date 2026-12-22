@@ -57,7 +57,8 @@ impl Pass {
             None
         } else {
             gl.uniform1i(Some(&u("bark")?), 10);
-            gl.uniform1i(Some(&u("u_shadow")?), 0);
+            // Linked shadow samplers default to unit 0. Unit 11 is the optional detail array.
+            gl.uniform1i(Some(&u("pbr")?), 11);
             Some(program.uniforms(gl, &["u_light", "camera[0]", "climate"])?)
         };
         Ok(Self {

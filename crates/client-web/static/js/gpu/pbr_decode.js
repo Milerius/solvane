@@ -1,4 +1,4 @@
-import { requirePbr } from './pbr_manifest.js?v=32';
+import { detailQuanta, requirePbr } from './pbr_manifest.js?v=32';
 
 const byte=x=>Math.round(Math.max(0,Math.min(1,x))*255);
 const linear=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
@@ -63,8 +63,21 @@ export function downsample(pigment,ormh,size,basis,channels=linearTable(basis)) 
   return [next,scalars];
 }
 
-const exact=[15,23,255,63].map(d=>Uint8Array.from({length:256},(_,n)=>
-  Number(byte(Math.round(n*d/255)/d)===n)));
+// The baker uses numpy.rint on float32. At a half step (42.5 in the
+// 48-step tangent grid), the even byte is the canonical WebP value.
+function grid(steps) {
+  return steps.map(d=>{
+    const lane=new Uint8Array(256);
+    for(let i=0;i<=d;i++) {
+      const v=Math.fround(Math.fround(i/d)*255);
+      const n=Math.floor(v);
+      lane[v-n===.5 && !(n&1)?n:Math.round(v)]=1;
+    }
+    return lane;
+  });
+}
+const exact=grid([15,23,255,63]);
+const detailGrids=detailQuanta.map(grid);
 
 export function checkScalars(data) {
   for(let i=0;i<data.length;i+=4) {
@@ -74,9 +87,27 @@ export function checkScalars(data) {
   }
 }
 
-// Never route the data maps through a premultiplied canvas. Copy a bounded
-// stripe from the decoder and reject platforms that lose any ORMH bit.
+export function checkDetail(data,lane) {
+  const q=detailGrids[lane];
+  for(let i=0;i<data.length;i++) requirePbr(q[i&3][data[i]],'changed straight detail channels');
+}
+
 async function stripes(bytes,size,role,consume) {
+  if(typeof ImageDecoder==='function') {
+    try { return await decodedStripes(bytes,size,role,consume); }
+    catch(error) {
+      if(!globalThis.OffscreenCanvas || !globalThis.createImageBitmap) throw error;
+    }
+  }
+  const {bitmapStripes}=await import('./pbr_bitmap.js?v=32');
+  return bitmapStripes(bytes,size,(stripe,i)=>{
+    if(role==='ormh') checkScalars(stripe);
+    consume(stripe,i);
+  });
+}
+
+// Use bounded stripes and reject platforms that lose any straight ORMH bit.
+async function decodedStripes(bytes,size,role,consume) {
   const decoder=new ImageDecoder({type:'image/webp',data:bytes,colorSpaceConversion:'none'});
   let frame;
   try {
@@ -105,7 +136,31 @@ async function stripes(bytes,size,role,consume) {
 }
 
 export async function* webpLevels(material,size,base,read,decode=stripes) {
+  // The original cedar tier stores 1K as KTX2 only. The WebGL2 Fast array
+  // uses straight RGBA, so take the linear 1K mip from the verified 2K image.
+  if(material.id==='honey_cedar_planks' && size===1024 && base===512) {
+    for await(const plane of webpLevels(material,2048,512,read,decode)) {
+      if(plane.level===1) yield {...plane,level:0};
+    }
+    return;
+  }
   const maps=material.tiers[size].webp, {basis}=material;
+  if(material.auxiliary) {
+    // Both WebPs are already linear data textures. Avoid color conversion,
+    // alpha association and an extra projection onto the pigment plane.
+    const pair=[];
+    for(const [lane,map] of maps.entries()) {
+      const pixels=new Uint8Array(size*size*4);
+      await decode(await read(map),size,map.role,(stripe,i)=>{
+        checkDetail(stripe,lane);
+        pixels.set(stripe,i);
+      });
+      if(base===size/2) yield {level:0,lane,data:pixels};
+      else pair.push(pixels);
+    }
+    if(pair.length) yield* mipChain(pair,size,base,basis);
+    return;
+  }
   const pigment=new Uint8Array(size*size*4);
   await decode(await read(maps[0]),size,'albedo',(stripe,i)=>paint(pigment,stripe,basis,i));
   await decode(await read(maps[1]),size,'normal',(stripe,i)=>{
@@ -123,8 +178,11 @@ export async function* webpLevels(material,size,base,read,decode=stripes) {
     return;
   }
   requirePbr(size<=2048,'4K requires a resident 2K tail');
+  yield* mipChain([pigment,ormh],size,base,basis);
+}
+
+function* mipChain(layers,size,base,basis) {
   const channels=linearTable(basis);
-  let layers=[pigment,ormh];
   for(let n=size,level=0;n>base;n>>=1,level++) {
     // Generate the next pair before ownership transfers to the GPU thread.
     const next=n/2>base && n>1?downsample(...layers,n,basis,channels):null;

@@ -1,5 +1,7 @@
+import { CinemaBundles } from './cinema_bundles.js?v=32';
 import { bind } from './pipelines.js?v=32';
 import { pollenCount } from './cinema_scene.js?v=32';
+import { palette } from './world_materials.js?v=32';
 
 const attachment=(view,loadOp)=>({view,loadOp,storeOp:'store',clearValue:[0,0,0,0]});
 function render(encoder,label,colors,depth,loadOp='clear',depthLoadOp=loadOp,clear=0,timestampWrites) {
@@ -13,6 +15,7 @@ function render(encoder,label,colors,depth,loadOp='clear',depthLoadOp=loadOp,cle
 export class CinemaPasses {
   screens=new Map();
   meshes=new Map();
+  bundles=new CinemaBundles();
   constructor(resources) { Object.assign(this,resources); }
 
   refresh(targets) {
@@ -21,6 +24,7 @@ export class CinemaPasses {
     this.t=targets;
     this.pack=assets.epoch;
     this.mip=stream.epoch;
+    this.bundles.clear();
     this.meshes.clear();
     this.screens.clear();
     const l=this.light;
@@ -34,8 +38,8 @@ export class CinemaPasses {
   material(layout,draw) {
     const {assets,device,t,stream}=this;
     const slot=assets.slotFor(draw?.mesh);
-    const wood=draw?.mode===9 && draw.mesh.kind==='world';
-    const key=slot+(wood?64:0);
+    const family=layout.bindings.includes(11)?draw.family:0;
+    const key=slot+family*64;
     let sets=this.meshes.get(layout);
     if(!sets) this.meshes.set(layout,sets=new Map());
     if(!sets.has(key)) {
@@ -44,12 +48,14 @@ export class CinemaPasses {
       maps[5]=this.light.shadows;
       if(layout.bindings.includes(11)) {
         const fallback=[maps[1],maps[2]];
+        const [first,second,third,fourth]=palette[family];
+        maps[35]=this.scene.families[family];
         maps[33]=maps[0];
         maps[0]=stream.sampler;
-        [maps[1],maps[2],maps[11]]=stream.bindings(wood?2:0,fallback);
-        [maps[12],maps[13],maps[14]]=stream.bindings(1,fallback);
-        [maps[15],maps[16],maps[17]]=stream.bindings(3,fallback);
-        [maps[18],maps[19]]=fallback;
+        [maps[1],maps[2],maps[11]]=stream.bindings(first,fallback);
+        [maps[12],maps[13],maps[14]]=stream.bindings(second,fallback);
+        [maps[15],maps[16],maps[17]]=stream.bindings(third,fallback);
+        [maps[18],maps[19],maps[34]]=stream.bindings(fourth,fallback);
       }
       maps[20]=t.ao;
       maps[21]=t.pyramid.view;
@@ -130,12 +136,12 @@ export class CinemaPasses {
     const {t,lists}=this;
     for(const i of state.update) {
       const pass=render(encoder,'CSM '+i,[],this.light.layers[i],'clear','clear',1);
-      this.indexed(pass,lists.casters,'_shadow',undefined,i);
-      if(i) this.indexed(pass,lists.distant,'_shadow',undefined,i);
+      this.bundles.draw(this,pass,lists.casters,'_shadow',i);
+      if(i) this.bundles.draw(this,pass,lists.distant,'_shadow',i,true);
       pass.end();
     }
     const pre=render(encoder,'H0 depth',[],t.eye);
-    this.indexed(pre,lists.opaque,'_depth');
+    this.bundles.draw(this,pre,lists.opaque,'_depth');
     pre.end();
     const {levels}=t.pyramid;
     this.screen(encoder,'Hi-Z 0','nearest_depth',levels[0]);
@@ -166,7 +172,7 @@ export class CinemaPasses {
   radiance(encoder,state) {
     const {lists,t}=this;
     const opaque=render(encoder,'H0 opaque',[t.h0,t.surface],t.eye,'clear','load');
-    this.indexed(opaque,lists.opaque);
+    this.bundles.draw(this,opaque,lists.opaque);
     opaque.end();
     this.screen(encoder,'H0 sky','sky_hdr',t.h0,{},t.eye);
     if(this.cinema) this.screen(encoder,'Puddle SSR','puddle_fs',t.down[0]);

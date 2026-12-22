@@ -9,8 +9,10 @@ const over={
 };
 const shadow=['less',true], prepass=['greater',true], opaque=['equal',false];
 const late=['greater',false], blend=['greater-equal',false];
-const stone=[0,1,2,3,5,6,11,12,13,14,15,16,17,18,19,20,21,33];
-const actor=[0,5,6,7,8,9,20,21];
+const detail=[0,1,2,5,6,11,20,21,33,35];
+const layers=[12,13,14,15,16,17];
+const stone=[...detail,...layers,3,18,19,34];
+const actor=[...detail,...layers,7,8,9];
 const water=[0,3,4,5,6];
 const props=[0,4,5],rig=[0,2,4,5,10,13],leaves=[0,4,5,10,13];
 
@@ -30,7 +32,7 @@ function geometry(add) {
   mesh('world','world',[0,1,2],props,'world','stone_fs',stone,[],[0]);
   mesh('hero','hero',[0,1,6,3,4,5],rig,'hero','couture_fs',actor);
   mesh('cast','hero',[0,1,2,4],rig,'cast','couture_fs',actor);
-  mesh('botanical','botanical',[0,1,2,3],leaves,'leaves','leaves_fs',[0,5,6,10,20,21],[0,10]);
+  mesh('botanical','botanical',[0,1,2,3],leaves,'leaves','leaves_fs',[...detail,10],[0,10]);
   const crown={module:'world',slots:[0,1,2],storage:props,vertex:'world_vs',materials:stone};
   add({...crown,name:'crown_depth',fragment:'ground_depth',depth:prepass,writeMask:0,materials:[]});
   add({...crown,name:'crown',fragment:'crown_fs',depth:blend,blend:over});
@@ -71,7 +73,7 @@ function screens(add,cinema,format) {
 function material(binding) {
   const entry={binding,visibility:GPUShaderStage.FRAGMENT};
   if([0,6,30,33].includes(binding)) entry.sampler={type:binding===6?'comparison':'filtering'};
-  else if([11,14,17].includes(binding)) entry.buffer={type:'uniform',minBindingSize:64};
+  else if([11,14,17,34,35].includes(binding)) entry.buffer={type:'uniform',minBindingSize:binding===35?16:64};
   else entry.texture={
     sampleType:binding===5 || binding===22?'depth':binding===21?'unfilterable-float':'float',
     viewDimension:binding===5?'2d-array':binding===32?'3d':'2d'

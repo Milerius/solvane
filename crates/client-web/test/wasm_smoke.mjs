@@ -153,6 +153,7 @@ async function run(bytes,label) {
   gl.upload=0;
   ['transit_and_interior','solmere_chunk','aethelwood_chunk','heroes_pack','world_dawnbreak_v2',
     'dawnbreak_cast_pack','dawnbreak_v2_foliage'].forEach((pack,i)=>game.stream(i+1,asset(pack+'.glb')));
+  assert.equal(gl.calls['u:pbr'],3,'world, actors and foliage reserve the Fast array');
   for(const key of Object.keys(gl.calls)) gl.calls[key]=0;
   gl.lookups=gl.pinReads=0;
   const summary=[];
@@ -322,6 +323,41 @@ async function checkArrival(game,receive,meta) {
   }
 }
 
+async function checkElder(game,receive,meta) {
+  const uniforms=gl.uniforms;
+  const {x,z}=meta.npcs.find(n=>n.key==='elder_bellkeeper').stand;
+  const arrived=()=>game.story_near(Math.round(x*1000),Math.round(z*1000));
+  assert.equal(arrived(),false);
+  assert.ok(game.walk_to_world(x,z));
+  while(!arrived()) await receive();
+  assert.ok(game.telemetry()[4]>0);
+  game.focus_speaker(4);
+  game.set_npc_mouth(4,1);
+  game.set_npc_mouth(20,0);
+  gl.modes.clear();
+  const swoop=performance.now();
+  while(performance.now()-swoop<620) await receive(false);
+  assert.ok(gl.modes.has(19),'speaking elder submitted');
+  assert.equal(uniforms.get('keeper')[3],1);
+  assert.ok(Math.abs(uniforms.get('u_cam_pos')[1]-meta.npcs[0].stand.y-1.45)<.25);
+  game.set_npc_mouth(4,.25);
+  await receive(false);
+  assert.equal(uniforms.get('keeper')[3],.25);
+  game.focus_speaker(255);
+  const released=performance.now();
+  while(performance.now()-released<420) await receive(false);
+  assert.equal(uniforms.get('keeper')[3],0);
+  assert.ok(uniforms.get('u_cam_pos')[1]>meta.npcs[0].stand.y+2);
+  game.reduced_motion(true);
+  game.focus_speaker(4);
+  game.set_npc_mouth(4,.5);
+  await receive();
+  assert.equal(uniforms.get('keeper')[3],.5);
+  assert.ok(uniforms.get('u_cam_pos')[1]>meta.npcs[0].stand.y+2);
+  game.focus_speaker(255);
+  game.reduced_motion(false);
+}
+
 // Opt in with LIVE_ZONE=1 after building the authoritative server. Wait for
 // actual room packets rather than advancing prediction on synthetic timers.
 if(process.env.LIVE_ZONE) test('a server-confirmed guest keeps the mesh en route to the Elder and mounts each signature in combat',async t=>{
@@ -341,7 +377,6 @@ if(process.env.LIVE_ZONE) test('a server-confirmed guest keeps the mesh en route
   ['world_dawnbreak_v2','dawnbreak_cast_pack','dawnbreak_v2_foliage'].forEach((pack,i)=>game.stream(i+5,asset(pack+'.glb')));
   gl.upload=0;
   const meta=await (await fetch('/api/zone-meta/dawnbreak')).json();
-  const {x,z}=meta.npcs.find(n=>n.key==='elder_bellkeeper').stand;
   assert.equal(char.worn[0],'helm_thistledown');
   const gear=Uint8Array.from(char.equipment_bytes);
   game.enter_world(char.name,Uint8Array.from(char.appearance_bytes),gear);
@@ -379,36 +414,7 @@ if(process.env.LIVE_ZONE) test('a server-confirmed guest keeps the mesh en route
     assert.deepEqual(uniforms.get('climate'),[phase,code,1,Number(phase===90)]);
   }
   await checkArrival(game,receive,meta);
-  const arrived=()=>game.story_near(Math.round(x*1000),Math.round(z*1000));
-  assert.equal(arrived(),false);
-  assert.ok(game.walk_to_world(x,z));
-  while(!arrived()) await receive();
-  assert.ok(game.telemetry()[4]>0);
-  game.focus_speaker(4);
-  game.set_npc_mouth(4,1);
-  game.set_npc_mouth(20,0);
-  gl.modes.clear();
-  const swoop=performance.now();
-  while(performance.now()-swoop<620) await receive(false);
-  assert.ok(gl.modes.has(19),'speaking elder submitted');
-  assert.equal(uniforms.get('keeper')[3],1);
-  assert.ok(Math.abs(uniforms.get('u_cam_pos')[1]-meta.npcs[0].stand.y-1.45)<.25);
-  game.set_npc_mouth(4,.25);
-  await receive(false);
-  assert.equal(uniforms.get('keeper')[3],.25);
-  game.focus_speaker(255);
-  const released=performance.now();
-  while(performance.now()-released<420) await receive(false);
-  assert.equal(uniforms.get('keeper')[3],0);
-  assert.ok(uniforms.get('u_cam_pos')[1]>meta.npcs[0].stand.y+2);
-  game.reduced_motion(true);
-  game.focus_speaker(4);
-  game.set_npc_mouth(4,.5);
-  await receive();
-  assert.equal(uniforms.get('keeper')[3],.5);
-  assert.ok(uniforms.get('u_cam_pos')[1]>meta.npcs[0].stand.y+2);
-  game.focus_speaker(255);
-  game.reduced_motion(false);
+  await checkElder(game,receive,meta);
   console.log('Room sky, light matrix, flyover, speech mode, aperture and release OK');
   const ring=meta.monster_patrol_anchors.find(n=>n.key==='hollow_echo').stand;
   assert.ok(game.walk_to_world(ring.x,ring.z));
