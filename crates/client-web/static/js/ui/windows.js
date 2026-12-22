@@ -2,6 +2,7 @@ import { localizeAtelier } from './catalog.js?v=32';
 import { blockingDialog } from './atelier_wm.js?v=32';
 import { closeFighter } from './inspection.js?v=32';
 import { combatKey, combatPointer } from './fight_controls.js?v=32';
+import { wheelKey } from './packs.js?v=32';
 import { skipIntro } from './cinematics.js?v=32';
 import { api } from '../api.js?v=32';
 import { bus, fighting, get, inWorld, ledgerDialogs, notice, renderAccount, set, tr } from '../state.js?v=32';
@@ -160,7 +161,9 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
   window.addEventListener('keydown',e=>{
     if(!inWorld()) return;
     const escape=e.code==='Escape' || e.key==='Escape';
-    if(!get('combat-result').hidden && (escape || e.key==='Enter' || e.code==='Enter' || e.code==='NumpadEnter')) {
+    // Space keeps its own meaning on another focused control of the banner.
+    const accept=(e.code==='Space' || e.key===' ') && !e.target?.matches?.('button:focus-visible:not(#continue),summary:focus-visible');
+    if(!get('combat-result').hidden && (escape || accept || e.key==='Enter' || e.code==='Enter' || e.code==='NumpadEnter')) {
       e.preventDefault();
       e.stopImmediatePropagation();
       if(!e.repeat && !e.isComposing) get('continue').click();
@@ -192,6 +195,7 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
       e.stopImmediatePropagation();
       return;
     }
+    if(!blockingDialog() && wheelKey(e)) return;
     if(fighting() && !escape && combatKey(game,e)) return;
     if(!fighting() && !blockingDialog() && !mapOpen() && (hud.story?.key?.(e) || hud.deck?.keyboard?.(e))) return;
     if(!fighting() && !blockingDialog() && hud.stables?.key(e)) return;

@@ -40,7 +40,7 @@ struct Pass {
     vp: Uniform,
     time: Uniform,
     material: Cached<i32>,
-    lighting: Option<[Uniform; 3]>,
+    lighting: Option<[Uniform; 4]>,
 }
 
 impl Pass {
@@ -58,7 +58,7 @@ impl Pass {
         } else {
             gl.uniform1i(Some(&u("bark")?), 10);
             gl.uniform1i(Some(&u("u_shadow")?), 0);
-            Some(program.uniforms(gl, &["u_light", "camera[0]", "climate"])?)
+            Some(program.uniforms(gl, &["u_light", "camera[0]", "climate", "u_combat_fx"])?)
         };
         Ok(Self {
             vp: u("vp")?,
@@ -219,9 +219,10 @@ impl Plants {
         gl.cull(false);
         matrix(gl, &pass.vp, vp);
         gl.uniform1f(Some(&pass.time), time);
-        if let (Some([light, camera, climate]), Some(frame)) = (&pass.lighting, frame) {
+        if let (Some([light, camera, climate, fx]), Some(frame)) = (&pass.lighting, frame) {
             matrix(gl, light, frame.sun);
             gl.uniform4fv_with_f32_array(Some(climate), &frame.climate);
+            gl.uniform4fv_with_f32_array(Some(fx), &frame.combat_fx);
             gl.uniform4fv_with_f32_array(Some(camera), frame.camera.as_flattened());
         }
         for b in self.batches.iter().filter(|b| b.count > 0) {

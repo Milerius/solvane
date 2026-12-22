@@ -1,14 +1,14 @@
-sync_commit = "5b0c6d1b9afb16268fc861942ee5c3fb82bb490f"
-snapshot = "Wave 32 living tactical combat, 2026-12-22. The commit identifies the production baseline. SHA-256 also covers the uncommitted Wave 32 sources."
+sync_commit = "e60d660e32bf920952be230e964a657635fa8136"
+snapshot = "Wave 35 Track 2 fight camera and dungeon pack UX, 2026-12-22. The commit identifies the production baseline. SHA-256 also covers the Wave 35 sources committed on top of it."
 command = "just verify-formal"
 drift_check = "just formal-sync"
 maintenance = "Review changed symbols, rerun affected suites, repeat negative controls and refresh receipts before replacing digests. See rust-maintain-proofs."
 charts = "See rust-statechart. No cross-label transitions suppressed. Same-label moves are merged only in the rendering."
 
 [gates]
-formal = "just statechart-all checked 149 + 337824 + 220 + 15036 + 69038 = 422267 states, 0 violations. just replay-formal is recorded in docs/tracker/t033-verification.txt. just kani verified 33/33. just lean-check built 15 jobs, 36 theorems, 0 sorry."
-audit = "Reviewed the changed combat, protocol and client inputs for Wave 32. combat_lifecycle_v2 gained the reserved board, a companion swap and one rematch. The other four models map to unchanged guards."
-drift_negative = "Before this refresh just formal-sync exited 1 on five unpaired new files. 26 of the 160 recorded digests had drifted."
+formal = "just statechart-all checked 149 + 337824 + 220 + 45738 + 69038 = 452969 states, 0 violations. just replay-formal is recorded in docs/tracker/t037-verification.txt. just kani verified 38/38. just lean-check built 15 jobs, 38 theorems, 0 sorry."
+audit = "Reviewed the four drifted inputs of Wave 35. sim-math gained the lens module and its tests. resources.rs copies two local view choices across a reconnect. playback.rs asserts the new lens centre. No modeled guard, server rule or wire field changed."
+drift_negative = "Before this refresh just formal-sync exited 1 on four drifted digests of the 169 recorded."
 
 [history_wave285]
 formal = "Ran individually, all exit 0. just statechart-all checked 149 + 168228 + 220 + 15036 + 69038 = 252671 states, 0 violations. just replay-formal passed 4 ECS, 4 SQLite, 11 actor and HTTP, 5 backend. just kani verified 22/22. just lean-check built 15 jobs, 36 theorems, 0 sorry."
@@ -220,12 +220,13 @@ passed = 4
 tool = "cargo-kani 0.67.0"
 command = "cargo kani -p sim-math"
 bounds = "u32 base, u16 mastery capped at 150, i16 resistance, all coordinate/facing bits, all u16 slot and row masks, u8 slots/grades/levels/ring IDs/costs/cooldowns, metric on 0..12, LOS step for every prefix in a valid rectangle."
-covered_files = ["crates/sim-math/Cargo.toml","crates/sim-math/src/lib.rs","crates/sim-math/src/arena.rs","crates/sim-math/src/combat.rs","crates/sim-math/src/loadout.rs","crates/sim-math/src/invariants.rs","crates/sim-math/src/battlefield.rs","crates/sim-math/src/battlefield_proofs.rs","crates/sim-core/src/board.rs","crates/sim-core/src/world/combat/arena.rs","crates/sim-core/src/world/combat/forecast.rs","crates/sim-core/src/world/combat/talents.rs","crates/sim-core/src/world/combat/units.rs","docs/adr/ADR-0027-full-paperdoll-rarities-relics-and-regional-panoplies.md"]
+covered_files = ["crates/sim-math/Cargo.toml","crates/sim-math/src/lib.rs","crates/sim-math/src/arena.rs","crates/sim-math/src/combat.rs","crates/sim-math/src/loadout.rs","crates/sim-math/src/invariants.rs","crates/sim-math/src/battlefield.rs","crates/sim-math/src/battlefield_proofs.rs","crates/sim-math/src/lens.rs","crates/sim-math/src/lens_proofs.rs","crates/sim-core/src/board.rs","crates/sim-core/src/world/combat/arena.rs","crates/sim-core/src/world/combat/forecast.rs","crates/sim-core/src/world/combat/talents.rs","crates/sim-core/src/world/combat/units.rs","docs/adr/ADR-0027-full-paperdoll-rarities-relics-and-regional-panoplies.md"]
 exclusions = ["New helpers are scalar specifications, not rewired production callers", "Base monotonicity uses all quotient/remainder steps with Lean proving the unbounded identity and composition. No claim of an end-to-end Rust refinement proof.", "LOS bounds, not visibility through individual blockers"]
 mapping = "board::clear_line maintains error = (2*x+1)*dy - (2*y+1)*dx for completed step counts x,y. Its two sign tests match arena::ray_step. The new arena/search.rs FIFO and occupied mask are exercised by replays, outside that scalar proof."
-harnesses = 33
+harnesses = 38
 failures = 0
-receipt = "Complete - 33 successfully verified harnesses, 0 failures, 33 total."
+receipt = "Complete - 38 successfully verified harnesses, 0 failures, 38 total."
+lens = "Four harnesses cover FightCamera::step for any bit pattern of position, velocity, goal and spring, NaN and infinity included. The box is ordered and within 1e6 m. Finite numbers, target inside the padded box, distance in 14..=36 m, plus one negative control. The value of exp and the choice of the goal are not proved."
 board = "Eleven harnesses prove the steps used by combat/generator.rs: exact half turn, partition, distance, bounded flood, component closure, commutation with the half turn, paired cuts, separation of 7 with disjoint teams and bounded draws. Two are negative controls that must fail. Connection and equal path lengths follow by a paper induction."
 negative = "Changed casts >= limit to casts > limit. cast_limits_and_cooldowns failed both admission equivalence and increment overflow. Restored >=."
 
@@ -257,9 +258,10 @@ provision = "Matching schema 5 bundle with rustc f8a08b688cbe60acc386ed1fbd1b7cb
 tool = "cargo-mutants 27.1.0"
 command = "cargo mutants -p sim-math --timeout 60"
 bounds = "All discovered sim-math runtime mutants, copied workspace, 4 jobs, test profile opt-level 0 and debug 0. No production mutation filters."
-covered_files = ["crates/sim-math/src/lib.rs","crates/sim-math/src/arena.rs","crates/sim-math/src/combat.rs","crates/sim-math/src/loadout.rs","crates/sim-math/src/tests.rs","testing/lean-spec/GamingProofs/MutationEquivalence.lean"]
+covered_files = ["crates/sim-math/src/lib.rs","crates/sim-math/src/arena.rs","crates/sim-math/src/combat.rs","crates/sim-math/src/lens.rs","crates/sim-math/src/loadout.rs","crates/sim-math/src/tests.rs","testing/lean-spec/GamingProofs/MutationEquivalence.lean"]
 exclusions = ["Kani-only assertions are included only under cfg(kani) and are outside the unit-test mutation population."]
 receipt = "333 mutants tested in 5m: 9 missed, 322 caught, 2 unviable"
+lens = "Wave 35 ran cargo mutants -p sim-math --timeout 60 -j 3 -f crates/sim-math/src/lens.rs: 31 mutants, 30 caught, 1 unviable, 0 missed. The other runtime files are unchanged and were not repeated."
 follow_up = "Clippy changed the hand mask to binary notation. The final discovery list differed only by one column offset. Reran all six line 45 mutants, all caught."
 total = 333
 caught = 322
@@ -310,11 +312,12 @@ passed = 3
 "crates/auth/src/session.rs" = "7ee450b4423e7730aa50ee121f39e539a63d4082b2b71af9904ed954527ba61f"
 "crates/auth/src/store/account.rs" = "5b4903a722ad1db114e4bdcd4a458749dfe88b735e282a5056d781f690713f62"
 "crates/auth/src/store/progression.rs" = "4b9906ffce9f75c8034ae624dd27fa14a76502e2228ef53f84388794b33dd9f1"
-"crates/client-web/src/world_state/resources.rs" = "a40693cd983d61c010ef3325988be956fba800703f4528cf8c92385208185a58"
+"crates/client-web/src/world_state/resources.rs" = "f0d49e3584b532a5ed43655a6dc4ae2399bc5f82e2cfcf84c9adc857c2cc039a"
 "crates/client-web/src/world_state/schedule.rs" = "a91353656b76325e73fa860710ec29d7f97ce916625a56090d307fdb5eb2a9f7"
 "crates/client-web/src/world_state/sync.rs" = "8aa71216444995014a81beb62c2f998afe1c8cbd908875b0c929f603d24c44d9"
-"crates/client-web/src/world_state/tests/playback.rs" = "3399efcc5a0aba7696d07afac5de89a23ac1a0d925f2b0441b44dfa89833729d"
+"crates/client-web/src/world_state/tests/playback.rs" = "273a5614e205bb1f8969025ca50dc24e502d463074ca7011395dbf150d70d9dc"
 "crates/kernel/src/deck.rs" = "8004a9ff44a5513ba5205d017bea6755897efefe98b77d5bf191aa79cb3e32fd"
+"crates/kernel/src/mount.rs" = "50f58950801e110ef585a063a9ea02ce8b38ed8b10a0df38a6d82876999c7dd1"
 "crates/kernel/src/paperdoll.rs" = "ff39cfb88e705873bb818f6d1111c1eb7177bda3ca053edd761808e0250a6d7a"
 "crates/proto/src/lib.rs" = "7a1f1428769196e579dac8f4d6488ebb101413e55caccab8bcf9c8d486a5f903"
 "crates/proto/src/world.rs" = "6bea0ecd9e96cb44dedf2782395e2a237b1b62e0419c3f9bc47b13fd0dacb6fa"
@@ -323,6 +326,7 @@ passed = 3
 "crates/server-db/src/api.rs" = "3255f97df24699dbc7580a47bc757a94f7eddf2fc7afb00745444ec374297710"
 "crates/server-db/src/battle.rs" = "c83e5b293a552ee487c49beac2f8d49664654bfacb07c90a43d6bda9b5bf1fae"
 "crates/server-db/src/builds.rs" = "e15bcb87ee4d7473e5ccd0f046fc8ad9e3b782e1b18f233cd82987df5996daa9"
+"crates/server-db/src/builds/mounts.rs" = "555ceae45095faa25d67e73da7e9cd4c4c39cbcf735b5967e7c11922e8c40c65"
 "crates/server-db/src/builds/orders.rs" = "6e8d4087c171b339bea013f7cab8d63b74cec64902dfcb03e9d8937cd7e9180f"
 "crates/server-db/src/content.rs" = "a15cb301d12540acef473d68ea834cd77fb0f22eeff4a846e8b21a47acf3ac06"
 "crates/server-db/src/drops.rs" = "f70a7a92caf24572b247897b21be1b6d3bbe705a8df0072fdc52ca11ba36efbd"
@@ -403,6 +407,7 @@ passed = 3
 "crates/sim-core/src/world/combat/arena/search.rs" = "30efe1cfaa4d058a57450242815aa249c851b9200e732b5a66e309748083d7d6"
 "crates/sim-core/src/world/combat/balance.rs" = "568267b68d30a3d7be0d1db1de4729bdf45f4b05e2991a5e83d9ac3ca0be8292"
 "crates/sim-core/src/world/combat/descent.rs" = "1c0b6dbccbd78aed8d009e6cd81eaac44e29014e792740f528ddd7e1366800fc"
+"crates/sim-core/src/world/combat/ecology.rs" = "b53167f060addb35565e61be5a8f4d2983fb4659dbe80eb81e006c2702192b02"
 "crates/sim-core/src/world/combat/encounters.rs" = "d819be4b257b95f5a40f1d4c23fda4a1d19405ed7de3efaed84bcfe6c36249ab"
 "crates/sim-core/src/world/combat/encounters/fighters.rs" = "a4cdfff1060a25051124242c4b429e078ede9f086dc54437e54fd09111ef7a9c"
 "crates/sim-core/src/world/combat/encounters/recovery.rs" = "75d00f8eb0f8a9836d534c8b709bd54ab47d40d6ed290ec63e2991661e89833b"
@@ -418,6 +423,7 @@ passed = 3
 "crates/sim-core/src/world/combat/units.rs" = "f494fc154d629ca0de8423fc03634a8684ec43ed1e6840e1e9e23a2e16cb9b40"
 "crates/sim-core/src/world/combat/walking.rs" = "4b05d7430dcae95a6e88766571315ad451c975fe4897db4413d6ce562883a162"
 "crates/sim-core/src/world/combat/ways.rs" = "c08c0e7bbe9c10d1dfa92e57f921d6d4990a81128c4d0f8d03014c13d9856fc2"
+"crates/sim-core/src/world/mounts.rs" = "5b70e9881603467941e28208adf5e6b4f90839a44e1a4db544f62bf293e3dcbd"
 "crates/sim-core/src/world/schedule.rs" = "4b5e4824c37439184389d99caf312839e765f0a5e56f2dea7b7314b55f3982a2"
 "crates/sim-math/Cargo.toml" = "86fb1bbeae2771127be4212c8c31765955fa2c68e55e6420d835469138640d75"
 "crates/sim-math/src/arena.rs" = "369b714fe05ed32e60e734889ef2e27cf671b52de9d5cedcf2a26d0d5d9962c3"
@@ -425,9 +431,11 @@ passed = 3
 "crates/sim-math/src/battlefield_proofs.rs" = "e4247375bd06eaed0c11406990011ab7fe5ecba2bc194bab0ea7ee331f92c308"
 "crates/sim-math/src/combat.rs" = "d98e40adee3c4c1b9921070ffd9e90350dcdc3174f80cd7bd97e068fb2bfd673"
 "crates/sim-math/src/invariants.rs" = "2a4a44eced28b62aee1ce564cb0a068787e876d1737b3344aa170153f30af6c6"
-"crates/sim-math/src/lib.rs" = "677b433bf43e4a6576e91d38fc43329c0047b16337cfbed405051e4957a05d43"
+"crates/sim-math/src/lens.rs" = "dfe1d772e58e38478830c3aad42bde5c4d4ab4220793869c782e7ca54aa3abad"
+"crates/sim-math/src/lens_proofs.rs" = "bd91780c80f4dd3aa3d0ca6da389fcea393fd0511cafcb26b92f4cc0a792dc1c"
+"crates/sim-math/src/lib.rs" = "04043997a5e8c781edff6ddb3cffcace7dfa46d168f9d886ad2b39264dac774e"
 "crates/sim-math/src/loadout.rs" = "27108e54062715df4aebe2a57f44f05bb555d64a33a52916f3128c6447a0b3e5"
-"crates/sim-math/src/tests.rs" = "dbedf84952fef271ed4f4df9957c14ea750700ca9a5ec8c1e905bd25caa80c85"
+"crates/sim-math/src/tests.rs" = "8f764f655e781c2269ff7277c8898b8c59b7e653483e68d7058c4921d66e9543"
 "data/content/drops.toml" = "e688764cce0c770ae56e6e3413e8bc6b7554eee19acc22993a92ce64989a63c3"
 "data/content/monsters.toml" = "8061b4974c7fa72da6620dcf0f7a419cab1413a381650d7facf6eecc49eb978a"
 "data/content/spells.toml" = "9f49cf2e9f3d0ea2babb8ba768e6604147de24575cfd700a8ee7d25086eba5f0"
@@ -468,7 +476,3 @@ passed = 3
 "testing/sim-vopr/invariants.rs" = "31af54667e9977194911e081d4280e8aac9e5d5028129d3cf573cbb8667771d5"
 "testing/sim-vopr/network.rs" = "601354321f80bfa112801f8cb9d24f3c9e579d40057d1106f1f4d56291088501"
 "testing/sim-vopr/sweep.rs" = "269188fc5b4139c7f3a162ee3157c9e0ee116e944deb938b26c9cb8f6bda96e3"
-"crates/kernel/src/mount.rs" = "50f58950801e110ef585a063a9ea02ce8b38ed8b10a0df38a6d82876999c7dd1"
-"crates/sim-core/src/world/mounts.rs" = "5b70e9881603467941e28208adf5e6b4f90839a44e1a4db544f62bf293e3dcbd"
-"crates/server-db/src/builds/mounts.rs" = "555ceae45095faa25d67e73da7e9cd4c4c39cbcf735b5967e7c11922e8c40c65"
-"crates/sim-core/src/world/combat/ecology.rs" = "b53167f060addb35565e61be5a8f4d2983fb4659dbe80eb81e006c2702192b02"

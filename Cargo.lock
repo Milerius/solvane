@@ -528,6 +528,7 @@ dependencies = [
  "kernel",
  "proto",
  "sim-core",
+ "sim-math",
  "wasm-bindgen",
  "web-sys",
 ]

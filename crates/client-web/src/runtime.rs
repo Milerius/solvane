@@ -4,6 +4,7 @@ use super::{
     Rc, Reply, WORLD_PROTOCOL_VERSION, WebSocket, WorldClientEnvelope, decode_world_server,
     encode_world_client,
 };
+use crate::input::pointer::pixels;
 impl Game {
     pub(super) fn callback(
         &self,
@@ -182,7 +183,11 @@ impl App {
             self.next_ping = now + 2000.;
         }
         self.steer()?;
-        self.world.state_mut().camera.lens(aspect);
+        let c = &self.hud.canvas;
+        self.world
+            .state_mut()
+            .camera
+            .lens(pixels(c.client_width()), pixels(c.client_height()));
         self.world.frame(elapsed);
         self.hover(aspect);
         let mut state = self.world.state_mut();

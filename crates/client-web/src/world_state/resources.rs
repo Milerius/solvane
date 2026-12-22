@@ -221,9 +221,9 @@ impl ClientWorld {
         new.ui.muted = old.ui.muted;
         new.ui.volume = old.ui.volume;
         new.ui.reduced_motion = old.ui.reduced_motion;
-        if old.combat.tactics.tactical() {
-            new.combat.tactics.toggle_style();
-        }
+        let view = &old.combat.tactics.view;
+        new.combat.tactics.view.tactical = view.tactical;
+        new.combat.tactics.view.occlusion = view.occlusion;
         *self = next;
     }
 

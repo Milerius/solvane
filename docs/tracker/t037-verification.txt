@@ -1,0 +1,40 @@
+T-037  Wave 35 Track 2 Fight camera, board views and dungeon pack UX  ADR-0037  2026-12-22
+
+All commands ran in the feat/wave35-camera-dungeon-ux worktree on top of
+e60d660. python3 is blocked on this host, so recipes that call it ran under
+"uv run --no-project". Task and ADR number 36 belong to Wave 34 on main.
+Browser automation was not allowed and nobody has seen the running game yet.
+
+just pr-ready                      PASS, 5 x 498 i18n keys, forbidden dashes 0
+just lint                          PASS, all targets, -D warnings
+just wasm-check                    PASS
+just wasm-build                    PASS, 782,233 bytes raw, 4,199 below 786,432
+                                   (the publish step rejects the float formatter)
+cargo nextest run --workspace      977 passed, 0 failed, 2 skipped
+cargo test -p client-web           210 passed
+cargo test -p sim-math             24 passed
+xtask tests                        14 passed
+node --test, all suites            261 passed, 0 failed, with test/wasm_smoke.mjs
+                                   on the published binary
+just wgsl-check                    19 of 19, Naga 30.0.2
+just check-assets                  PASS, 0 coplanar overlaps
+just kani                          38 of 38 harnesses, 4 new. Run with
+                                   -j 6 --output-format terse
+just statechart-all                149 + 337824 + 220 + 45738 + 69038 = 452969
+                                   states, 0 violations
+just replay-formal                 PASS, four test binaries, 9 + 5 + 11 + 5
+just lean-check                    15 jobs, 38 theorems
+sim-vopr                           3 passed
+cargo mutants lens.rs              31 mutants, 30 caught, 1 unviable, 0 missed
+just formal-sync                   PASS, 171 recorded files
+
+Notes
+- The baseline already held 34 Kani harnesses. Earlier records say 33.
+- Four manifest digests had drifted. Each change was reviewed and the suites
+  that cover it ran again before the refresh. lens.rs and lens_proofs.rs are new.
+- The first workspace run stopped at one xtask publish test, because that test
+  starts python3. The same tree passed under uv.
+
+Not run: cargo mutants on the unchanged sim-math files, and Anneal, which is not
+provisioned on this host.
+Not included: the items of section 6 of ADR-0037, which need Track 1 geometry.

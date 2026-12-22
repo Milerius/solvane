@@ -198,8 +198,9 @@ test('Pack cards and nearby join, spectate and delayed round actions use public 
   game.pack_status=()=>[3,3,2,120,1,1,0,1,1];
   game.pack_action=(...args)=>requests.push(args);
   const tip=env.document.createElement('div');
-  app.packDetails(game,3,tip,'Pack',['Bell Pup 3','Wisp 7'],10,30,{level:'Level',expected:'XP'});
-  assert.match(tip.textContent,/Archmonster.*Gildwing.*Bell Pup · Lv 3.*Wisp · Lv 7.*Level 10.*15%/);
+  game.patrol_info=()=>'Pack\nBell Pup 3 7\nWisp 7 4\n30 10';
+  app.packCard(game,3,tip,'XP');
+  assert.match(tip.textContent,/Archmonster.*Gildwing.*Bell Pup · Lv\. 3.*Wisp · Lv\. 7.*Total level 10.*15%/);
   const box=get('fight-bubble');
   app.fightBubble(game)(false);
   box.children[1].click();
@@ -290,7 +291,7 @@ test('The closest interactable pack has a card even without a pointer, including
   paint(255,'en');
   assert.equal(tip.hidden,false);
   assert.ok(tip.classList.contains('targeted'));
-  assert.match(tip.textContent,/Pack 0.*Hound · Lv 2.*Pup · Lv 1.*10%/);
+  assert.match(tip.textContent,/Pack 0.*Hound · Lv\. 2.*Pup · Lv\. 1.*Total level 3.*10%/);
   get('interact').dataset.pack='';
   paint(255,'en');
   assert.equal(tip.hidden,true);

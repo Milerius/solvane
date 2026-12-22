@@ -76,7 +76,7 @@ function layoutFactory(device) {
   }
   return (name,source,textures,storage,depth,compute)=>{
     const visibility=compute?C:depth || name==='fx'?V:V|F;
-    const frame=[{binding:0,visibility,buffer:{type:'uniform',minBindingSize:464}}];
+    const frame=[{binding:0,visibility,buffer:{type:'uniform',minBindingSize:480}}];
     if(['world','hero','botanical'].includes(source)) frame.push({binding:1,visibility:V,buffer:{type:'uniform',minBindingSize:16}});
     const surface=(source==='world' || source==='hero') && !depth?V|F:V;
     const groups=[group(frame)];

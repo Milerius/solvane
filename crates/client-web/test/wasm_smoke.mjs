@@ -228,7 +228,7 @@ for(const quality of ['low','cinema4k']) test(quality+' published WASM borrows i
   assert.ok(calls.draws.some(([name])=>name==='hero'));
   assert.equal(gl.draws.length,0,'no duplicate GL world or studio geometry');
   const [frame,player,models,surfaces,bones,draws]=sizes[1];
-  assert.deepEqual([frame,player],[464,16]);
+  assert.deepEqual([frame,player],[480,16]);
   assert.equal(models/64,surfaces/160);
   assert.ok(bones>=24*64 && draws>0 && draws%24===0);
   let time=16;

@@ -1,7 +1,6 @@
 //! Advance only the predicted clock on frame callbacks. Present snapshot poses at display rate.
 use super::{
     FreePlayer, HudState, MovementState, StateMut, SurfaceKind, Vec3, ecology, focus, position,
-    tile,
 };
 impl HudState {
     #[expect(
@@ -65,6 +64,12 @@ impl StateMut<'_> {
             dt,
         );
         let (footstep, cast) = tactics.advance(combat.battle.as_ref(), self.hero.local.id, dt);
+        let live = combat
+            .battle
+            .as_ref()
+            .is_some_and(|b| b.phase != proto::BattlePhase::Finished || tactics.result_pending());
+        let shown = combat.battle.is_some();
+        tactics.view.step(shown, live, dt, self.ui.reduced_motion);
         if let Some((_, age)) = &mut self.hero.local.wave {
             *age += dt;
         }
@@ -107,28 +112,7 @@ impl StateMut<'_> {
                 h.wave = None;
             }
             self.zone.poi = None;
-            let tactics = &self.combat.tactics;
-            let kick = tactics.kick;
-            if !self.ui.reduced_motion {
-                self.camera.kick(kick);
-            }
-            let action = crate::camera::Action {
-                center: super::arena_center(b),
-                point: tactics.focus(b),
-                actor: tactics.displayed_actor(b.active_unit),
-                aiming: tactics.selected_spell.is_some(),
-                still: self.ui.reduced_motion,
-            };
-            let targets = tactics.targets.as_ref();
-            self.camera.fight(action, dt, |camera| {
-                targets.is_none_or(|map| {
-                    (0..169_i16)
-                        .map(|i| kernel::CellCoord::new(i % 13, i / 13))
-                        .filter(|&p| map.mark(p) == sim_core::TileMark::SpellValidTarget)
-                        .all(|p| camera.framed(tile(b, p)))
-                })
-            });
-            self.combat.tactics.kick = 0.;
+            self.film(dt);
             return false;
         }
         self.motion.correction *= (-12. * dt).exp();
@@ -152,5 +136,42 @@ impl StateMut<'_> {
                 .hero
                 .local
                 .animate(dt, self.motion.distance, p.yaw_mrad, self.motion.run)
+    }
+
+    /// Hand the fight as it is shown now to the lens.
+    fn film(&mut self, dt: f32) {
+        let Some(b) = &self.combat.battle else {
+            return;
+        };
+        let tactics = &self.combat.tactics;
+        let kick = tactics.kick;
+        if !self.ui.reduced_motion {
+            self.camera.kick(kick);
+        }
+        let actor =
+            (b.phase == proto::BattlePhase::Active).then(|| tactics.displayed_actor(b.active_unit));
+        let mut living = [(Vec3::ZERO, false); 8];
+        let (mut n, mut focus) = (0, None);
+        for (u, pose) in b
+            .units
+            .iter()
+            .zip(&tactics.visual)
+            .filter(|(_, p)| p.hp > 0)
+        {
+            if actor == Some(u.id) {
+                focus = Some(n);
+            }
+            living[n] = (pose.pos, u.team == kernel::Team::Ally);
+            n += 1;
+        }
+        let shot = crate::camera::Shot {
+            living: &living[..n],
+            focus,
+            cast: tactics.cast(),
+            placement: b.phase == proto::BattlePhase::Placement,
+            still: self.ui.reduced_motion,
+        };
+        self.camera.fight(shot, dt);
+        self.combat.tactics.kick = 0.;
     }
 }

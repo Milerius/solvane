@@ -1,10 +1,12 @@
 //! Snapshot presentation. Only an accepted action creates a new batch of effects.
+mod board_view;
 mod choreography;
 mod life;
 use super::ecology::{FOLLOWERS, Packs, PatrolPose};
 use super::{State, StateMut, ground, position};
 use crate::{camera::millimeters, zone_view::arena_space};
 use bevy_math::Vec3;
+pub use board_view::{BoardView, TacticalMode};
 pub use choreography::RELEASE;
 use choreography::{AnimStep, VisualUnit};
 use kernel::{CellCoord as Cell, Team, WorldPos};
@@ -39,6 +41,19 @@ pub fn tile(b: &BattleSnapshot, cell: Cell) -> Vec3 {
             b.origin.z_mm + i32::from(cell.y) * 1000,
         ),
     )
+}
+
+/// Every tile a fight can use, and the bell that can be struck.
+fn floor(b: &BattleSnapshot) -> Vec<Vec3> {
+    let mut tiles = vec![];
+    for i in 0..169_i16 {
+        let p = Cell::new(i % 13, i / 13);
+        let row = b.walkable_mask[usize::from(p.y.unsigned_abs())];
+        if row & (1 << p.x) != 0 || b.active_pillar == Some(p) {
+            tiles.push(tile(b, p));
+        }
+    }
+    tiles
 }
 
 pub use kernel::dungeon::bell_pad;
@@ -77,18 +92,11 @@ pub struct Burst {
     pub unit: u8,
 }
 
-#[derive(Default, PartialEq, Eq)]
-enum ArenaStyle {
-    #[default]
-    Terrain,
-    Tactical,
-}
-
 #[derive(Default)]
 pub struct Tactics {
     pub patrols: Packs<PatrolPose>,
     pub followers: Packs<[PatrolPose; FOLLOWERS]>,
-    style: ArenaStyle,
+    pub view: BoardView,
     pub patrol_hover: Option<u8>,
     pub voices: Vec<(u8, u8)>,
     pub threats: [[sim_core::Threat; 13]; 13],
@@ -141,16 +149,18 @@ impl Tactics {
         b.turn_ticks.saturating_sub(spent).max(1)
     }
 
+    /// True on the plain board, which hides plants and particles.
     pub fn tactical(&self) -> bool {
-        self.style == ArenaStyle::Tactical
+        self.view.tactical == TacticalMode::Full
     }
 
-    pub fn toggle_style(&mut self) {
-        self.style = if self.tactical() {
-            ArenaStyle::Terrain
-        } else {
-            ArenaStyle::Tactical
-        };
+    pub fn cycle_tactical(&mut self) {
+        self.view.cycle_tactical();
+        self.changed();
+    }
+
+    pub fn cycle_occlusion(&mut self) {
+        self.view.cycle_occlusion();
         self.changed();
     }
 
@@ -470,6 +480,10 @@ impl StateMut<'_> {
             self.hero.progression = reward.progression;
         }
         t.cast_target = None;
+        t.view.hold(battle.as_ref());
+        if let Some(b) = &battle {
+            self.camera.board(floor(b));
+        }
         self.combat.battle = battle;
         self.sync_partner();
         self.select_spell(None);

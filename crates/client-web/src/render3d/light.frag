@@ -16,9 +16,11 @@ bool inMask(vec2 delta,int layer){
     return (row&(1<<cell.x))!=0;
 }
 float box(vec2 p){return max(abs(p.x),abs(p.y));}
+// Exterior dimming, occluder opacity, tactical mode and x-ray radius.
+uniform vec4 u_combat_fx;
 vec3 exteriorTint(vec3 rgb,bool insideBoard){
-    if(arena.w==0. || insideBoard)return rgb;
-    return rgb*vec3(.39,.49,.59);
+    if(u_combat_fx.x<=.001 || insideBoard)return rgb;
+    return rgb*mix(vec3(1.),vec3(.50,.50,.52),u_combat_fx.x);
 }
 #ifdef HERO
 in vec3 geoNorm;
@@ -492,16 +494,22 @@ void main(){
     bool exterior=(u_fx_mode==0 || terrain || u_fx_mode==10) && biome.w<.5 && !any(greaterThan(u_emissive,vec3(0.)));
     // Take derivatives before the scenery cutaway can discard fragments.
     vec3 dx=dFdx(pos),dy=dFdy(pos);
+    float cover=1.;
     // Cut through raised scenery projecting across the board. Mode 7 carries
     // vertex-colored actors, which must keep their silhouettes in combat.
     if(!actor && arena.w>0. && pos.y>arena.y-.63){
         if(inMask(pos.xz-arena.xz,4))discard;
         vec2 projected=pos.xz-arena.xz+view.xz*(arena.y-pos.y)/max(.1,view.y);
-        if(u_fx_mode<17 && pos.y>arena.y+.04 && inMask(projected,0))discard;
-        // Only cut the near parapet and overhead architecture where they
+        // Only fade the near parapet and overhead architecture where they
         // obscure playable cells. Keep the four resonant pillars intact.
-        if(u_fx_mode==17 && pos.y>arena.y+.55 && inMask(projected,0) &&
-           (box(pos.xz-arena.xz)>6.4 || pos.y>arena.y+2.25))discard;
+        bool parapet=u_fx_mode==17 && pos.y>arena.y+.55 &&
+            (box(pos.xz-arena.xz)>6.4 || pos.y>arena.y+2.25);
+        if(((u_fx_mode<17 && pos.y>arena.y+.04) || parapet) && inMask(projected,0)){
+            // Props on the tiles leave with the surroundings. Foreground
+            // scenery takes the opacity the player chose, as dark glass.
+            cover=u_fx_mode<17 && insideBoard?1.-u_combat_fx.x:u_combat_fx.y;
+            if(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>=cover)discard;
+        }
     }
     vec4 base=sceneryBase();
     vec3 geom=normalize(normal);
@@ -572,6 +580,7 @@ void main(){
         lit=inkAndGlow(lit,base.rgb,v,metal,geom);
     }else lit+=emission();
     if(u_fx_mode==18)lit+=vec3(.18,1.18,.92)*(u_focus.w+rim);
+    lit*=mix(.30,1.,cover);
 #endif
     color=finishLight(lit,base.a,n,light,dist,insideBoard);
 #ifdef HERO

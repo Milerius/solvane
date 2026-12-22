@@ -168,12 +168,12 @@ mod tests {
         for order in [[0, 2, 4, 10], [4, 2, 10, 0]] {
             batch.clear();
             for id in order {
-                batch.push(&Rigid::patrol(id, Vec3::X, 0.51, 2.));
+                batch.push(&Rigid::at(id, Vec3::X, 0.51));
             }
             assert_eq!(batch.surfaces.capacity(), capacity);
             assert_eq!(batch.roots().count(), order.len());
             for ((p, mesh), (surface, id)) in batch.roots().zip(batch.surfaces.iter().zip(order)) {
-                let input = Rigid::patrol(id, Vec3::X, 0.51, 2.);
+                let input = Rigid::at(id, Vec3::X, 0.51);
                 assert_eq!(input.mesh, mesh);
                 assert_eq!(input.model, surface.model(p));
             }
@@ -205,7 +205,7 @@ mod tests {
     fn walking_guides_reach_webgpu_with_their_mesh_and_gait() -> JsResult {
         let mut props = Rigids::new(4);
         for id in 0..4_u8 {
-            let mut guide = Rigid::patrol(id, Vec3::X, 0.51, 2.);
+            let mut guide = Rigid::at(id, Vec3::X, 0.51);
             if id < 3 {
                 guide.gait = (1.7, 0.9, -0.3 * f32::from(id));
             }
@@ -240,7 +240,7 @@ mod tests {
     fn plants_tag_their_species_and_wgsl_agrees_on_crowns_and_stiff_roots() -> JsResult {
         let mut foliage = Rigids::new(8);
         for species in 0..8 {
-            foliage.push(&Rigid::patrol(species, Vec3::X, 0., 0.));
+            foliage.push(&Rigid::at(species, Vec3::X, 0.));
         }
         let out = packed(
             include_bytes!("../../../../../assets/runtime/nature_foliage_pack.glb"),

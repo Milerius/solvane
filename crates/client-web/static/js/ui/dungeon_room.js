@@ -1,8 +1,9 @@
-import { bus, get, node, sessionState, set, prop, text, toggle, visible } from '../state.js?v=32';
+import { attr, bus, get, node, sessionState, set, prop, text, toggle, tr, visible } from '../state.js?v=32';
 import { dungeonAccess, itemsById } from '../api.js?v=32';
 import { itemIcon } from './inventory.js?v=32';
 import { syncWallet } from './character.js?v=32';
 import { vitality } from './widgets.js?v=32';
+import { chosenTier, resonance } from './dungeon.js?v=32';
 
 const names=[['Silt Steps','Counterweight Hall','Slack Bell'],['Navigators’ Nave','Pendulum Gallery','Spire Crown']];
 const lore=[
@@ -30,6 +31,30 @@ export function bossLoot(receipt) {
   }));
   if(!modal.open) modal.showModal();
   if(first==='1') bus.emit('AudioCue','quest_complete');
+}
+
+// The tower badge of a run. The chamber packet has no tier, so the first room
+// shows the tier chosen at the gate and every later one the tier fought at.
+let ring;
+function towerBadge(game,view) {
+  const badge=get('resonance-badge'), battle=game.encounter_id?.()===15?undefined:game.dungeon_stats?.();
+  const room=view?.length?view[0]&3:battle?.[0];
+  if(battle?.[0]) ring=battle[2];
+  visible(badge,room);
+  if(!room) {
+    ring=undefined;
+    return;
+  }
+  const tier=ring ?? chosenTier(), progress=room===3?tr('pack_boss'):room+'/3', key=tier+progress+tr('resonance_title');
+  if(badge.dataset.key===key) return;
+  badge.dataset.key=key;
+  prop(badge.dataset,'tier',tier ?? '');
+  text(badge.children[1],resonance(tier));
+  text(badge.children[2],progress);
+  prop(badge,'title',tr('resonance_title')+' '+(tier===undefined?tr('resonance_unknown'):resonance(tier))+' · '+progress);
+  attr(badge,'aria-label',badge.title);
+  // A stele in the first chamber lights this many rings.
+  bus.emit('Resonance',{tier,room});
 }
 
 export function dungeonRoom(game,hud) {
@@ -73,6 +98,7 @@ export function dungeonRoom(game,hud) {
   }
   return (turn,local)=>{
     const data=game.room_stats?.();
+    towerBadge(game,data);
     const loot=game.take_boss_loot?.();
     if(loot) bossLoot(loot);
     const walking=!!data?.length;

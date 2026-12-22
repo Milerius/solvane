@@ -1,7 +1,7 @@
 import { formation, fightBubble } from './formation.js?v=32';
 import { bossCamera } from './cinematics.js?v=32';
 import { dungeonRoom } from './dungeon_room.js?v=32';
-import { dungeonHud } from './dungeon.js?v=32';
+import { dungeonHud, resonance } from './dungeon.js?v=32';
 import { challenge, compass, tacticalCopy } from './tactics.js?v=32';
 import { attr, bus, fighting, get, node, openDialogs, prop, sessionState, set, text, toggle, tr, visible } from '../state.js?v=32';
 import { combatCopy, elements, studioWords, ui, words } from './catalog.js?v=32';
@@ -9,7 +9,9 @@ import { elementBadge, gauge, resources, statusChips, vitality } from './widgets
 import { floaters, forecast, inspectTarget, patrolTip } from './targets.js?v=32';
 import { nameplates } from './plates.js?v=32';
 import { closeFighter, paintFighter } from './inspection.js?v=32';
-import { panFrame, releaseKeys } from './fight_controls.js?v=32';
+import { cycleView, paintViews, panFrame, releaseKeys } from './fight_controls.js?v=32';
+import { packWheel } from './packs.js?v=32';
+import { portrait } from './bestiary.js?v=32';
 import { timelineTools } from './timeline.js?v=32';
 import { paintSpell, spellById } from './deck.js?v=32';
 
@@ -66,10 +68,8 @@ function spellControls(game,cards) {
     card.onfocus=()=>inspect(card);
     card.onpointerleave=card.onblur=()=>{if(inspected===card) inspect()};
   });
-  get('tactical').onclick=()=>{
-    game.toggle_tactical_mode();
-    bus.emit('AudioCue','ui_bell_confirm');
-  };
+  get('tactical').onclick=()=>cycleView(game,0);
+  get('occluders').onclick=()=>cycleView(game,1);
   get('end-turn').onclick=()=>game.combat_action(10);
   const confirm=get('retreat-modal');
   get('retreat').onclick=()=>{
@@ -129,6 +129,21 @@ function combatOutcome(copy,level,xp,coins,region,levelUp,turn,seconds,currentXp
   }
   set('continue',copy[won?1:2]);
 }
+// Who fell, and at which resonance. Both come from the last battle frame.
+function battleRecord(game,won) {
+  const list=get('result-pack'), badge=get('result-resonance'), tier=game.encounter_id?.()===15?undefined:game.dungeon_stats?.();
+  const foes=[0,1,2,3,4,5,6,7].map(id=>[id,game.combat_unit(id)]).filter(([,unit])=>unit[1] && !unit[7]);
+  visible(badge,tier?.[0]);
+  text(badge,tier?.[0]?tr('resonance_title')+' '+resonance(tier[2]):'');
+  visible(list,won && foes.length);
+  attr(list,'aria-label',tr('result_defeated'));
+  list.replaceChildren(...foes.map(([id,unit])=>{
+    const row=node('li','');
+    if(unit[29]<255) row.append(portrait({id:unit[29],name:game.combat_name(4+id)}));
+    row.append(node('span',game.combat_name(4+id)),node('small',tr('chars_level_short')+' '+unit[14]));
+    return row;
+  }));
+}
 function combatMode(active,closeOverlays,hud,chat,controls) {
   document.body.classList.toggle('combat',active);
   if(active) get('tools').after(get('camera'));
@@ -152,11 +167,8 @@ function turnControls(game,{turn,heroTurn,phase,enemyPlayback,pending,copy,label
   const room=game.crypt_room?.();
   const heading=room?(game.encounter_id?.()===15?'Rehearsal':'Crypt '+room+'/3'):'';
   set('round',[heading,placing?'':copy[0]+' '+turn].filter(Boolean).join(' · '));
-  const grid=get('tactical'), flag=get('retreat');
-  prop(grid,'title',ui('tactical')+' [T]');
-  attr(grid,'aria-label',grid.title);
-  attr(grid,'aria-pressed',game.is_tactical_mode());
-  prop(grid,'disabled',phase===2);
+  const flag=get('retreat');
+  paintViews(game);
   prop(flag,'title',ui('forfeit'));
   attr(flag,'aria-label',flag.title);
   set('retreat-title',flag.title+'?');
@@ -215,7 +227,7 @@ function combatHud(game,closeOverlays,hud,chat) {
   const controls=document.querySelectorAll('#mmorpg-dock button:not([aria-controls="system-modal"]),#portrait,#hero-name');
   const cards=Array.from(get('spells').children);
   const result=get('combat-result'), layer=get('combat-floaters'), locale=get('language');
-  const plates=nameplates(game), begin=timelineTools(game);
+  const plates=nameplates(game), begin=timelineTools(game), wheel=packWheel(game,hud.inspect);
   let revision=-1, language, copy, active=false, effects, started=0, duration;
   const previews=get('previews'), patrol=patrolTip(game);
   const tip=spellControls(game,cards),pill=get('combat-forecast');
@@ -326,6 +338,7 @@ function combatHud(game,closeOverlays,hud,chat) {
       tr('shield'),copy[3],copy[5],copy[6],copy[4],'','',labels[6],labels[7],tr('status_rooted')+'!',tr('combat_tackled')];
     if(!terminal) {revision=nextRevision;return;}
     combatOutcome(copy,level,xp,coins,region,levelUp,turn,duration,currentXp,summary,game.encounter_id?.());
+    battleRecord(game,xp!==undefined);
     if(!get('level-toast').hidden) get('level-up').hidden=true;
     result.hidden=false;
     revision=nextRevision;
@@ -342,6 +355,7 @@ function combatHud(game,closeOverlays,hud,chat) {
     nearby(active);
     team.tick();
     patrol(active?255:game.patrol_hover(),language);
+    wheel(active);
     if(!active || !result.hidden || dismissed!==undefined) return;
     const cell=game.combat_hover();
     if(cell!==hovered) {
@@ -349,6 +363,8 @@ function combatHud(game,closeOverlays,hud,chat) {
       drawForecast(game,cell,copy,previews,pill,selectedCard,tip,plates);
     }
     panFrame(game);
+    // The pill exists only while the player holds the lens.
+    visible(get('recenter'),game.combat_camera?.(255,0,0)===3);
     const anchors=game.combat_floaters();
     plates.frame(anchors);
     floaters(game,layer,effects,anchors,plates);

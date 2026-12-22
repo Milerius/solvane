@@ -14,12 +14,8 @@ fn shadow_range_follows_the_orbit_target_in_world_space() {
 }
 
 #[test]
-fn patrols_hover_but_combat_models_face_exactly_along_the_cardinal_axes() {
+fn combat_models_face_exactly_along_the_cardinal_axes() {
     let start = Vec3::new(1., 0.1, -1.);
-    let at = |kind, time| Rigid::patrol(kind, start, 0., time).model;
-    assert_eq!(at(0, 0.), at(0, 1.));
-    assert_ne!(at(1, 0.).z_axis, at(1, 1.).z_axis);
-    assert_ne!(at(2, 0.).w_axis, at(2, 1.).w_axis);
     for (dir, axis) in (0_u8..).zip([Vec3::Z, Vec3::X, Vec3::NEG_Z, Vec3::NEG_X]) {
         let pose = model(start, f32::from(dir) * std::f32::consts::FRAC_PI_2, 0.2);
         assert!(pose.transform_vector3(Vec3::Z).abs_diff_eq(axis, 1e-5));

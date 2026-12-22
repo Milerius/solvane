@@ -222,10 +222,12 @@ pub const fn lerp_i32_permille(a: i32, b: i32, t_permille: u16) -> i32 {
 mod arena;
 mod battlefield;
 mod combat;
+mod lens;
 mod loadout;
 pub use arena::*;
 pub use battlefield::*;
 pub use combat::*;
+pub use lens::*;
 pub use loadout::*;
 
 #[cfg(test)]
@@ -239,3 +241,5 @@ mod kani_proofs {
 }
 #[cfg(kani)]
 mod battlefield_proofs;
+#[cfg(kani)]
+mod lens_proofs;

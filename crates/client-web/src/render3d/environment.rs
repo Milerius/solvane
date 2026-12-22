@@ -50,6 +50,7 @@ pub(super) struct Environment {
     eye: Uniform,
     sight: Uniform,
     arena: Cached<[f32; 4]>,
+    fx: Cached<[f32; 4]>,
     rows: Uniform,
     finish: Cached<[f32; 2]>,
     emissive: Cached<[f32; 3]>,
@@ -74,6 +75,7 @@ impl Environment {
             lamps,
             climate,
             biome,
+            fx,
         ] = shader.uniforms(
             gl,
             &[
@@ -87,12 +89,14 @@ impl Environment {
                 "u_lanterns[0]",
                 "climate",
                 "biome",
+                "u_combat_fx",
             ],
         )?;
         Ok(Self {
             eye,
             sight,
             arena: arena.into(),
+            fx: fx.into(),
             rows,
             finish: finish.into(),
             emissive: emissive.into(),
@@ -108,6 +112,7 @@ impl Environment {
             gl.uniform4fv_with_f32_array(Some(&self.rows), &frame.rows);
         }
         self.arena.set(gl, frame.arena.to_array());
+        self.fx.set(gl, frame.combat_fx);
         gl.uniform4fv_with_f32_array(Some(&self.eye), &frame.camera[0]);
         gl.uniform4fv_with_f32_array(Some(&self.sight), &sight.to_array());
         matrix(gl, &self.light, frame.sun);
@@ -121,6 +126,7 @@ impl Environment {
     pub(super) fn portrait(&self, gl: &Gl, eye: Vec3, focus: Vec3) {
         gl.uniform4fv_with_f32_array(Some(&self.eye), &eye.extend(eye.distance(focus)).to_array());
         self.arena.set(gl, [0.; 4]);
+        self.fx.set(gl, [0., 1., 0., 0.]);
         self.biome.set(gl, [0.62, 0.38, 0., 0.]);
         self.climate.set(gl, [470., 0., 0., 0.]);
         // The studio sits outside the field's projected shadow map.
@@ -148,6 +154,7 @@ pub(super) struct FrameLight {
     pub camera: [[f32; 4]; 2],
     pub arena: Vec4,
     pub rows: [f32; 32],
+    pub combat_fx: [f32; 4],
     pub lamps: [[f32; 4]; 6],
     pub biome: [f32; 4],
     pub climate: [f32; 4],
@@ -169,16 +176,8 @@ impl FrameLight {
         } else {
             (player, plants)
         };
-        let mut rows = [0.; 32];
-        let arena = s.combat.battle.as_ref().map_or(Vec4::ZERO, |b| {
-            // Thirteen exact bitfields per layer, padded to four vec4s.
-            for i in 0..13 {
-                rows[i] = f32::from(b.walkable_mask[i] | b.pillar_mask[i] | b.pit_mask[i]);
-                rows[i + 16] = f32::from(b.pit_mask[i]);
-            }
-            crate::world_state::tile(b, kernel::CellCoord::new(6, 6))
-                .extend(1. + f32::from(s.combat.tactics.tactical()))
-        });
+        let view = &s.combat.tactics.view;
+        let (arena, rows) = view.arena(s.combat.battle.is_some());
         let climate = *climate(s);
         let lamps = if climate[3] >= 0.5 {
             Self::lamps(s, time)
@@ -195,8 +194,9 @@ impl FrameLight {
                 eye.extend(distance).to_array(),
                 s.camera.target.extend(distance.recip()).to_array(),
             ],
-            rows,
+            rows: *rows,
             arena,
+            combat_fx: view.lane(),
             lamps,
             biome: *palette(s),
             climate,

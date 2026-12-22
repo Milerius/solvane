@@ -431,12 +431,13 @@ fn echo_model(s: &super::State, t: f32) -> Option<Mat4> {
         return matches!(kind, 3 | 16).then(|| chambers::display_model(s, 1.));
     }
     let mut body = Mat4::IDENTITY;
-    let (pos, yaw, tilt, lunge) = if let Some(room) = &s.combat.room {
-        let p = room
-            .pack
-            .iter()
-            .find(|p| p.0 == sim_core::MobKind::BelfryEcho as u8)?;
-        (position(room.point(p.1)), 0., 0., 0.)
+    let (pos, yaw, tilt, lunge) = if s.combat.room.is_some() {
+        let p = s
+            .staged(t)
+            .into_iter()
+            .find(|p| p.kind == sim_core::MobKind::BelfryEcho)?;
+        body = p.body;
+        (p.pos, p.yaw, 0., 0.)
     } else if let Some(b) = &s.combat.battle {
         let u = b.units.iter().find(|u| {
             matches!(

@@ -61,7 +61,6 @@ const interfaceCopy={
   unspent:['Unspent Points','Points disponibles','Puntos disponibles','Pontos disponíveis','未使用ポイント'],
   points:['pts','pts','pts','pts','pt'],
   gained:['Characteristic Points','points de caractéristiques','puntos de atributo','pontos de atributo','能力ポイント'],
-  tactical:['Tactical mode','Mode tactique','Modo táctico','Modo tático','戦術モード'],
   forfeit:['Forfeit','Abandonner','Rendirse','Desistir','降参'],
   threat:['Attack reach','Portée d’attaque','Alcance de ataque','Alcance de ataque','攻撃範囲'],
   afterMove:['After moving','Après déplacement','Tras moverse','Após mover','移動後'],

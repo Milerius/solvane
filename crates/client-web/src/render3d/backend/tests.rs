@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 #[test]
 fn accepts_the_exact_device_floor_and_rejects_each_missing_capability() {
-    let limits = [3, 2048, 4, 64, 64, 464, 393_216, 393_216];
+    let limits = [3, 2048, 4, 64, 64, 480, 393_216, 393_216];
     assert!(supports_webgpu(&limits));
     assert!(!supports_webgpu(&[]));
     for field in 0..limits.len() {
