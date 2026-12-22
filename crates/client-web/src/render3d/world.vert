@@ -65,7 +65,11 @@ void elder(inout vec3 p,inout vec3 n){
     n.xz=twist*n.xz;
     p.xy+=body*sway(phase,walk,u_time);
 }
+out vec3 rest;
+out float headWeight;
 void main(){
+    rest=a_pos;
+    headWeight=a_joints.x==5.?1.:0.;
     atmosphere();
     if(u_fx_mode==4 || u_fx_mode==13 || u_fx_mode==14){
         vec2 corner=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;

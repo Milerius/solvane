@@ -16,7 +16,7 @@ struct FrameUniforms {
     lanterns: array<Lantern, 6>,
     u_time: vec4<f32>, // visual seconds, step seconds, wind seconds, portrait flag
     sun_dir: vec4<f32>,
-    combat_fx: vec4<f32>, // dim, architecture opacity, grid style, fighter radius in metres
+    combat_fx: vec4<f32>, // exterior dimming, occluder opacity, tactical mode, x-ray radius
 }
 
 struct Surface {

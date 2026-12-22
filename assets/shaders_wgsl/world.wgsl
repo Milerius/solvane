@@ -6,7 +6,7 @@ struct WorldVertex {
 }
 
 struct WorldPixel {
-    @builtin(position) clip: vec4<f32>,
+    @invariant @builtin(position) clip: vec4<f32>,
     @location(0) pos: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) pigment: vec3<f32>,
@@ -120,6 +120,11 @@ fn cover_alpha(p: vec3<f32>, mode: f32) -> f32 {
             alpha = frame.combat_fx.y;
         }
     }
+    // Island props standing on playable tiles yield with the lights.
+    if (a.w != 0.0 && frame.climate.w < 1.5 && mode < 17.0 && p.y > a.y+0.04 && in_arena_mask(delta,0u)) {
+        let view = frame.cam_pos.xyz-p;
+        if (in_arena_mask(delta+view.xz*(a.y-p.y)/max(0.1,view.y),0u)) { alpha = 1.0-frame.combat_fx.x; }
+    }
     if (frame.combat_fx.w>0.0 && (mode>=17.0 || a.w>0.0)) {
         // clip.w is linear eye distance on classic, GL and reverse Z. Project
         // the fighter radius in each axis, independent of resolution and zoom.
@@ -221,12 +226,13 @@ fn scenery_cutaway(p: vec3<f32>, pixel: vec2<f32>, mode: f32) -> bool {
     // Keep 11 cm above the rising floor for nosings, up to the landing.
     let front = dot(rel.xz,ray.xz);
     let tread = min(3.36+0.11,subject.y-0.44+max(0.0,-0.48*rel.z));
-    if (front <= 0.04 || p.y <= tread) { return false; }
-    // Lower tall foreground walls across the frame when looking out from
-    // the gallery. Open just the sightline through low furniture and rails.
-    let wall = smoothstep(0.10,0.54,front)*smoothstep(1.65,2.15,rel.y);
+    // Keep low furniture (desks, chairs, tables) solid; only ghost tall occluders.
+    if (front <= 0.04 || p.y <= max(tread,subject.y+0.22)) { return false; }
+    // Softly ghost tall foreground walls/columns without erasing furniture.
+    let wall = 0.68*smoothstep(0.10,0.54,front)*smoothstep(1.75,2.35,rel.y);
     let r = length(rel-ray.xyz*depth)/max(0.25,1.0-depth*ray.w);
-    return noise(pixel) >= min(1.0-wall,smoothstep(1.95,2.8,r));
+    let keep = max(0.35,min(1.0-wall,smoothstep(0.75,1.45,r)));
+    return noise(pixel) >= keep;
 }
 
 // Batched cypress, ivy and enamel keep their own colours and normals.

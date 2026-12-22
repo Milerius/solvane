@@ -114,7 +114,7 @@ impl Effects {
         let shader = Program::new(gl, &shaders::fx_vertex()?, &shaders::fx_fragment()?)?;
         let u = |key| shader.uniform(gl, key);
         gl.uniform1i(Some(&u("vfx_sprites")?), 7);
-        gl.uniform1i(Some(&u("u_shadow")?), 0);
+        // As in the surface programs, the linked shadow sampler defaults to unit zero.
         let [
             heights,
             progress,
@@ -193,16 +193,20 @@ impl Effects {
         self.quad(gl, mode, ground(space, (x, z)) + Vec3::Y * 0.055, size, 1);
     }
 
-    fn room(&self, gl: &GlStateCache, s: &State, v: &sim_core::RoomView) {
+    fn room(&self, gl: &GlStateCache, s: &State, v: &sim_core::RoomView, t: f32) {
         let at = |cell| position(sim_core::spine::point(cell));
         if let Some(cell) = v.chest
             && v.flags & 32 == 0
         {
             self.mark(gl, s, 3, at(cell), 0.49);
         }
-        for &(_, cell, _) in &v.pack {
-            if sim_core::spine::room(cell) == v.flags & 3 {
-                self.mark(gl, s, 24, at(cell), 0.52);
+        for p in s.staged(t) {
+            // Only the bodies that fight here stand on a team ring.
+            if p.fights && p.stage == v.flags & 3 {
+                self.mark(gl, s, 24, p.pos, 0.52);
+            }
+            if p.nap > 0. {
+                self.quad(gl, 59, p.pos, p.nap, 3);
             }
         }
         if let Some(cell) = v.guide {
@@ -260,7 +264,7 @@ impl Effects {
         self.slope.set(gl, [lo, (high - lo).max(0.001).recip()]);
         let center = self.patches[84].center;
         self.endpoint
-            .set(gl, [center.x, center.z, t.display.style()]);
+            .set(gl, [center.x, center.z, f32::from(t.view.tactical as u8)]);
         let hazards = b.crypt_hazards().map_or(b.warning, |(_, rows)| rows);
         let pad = b.active_pillar.map(crate::world_state::bell_pad);
         for (threat, patch) in t.threats.iter().flatten().zip(&self.patches) {
@@ -325,7 +329,7 @@ impl Effects {
         }
         let acting =
             (b.phase == proto::BattlePhase::Active).then(|| t.displayed_actor(b.active_unit));
-        for (u, pose) in b.units.iter().zip(t.visual) {
+        for (u, pose) in b.units.iter().zip(&t.visual) {
             if pose.hp == 0 || pose.shrink >= 1. {
                 continue;
             }
@@ -433,7 +437,7 @@ impl Effects {
             0.28 * (clock * 0.8).sin(),
         );
         if let Some(v) = &s.combat.room {
-            self.room(gl, s, v);
+            self.room(gl, s, v, t);
         }
         if let Some(p) = s.motion.hover {
             self.mark(gl, s, 1, p, 0.3);

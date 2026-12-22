@@ -221,14 +221,18 @@ pub const fn lerp_i32_permille(a: i32, b: i32, t_permille: u16) -> i32 {
 mod arena;
 mod battlefield;
 mod combat;
+mod lens;
 mod loadout;
 mod spine;
 pub use arena::*;
 pub use battlefield::*;
 pub use combat::*;
+pub use lens::*;
 pub use loadout::*;
 pub use spine::{dungeon_clears, dungeon_height_mm};
 
+#[cfg(test)]
+mod lens_tests;
 #[cfg(test)]
 mod tests;
 
@@ -241,4 +245,8 @@ mod kani_proofs {
 #[cfg(kani)]
 mod battlefield_proofs {
     include!("battlefield_proofs.rs");
+}
+#[cfg(kani)]
+mod lens_proofs {
+    include!("lens_proofs.rs");
 }

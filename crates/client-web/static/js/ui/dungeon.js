@@ -3,6 +3,11 @@ import { loadBelfry, loadCrypt } from '../assets.js?v=32';
 import { get, node, sessionState, set, tr, inWorld, fighting, text, toggle, visible } from '../state.js?v=32';
 import { atlasIcon } from './items.js?v=32';
 
+// The numeral on the badge, the banner and the lobby. Story is the first ring.
+export const resonance=tier=>['I','II','III','IV'][tier] ?? '?';
+let chosen;
+export const chosenTier=()=>chosen;
+
 const tower=['Navigators Nave','Pendulum Gallery','Spire Crown'];
 const label=id=>itemsById.get(id)?.name ?? id.replaceAll('_',' ');
 function stack(id,qty) {
@@ -32,7 +37,7 @@ function tierButton(access,mode,enter) {
   const first=access.mob===14?'Rune Pack · 125 XP · 40 Sunmarks':'Wearable gear';
   const chest=tier?reward_percent+'% rewards · '+tier+' relic '+(tier===1?'token':'tokens')+
     (tier===3?' · Set piece or extra token':''):first;
-  button.append(node('strong',title),node('span',enemy_percent+'% enemies'),
+  button.append(node('i',resonance(tier),'numeral'),node('strong',title),node('span',enemy_percent+'% enemies'),
     node('small','Relic Chest · '+chest),node('b',!unlocked?'Locked':!tier?'Free':access.keys?'1 key':'No keys'));
   button.onclick=()=>enter(tier);
   return button;
@@ -68,6 +73,7 @@ export function dungeonLobby(game,requests,atlas) {
       const modes=[{tier:0,enemy_percent:100},...data.tiers];
       const enter=tier=>{
         if(!live()) return;
+        chosen=tier;
         game.descend(mob,tier);
         dialog.close();
       };
@@ -84,6 +90,7 @@ export function dungeonLobby(game,requests,atlas) {
           if(!/^[1-9]\d{0,19}$/.test(host) || BigInt(host)>18446744073709551615n || BigInt(host)===game.dungeon_host()) {
             return set('gate-note','Enter the other player’s host ID from their placement banner.');
           }
+          chosen=undefined;
           game.join_dungeon(BigInt(host));
           dialog.close();
         };

@@ -1,7 +1,49 @@
 //! Private visits are stepped by the room actor. Never predict on exterior terrain.
-use super::{FreePlayer, Intent, State, StateMut, Vec3, focus, position};
+use super::{FreePlayer, Intent, Life, State, StateMut, Vec3, focus, position};
+use bevy_math::Mat4;
 use kernel::CellCoord as Cell;
-use sim_core::{RoomView, spine};
+use sim_core::{MobKind, RoomView, spine};
+
+/// Hover code of the chamber pack. Patrols count up from zero.
+pub const ROOM_PACK: u8 = 254;
+/// Sleepers stir as the hero comes this close.
+const WAKE_M: f32 = 4.5;
+// Free stands around the pack, flanks first and the doorway side last.
+const STANDS: [(i16, i16); 12] = [
+    (-2, -1),
+    (2, -1),
+    (-2, 1),
+    (2, 1),
+    (0, -2),
+    (-3, 0),
+    (3, 0),
+    (-1, 2),
+    (1, 2),
+    (0, 2),
+    (-2, 0),
+    (2, 0),
+];
+
+/// One body on the chamber floor. The first ones are the pack that fights.
+/// The rest are its retinue, a picture only that no rule of the room knows.
+pub struct Staged {
+    pub kind: MobKind,
+    /// One-based chamber. The next one shows through its grille.
+    pub stage: u8,
+    /// Part of the pack, so it stands on a team ring.
+    pub fights: bool,
+    pub pos: Vec3,
+    pub yaw: f32,
+    /// Zero awake, one asleep.
+    pub nap: f32,
+    /// Breath and posture in the frame of the body.
+    pub body: Mat4,
+}
+
+/// The pack of the chamber the hero is in. The view also carries the next one.
+pub fn quarry(v: &RoomView) -> impl Iterator<Item = &(u8, Cell, u32)> {
+    v.pack.iter().filter(|p| spine::room(p.1) == v.flags & 3)
+}
 
 pub fn seat(room: &RoomView, id: kernel::CharId) -> Option<(Cell, u32, u32)> {
     room.players
@@ -10,7 +52,74 @@ pub fn seat(room: &RoomView, id: kernel::CharId) -> Option<(Cell, u32, u32)> {
         .map(|p| (p.1, p.2, p.3))
 }
 
+/// Species, cell and whether the body fights. Stands use the authored floor of
+/// the chamber, because the pick window of the view moves with the hero.
+fn cast(v: &RoomView, stage: u8) -> Vec<(u8, Cell, bool)> {
+    let mut cast: Vec<_> = v
+        .pack
+        .iter()
+        .filter(|p| spine::room(p.1) == stage)
+        .map(|p| (p.0, p.1, true))
+        .collect();
+    let (Some(first), Some(last)) = (cast.first(), cast.last()) else {
+        return cast;
+    };
+    let x = i16::midpoint(first.1.x, last.1.x);
+    let z = i16::midpoint(first.1.y, last.1.y);
+    let retinue: [u8; 5] = if v.belfry() {
+        [7, 4, 10, 7, 4]
+    } else {
+        [9, 4, 9, 4, 7]
+    };
+    let stands = STANDS
+        .iter()
+        .map(|&(dx, dz)| Cell::new(x + dx, z + dz))
+        .filter(|&p| {
+            p != spine::EXIT && spine::room(p) == stage && spine::walkable(p, v.belfry(), 3)
+        });
+    cast.extend(retinue.into_iter().zip(stands).map(|(k, p)| (k, p, false)));
+    cast.truncate(3 + usize::from(stage));
+    cast
+}
+
 impl State<'_> {
+    /// Four, five, then six bodies in this chamber and in the next one behind its
+    /// grille. Every second one sleeps until the hero is near. The others
+    /// breathe, glance about and then face the visitor.
+    pub fn staged(&self, t: f32) -> Vec<Staged> {
+        let mut bodies = vec![];
+        let Some(v) = &self.combat.room else {
+            return bodies;
+        };
+        let clock = if self.ui.reduced_motion { 0. } else { t };
+        for stage in v.flags & 3..=(v.flags & 3) + 1 {
+            for (id, (kind, cell, fights)) in (0_u8..).zip(cast(v, stage)) {
+                let Some(&kind) = MobKind::ALL.get(usize::from(kind)) else {
+                    continue;
+                };
+                let pos = position(spine::point(cell));
+                let gap = self.hero.local.pos - pos;
+                let far = ((gap.length() - WAKE_M) / 0.8).clamp(0., 1.);
+                let nap = if id % 2 == 1 { far } else { 0. };
+                let glance = 0.4 * (clock * 0.5 + f32::from(id) * 1.7).sin() * (1. - nap);
+                let look = gap.normalize_or_zero() * (1. - far);
+                bodies.push(Staged {
+                    kind,
+                    stage,
+                    fights,
+                    pos,
+                    // The base heading outweighs the look, so it never flips.
+                    yaw: (look.x + glance).atan2(1.1 + look.z),
+                    nap,
+                    body: Mat4::from_rotation_x(0.14 * nap)
+                        * Mat4::from_scale(Vec3::new(1. + 0.06 * nap, 1. - 0.2 * nap, 1.))
+                        * Life::default().body(kind, clock, id),
+                });
+            }
+        }
+        bodies
+    }
+
     pub fn room_action(&self) -> Option<Intent> {
         let v = self.combat.room.as_ref()?;
         let (p, ..) = seat(v, self.hero.local.id)?;
@@ -18,12 +127,7 @@ impl State<'_> {
         let (run, revision) = (v.run, v.revision);
         if v.chest.is_some_and(near) && v.flags & 32 == 0 {
             Some(Intent::OpenBossChest { run, revision })
-        } else if v.crossed == 0
-            && v.flags & 0b1100 == 0
-            && v.pack
-                .iter()
-                .any(|m| spine::room(m.1) == (v.flags & 3) && near(m.1))
-        {
+        } else if v.crossed == 0 && v.flags & 0b1100 == 0 && quarry(v).any(|m| near(m.1)) {
             Some(Intent::EngagePack { run, revision })
         } else {
             None

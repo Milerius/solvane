@@ -37,6 +37,6 @@ fn crypt_never_overlays_island_botany_in_any_display_mode() {
     s.zone.space = ISLE;
     for _ in 0..3 {
         assert!(!botanical::visible(&s.view()));
-        s.combat.tactics.toggle_style();
+        s.combat.tactics.cycle_tactical();
     }
 }

@@ -78,9 +78,11 @@ pub(super) fn morsels(kind: u8, p: &PatrolPose, t: f32) -> impl Iterator<Item = 
             mesh,
             tint,
             gait: Default::default(),
-            model: Mat4::from_translation(muzzle + Vec3::new(cos * out, up, sin * out))
-                * Mat4::from_rotation_y(seed + t * 3.)
-                * Mat4::from_rotation_x(seed + age * 5.)
+            model: super::model(
+                muzzle + Vec3::new(cos * out, up, sin * out),
+                seed + t * 3.,
+                0.,
+            ) * Mat4::from_rotation_x(seed + age * 5.)
                 * Mat4::from_scale(Vec3::splat(scale * feed * (1. - 0.75 * age))),
             flash: 0.,
         }

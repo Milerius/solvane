@@ -1,0 +1,53 @@
+Wave 35 Tracks 1 and 2 merged   T-037, T-038   ADR-0037, ADR-0038
+2026-12-22   feat/wave35-dungeons-3d
+
+Track 1 is 1566630. main is b382efa and holds Waves 31.5 and 34, Track 2 and
+the shader fixes of 0ef0f69. The merge base is 39d8613.
+python3 is blocked on this host, so recipes that call it ran under
+"uv run --no-project". No browser was opened and nothing was pushed.
+
+just pr-ready            PASS, 5 x 506 i18n keys, forbidden dashes 0,
+                         Rust 500 of 500 lines, frontend 450 of 450
+just wgsl-check          19 of 19, Naga 30.0.2
+just check-assets        PASS, 28 GLBs, 0 coplanar overlaps
+clippy, all targets      PASS, -D warnings
+just wasm-check          PASS, 0 warnings
+just wasm-build          PASS, 785,097 bytes raw, 1,335 below 786,432
+cargo test --workspace   1008 passed, 0 failed, 2 ignored, --test-threads=4
+node --test, all suites  291 passed, 0 failed, with test/wasm_smoke.mjs on the
+                         published binary for WebGL2, WebGPU Low and Cinema
+just statechart-all      149 + 337824 + 5464 + 45738 + 69038 = 458213 states,
+                         0 violations
+just replay-formal       PASS, 9 + 5 + 15 + 5 = 34
+just kani                40 of 40 harnesses, 0 failures
+just lean-check          17 jobs, 43 theorems, 0 sorry
+just mutants-sim         455 mutants, 452 caught, 3 unviable, 0 missed
+just formal-sync         PASS, 296 recorded files
+
+Unified in the merge
+- BoardView in world_state/tactics/board_view.rs is the only source of
+  combat_fx. The second implementation, game_api/display.rs and
+  world_state/tactics/display.rs, is deleted. Game.board_view replaces
+  toggle_tactical_mode, toggle_occlusion_mode and is_tactical_mode.
+- State::staged reads the spine for the current chamber and the next one.
+- validate_wgsl.py now requires @invariant on the shared positions. Its old
+  form rejected the shaders of 0ef0f69 with 16 of 19.
+- The first unified binary had 789,675 bytes. Shared helpers removed the
+  excess without a change in behaviour. A test covers all 256 dye bytes.
+
+Negative controls
+- The manifest of 1566630 fails the sync check on the merged tree with 48
+  changed files, the manifest of main with 32.
+
+Known limits
+- Before this run, two of three parallel runs of the zone tests lost one test
+  each, tenth_slot_on_the_wire_uses_frozen_character_deck and
+  reconnect_and_retry_a_failed_victory_commit_exactly_once. They pause the tokio
+  clock while SQLite works on its own thread, so a busy host can pass the read
+  deadline. The first passed 20 of 20 alone. The zone code equals 1566630.
+- glslang is not installed on this host. The GLSL pairs were compiled and linked
+  by the macOS OpenGL 4.1 driver behind a small stand-in for its command line.
+- Mutation and Kani ran before the lens tests moved from tests.rs to
+  lens_tests.rs. No runtime line of sim-math changed after them.
+- Anneal was not repeated. arena.rs and its request did not change.
+- Appearance and frame rate need a review on both renderers.

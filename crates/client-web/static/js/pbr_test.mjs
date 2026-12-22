@@ -10,6 +10,7 @@ import { blockReader, openPack } from './gpu/pbr_transport.js?v=32';
 import { checkScalars, downsample, paint, webpLevels } from './gpu/pbr_decode.js?v=32';
 import { chooseMip, createStream, materialSampler, uploadStripe } from './gpu/pbr_stream.js?v=32';
 import { workerPort } from './gpu/pbr_worker.js?v=32';
+import { projectedRepeats } from './gpu/cinema_scene.js?v=32';
 
 const root=new URL('../../../../assets/runtime/textures/pbr_4k/',import.meta.url);
 const bytes=readFileSync(new URL('manifest.json',root));
@@ -275,4 +276,97 @@ test('compressed tails use two upload frames, skip pressure frames and avoid re-
   assert.equal(stream.stats().sizes[0],2048);
   assert.deepEqual(levels(),[512,1024,2048,2048]);
   stream.dispose();
+});
+
+test('a Worker without WebCodecs copies straight bitmap rows and releases readback attachments',async t=>{
+  const restore=['ImageDecoder','OffscreenCanvas','createImageBitmap'].map(key=>{
+    const saved=Object.getOwnPropertyDescriptor(globalThis,key);
+    return ()=>saved?Object.defineProperty(globalThis,key,saved):delete globalThis[key];
+  });
+  t.after(()=>restore.forEach(f=>f()));
+  let lane=0,deleted=0,closed=0,bad=false;
+  const gl={
+    isContextLost:()=>false,pixelStorei(){},createTexture:()=>({}),createFramebuffer:()=>({}),
+    bindTexture(){},texImage2D(){},bindFramebuffer(){},framebufferTexture2D(){},
+    FRAMEBUFFER_COMPLETE:1,checkFramebufferStatus:()=>1,getError:()=>0,NO_ERROR:0,
+    deleteTexture(){deleted++},deleteFramebuffer(){deleted++},
+    readPixels(x,y,w,h,format,type,dst) {
+      assert.equal(h,64);
+      assert.equal(w,128);
+      const sample=lane===1?[42,128,0,0]:[255,0,0,0];
+      if(bad) sample[0]=43;
+      for(let i=0;i<dst.length;i+=4) dst.set(sample,i);
+    }
+  };
+  globalThis.ImageDecoder=undefined;
+  globalThis.OffscreenCanvas=class { getContext(kind) { assert.equal(kind,'webgl2'); return gl; } };
+  globalThis.createImageBitmap=async(blob,options)=>{
+    assert.equal(blob.type,'image/webp');
+    assert.deepEqual(options,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+    lane++;
+    return {width:128,height:128,close(){closed++}};
+  };
+  const cloth=JSON.parse(readFileSync(new URL('world/manifest.json',root))).materials[0];
+  const tile={...cloth,tiers:{128:cloth.tiers[512]}};
+  const decode=()=>webpLevels(tile,128,64,()=>new Uint8Array(8));
+  const planes=await Array.fromAsync(decode());
+  assert.equal(planes.length,2);
+  assert.deepEqual([...planes[0].data.slice(-4)],[42,128,0,0]);
+  assert.deepEqual([...planes[1].data.slice(-4)],[255,0,0,0]);
+  bad=true;
+  await assert.rejects(Array.fromAsync(decode()),/straight/);
+  assert.equal(closed,3);
+  assert.equal(deleted,6);
+});
+
+test('native UHD can reassign three 2K pairs on a camera change without losing 4K paving',()=>{
+  const sizes=[4096,2048,1024,2048,1024,1024,1024,1024,1024,1024,1024,2048];
+  const slots=sizes.map(size=>({pair:{size},lastSeen:0}));
+  const budget=106939104,preview=349504;
+  let now=0;
+  function settle(density) {
+    for(let i=0;i<80;i++) {
+      const used=slots.reduce((sum,s)=>sum+gpuBytes(s.pair.size,bc),preview);
+      const step=chooseMip(slots,density,bc,4096,now+=16,budget-used);
+      if(!step) continue;
+      assert.ok(i<60,'stationary views must settle without evicting and repromoting');
+      assert.ok(used+gpuBytes(step.size,bc)<=budget,'the old pair stays until the copy completes');
+      const s=slots[step.index];
+      s.reopen=step.evict?s.pair.size*.6:0;
+      s.pair.size=step.size;
+      s.cold=null;
+      s.hot=0;
+    }
+    assert.equal(slots[0].pair.size,4096);
+    assert.ok(slots.every(s=>s.pair.size>=1024));
+    return slots.flatMap((s,i)=>s.pair.size===2048?[i]:[]);
+  }
+  // The island bounds surround this camera, yielding very large terrain estimates.
+  assert.deepEqual(settle([24849,33132,671,16566,4835,4072,3563,1124,805,939,5411,26920]),[4,5,6]);
+  assert.deepEqual(settle([9342,12456,3156,6228,0,0,0,5049,3787,4418,834,3208]),[7,8,9]);
+  assert.deepEqual(settle([11052,14735,0,7368,0,0,0,0,0,0,7598,11972]),[1,10,11]);
+  slots[4].hot=18;
+  assert.equal(chooseMip(slots,[35000,25000,1800,0,2000],rgba,4096,now,4*mib),undefined,
+    'an unaffordable RGBA replacement leaves existing allocations intact');
+});
+
+test('a close actor outside the perspective view does not compete with a visible facade',()=>{
+  const f=new Float32Array(116),words=new Float32Array(160);
+  f[0]=f[5]=f[11]=1;
+  words[109]=words[113]=words[138]=1080;
+  const mesh={kind:'hero',min:[-.25,0,-.25],max:[.25,2,.25]};
+  const hero={start:0,mesh,mode:0};
+  const house={start:1,mesh:{...mesh,kind:'world',name:'Travelers_Inn'},mode:0};
+  const models=new Float32Array(32);
+  for(let i=0;i<3;i++) models[8*i+i]=models[8*i+i+4]=1;
+  models[26]=-2;
+  models[30]=2;
+  const read=()=>projectedRepeats([hero,house],models,2,f,{words});
+  assert.equal(read()[4],0);
+  assert.ok(read()[7]>1024);
+  models[26]=1;
+  models[24]=4;
+  assert.equal(read()[4],0);
+  models[24]=1.25;
+  assert.ok(read()[4]>1024,'retain a partially visible animated actor');
 });

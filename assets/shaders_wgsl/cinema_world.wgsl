@@ -79,6 +79,19 @@ fn shade_world(input: WorldPixel, front: bool) -> ScenePixel {
         let relief=pavement(p,geo,dx,dy,dye,s.finish,front);
         material=blend_stone(material,relief,stone_weight(dye,mode));
     }
+    let axes=face_axes(geo);
+    let at=detail_plane(p,dx,dy,axes[0],axes[1]);
+    let wet_film=select(0.0,camera.film.x,exterior);
+    if (family.x>=4u && family.x<=8u && all(glow==vec3<f32>(0.0)) && !on_board(p)) {
+        if (family.x<=6u) {
+            material=elevation(material,p,dx,dy,geo,at);
+        } else {
+            material=woody(material,at,geo,frame.cam_pos.xyz-p);
+        }
+        let film=wet_film*(0.34+0.66*saturate(geo.y+0.22));
+        material.pigment*=1.0-0.27*film;
+        material.rough=mix(material.rough,0.17,film);
+    }
     if (exterior) {
         let flecks=mix(vec3<f32>(0.77,0.83,0.92),vec3<f32>(1.09,1.06,1.01),canopy(p.xz));
         key*=mix(vec3<f32>(1),flecks,smoothstep(0.55,0.78,geo.y));
@@ -104,10 +117,11 @@ fn shade_world(input: WorldPixel, front: bool) -> ScenePixel {
     let contact=select(0.0,(1.0-light)*(1.0-0.66*max(n.y,0.0)),exterior);
     let sky=hemisphere(n,a)*mix(vec3<f32>(1),vec3<f32>(0.56,0.72,0.92),contact);
     let leaves=mode==10.0;
-    let bounce=select(0.0,thin_light(n,v,0.35,0.22),leaves);
+    let bounce=select(0.0,thin_light(n,v,0.24,0.43),leaves);
     let key_energy=ndl*select(1.0,0.78,leaves)+bounce*vec3<f32>(1.0,0.78,0.42);
     var lit=base*(sky*shade.x+light*key_energy*key)*(1.0-material.metal*0.42);
     lit+=highlights(base,n,v,material.rough,material.metal,key,light,rim);
+    if (leaves) { lit+=key*light*dew(at,n,v,wet_film); }
     if (material.metal>0.3) {
         let env=hemisphere(reflect(-v,n),a);
         lit+=env*mix(base,vec3<f32>(1),rim)*material.metal*(1.0-0.62*material.rough);

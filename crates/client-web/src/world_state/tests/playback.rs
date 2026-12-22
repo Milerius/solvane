@@ -110,9 +110,14 @@ fn event_positions_follow_push_order_and_public_frames_never_replay_effects() {
         client.frame(0.1);
     }
     assert!(client.state().combat.tactics.bursts.is_empty());
-    // The lens rests between the board center and the acting hero.
-    let center = tile(&b, kernel::CellCoord::new(6, 6));
-    let rest = center.lerp(tile(&b, b.units[0].pos), 1. / 3.);
+    // The lens rests on the living cluster, half of it the acting hero.
+    let shown = client.state().combat.tactics.visual;
+    let living: Vec<_> = b
+        .units
+        .iter()
+        .map(|u| shown[usize::from(u.id)].pos)
+        .collect();
+    let rest = (living[0] * 36. + (living[1] + living[2]) * 10.) / 56.;
     assert!(client.state().camera.target.abs_diff_eq(rest, 0.4));
     client.receive(Reply::BattleUpdate(None), 0);
     client.frame(0.1);

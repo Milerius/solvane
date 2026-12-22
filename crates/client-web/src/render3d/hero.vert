@@ -15,6 +15,9 @@ out vec3 geoNorm;
 out vec4 v_tangent;
 out vec2 uv;
 
+out vec3 rest;
+out float headWeight;
+
 // Breath, ears, tail, legs, grazing neck and head turn of the three animal
 // meshes. The same numbers in the same order as beast() in hero.wgsl.
 void beast(inout vec3 p,inout vec3 n,int id,vec4 gait){
@@ -62,8 +65,9 @@ void beast(inout vec3 p,inout vec3 n,int id,vec4 gait){
     p.xz=turn*p.xz;
     n.xz=turn*n.xz;
 }
-
 void main(){
+    rest=a_pos;
+    headWeight=dot(a_weights,vec4(equal(a_joints,vec4(5.))));
     atmosphere();
     mat4 model=u_model;
     if(u_skinned==1){

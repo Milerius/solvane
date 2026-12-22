@@ -61,13 +61,6 @@ const interfaceCopy={
   unspent:['Unspent Points','Points disponibles','Puntos disponibles','Pontos disponíveis','未使用ポイント'],
   points:['pts','pts','pts','pts','pt'],
   gained:['Characteristic Points','points de caractéristiques','puntos de atributo','pontos de atributo','能力ポイント'],
-  tactical:[
-    'Walls [O] · Scenic / Semi-tactical / Tactical',
-    'Murs [O] · Décor / Semi-tactique / Tactique',
-    'Muros [O] · Escénico / Semitáctico / Táctico',
-    'Paredes [O] · Cenário / Semitático / Tático',
-    '壁 [O] · 風景 / セミ戦術 / 戦術'
-  ],
   forfeit:['Forfeit','Abandonner','Rendirse','Desistir','降参'],
   threat:['Attack reach','Portée d’attaque','Alcance de ataque','Alcance de ataque','攻撃範囲'],
   afterMove:['After moving','Après déplacement','Tras moverse','Após mover','移動後'],

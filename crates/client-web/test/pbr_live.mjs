@@ -60,7 +60,7 @@ async function worker() {
   parentPort.on('message',data=>port.onmessage({data}));
 }
 
-async function checkPack(t,origin,format,revision) {
+async function checkPack(t,origin,format,revision,world) {
   const {gpuBytes}=await import(new URL('js/gpu/pbr_manifest.js',dist));
   const thread=new Worker(new URL(import.meta.url),{workerData:{origin}});
   t.after(()=>thread.terminate());
@@ -74,16 +74,21 @@ async function checkPack(t,origin,format,revision) {
     assert.equal(message.revision,revision);
     return message;
   }
-  const ready=await step('init',{format});
+  const ready=await step('init',{format,preview:true});
   assert.equal(ready.type,'ready');
   assert.equal(ready.format,format);
+  assert.equal(ready.worldRevision,world.revision);
+  assert.equal(ready.materials.length,12);
+  assert.equal(ready.preview.byteLength,349504);
   let total=0;
   for(const [index,m] of ready.materials.entries()) {
+    const encoding=ready.formats[index];
+    assert.equal(encoding,index>=4 && !world.blocks?'rgba8unorm':format);
     let base=0;
     for(const size of [512,1024,2048,4096]) {
-      if(!m.tiers[size] || (size===1024 && format==='rgba8unorm')) continue;
+      if(!m.tiers[size] || (size===1024 && !m.auxiliary && encoding==='rgba8unorm')) continue;
       request++;
-      let msg=await step('promote',{revision,index,size,base});
+      let msg=await step('promote',{revision,index,size,base,format:encoding});
       let delta=0;
       const seen=new Set();
       while(msg.type==='levels') {
@@ -91,7 +96,7 @@ async function checkPack(t,origin,format,revision) {
           const key=2*level+lane;
           assert.ok(!seen.has(key) && (size>>level)>base);
           seen.add(key);
-          const length=format==='rgba8unorm'?4*(size>>level)**2:Math.max(4,size>>level)**2;
+          const length=encoding==='rgba8unorm'?4*(size>>level)**2:Math.max(4,size>>level)**2;
           assert.ok(data instanceof Uint8Array);
           assert.equal(data.byteLength,length);
           delta+=length;
@@ -99,12 +104,29 @@ async function checkPack(t,origin,format,revision) {
         msg=await step('next');
       }
       assert.equal(msg.type,'complete');
-      assert.equal(delta,gpuBytes(size,format)-(base?gpuBytes(base,format):0));
+      assert.equal(delta,gpuBytes(size,encoding)-(base?gpuBytes(base,encoding):0));
       total+=delta;
       base=size;
     }
   }
-  assert.equal(total,format==='rgba8unorm'?313174688:78293888);
+  const terrain=format==='rgba8unorm'?313174688:78293888;
+  assert.equal(total,terrain+8*gpuBytes(2048,ready.formats[4]));
+  if(format==='rgba8unorm') {
+    // Fast uses cedar too. Its missing WebP tier comes from the 2K pair.
+    request++;
+    let reply=await step('promote',{revision,index:2,size:1024,base:512,format});
+    const lanes=[];
+    while(reply.type==='levels') {
+      for(const {level,lane,data} of reply.planes) {
+        assert.equal(level,0);
+        assert.equal(data.byteLength,4*1024**2);
+        lanes.push(lane);
+      }
+      reply=await step('next');
+    }
+    assert.equal(reply.type,'complete');
+    assert.deepEqual(lanes,[0,1]);
+  }
 }
 
 if(!isMainThread) await worker();
@@ -114,7 +136,8 @@ else if(process.env.LIVE_ZONE) test('published Cinema material delivery',async t
   assert.equal(response.status,200);
   assert.equal(response.headers.get('cache-control'),'no-cache');
   const {origin}=new URL(response.url);
-  const {revision,blocks}=await response.json();
+  const {revision,blocks,world}=await response.json();
+  assert.match(world.revision,/^[0-9a-f]{64}$/);
   const formats=blocks?['bc7-rgba-unorm','astc-4x4-unorm']:[];
   if(spawnSync('dwebp',['-version']).status===0) formats.push('rgba8unorm');
   const path='/textures/pbr_4k/'+revision+'/manifest.json';
@@ -124,7 +147,7 @@ else if(process.env.LIVE_ZONE) test('published Cinema material delivery',async t
   const cached=await fetch(path,{headers:{'If-None-Match':'"'+revision+'"'}});
   assert.equal(cached.status,304);
   for(const format of formats) {
-    await t.test(format+' all four complete mip chains',{timeout:60000},
-      sub=>checkPack(sub,origin,format,revision));
+    await t.test(format+' all twelve complete mip chains',{timeout:180000},
+      sub=>checkPack(sub,origin,format,revision,world));
   }
 });

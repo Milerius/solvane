@@ -3,8 +3,6 @@ import { catalog } from './catalog.js?v=32';
 import { timeline } from './timeline.js?v=32';
 
 const policies=['Open','Friends','Invite only','Closed'];
-const champions=['','Gildwing the First','Bramblemaw the Untamed','Vesper the Unrung',
-  'Pendulum-Seven','Skerry the Salt-Crowned'];
 
 function action(label,fn) {
   const button=node('button',label);
@@ -161,13 +159,4 @@ export function fightBubble(game) {
     if(join) box.append(action('Join Fight',()=>game.pack_action(id,false)));
     if(watch) box.append(action('Spectate',()=>game.pack_action(id,true)));
   };
-}
-
-export function packDetails(game,id,tip,name,members,tier,xp,labels) {
-  const [,stars=0,,,,,,champion]=game.pack_status?.(id) ?? [];
-  tip.replaceChildren(node('strong',name));
-  if(champion) tip.append(node('mark','✦ Archmonster · '+(champions[champion] ?? name)));
-  for(const member of members) tip.append(node('span',member.replace(/ (\d+)$/,' · Lv $1')));
-  tip.append(node('b',labels.level+' '+tier+' · '+labels.expected+' +'+xp),
-    node('small','★'.repeat(stars)+'☆'.repeat(3-stars)+'   +'+stars*5+'% XP'));
 }

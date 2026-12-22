@@ -5,37 +5,53 @@ import { CinemaCamera, reverseFrame, lensGain, shotDistance } from './cinema_cam
 import { CinemaScene } from './cinema_scene.js?v=32';
 import { CinemaPasses } from './cinema_passes.js?v=32';
 import { gpuTimer, outputExtent, resolutionGuard, sceneExtent } from './quality.js?v=32';
-import { createStream } from './pbr_stream.js?v=32';
+import { createStream, primeStream } from './pbr_stream.js?v=32';
 import { guardFrame } from './cinema_errors.js?v=32';
 
 const same=(a,b)=>a?.[0]===b[0] && a[1]===b[1];
 
-export async function prepareCinema(env,mode,signal) {
+export async function prepareCinema(env,mode,signal,prewarm=true) {
   const {device,format,sources,load}=env;
   const cinema=mode==='cinema4k', limits=device.limits;
   if(limits.maxUniformBufferBindingSize<640 || limits.maxStorageBuffersPerShaderStage<6 ||
     limits.maxColorAttachments<2 || limits.maxSampledTexturesPerShaderStage<12 ||
     limits.maxTextureArrayLayers<(cinema?3:2) || limits.maxStorageBufferBindingSize<1048576 ||
     !['bgra8unorm','rgba8unorm'].includes(format)) throw Error('Cinema capability floor');
-  const [shaders,lut]=await Promise.all([fetchCinema(sources,load,signal),fetchAgx(load,signal)]);
-  signal.throwIfAborted();
-  const programs=await buildCinema(device,format,shaders,cinema);
-  signal.throwIfAborted();
-  // Allocate attachments only at the frame boundary after releasing the old preset.
-  return new Cinema(env,mode,programs,lut);
+  const warm=prewarm?primeStream(device,env,signal):undefined;
+  try {
+    const [shaders,lut]=await Promise.all([fetchCinema(sources,load,signal),fetchAgx(load,signal)]);
+    signal.throwIfAborted();
+    const programs=await buildCinema(device,format,shaders,cinema);
+    signal.throwIfAborted();
+    // Allocate attachments only at the frame boundary after releasing the old preset.
+    return new Cinema(env,mode,programs,lut,warm);
+  } catch(error) {
+    if(!signal.aborted) warm?.discard();
+    throw error;
+  }
 }
 
 class Cinema {
   frame=new Float32Array(120);
   guard=resolutionGuard();
 
-  constructor(env,mode,programs,lut) {
+  constructor(env,mode,programs,lut,warm) {
     this.env=env;
     this.mode=mode;
     this.cinema=mode==='cinema4k';
     this.programs=programs;
     this.lut=lut;
+    this.warm=warm;
     this.resolution=Math.min(2048,env.device.limits.maxTextureDimension2D);
+  }
+  // Transfer ownership only at the frame boundary. A superseded or failed
+  // pipeline build leaves the old worker, resident maps and puddles intact.
+  adopt(active) {
+    if(active.failed || this.warm) return;
+    this.rain=active.scene?.camera.rain;
+    if(!active.stream || active.stream.disabled) return;
+    this.stream=active.stream;
+    active.stream=null;
   }
   init() {
     guardFrame(this,()=>this.allocate());
@@ -48,8 +64,11 @@ class Cinema {
     this.lut=null;
     this.variable=new TexturePool(device);
     const camera=new CinemaCamera(cinema,resolution);
+    if(this.rain) camera.rain=this.rain;
     const scene=this.scene=new CinemaScene(device,data,camera);
-    const stream=this.stream=createStream(device,cinema,env);
+    if(this.stream) this.stream.preset(cinema);
+    const stream=this.stream??=createStream(device,cinema,env,this.warm);
+    this.warm=null;
     const timer=this.timer=gpuTimer(device);
     this.passes=new CinemaPasses({...env,light,scene,stream,timer,programs,cinema});
   }
@@ -120,6 +139,7 @@ class Cinema {
       scratch:this.t?.scratch,shadows:this.scene?.camera.count};
   }
   dispose() {
+    this.warm?.discard();
     this.stream?.dispose();
     this.timer?.dispose();
     this.scene?.dispose();

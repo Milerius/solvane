@@ -75,6 +75,12 @@ reduces the brightness of inlay by a quarter. Full-Tactical uses alternating
 tiles with elevation shading and keeps the physical risers. The existing
 tactical control and T cycle the three styles. O cycles cover opacity.
 
+`BoardView` in `world_state/tactics/board_view.rs` owns the two choices, both
+ramps and the retained mask for every renderer. The page reads and cycles them
+through `Game.board_view`. [ADR-0037](ADR-0037-wakfu-fight-camera-and-dungeon-ux.md)
+describes the controls. Props that stand on the tiles of an island board leave
+with the exterior dim. Dungeon pillars stay, because they are rules of the room.
+
 ## Rebuild and verification
 
 ```sh
@@ -97,4 +103,5 @@ passes and tactical grid. Actors, UI and unrelated effects have separate
 budgets. The replay exercises commands and uniforms. Live frame rate and
 screen appearance require Antigravity's GPU pass.
 
-See the [verification record](../tracker/t038-verification.txt).
+See the [verification record](../tracker/t038-verification.txt) and the
+[record of both tracks together](../tracker/wave35-merge-verification.txt).

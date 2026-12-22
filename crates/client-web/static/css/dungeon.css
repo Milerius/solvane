@@ -18,6 +18,17 @@ body[data-screen="world"] #dungeon-modal{width:min(650px,94vw);gap:12px}
 #gate-party input{width:126px;padding:8px;border-radius:5px;border:1px solid #517474;color:white;background:#041727;user-select:text}
 #gate-note,#gate-chest,#relic-chest{font-size:13px;border-top:1px solid #58c4ba4f;padding-top:10px}
 #gate-chest strong,#relic-chest strong{color:var(--gold)}
+#gate-tiers .numeral{position:absolute;right:9px;bottom:9px;font:italic 600 19px Georgia,serif;color:#7fc8c1a8}
+/* The tower badge of a run, under the tools in the top right corner. */
+#resonance-badge{position:fixed;top:calc(var(--top) + 48px);right:var(--edge);display:flex;align-items:center;gap:7px;padding:4px 12px 4px 7px;
+ border-radius:18px;pointer-events:none;color:#c9f7ff;background:var(--glass);border:1px solid #5fb9c8;box-shadow:0 3px 10px #0008}
+#resonance-badge b{font:700 17px/1 var(--serif);color:#ffe49b;min-width:1em;text-align:center}
+#resonance-badge span{font:700 12px/1 system-ui}
+#resonance-badge[data-tier="2"]{border-color:#d6a5ff}
+#resonance-badge[data-tier="3"]{border-color:#ffb35c;box-shadow:0 0 12px #ff9b2f77}
+body.combat #resonance-badge{top:calc(var(--top) + 86px)}
+body.combat:has(#resonance-badge:not([hidden])) #timeline{top:calc(var(--top) + 126px)}
+body:is(.fitting,.arriving) #resonance-badge{display:none}
 #boss-phase{flex-basis:100%;font:700 12px/1.35 system-ui;color:#83fff0;letter-spacing:.025em;user-select:text}
 #boss-phase.pulse{color:#ffb6b2}
 #tonic-bar,#story-steps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;pointer-events:auto}

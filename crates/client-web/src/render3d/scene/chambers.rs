@@ -1,5 +1,5 @@
 //! Both stairways, all floors and the surroundings share one coordinate system.
-use super::{Chunk, Mat4, PI, Vec3, glb, layer};
+use super::{Chunk, Mat4, PI, Vec3, glb, layer, stand};
 use crate::world_state::{State, ground, tile};
 use sim_core::MobKind;
 
@@ -77,9 +77,7 @@ pub(super) fn prepare(scene: &mut glb::Scene, slot: usize) -> Result<(), &'stati
 }
 
 pub(super) fn display_model(s: &State, scale: f32) -> Mat4 {
-    Mat4::from_translation(s.hero.local.pos)
-        * Mat4::from_rotation_y(s.hero.local.yaw + PI)
-        * Mat4::from_scale(Vec3::splat(scale))
+    stand(s.hero.local.pos, s.hero.local.yaw + PI, 0.) * Mat4::from_scale(Vec3::splat(scale))
 }
 
 pub(super) fn enemy(s: &State, kind: MobKind, t: f32) -> Option<Mat4> {
@@ -91,33 +89,55 @@ pub(super) fn enemy(s: &State, kind: MobKind, t: f32) -> Option<Mat4> {
         };
         return (selected == kind as u8).then(|| display_model(s, scale));
     }
-    if let Some(v) = &s.combat.room {
-        let m = v.pack.iter().find(|p| p.0 == kind as u8)?;
-        let p = crate::world_state::position(sim_core::spine::point(m.1));
-        let phase = if s.ui.reduced_motion {
-            0.
-        } else {
-            (t * 1.9 + p.x).sin()
-        };
-        return Some(
-            Mat4::from_translation(p)
-                * Mat4::from_rotation_y(PI + 0.06 * phase)
-                * Mat4::from_rotation_x(0.018 * phase),
-        );
+    foe(s, &[kind], t).map(Stand::model)
+}
+
+/// Where a body stands and how it leans, before the turn of the export.
+pub(super) struct Stand {
+    pub pos: Vec3,
+    pub yaw: f32,
+    pub tilt: f32,
+    pub lunge: f32,
+    pub body: Mat4,
+}
+
+impl Stand {
+    /// The body faces +Z. These exports face the other way.
+    pub fn model(self) -> Mat4 {
+        stand(self.pos, self.yaw, self.lunge)
+            * Mat4::from_rotation_z(-self.tilt)
+            * self.body
+            * Mat4::from_rotation_y(PI)
     }
-    let b = s.belfry()?;
-    let unit = b.units.iter().find(|u| u.kind == Some(kind))?;
+}
+
+/// The first of these species in the chamber or in the fight.
+pub(super) fn foe(s: &State, kinds: &[MobKind], t: f32) -> Option<Stand> {
+    if s.combat.room.is_some() {
+        let p = s.staged(t).into_iter().find(|p| kinds.contains(&p.kind))?;
+        return Some(Stand {
+            pos: p.pos,
+            yaw: p.yaw,
+            tilt: 0.,
+            lunge: 0.,
+            body: p.body,
+        });
+    }
+    let b = s.combat.battle.as_ref()?;
+    let (unit, kind) = b
+        .units
+        .iter()
+        .filter_map(|u| Some((u, u.kind?)))
+        .find(|(_, k)| kinds.contains(k))?;
     let pose = s.combat.tactics.visual.get(usize::from(unit.id))?;
     let life = s.combat.tactics.life(b, unit.id);
     let clock = if s.ui.reduced_motion { 0. } else { t };
-    // The body faces +Z. These exports face the other way.
-    (!life.gone).then(|| {
-        Mat4::from_translation(pose.pos + life.recoil + Vec3::Y * pose.hop)
-            * Mat4::from_rotation_y(pose.yaw)
-            * Mat4::from_translation(Vec3::Z * pose.lunge())
-            * Mat4::from_rotation_z(-pose.tilt)
-            * life.body(kind, clock, unit.id)
-            * Mat4::from_rotation_y(PI)
+    (!life.gone).then(|| Stand {
+        pos: pose.pos + life.recoil + Vec3::Y * pose.hop,
+        yaw: pose.yaw,
+        tilt: pose.tilt,
+        lunge: pose.lunge(),
+        body: life.body(kind, clock, unit.id),
     })
 }
 
@@ -131,11 +151,11 @@ impl Chunk {
         ];
         for ((i, o), actor) in self.objects.iter_mut().enumerate().zip(20_u8..) {
             o.mode = 7;
-            let model = if let Some(&stand) = stands.get(i) {
+            let model = if let Some(&post) = stands.get(i) {
                 if s.camera.speaker().0 == actor {
                     o.mode = i32::from(actor);
                 }
-                let pos = ground(crate::zone_view::MAINLAND, stand);
+                let pos = ground(crate::zone_view::MAINLAND, post);
                 let d = s.hero.local.pos - pos;
                 let yaw = if d.length_squared() < 9. {
                     d.x.atan2(d.z)
@@ -146,10 +166,7 @@ impl Chunk {
                     && s.combat.room.is_none()
                     && s.hero.preview.is_none()
                     && s.combat.battle.is_none())
-                .then(|| {
-                    Mat4::from_translation(pos)
-                        * Mat4::from_rotation_y(yaw + PI + 0.035 * (t + pos.x).sin())
-                })
+                .then(|| stand(pos, yaw + PI + 0.035 * (t + pos.x).sin(), 0.))
             } else {
                 kinds.get(i - 3).and_then(|&k| enemy(s, k, t))
             };
@@ -245,5 +262,5 @@ fn hinge(origin: Mat4, mut leaf: Mat4, gate: u8, t: f32) -> Mat4 {
         (0., fraction)
     };
     let angle = -pivot.x.signum() * 98_f32.to_radians() * swing;
-    origin * Mat4::from_translation(pivot + Vec3::Y * lift) * Mat4::from_rotation_y(angle) * leaf
+    origin * stand(pivot + Vec3::Y * lift, angle, 0.) * leaf
 }

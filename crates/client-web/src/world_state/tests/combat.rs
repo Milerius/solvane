@@ -257,8 +257,22 @@ fn placement_projects_allies_below_hostiles_from_each_approach() -> Result<(), &
                 let center = tile(&b, Cell::new(6, 6));
                 let mut camera = Camera::new(center);
                 camera.battle(Some(crate::camera::battle_yaw(&b)));
-                camera.follow(center, 3.);
-                for (width, height) in [(1440., 900.), (1280., 720.), (390., 844.)] {
+                camera.board(
+                    (0..169_i16)
+                        .map(|i| tile(&b, Cell::new(i % 13, i / 13)))
+                        .collect(),
+                );
+                for (width, height) in [(1440., 900.), (1280., 720.), (1024., 768.)] {
+                    camera.lens(width, height);
+                    let living: Vec<_> = b.units.iter().map(|u| (tile(&b, u.pos), true)).collect();
+                    let shot = crate::camera::Shot {
+                        living: &living,
+                        focus: None,
+                        cast: None,
+                        placement: true,
+                        still: true,
+                    };
+                    camera.fight(shot, 0.);
                     let vp = camera.view_proj(width / height);
                     let project = |p| vp.project_point3(tile(&b, p)).y;
                     let allies = b.placement_slots.map(project).iter().sum::<f32>() / 6.;
@@ -269,7 +283,10 @@ fn placement_projects_allies_below_hostiles_from_each_approach() -> Result<(), &
                         for z in 0..13 {
                             let p = vp.project_point3(tile(&b, Cell::new(x, z)));
                             assert!(
-                                p.x.abs() < 1. && p.y > -0.68 && p.y < 0.82,
+                                p.x > -1.
+                                    && p.x < 1. - 176. / width
+                                    && p.y > -1. + 220. / height
+                                    && p.y < 1. - 112. / height,
                                 "{} {x} {z} {p:?}",
                                 patrol.id
                             );
@@ -293,19 +310,31 @@ fn camera_restores_exploration_and_never_flips_during_deployment() {
     s.camera.follow(target, 3.);
     let eye = s.camera.eye();
     b.phase = proto::BattlePhase::Placement;
+    let settle = |s: &mut crate::world_state::StateMut| {
+        for _ in 0..180 {
+            let shot = crate::camera::Shot {
+                living: &[],
+                focus: None,
+                cast: None,
+                placement: true,
+                still: false,
+            };
+            s.camera.fight(shot, 1. / 60.);
+        }
+        s.camera.eye()
+    };
     s.present_battle(Some(b.clone()));
-    assert!(s.camera.reframing());
-    s.camera.follow(target, 3.);
-    assert!(!s.camera.reframing());
-    let opening = s.camera.eye();
+    let opening = settle(&mut s);
     b.units[0].pos.x = 5;
     s.present_battle(Some(b.clone()));
-    s.camera.follow(target, 3.);
-    assert!(opening.abs_diff_eq(s.camera.eye(), 1e-4));
+    assert!(opening.abs_diff_eq(settle(&mut s), 1e-3));
     s.camera.turn(1.);
+    s.camera.zoom(4.);
+    settle(&mut s);
     s.camera.reset();
-    s.camera.follow(target, 3.);
-    assert!(opening.abs_diff_eq(s.camera.eye(), 1e-4));
+    settle(&mut s);
+    s.camera.recenter();
+    assert!(opening.abs_diff_eq(settle(&mut s), 1e-3));
     s.present_battle(None);
     s.camera.follow(target, 3.);
     assert!(eye.abs_diff_eq(s.camera.eye(), 1e-4));
@@ -329,7 +358,7 @@ fn tactical_display_and_cancel_leave_snapshot_and_pending_intents_untouched() {
     s.hover_cell(Some(enemy));
     assert_eq!(s.combat.tactics.threats, [[sim::Threat::None; 13]; 13]);
     let hits = s.view().forecast();
-    s.combat.tactics.toggle_style();
+    s.combat.tactics.cycle_tactical();
     assert_eq!(s.view().forecast(), hits);
     assert_eq!(s.combat.tactics.hover, Some(enemy));
     assert!(s.view().tile_intent(empty).is_none());
@@ -352,7 +381,7 @@ fn tactical_display_and_cancel_leave_snapshot_and_pending_intents_untouched() {
     s.present_battle(Some(b));
     assert_eq!(s.combat.tactics.selected_spell, None);
     s.present_battle(None);
-    assert!(s.combat.tactics.tactical());
+    assert_eq!(s.combat.tactics.view.tactical as u8, 1);
 }
 
 #[test]

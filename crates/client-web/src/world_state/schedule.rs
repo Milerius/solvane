@@ -243,11 +243,11 @@ fn dispatch(mut reader: MessageReader<ClientEvent>, mut state: StateMut) {
                 state.combat.tactics.bursts.push(fx);
             }
             ClientEvent::VfxSpawn(VfxCue::Running(track)) => {
-                state.zone.prints.rotate_right(1);
+                state.zone.prints.copy_within(..3, 1);
                 state.zone.prints[0] = track;
             }
             ClientEvent::VfxSpawn(VfxCue::Splash(pos)) => {
-                state.zone.splashes.rotate_right(1);
+                state.zone.splashes.copy_within(..7, 1);
                 state.zone.splashes[0] = (pos, 0.62);
             }
         }

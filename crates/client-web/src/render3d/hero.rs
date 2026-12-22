@@ -41,7 +41,7 @@ struct Rigid {
     flash: f32,
 }
 
-fn model(pos: Vec3, yaw: f32, lunge: f32) -> Mat4 {
+pub(super) fn model(pos: Vec3, yaw: f32, lunge: f32) -> Mat4 {
     Mat4::from_translation(pos)
         * Mat4::from_rotation_y(yaw)
         * Mat4::from_translation(Vec3::Z * lunge)
@@ -52,19 +52,7 @@ fn casts_shadow(target: Vec3, position: Vec3) -> bool {
 }
 
 impl Rigid {
-    fn patrol(kind: u8, mut pos: Vec3, mut yaw: f32, time: f32) -> Self {
-        let phase = time * 2.2 + pos.x + pos.z;
-        if matches!(kind, 1..=4 | 10) {
-            pos.y += 0.065 * phase.sin();
-            if matches!(kind, 1 | 10) {
-                yaw += 0.16 * (phase * 0.35).sin();
-            } else {
-                pos.x += 0.065 * (phase * 0.7).cos();
-            }
-        }
-        if kind == MobKind::ThornSprout as u8 {
-            yaw += 0.18 * phase.sin();
-        }
+    fn at(kind: u8, pos: Vec3, yaw: f32) -> Self {
         Self {
             mesh: u16::from(kind),
             tint: [1.; 3],

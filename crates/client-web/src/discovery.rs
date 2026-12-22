@@ -1,5 +1,8 @@
 //! Numeric views of authoritative data for the DOM. Keep match IDs in Rust.
-use crate::{Game, Intent, JsResult, camera};
+use crate::{
+    Game, Intent, JsResult, camera,
+    world_state::{ROOM_PACK, quarry},
+};
 use proto::{Access, TacticalIntent as Action};
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -186,6 +189,81 @@ impl Game {
         ]
     }
 
+    /// Hovered patrol, 254 for the chamber pack, or 255 off every body.
+    pub fn patrol_hover(&self) -> u8 {
+        let app = self.0.borrow();
+        app.world.state().combat.tactics.patrol_hover.unwrap_or(255)
+    }
+
+    /// Fight a pack or walk toward it. False means it is still out of reach.
+    pub fn engage(&self, id: u8) -> JsResult<bool> {
+        let mut app = self.0.borrow_mut();
+        let s = app.world.state();
+        if !s.net.online
+            || s.hero.preview.is_some()
+            || s.combat.battle.is_some()
+            || s.combat.tactics.pending.is_some()
+        {
+            return Ok(true);
+        }
+        app.engage(id)
+    }
+
+    /// Localized pack name, one line per fighter with name, level, species and
+    /// room health when known, then the guaranteed XP and the combined level.
+    pub fn patrol_info(&self, id: u8) -> String {
+        let app = self.0.borrow();
+        let s = app.world.state();
+        let text = |kind: u8, leader| {
+            sim_core::MobKind::ALL
+                .get(usize::from(kind))
+                .map_or("", |k| {
+                    crate::locales::translate(s.ui.locale, k.name_key(id, leader))
+                })
+        };
+        let mut info = String::new();
+        let mut line = |mark: &str, name: &str, numbers: &[u32]| {
+            info.push_str(mark);
+            info.push_str(name);
+            for n in numbers {
+                info.push(' ');
+                info.push_str(&n.to_string());
+            }
+            info.push('\n');
+        };
+        if let Some(v) = s.combat.room.as_ref().filter(|_| id == ROOM_PACK) {
+            line("", quarry(v).next().map_or("", |m| text(m.0, true)), &[]);
+            for (i, &(kind, _, hp)) in quarry(v).enumerate() {
+                // A chamber deploys every enemy at level one and scales its health.
+                line("", text(kind, i == 0), &[1, kind.into(), hp]);
+            }
+            line(
+                "",
+                "0",
+                &[u32::try_from(quarry(v).count()).unwrap_or_default()],
+            );
+        } else if let Some(m) = s.combat.mobs.iter().find(|m| m.id == id) {
+            let (name, xp) = match sim_core::ROAMING_MOBS.get(usize::from(id)) {
+                Some(spec) => (
+                    crate::locales::translate(s.ui.locale, spec.key),
+                    spec.loot().xp_gained,
+                ),
+                None => (
+                    text(m.kind, true),
+                    sim_core::sanctuary_loot(id).map_or(0, |loot| loot.xp_gained),
+                ),
+            };
+            line("", name, &[]);
+            let crew = &m.pack.members[..usize::from(m.pack.count).min(4)];
+            for (i, u) in crew.iter().enumerate() {
+                let mark = if u.archmonster == 0 { "" } else { "★" };
+                line(mark, text(u.kind, i == 0), &[u.level.into(), u.kind.into()]);
+            }
+            line("", &xp.to_string(), &[m.pack.level.into()]);
+        }
+        info
+    }
+
     /// 255 cancels a spectator subscription.
     pub fn pack_action(&self, id: u8, watch: bool) -> JsResult {
         let mut app = self.0.borrow_mut();
@@ -276,10 +354,10 @@ impl Game {
         app.send(Intent::Tactics(op))
     }
 
-    /// Lens intents: 0 pans by view heights, 1 recenters on the action, 2 switches
-    /// Follow Active, 3 centers on fighter `x`, 4 zooms by `x` metres. Return
-    /// the tracking state.
-    pub fn combat_camera(&self, op: u8, x: f32, y: f32) -> bool {
+    /// Lens intents: 0 pans by view heights, 1 recenters on the action, 2 picks the
+    /// follow profile `x`, 3 centers on fighter `x`, 4 zooms by `x` metres. Return
+    /// the lens state: placement, intelligent, locked or held by the player.
+    pub fn combat_camera(&self, op: u8, x: f32, y: f32) -> u8 {
         let mut app = self.0.borrow_mut();
         let mut s = app.world.state_mut();
         if let Some(b) = &s.combat.battle
@@ -288,19 +366,34 @@ impl Game {
             match op {
                 0 => s.camera.pan(x, y),
                 1 => s.camera.recenter(),
-                2 => s.camera.track(x > 0.),
+                2 => s.camera.profile(u8::from(x > 0.5) + u8::from(x > 1.5)),
                 4 => s.camera.zoom(x),
                 3 => {
-                    let center = crate::world_state::arena_center(b);
                     if let Some(u) = b.units.iter().find(|u| (f32::from(u.id) - x).abs() < 0.5) {
                         let pose = s.combat.tactics.visual[usize::from(u.id) & 7];
-                        s.camera.look_at(center, pose.pos);
+                        s.camera.look_at(pose.pos);
                     }
                 }
                 _ => {}
             }
         }
-        s.camera.tracking()
+        s.camera.fight_mode() as u8
+    }
+
+    /// Board display: 0 cycles the tactical view, 1 cycles the occluders, anything
+    /// else only reads. Return the tactical mode plus three times the occlusion.
+    /// The local choice outlives a fight. No intent leaves the tab.
+    pub fn board_view(&self, op: u8) -> u8 {
+        let mut app = self.0.borrow_mut();
+        let mut s = app.world.state_mut();
+        let fighting = s.combat.battle.is_some();
+        let tactics = &mut s.combat.tactics;
+        match op {
+            0 if fighting => tactics.cycle_tactical(),
+            1 if fighting => tactics.cycle_occlusion(),
+            _ => {}
+        }
+        tactics.view.tactical as u8 + 3 * tactics.view.occlusion as u8
     }
 
     /// Point at a fighter from its card, or release the card with 255. With

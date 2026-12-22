@@ -276,7 +276,7 @@ pub(super) fn advance(
         let goal = position(m.pos);
         if lead.pos == Vec3::ZERO || lead.pos.distance_squared(goal) > 2. {
             *lead = PatrolPose::at(goal, radians(m.yaw_mrad));
-            *pack = Default::default();
+            *pack = [PatrolPose::default(); FOLLOWERS];
         }
         lead.lead(m, scene, dt);
         for (slot, _) in followers(m) {

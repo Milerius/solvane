@@ -18,6 +18,7 @@ pub(super) struct FrameUniforms {
     lanterns: [Lane; 6],
     u_time: Lane,
     sun_dir: Lane,
+    // Exterior dimming, occluder opacity, tactical mode, x-ray radius (ADR-0037).
     combat_fx: Lane,
 }
 

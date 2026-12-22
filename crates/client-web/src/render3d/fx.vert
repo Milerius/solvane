@@ -226,6 +226,12 @@ void main(){
     float phase=u_clock.x*2.6+center.x+center.z;
     if(mode==57){
         p=weather();
+    }else if(mode==59){
+        // Three letters rise from a sleeper. Each one grows, sways and fades.
+        float age=fract(u_clock.x*.21+float(gl_InstanceID)/3.+center.x*.37);
+        p+=right*(.16+.30*age+.05*sin(age*9.))+vec3(0.,.72+.78*age,0.);
+        p+=(.065+.075*age)*(right*uv.x+billboardUp()*uv.y);
+        glow=center.w*sin(age*3.14159);
     }else if(mode==5){
         vec4 home=particles[2*gl_InstanceID],motion=particles[2*gl_InstanceID+1];
         leaf=home.w;

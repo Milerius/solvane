@@ -72,7 +72,7 @@ pub(super) struct Environment {
     eye: Uniform,
     sight: Uniform,
     arena: Cached<[f32; 4]>,
-    combat_fx: Cached<[f32; 4]>,
+    fx: Cached<[f32; 4]>,
     rows: Uniform,
     finish: Cached<[f32; 2]>,
     emissive: Cached<[f32; 3]>,
@@ -85,7 +85,8 @@ pub(super) struct Environment {
 impl Environment {
     pub(super) fn new(gl: &Gl, shader: &Program) -> JsResult<Self> {
         let u = |key| shader.uniform(gl, key);
-        gl.uniform1i(Some(&u("u_shadow")?), 0);
+        // Linked shadow samplers default to unit 0. Unit 11 is the optional detail array.
+        gl.uniform1i(Some(&u("pbr")?), 11);
         let [
             eye,
             sight,
@@ -97,6 +98,7 @@ impl Environment {
             lamps,
             climate,
             biome,
+            fx,
         ] = shader.uniforms(
             gl,
             &[
@@ -110,13 +112,14 @@ impl Environment {
                 "u_lanterns[0]",
                 "climate",
                 "biome",
+                "u_combat_fx",
             ],
         )?;
         Ok(Self {
             eye,
             sight,
             arena: arena.into(),
-            combat_fx: u("u_combat_fx")?.into(),
+            fx: fx.into(),
             rows,
             finish: finish.into(),
             emissive: emissive.into(),
@@ -128,11 +131,11 @@ impl Environment {
     }
 
     pub(super) fn set(&self, gl: &Gl, frame: &FrameLight, sight: Vec4) {
-        self.combat_fx.set(gl, frame.combat_fx);
         if frame.arena.w != 0. || frame.combat_fx[3] > 0. {
             gl.uniform4fv_with_f32_array(Some(&self.rows), &frame.rows);
         }
         self.arena.set(gl, frame.arena.to_array());
+        self.fx.set(gl, frame.combat_fx);
         gl.uniform4fv_with_f32_array(Some(&self.eye), &frame.camera[0]);
         gl.uniform4fv_with_f32_array(Some(&self.sight), &sight.to_array());
         matrix(gl, &self.light, frame.sun);
@@ -146,7 +149,7 @@ impl Environment {
     pub(super) fn portrait(&self, gl: &Gl, eye: Vec3, focus: Vec3) {
         gl.uniform4fv_with_f32_array(Some(&self.eye), &eye.extend(eye.distance(focus)).to_array());
         self.arena.set(gl, [0.; 4]);
-        self.combat_fx.set(gl, [0., 1., 0., 0.]);
+        self.fx.set(gl, [0., 1., 0., 0.]);
         self.biome.set(gl, [0.62, 0.38, 0., 0.]);
         self.climate.set(gl, [470., 0., 0., 0.]);
         // The studio sits outside the field's projected shadow map.
@@ -173,8 +176,8 @@ pub(super) struct FrameLight {
     // Eye and target, with distance and reciprocal for the foliage cutaway.
     pub camera: [[f32; 4]; 2],
     pub arena: Vec4,
-    pub combat_fx: [f32; 4],
     pub rows: [f32; 32],
+    pub combat_fx: [f32; 4],
     pub lamps: [[f32; 4]; 6],
     pub biome: [f32; 4],
     pub climate: [f32; 4],
@@ -188,22 +191,21 @@ fn camera_ray(eye: Vec3, focus: Vec3) -> Vec4 {
 
 // Two 13-row bitfields leave two vec3s free. Store screen centres (NDC XY,
 // positive eye distance), unchanged by WebGPU depth remapping or reverse Z.
-fn board(s: &State, vp: Mat4, fx: [f32; 4]) -> (Vec4, [f32; 32]) {
+fn board(s: &State, vp: Mat4) -> (Vec4, [f32; 32], [f32; 4]) {
     let t = &s.combat.tactics;
-    let mut rows = [0.; 32];
-    let project = |p: Vec3| {
+    let battle = s.combat.battle.as_ref();
+    let arena = t.view.arena(battle.is_some());
+    let fx = t.view.lane(battle.is_some(), s.combat.room.is_some());
+    let mut rows = t.view.rows;
+    let mut cover = |lane: usize, p: Vec3| {
         let clip = vp * (p + Vec3::Y * 0.96).extend(1.);
         let w = clip.w.max(0.001);
-        [clip.x / w, clip.y / w, clip.w]
+        rows[lane..lane + 3].copy_from_slice(&[clip.x / w, clip.y / w, clip.w]);
     };
-    if let Some(b) = s.combat.battle.as_ref() {
-        for i in 0..13 {
-            rows[i] = f32::from(b.walkable_mask[i] | b.pillar_mask[i] | b.pit_mask[i]);
-            rows[i + 16] = f32::from(b.pit_mask[i]);
-        }
+    if let Some(b) = battle {
         let pose = |id| {
             let v = t.visual[usize::from(id)];
-            project(v.pos + Vec3::Y * v.hop + t.life(b, id).recoil)
+            v.pos + Vec3::Y * v.hop + t.life(b, id).recoil
         };
         let active = t.displayed_actor(b.active_unit);
         let local = b
@@ -211,18 +213,12 @@ fn board(s: &State, vp: Mat4, fx: [f32; 4]) -> (Vec4, [f32; 32]) {
             .iter()
             .find(|u| u.owner == Some(s.hero.local.id))
             .map_or(active, |u| u.id);
-        rows[13..16].copy_from_slice(&pose(local));
-        rows[29..].copy_from_slice(&pose(active));
-        return (crate::world_state::arena_center(b).extend(1.), rows);
+        cover(13, pose(local));
+        cover(29, pose(active));
+    } else if fx[3] > 0. {
+        cover(13, s.hero.local.pos);
     }
-    if fx[3] > 0. {
-        rows[13..16].copy_from_slice(&project(s.hero.local.pos));
-    }
-    if fx[0] > 0. || fx[1] < 1. {
-        rows[..13].copy_from_slice(&t.display.mask.map(f32::from));
-        return (t.display.center.extend(-1.), rows);
-    }
-    (Vec4::ZERO, rows)
+    (arena, rows, fx)
 }
 
 impl FrameLight {
@@ -235,9 +231,7 @@ impl FrameLight {
         } else {
             (player, plants)
         };
-        let display = &s.combat.tactics.display;
-        let combat_fx = display.uniforms(s.combat.battle.is_some(), s.combat.room.is_some());
-        let (arena, rows) = board(s, vp, combat_fx);
+        let (arena, rows, combat_fx) = board(s, vp);
         let climate = *climate(s);
         let lamps = if climate[3] >= 0.5 {
             Self::lamps(s, time)

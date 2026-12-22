@@ -89,6 +89,7 @@ INTERFACES = {
     "PlantPixel": (F3, F3, F3, F2, FLAT+"f32"), "PlantDepth": (F2, FLAT+"f32"),
     "WaterPixel": (F3, F3, FLAT+"f32"), "FxPixel": (F2, FLAT+V4, FLAT+"f32"),
 }
+INVARIANT = {"WorldPixel", "HeroPixel", "PlantPixel", "PlantDepth"}
 
 
 def require(ok, message):
@@ -187,7 +188,9 @@ def check_bindings(code, compute):
 def check_interface(name, body):
     fields = body.split(",")
     if not name.endswith("Vertex"):
-        require(fields.pop(0) == "@builtin(position)clip:vec4<f32>", f"{name} missing clip position")
+        # Colour passes test depth for equality against these prepasses.
+        pin = "@invariant" if name in INVARIANT else ""
+        require(fields.pop(0) == pin + "@builtin(position)clip:vec4<f32>", f"{name} missing clip position")
     locations = {}
     for field in fields:
         match = re.fullmatch(r"@location\((\d+)\)(@interpolate\(flat\))?\w+:(.+)", field)
@@ -246,6 +249,27 @@ CINEMA = {
 }
 
 
+def check_detail(name, structs, slots):
+    palettes = {"world": ("ground", "cliff", "meadow", "timber"),
+                "hero": ("cloth", "leather", "alloy"), "botanical": ("botanical",)}
+    if name not in palettes:
+        return
+    fields = ",".join(f"{key}:{V4}" for key in ("origin", "major", "minor", "params"))
+    require(structs.get("Material") == fields, "invalid 64-byte material")
+    require(slots.get((1, 35)) == "<uniform>family:vec4<u32>", "missing draw family")
+    require(slots.get((1, 33)) == "height_repeat:sampler", "missing relief sampler")
+    pairs = ((1, 11), (12, 14), (15, 17), (18, 34))
+    for role, (first, uniform) in zip(palettes[name], pairs):
+        require(slots.get((1, uniform)) == f"<uniform>{role}:Material", f"{role} basis")
+        for lane in (first, first + 1):
+            require(slots.get((1, lane), "").endswith(":texture_2d<f32>"), f"{role} detail {lane}")
+    if name == "hero":
+        pixel = structs.get("CouturePixel", "")
+        require("@invariant@builtin(position)clip:vec4<f32>" in pixel and
+                "@location(6)rest:vec3<f32>" in pixel and "@location(7)head:f32" in pixel,
+                "skinned prepass precision, rest chart and undyed face mask")
+
+
 def validate_cinema(name, source):
     code = structure(source)
     structs = {key: compact(body).removesuffix(",")
@@ -263,6 +287,7 @@ def validate_cinema(name, source):
         require(slots.get((2, i)) == decl, f"changed storage slot {i}")
     require(slots.get((1, 5)) == "shadow_depth:texture_depth_2d_array", "CSM binding")
     require(slots.get((1, 22)) == "eye_depth:texture_depth_2d", "eye depth binding")
+    check_detail(name, structs, slots)
     stages = re.findall(r"@(vertex|fragment|compute)\s*(@workgroup_size\(\d+\))?\s*fn\s+(\w+)", code)
     expected = ["screen_vs", *CINEMA[name].split()]
     require([fn for _, _, fn in stages] == expected, f"incorrect stage inventory in {name}")

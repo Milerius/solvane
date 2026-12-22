@@ -12,12 +12,14 @@ use web_sys::{Event, EventTarget, KeyboardEvent, PointerEvent, WheelEvent};
 pub struct Input {
     cursor: Option<(i32, i32)>,
     keys: u8,
+    drag: Option<pointer::Drag>,
 }
 
 impl Input {
     pub fn clear(&mut self) {
         self.keys = 0;
         self.cursor = None;
+        self.drag = None;
     }
 
     fn studio_drag(&mut self, x: i32, buttons: u16) -> Option<f32> {
@@ -89,6 +91,14 @@ impl Game {
         })?;
         self.listen_canvas("pointerdown", |a, e| a.pointer(&e.dyn_into()?, true))?;
         self.listen_canvas("pointermove", |a, e| a.pointer(&e.dyn_into()?, false))?;
+        self.listen_canvas("pointerup", |a, _| {
+            a.lift();
+            Ok(())
+        })?;
+        self.listen_canvas("pointercancel", |a, _| {
+            a.input.drag = None;
+            Ok(())
+        })?;
         self.listen_canvas("pointerleave", |a, _| {
             a.input.cursor = None;
             Ok(())
@@ -404,4 +414,4 @@ impl App {
         Ok(())
     }
 }
-mod pointer;
+pub(crate) mod pointer;

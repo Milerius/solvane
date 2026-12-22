@@ -141,6 +141,8 @@ void drawTile(float pulse,vec3 gold,float r){
         float cut=abs(abs(uv.x)+abs(uv.y)-.48);
         float glyph=1.-smoothstep(.02,.07,cut);
         rock*=1.-.52*bevel-.28*step(.91,fract(uv.y*1.5));
+        // Every readable view gives cover a bright edge.
+        if(endpoint.z>.5)rock=mix(rock,vec3(1.,.80,.42),smoothstep(.80,.90,box));
         color=vec4(rock+vec3(.34,.26,.12)*glyph,1.);
     }else if(brush==46){
         // Four inward faces below the playing plane, a dark floor and a copper lip.
@@ -281,6 +283,13 @@ void main(){
             float fall=(1.-uv.x*uv.x)*(1.-uv.y*uv.y);
             color=vec4(.71,.86,1.,glow*fall*.54);
         }
+        return;
+    }
+    if(mode==59){
+        // One Z of the sleeping cue.
+        float bars=step(.59,abs(uv.y))*step(abs(uv.x),.82)*step(abs(uv.y),.88);
+        float slash=(1.-smoothstep(.17,.27,abs(uv.x-uv.y)))*step(abs(uv.y),.88);
+        color=vec4(.84,.95,1.,.88*glow*max(bars,slash));
         return;
     }
     if(mode==58 || (mode>=14 && mode<20)||(mode>=40 && mode<50)){

@@ -18,7 +18,7 @@ impl Heroes {
         if !crate::zone_view::mainland(s.zone.space) || s.hero.preview.is_some() {
             return;
         }
-        if s.combat.battle.is_none() || !s.combat.tactics.full_tactical() {
+        if s.combat.battle.is_none() || !s.combat.tactics.tactical() {
             for p in self.plants.iter() {
                 if s.outside_arena(p.pos, 6.)
                     && let Some(plant) = p.visible(view, self.wind)
@@ -51,7 +51,7 @@ impl Heroes {
                 },
             });
         }
-        for (mob, pose) in s.combat.mobs.iter().zip(s.combat.tactics.patrols) {
+        for (mob, pose) in s.combat.mobs.iter().zip(&s.combat.tactics.patrols) {
             if mob.alive && mob.in_combat && s.outside_arena(pose.pos, 2.) && view.actor(pose.pos) {
                 let pos = pose.pos + Vec3::Y * (1.45 + 0.065 * (t * 2.6).sin());
                 self.props.push(&Rigid {
@@ -66,7 +66,7 @@ impl Heroes {
     }
 
     fn showcase(&mut self, s: &State, kind: u8) {
-        let mut body = Rigid::patrol(kind, s.hero.local.pos, s.hero.local.yaw, 0.);
+        let mut body = Rigid::at(kind, s.hero.local.pos, s.hero.local.yaw);
         let scale = match kind {
             7 => 1.65,
             0 | 5 | 9 => 1.25,
@@ -81,7 +81,7 @@ impl Heroes {
         for (unit, pose) in b
             .units
             .iter()
-            .zip(s.combat.tactics.visual)
+            .zip(&s.combat.tactics.visual)
             .filter(|(u, _)| u.team == Team::Enemy)
         {
             let flash = s.combat.tactics.flash(unit.id);
@@ -127,17 +127,18 @@ impl Heroes {
             self.showcase(s, kind);
             return;
         }
-        if s.dungeon() == Some(sim_core::BELFRY_DUNGEON)
+        if s.belfry().is_some()
             || self.monsters.is_none()
             || crate::zone_view::interior(s.zone.space)
             || s.hero.preview.is_some()
         {
             return;
         }
-        if let Some(v) = &s.combat.room {
-            for &(kind, cell, _) in &v.pack {
-                let p = crate::world_state::position(sim_core::spine::point(cell));
-                self.enemy(kind, Rigid::patrol(kind, p, 0., t));
+        if s.combat.room.is_some() {
+            for p in s.staged(t) {
+                let mut animal = Rigid::at(p.kind as u8, p.pos, p.yaw);
+                animal.model *= p.body;
+                self.enemy(p.kind as u8, animal);
             }
             return;
         }

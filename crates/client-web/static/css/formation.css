@@ -22,7 +22,24 @@
 #patrol-tip.targeted{left:50%!important;top:58%!important;translate:-50% 0}
 #patrol-tip mark,#patrol-tip small{color:#ffda87;background:none}
 #patrol-tip mark{border-block:1px solid #dcb36566;padding:4px 0}
-#patrol-tip span{font-size:12px}
+#patrol-tip ul{display:grid;gap:4px;margin:2px 0;padding:0;list-style:none}
+#patrol-tip li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;font-size:12px}
+#patrol-tip li small{color:var(--ink)}
+#patrol-tip .beast-art{width:28px;height:28px;min-width:28px;border-radius:6px}
+#patrol-tip .crown{font:15px/1 system-ui;color:#ffd257;text-shadow:0 0 6px #ffb02e99,0 1px 1px #000}
+.pips{display:flex;gap:4px;flex-basis:100%;padding-left:33px}
+.pips i{font:700 10px/1.3 system-ui;padding:1px 6px}
+.pips .role{border-radius:9px;color:#d8efe9;box-shadow:inset 0 0 0 1px #7fb3aa80}
+/* Two choices around the pointer. The gap in the middle is the press itself. */
+#pack-wheel{position:fixed;z-index:6;translate:-50% -50%;display:grid;grid-template-columns:repeat(2,86px);gap:34px;padding:7px;
+ border-radius:60px;background:radial-gradient(circle,transparent 15px,#ffe49b 16px 17px,transparent 18px)}
+#pack-wheel button{display:grid;place-items:center;align-content:center;gap:3px;height:86px;padding:5px;border-radius:50%;
+ font:700 11px/1.15 system-ui;white-space:normal;color:#ffeab6;border:2px solid #b98d45;box-shadow:0 4px 14px #000a;
+ background:radial-gradient(circle at 50% 25%,#24515af7,#0a1a24f7 75%)}
+#pack-wheel button:is(:hover,:focus-visible){border-color:#ffe6a4;color:#fff6da;box-shadow:0 0 16px #ffc44d88}
+#pack-wheel svg{width:28px;height:28px}
+#pack-engage svg{color:#ffa48d}
+#pack-codex svg{color:#9fe9ff}
 #cinematic{pointer-events:auto;position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;justify-content:center;align-items:center;
  color:#ffdf92;text-shadow:0 3px 12px #000;background:linear-gradient(#030709 0 11%,transparent 11% 32%,#03141fc4 50%,transparent 68% 89%,#030709 89%);
  animation:title-reveal 2.5s ease both;cursor:pointer}

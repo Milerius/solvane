@@ -1,4 +1,40 @@
 use super::{App, Cell, Intent, JsResult, PointerEvent, State, Vec3, camera, world_state};
+
+/// One press of a lens button in a fight. A press that stays within 14 CSS
+/// pixels is a click. Past them it is a drag, and never becomes a click again.
+#[derive(Clone, Copy)]
+pub struct Drag {
+    from: (i32, i32),
+    last: (i32, i32),
+    moved: bool,
+}
+
+impl Drag {
+    pub const fn new(at: (i32, i32)) -> Self {
+        Self {
+            from: at,
+            last: at,
+            moved: false,
+        }
+    }
+
+    /// Pixels to pan. The first step holds the whole way, so the ground that
+    /// was pressed stays under the pointer.
+    pub fn travel(&mut self, at: (i32, i32)) -> Option<(i32, i32)> {
+        let (dx, dy) = (at.0 - self.from.0, at.1 - self.from.1);
+        self.moved |= dx * dx + dy * dy >= 196;
+        let step = (at.0 - self.last.0, at.1 - self.last.1);
+        self.moved.then(|| {
+            self.last = at;
+            step
+        })
+    }
+
+    pub const fn is_click(&self) -> bool {
+        !self.moved
+    }
+}
+
 impl App {
     pub(super) fn pointer(&mut self, e: &PointerEvent, down: bool) -> JsResult {
         let cursor = (e.client_x(), e.client_y());
@@ -12,6 +48,7 @@ impl App {
             return Ok(());
         }
         let prev = self.input.cursor.replace(cursor);
+        let fighting = self.world.state().combat.battle.is_some();
         if down {
             self.hud.regions(false)?;
             self.hud.canvas.focus()?;
@@ -20,9 +57,17 @@ impl App {
                 self.click_world(aspect)?;
             } else {
                 self.hud.canvas.set_pointer_capture(e.pointer_id())?;
+                self.input.drag = (fighting && !e.alt_key()).then(|| Drag::new(cursor));
             }
-        } else if (e.buttons() & 4 != 0
-            || (e.buttons() & 2 != 0 && self.world.state().combat.battle.is_none())
+        } else if let Some(drag) = &mut self.input.drag {
+            if let Some((x, y)) = drag.travel(cursor) {
+                let height = pixels(self.hud.canvas.client_height().max(1));
+                self.world
+                    .state_mut()
+                    .camera
+                    .pan(-pixels(x) / height, pixels(y) / height);
+            }
+        } else if (e.buttons() & 6 != 0
             || (self.world.state().hero.preview.is_some() && e.buttons() & 1 != 0))
             && let Some((x, y)) = prev
         {
@@ -34,15 +79,18 @@ impl App {
         Ok(())
     }
 
+    /// Only a click disarms. A drag moved the lens and leaves the spell ready.
+    pub(super) fn lift(&mut self) {
+        if self.input.drag.take().is_some_and(|d| d.is_click()) {
+            self.world.state_mut().cancel_selection();
+        }
+    }
+
     pub(crate) fn combat_click(&mut self, x: i32, y: i32) -> JsResult<bool> {
         self.input.cursor = Some((x, y));
         let s = self.world.state();
         if s.combat.battle.is_none() {
             return Ok(false);
-        }
-        // Consume the press. A moving lens must neither cast nor disarm.
-        if s.camera.reframing() {
-            return Ok(true);
         }
         let aspect = self.hud.resize(self.window.device_pixel_ratio());
         let Some(intent) = self
@@ -65,6 +113,14 @@ impl App {
         if s.combat.battle.is_some() {
             return Ok(());
         }
+        // The page opens the pack wheel for this press. It must see the pack
+        // under the pointer now, not the one of the last frame.
+        let pack = ray.pack(&s);
+        self.world.state_mut().combat.tactics.patrol_hover = pack;
+        if pack.is_some() {
+            return Ok(());
+        }
+        let s = self.world.state();
         if let Some(room) = &s.combat.room {
             if let Some(p) = ray.floor(room) {
                 return self.send(Intent::MoveTo {
@@ -88,25 +144,43 @@ impl App {
                 z_mm: approach.z_mm,
             });
         }
-        let mob = ray.patrol(&s);
-        let goal = if let Some(m) = mob {
-            if s.in_reach(*m) {
-                if m.id == sim_core::SILENT_CRYPT {
-                    return self.use_poi(Some(super::Poi::Site(6)));
-                }
-                if s.challengeable(m) {
-                    return self.challenge(m.id, m.in_combat);
-                }
-                return Ok(());
-            }
-            Some((m.pos.x_mm, m.pos.z_mm))
-        } else {
-            ray.terrain(&s)
-        };
-        if let Some((x_mm, z_mm)) = goal {
+        if let Some((x_mm, z_mm)) = ray.terrain(&s) {
             self.send(Intent::MoveTo { x_mm, z_mm })?;
         }
         Ok(())
+    }
+
+    /// Fight the pack, or take one more step toward it. True ends the chase.
+    pub(crate) fn engage(&mut self, id: u8) -> JsResult<bool> {
+        let s = self.world.state();
+        let goal = if let Some(v) = &s.combat.room {
+            if matches!(s.room_action(), Some(Intent::EngagePack { .. })) {
+                self.interact()?;
+                return Ok(true);
+            }
+            let Some(m) = world_state::quarry(v).next() else {
+                return Ok(true);
+            };
+            sim_core::spine::point(m.1)
+        } else {
+            let Some(m) = s.combat.mobs.iter().find(|m| m.id == id) else {
+                return Ok(true);
+            };
+            if s.in_reach(*m) {
+                if id == sim_core::SILENT_CRYPT {
+                    self.use_poi(Some(super::Poi::Site(6)))?;
+                } else if s.challengeable(m) {
+                    self.challenge(id, m.in_combat)?;
+                }
+                return Ok(true);
+            }
+            m.pos
+        };
+        self.send(Intent::MoveTo {
+            x_mm: goal.x_mm,
+            z_mm: goal.z_mm,
+        })?;
+        Ok(false)
     }
 
     pub(crate) fn hover(&mut self, aspect: f32) {
@@ -121,11 +195,12 @@ impl App {
                 .and_then(|id| b.units.get(usize::from(id)))
                 .map(|u| u.pos);
             s.hover_cell(card.or_else(|| ray.and_then(|r| r.target(&s.view()))));
-        } else if let Some(room) = &s.combat.room {
+            return;
+        }
+        s.combat.tactics.patrol_hover = ray.as_ref().and_then(|r| r.pack(&s.view()));
+        if let Some(room) = &s.combat.room {
             s.motion.hover = ray.and_then(|r| r.floor(room)).map(world_state::position);
         } else {
-            s.combat.tactics.patrol_hover =
-                ray.as_ref().and_then(|r| r.patrol(&s.view())).map(|m| m.id);
             s.motion.hover = ray
                 .and_then(|r| r.terrain(&s.view()))
                 .filter(|&(x, z)| {
@@ -164,19 +239,15 @@ struct Ray {
 
 impl Ray {
     fn floor(&self, v: &sim_core::RoomView) -> Option<kernel::WorldPos> {
-        let origin = world_state::position(v.origin);
-        let t = (origin.y - self.origin.y) / self.dir.y;
-        if !t.is_finite() || t <= 0. {
-            return None;
-        }
-        let delta = self.origin + self.dir * t - origin;
-        let axis = |x| {
-            u8::try_from((camera::millimeters(x) + 500).div_euclid(1000))
-                .ok()
-                .filter(|&n| n < 13)
-        };
-        let (x, z) = (axis(delta.x)?, axis(delta.z)?);
-        (v.floor[usize::from(z)] & (1 << x) != 0).then(|| v.point(z * 13 + x))
+        let p = cell(v.origin, &v.floor, self.level(v.origin)?)?;
+        u8::try_from(13 * p.y + p.x).ok().map(|i| v.point(i))
+    }
+
+    /// The point under the pointer on the level plane of this origin.
+    fn level(&self, origin: kernel::WorldPos) -> Option<(i32, i32)> {
+        let t = (world_state::position(origin).y - self.origin.y) / self.dir.y;
+        let p = self.origin + self.dir * t;
+        (t.is_finite() && t > 0.).then(|| (camera::millimeters(p.x), camera::millimeters(p.z)))
     }
 
     fn terrain(&self, s: &State) -> Option<(i32, i32)> {
@@ -197,24 +268,39 @@ impl Ray {
         (self.dir.dot(feet) > 0. && score <= 1.).then_some(score)
     }
 
-    fn patrol<'a>(&self, s: &State<'a>) -> Option<&'a proto::MobSnapshot> {
-        s.combat
+    // Every drawn body stands for its whole pack, on a chamber floor as well.
+    fn pack(&self, s: &State) -> Option<u8> {
+        let (mut best, mut found) = (f32::MAX, None);
+        let mut offer = |pos, kind, id| {
+            if let Some(score) = self.hit(pos, kind)
+                && score < best
+            {
+                best = score;
+                found = Some(id);
+            }
+        };
+        let tactics = &s.combat.tactics;
+        if let Some(v) = &s.combat.room {
+            for p in s.staged(0.).iter().filter(|p| p.stage == v.flags & 3) {
+                offer(p.pos, p.kind as u8, world_state::ROOM_PACK);
+            }
+        }
+        for ((m, lead), pack) in s
+            .combat
             .mobs
             .iter()
-            .zip(&s.combat.tactics.patrols)
-            .zip(&s.combat.tactics.followers)
-            .filter(|((m, _), _)| s.challengeable(m) || (m.in_combat && m.pack.watchable))
-            .filter_map(|((m, lead), pack)| {
-                // Every drawn member stands for the whole pack.
-                let score = crate::world_state::followers(m)
-                    .map(|(i, kind)| (pack[i].pos, kind))
-                    .chain([(lead.pos, m.kind)])
-                    .filter_map(|(pos, kind)| self.hit(pos, kind))
-                    .min_by(f32::total_cmp)?;
-                Some((score, m))
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, m)| m)
+            .zip(&tactics.patrols)
+            .zip(&tactics.followers)
+        {
+            if s.combat.room.is_none() && (s.challengeable(m) || (m.in_combat && m.pack.watchable))
+            {
+                offer(lead.pos, m.kind, m.id);
+                for (i, kind) in world_state::followers(m) {
+                    offer(pack[i].pos, kind, m.id);
+                }
+            }
+        }
+        found
     }
 
     fn target(&self, s: &State) -> Option<Cell> {
@@ -222,7 +308,7 @@ impl Ray {
         if let Some((_, p)) = b
             .units
             .iter()
-            .zip(s.combat.tactics.visual)
+            .zip(&s.combat.tactics.visual)
             .filter(|(u, _)| u.hp > 0)
             .filter_map(|(u, pose)| {
                 // A moving model still represents its latest authoritative tile.
@@ -232,38 +318,36 @@ impl Ray {
         {
             return Some(p);
         }
-        let (x, z) = if b.board_id.0 != 0 || s.belfry().is_some() {
-            let room = b;
-            if let Some(p) = room.active_pillar
+        let point = if b.board_id.0 != 0 || s.belfry().is_some() {
+            if let Some(p) = b.active_pillar
                 && s.combat.tactics.selected_spell.is_some()
-                && [0., 1.4].iter().any(|&h| {
-                    self.hit(world_state::tile(room, p) + Vec3::Y * h, 1)
-                        .is_some()
-                })
+                && [0., 1.4]
+                    .iter()
+                    .any(|&h| self.hit(world_state::tile(b, p) + Vec3::Y * h, 1).is_some())
             {
                 return Some(p);
             }
-            let distance = (world_state::position(room.origin).y - self.origin.y) / self.dir.y;
-            if !distance.is_finite() || distance <= 0. {
-                return None;
-            }
-            let point = self.origin + self.dir * distance;
-            (camera::millimeters(point.x), camera::millimeters(point.z))
+            self.level(b.origin)?
         } else {
             self.terrain(s)?
         };
-        let axis = |mm: i32, base: i32| i16::try_from((mm - base + 500).div_euclid(1000)).ok();
-        let cell = Cell::new(axis(x, b.origin.x_mm)?, axis(z, b.origin.z_mm)?);
-        let row = *b.walkable_mask.get(usize::try_from(cell.y).ok()?)?;
-        ((0..13).contains(&cell.x) && row & (1 << cell.x) != 0).then_some(cell)
+        cell(b.origin, &b.walkable_mask, point)
     }
+}
+
+/// The open cell of a 13 by 13 mask that holds this ground point.
+fn cell(origin: kernel::WorldPos, mask: &[u16; 13], (x, z): (i32, i32)) -> Option<Cell> {
+    let axis = |mm: i32, base: i32| i16::try_from((mm - base + 500).div_euclid(1000)).ok();
+    let cell = Cell::new(axis(x, origin.x_mm)?, axis(z, origin.z_mm)?);
+    let row = *mask.get(usize::try_from(cell.y).ok()?)?;
+    ((0..13).contains(&cell.x) && row & (1 << cell.x) != 0).then_some(cell)
 }
 
 #[expect(
     clippy::cast_precision_loss,
     reason = "CSS viewport coordinates fit in 24 bits"
 )]
-pub(super) fn pixels(v: i32) -> f32 {
+pub(crate) fn pixels(v: i32) -> f32 {
     v as f32
 }
 

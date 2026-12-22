@@ -1,44 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fixture, read } from './test/fixture.mjs';
-
-// [hp,max,shield,ap,mp,lp,max lp,ally,burn,poison,root,tile,lock,dodge,level,
-//  four resistances,room hp,room shield,facing,flags,bonus ap,bonus mp,
-//  four masteries,species,unowned,order,initiative,rank]
-function unit({hp=80,max=100,shield=0,ap=6,mp=3,ally=1,tile=0,flags=0,burn=0,kind=255,unowned=0,order=1,rank=0,res=[100,100,100,100]}) {
-  return [hp,max,shield,ap,mp,6,6,ally,burn,0,0,tile,34,25,4,...res,hp,shield,1,flags,0,0,4,0,0,0,kind,unowned,order,55,rank];
-}
-
-async function fight(overrides={}) {
-  const f=await fixture();
-  f.get('char-modal').close();
-  const log=[];
-  const s={turn:1,mine:1,slot:255,phase:1,local:0,acting:0,playback:0,pending:0,ready:0,ticks:0,revision:1,
-    order:[0,2,1,3],anchors:[],hover:255,forecast:[0],tracking:true,legal:true,
-    units:[unit({tile:78}),unit({tile:70,order:0,unowned:1}),
-      unit({ally:0,tile:90,hp:20,shield:10,kind:0,rank:8,flags:1|2,burn:2,res:[115,60,100,100]}),unit({ally:0,tile:91,kind:9})],
-    pads:[78,65,91,64,66,52,87,86,88,100,74,101],...overrides};
-  Object.assign(f.game,{
-    combat_stats:()=>[4,s.pending,s.turn,s.mine,s.slot,0,s.phase,s.local,s.acting,s.playback,0,0],
-    combat_unit:id=>s.units[id]??[],combat_name:i=>i>=4?'Fighter '+(i-4):'Spell',
-    combat_spell:slot=>slot<4?[2,0,1,4,0,25,0,0,0,0,1,0,0]:[],
-    combat_revision:()=>s.revision,combat_hover:()=>s.hover,combat_forecast:()=>s.forecast,combat_floaters:()=>s.anchors,
-    formation:()=>[240,s.ready,0,0,0,0,8,0,...s.order],turn_clock:()=>s.ticks,deployment:()=>s.pads,
-    encounter_id:()=>2,face_direction(){},
-    combat_card:(id,act)=>{log.push(['card',id,act]);return act && s.legal;},
-    combat_camera:(op,x,y)=>{log.push(['camera',op,x,y]);if(op===2) s.tracking=x>0;return s.tracking;},
-    deploy:tile=>log.push(['deploy',tile]),combat_action:a=>log.push(['action',a]),
-    combat_click:(x,y)=>{log.push(['click',x,y]);return s.legal;},cancel_selection:()=>{log.push(['cancel']);return s.slot!==255;}
-  });
-  const frame=f.app.combatHud(f.game,()=>{},f.hud,{combat(){}});
-  const draw=()=>{s.revision++;frame();};
-  frame();
-  f.app.worldKeys(f.game,{},()=>{},()=>{},()=>{},f.hud);
-  const press=(code,extra={})=>f.env.window.onkeydown({code,key:code==='Space'?' ':code,target:f.env.document.body,
-    preventDefault(){},stopImmediatePropagation(){},...extra});
-  return {...f,s,log,frame,draw,press,cards:()=>f.get('initiative').children};
-}
+import { read } from './test/fixture.mjs';
+import { fight, unit } from './test/fight.mjs';
 
 test('the turn order shows portrait, team, life, shield, order, Next, companion and leader on one card',async()=>{
   const {cards,get}=await fight();
@@ -152,15 +116,17 @@ test('Space acts on the own turn and recenters in every other live state, Home a
   assert.deepEqual(space({},{target:focused}),[]);
 });
 
-test('V toggles Follow Active, movement keys pan in view units, and blur releases them',async()=>{
+test('V steps through the three follow profiles, movement keys pan in view units, and blur releases them',async()=>{
   const {press,log,app,game,env,get,s}=await fight();
   log.length=0;
   press('KeyV');
-  assert.deepEqual(log.at(-1),['camera',2,0,0]);
-  assert.equal(get('follow-active').getAttribute('aria-pressed'),'false');
-  assert.match(get('follow-active').title,/off \[V\]/);
+  assert.deepEqual(log.at(-1),['camera',2,1,0]);
+  assert.match(get('follow-active').title,/relaxed \[V\]/);
   get('follow-active').click();
-  assert.equal(s.tracking,true);
+  assert.equal(s.profile,2);
+  assert.match(get('follow-active').getAttribute('aria-label'),/locked/);
+  press('KeyV');
+  assert.equal(s.profile,0);
   press('KeyD');
   press('KeyW');
   app.panFrame(game,1000);
@@ -181,31 +147,26 @@ test('V toggles Follow Active, movement keys pan in view units, and blur release
   assert.deepEqual(log,[]);
 });
 
-test('a right drag pans after six pixels, a right click still disarms, two fingers pan and zoom without a cast',async()=>{
+test('a finger that travels fourteen pixels cannot cast, and two fingers pan and zoom',async()=>{
   const {env,get,log,s}=await fight();
   globalThis.innerHeight=1000;
   const canvas=get('world-canvas'), base={preventDefault(){},stopImmediatePropagation(){}};
   const down=e=>canvas.onpointerdown({...base,button:0,...e}), move=e=>env.window.onpointermove(e);
-  s.slot=0;
   log.length=0;
-  down({button:2,clientX:10,clientY:10});
-  move({buttons:2,clientX:90,clientY:10});
-  assert.deepEqual(log.splice(0),[['cancel']]);
-  s.slot=255;
-  down({button:2,clientX:10,clientY:10});
-  log.length=0;
-  move({buttons:2,clientX:13,clientY:10});
-  assert.deepEqual(log,[]);
-  move({buttons:2,clientX:63,clientY:110});
-  assert.deepEqual(log.splice(0),[['camera',0,-.05,.1]]);
-  env.window.onpointerup({type:'pointerup',button:2});
-  move({buttons:2,clientX:93,clientY:110});
-  assert.deepEqual(log,[]);
-
   down({pointerType:'touch',pointerId:1,clientX:100,clientY:100});
   assert.deepEqual(log,[]);
   env.window.onpointerup({type:'pointerup',button:0,pointerId:1,clientX:100,clientY:100});
   assert.deepEqual(log.splice(0),[['click',100,100]]);
+  // A trembling finger covers more than fourteen pixels and still taps.
+  const tap=(...path)=>{
+    down({pointerType:'touch',pointerId:1,clientX:100,clientY:100});
+    for(const [clientX,clientY] of path) move({pointerId:1,clientX,clientY});
+    env.window.onpointerup({type:'pointerup',button:0,pointerId:1,clientX:100,clientY:100});
+    return log.splice(0);
+  };
+  assert.deepEqual(tap([105,100],[96,100],[104,103],[100,100]),[['click',100,100]]);
+  assert.deepEqual(tap([113,100],[100,100]),[['click',100,100]]);
+  assert.deepEqual(tap([114,100],[100,100]),[]);
   down({pointerType:'touch',pointerId:1,clientX:100,clientY:100});
   down({pointerType:'touch',pointerId:2,clientX:200,clientY:100});
   move({pointerId:2,clientX:240,clientY:100});
@@ -369,7 +330,7 @@ test('all eight states have an icon, a stylesheet rule and duration text in five
   assert.equal(row.children[4].lastElementChild.textContent,'','Guarded has no turn limit');
   app.stateIcons(row,unit({flags:255}),4);
   assert.deepEqual([row.children.length,row.dataset.more],[4,'+4']);
-  const keys=['ends_next_turn','next_refill','timeline','next','pad','auto_place','swap_hint','follow_on','follow_off','recenter','weak','resist','unpin'];
+  const keys=['ends_next_turn','next_refill','timeline','next','pad','auto_place','swap_hint','follow_tight','follow_soft','follow_lock','recenter','weak','resist','unpin'];
   const seen=new Map();
   for(const lang of ['en','fr','es','pt','ja']) {
     const text=readFileSync(new URL('../i18n/locales/'+lang+'.ftl',import.meta.url),'utf8');

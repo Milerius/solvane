@@ -1,7 +1,7 @@
 //! Body language derived from accepted poses and burst ages. It holds no state,
 //! so a snapshot that resets every pose cannot interrupt a recoil or a fall.
 //! Both renderers read the same matrices and bone palettes.
-use super::{AnimStep, BattleSnapshot, Cell, Impact, Tactics, Vec3, tile};
+use super::{AnimStep, BattleSnapshot, Impact, Tactics, Vec3};
 use bevy_math::Mat4;
 use sim_core::MobKind;
 use std::f32::consts::PI;
@@ -65,19 +65,12 @@ impl Tactics {
         life
     }
 
-    /// Point of interest of the accepted action on screen.
-    pub fn focus(&self, b: &BattleSnapshot) -> Vec3 {
-        let unit = match self.steps.first() {
-            Some(AnimStep::Cast { from, to, .. }) => return from.midpoint(*to),
-            Some(AnimStep::Impact(fx)) => return fx.pos,
-            Some(AnimStep::Slide { unit, .. }) => *unit,
-            _ if b.phase == proto::BattlePhase::Active => self.displayed_actor(b.active_unit),
-            _ => {
-                let center = tile(b, Cell::new(6, 6));
-                return self.bursts.last().map_or(center, |fx| fx.pos);
-            }
-        };
-        self.visual[usize::from(unit) & 7].pos
+    /// Caster and target of the spell on screen.
+    pub fn cast(&self) -> Option<[Vec3; 2]> {
+        match self.steps.first() {
+            Some(AnimStep::Cast { from, to, .. }) => Some([*from, *to]),
+            _ => None,
+        }
     }
 }
 

@@ -1,10 +1,3 @@
-struct Material {
-    origin: vec4<f32>,
-    major: vec4<f32>,
-    minor: vec4<f32>,
-    params: vec4<f32>, // tiles/m, relief in m, maximum waterline, 1-based id
-}
-
 @group(1) @binding(1) var pigment_xy: texture_2d<f32>;
 @group(1) @binding(2) var ormh: texture_2d<f32>;
 @group(1) @binding(11) var<uniform> ground: Material;
@@ -15,44 +8,88 @@ struct Material {
 @group(1) @binding(16) var meadow_ormh: texture_2d<f32>;
 @group(1) @binding(17) var<uniform> meadow: Material;
 
-struct Stone {
-    pigment: vec3<f32>,
-    slope: vec3<f32>,
-    ao: f32,
-    rough: f32,
-    metal: f32,
-    coverage: f32,
+@group(1) @binding(34) var<uniform> timber: Material;
+
+fn dressed_wall(base: Stone, m: Material, xy: texture_2d<f32>, data: texture_2d<f32>,
+                at: DetailFrame, eye: vec3<f32>, geo: vec3<f32>) -> Stone {
+    if (m.params.w==0.0) { return base; }
+    let cut=sample_detail(m,xy,data,scaled_frame(at,m.params.x),eye,geo,true);
+    let joint=smoothstep(0.13,0.41,cut.height);
+    let wall=mix(base.pigment,cut.dye,0.68)*(0.55+0.45*joint);
+    return Stone(wall,cut.slope,cut.ao,cut.rough,0.0,0.0);
 }
 
-fn parallax(height: texture_2d<f32>, uv: vec2<f32>, gx: vec2<f32>, gy: vec2<f32>,
-            view: vec3<f32>, scale: f32, d2: f32, waterline: f32) -> vec2<f32> {
-    let footprint=max(dot(gx,gx),dot(gy,gy));
-    if (!CINEMA || d2>=484.0 || scale==0.0 || view.z<=0.16 || footprint>0.0009) { return uv; }
-    var path = -view.xy*(scale/max(0.22,view.z));
-    path *= min(1.0,0.035/max(length(path),0.00001));
-    path *= (1.0-smoothstep(16.0,22.0,sqrt(d2)))*smoothstep(0.16,0.30,view.z);
-    if (dot(path,path)<0.25*footprint) { return uv; }
-    // The interface is a plane through the relief. Stop at it before tracing
-    // submerged mortar. Keep the two final material reads anisotropic.
-    let start=textureSampleGrad(height,height_repeat,uv,gx,gy).a;
-    if (start<waterline-0.023) { return uv; }
-    var previous = 1.0-max(waterline,start);
-    for (var i=1; i<=8; i++) {
-        let t = f32(i)*0.125;
-        let h = textureSampleGrad(height,height_repeat,uv+t*path,gx,gy).a;
-        let delta = 1.0-t-max(waterline,h);
-        if (delta<=0.0) {
-            let at = t+0.125*delta/max(previous-delta,0.00001);
-            return uv+path*at;
-        }
-        previous=delta;
+fn cedar(base: Stone, m: Material, xy: texture_2d<f32>, data: texture_2d<f32>,
+         at: DetailFrame, eye: vec3<f32>, geo: vec3<f32>) -> Stone {
+    if (m.params.w==0.0) { return base; }
+    let plank=sample_detail(m,xy,data,scaled_frame(at,m.params.x),eye,geo,true);
+    let grain=clamp(0.38+2.35*luminance(plank.dye),0.38,1.48);
+    let paint=smoothstep(0.01,0.15,max(base.pigment.g,base.pigment.b)-base.pigment.r);
+    let stained=mix(base.pigment*grain,plank.dye,mix(0.24,0.018,paint));
+    return Stone(stained,plank.slope,plank.ao,plank.rough,plank.aux,0.0);
+}
+
+fn pitched(base: Stone, p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, n: vec3<f32>, eye: vec3<f32>) -> Stone {
+    if (meadow.params.w==0.0) { return base; }
+    // Project in the slope plane. Positive rows always run from ridge to eave.
+    // Interpolated normals turn through the round terracotta ridge. Anchor
+    // the chart to its triangle so rows do not swim across the cap.
+    let face=unit(cross(dx,dy)*100000.0);
+    let plane=select(-face,face,dot(face,n)>0.0);
+    let axis=unit(cross(vec3<f32>(0,1,0),plane));
+    let at=detail_plane(p,dx,dy,axis,unit(cross(plane,axis)));
+    let d=sample_detail(meadow,meadow_xy,meadow_ormh,scaled_frame(at,meadow.params.x),eye,n,true);
+    let groove=smoothstep(0.12,0.49,d.height);
+    let terra=mix(base.pigment,d.dye,0.65);
+    let slate=base.pigment*(0.37+1.23*d.dye.r);
+    let clay=select(terra,slate,base.pigment.b>base.pigment.r);
+    return Stone(clay*(0.46+0.54*groove),d.slope,d.ao,d.rough,0.0,0.0);
+}
+
+fn elevation(base: Stone, p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, n: vec3<f32>, at: DetailFrame) -> Stone {
+    let c=base.pigment;
+    let eye=frame.cam_pos.xyz-p;
+    let roof_tint=c.r>2.25*c.g || c.b>c.r*1.17;
+    let slope=n.y>0.29 && n.y<0.999;
+    if (family.x==4u && slope && p.y>1.55 && (roof_tint || (n.y>0.51 && c.r<0.24))) {
+        return pitched(base,p,dx,dy,n,eye);
     }
-    return uv+path;
+    if (family.x==6u) {
+        return cedar(base,ground,pigment_xy,ormh,at,eye,n);
+    }
+    if (family.x==4u && (c.r<0.36 || (c.g<0.23 && c.r>1.72*c.g))) {
+        return cedar(base,timber,terrain_albedo,terrain_normal_ao,at,eye,n);
+    }
+    // Limewashed upper stories retain their authored warm color. Foundation
+    // courses, quoins, arches, pale trim and stand-alone pillars are ashlar.
+    if (family.x==4u && abs(n.y)<0.28 && c.r>0.54 && c.g<0.84*c.r && p.y>1.1) {
+        if (cliff.params.w==0.0) { return base; }
+        let d=sample_detail(cliff,cliff_xy,cliff_ormh,scaled_frame(at,cliff.params.x),eye,n,true);
+        let stucco=mix(c,d.dye,0.62)*mix(0.68,1.0,smoothstep(0.14,0.45,d.height));
+        return Stone(stucco,d.slope*1.24,d.ao,d.rough,0.0,0.0);
+    }
+    return dressed_wall(base,ground,pigment_xy,ormh,at,eye,n);
+}
+
+fn woody(base: Stone, at: DetailFrame, n: vec3<f32>, eye: vec3<f32>) -> Stone {
+    if (ground.params.w==0.0) { return base; }
+    let leaf=family.x==8u;
+    // The hollow logs in Whispering Grove share a primitive with pale
+    // stepping stones and tufts of moss. Only the warm timber has bark.
+    if (!leaf && base.pigment.r<1.17*base.pigment.g) { return base; }
+    let d=sample_detail(ground,pigment_xy,ormh,scaled_frame(at,ground.params.x),eye,n,!leaf);
+    let value=mix(base.pigment,d.dye,0.79)*(0.69+0.54*d.height);
+    let color=select(value,base.pigment*(0.76+0.66*d.height),leaf);
+    return Stone(color,d.slope,d.ao,d.rough,0.0,0.0);
 }
 
 fn sample_stone(m: Material, pigment_tex: texture_2d<f32>, data_tex: texture_2d<f32>,
                 p: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, u: vec3<f32>, v: vec3<f32>,
                 geo: vec3<f32>, color: vec3<f32>, front: bool, ground_face: bool) -> Stone {
+    if (family.x==2u && !ground_face) {
+        let stone=Stone(color,vec3<f32>(0),1.0,0.72,0.0,0.0);
+        return dressed_wall(stone,m,pigment_tex,data_tex,detail_plane(p,dx,dy,u,v),frame.cam_pos.xyz-p,geo);
+    }
     let id = u32(m.params.w)-1u;
     let film = camera.film[id];
     let pool = camera.pool[id];

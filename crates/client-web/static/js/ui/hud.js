@@ -139,7 +139,7 @@ function worldHud(game,record,audio) {
     return guide(monster);
   }
   return {deck,atelier,sky,arrival,speech,accept:quests.accept,encyclopedia:guide,achievements:achievements(game,requests,openMonster),
-    ...requests,...rewards,dungeon,focus,preview,story,workshop,atlas,glyphs,stables,enter,render,record,ensureCatalog,talk:quests.talk,equipment,busy:actions.busy};
+    inspect:openMonster,...requests,...rewards,dungeon,focus,preview,story,workshop,atlas,glyphs,stables,enter,render,record,ensureCatalog,talk:quests.talk,equipment,busy:actions.busy};
 }
 function worldOverlays(game,hud,chat) {
   const npc=get('npc-modal'), altar=get('altar-modal'), quest=get('quest-modal');

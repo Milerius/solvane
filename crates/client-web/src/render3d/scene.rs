@@ -1,5 +1,5 @@
 //! Rigid Blender pivots. Mesh buffers are shared by all instances.
-use super::{Gl, JsResult};
+use super::{Gl, JsResult, hero::model as stand};
 use crate::{
     glb,
     world_state::{Pose, position},
@@ -316,8 +316,7 @@ impl Chunk {
                         * Mat4::from_scale(Vec3::new(1., lift, 1.));
                 }
                 Motion::Skiff => {
-                    *model = Mat4::from_translation(s.zone.skiff.pos)
-                        * Mat4::from_rotation_y(s.zone.skiff.yaw)
+                    *model = stand(s.zone.skiff.pos, s.zone.skiff.yaw, 0.)
                         * Mat4::from_rotation_x(0.026 * (t * 1.72).sin())
                         * Mat4::from_rotation_z(0.038 * (t * 2.15).sin());
                 }
@@ -354,7 +353,7 @@ impl Chunk {
                 && s.dungeon().is_none()
                 && s.net.online
                 && s.outside_arena(pos, 2.);
-            self.models[0] = Mat4::from_translation(pos) * Mat4::from_rotation_y(yaw + PI);
+            self.models[0] = stand(pos, yaw + PI, 0.);
         }
         for (i, o) in self.objects[1..].iter_mut().enumerate() {
             if self.nodes[usize::from(o.node)].name == "Mob_BellArchon_Boss" {
@@ -393,53 +392,29 @@ fn echo_model(s: &super::State, t: f32) -> Option<Mat4> {
     if let Some(kind) = s.hero.preview_monster {
         return matches!(kind, 3 | 16).then(|| chambers::display_model(s, 1.));
     }
-    let mut body = Mat4::IDENTITY;
-    let (pos, yaw, tilt, lunge) = if let Some(room) = &s.combat.room {
-        let p = room
-            .pack
-            .iter()
-            .find(|p| p.0 == sim_core::MobKind::BelfryEcho as u8)?;
-        (position(sim_core::spine::point(p.1)), 0., 0., 0.)
-    } else if let Some(b) = &s.combat.battle {
-        let u = b.units.iter().find(|u| {
-            matches!(
-                u.kind,
-                Some(sim_core::MobKind::HollowEcho | sim_core::MobKind::BelfryEcho)
-            )
-        })?;
-        let p = s.combat.tactics.visual.get(usize::from(u.id))?;
-        let life = s.combat.tactics.life(b, u.id);
-        if life.gone {
-            return None;
-        }
-        body = life.body(u.kind?, if s.ui.reduced_motion { 0. } else { t }, u.id);
-        (
-            p.pos + life.recoil + Vec3::Y * p.hop,
-            p.yaw,
-            p.tilt,
-            p.lunge(),
-        )
+    let mut stand = if s.combat.room.is_some() || s.combat.battle.is_some() {
+        use sim_core::MobKind::{BelfryEcho, HollowEcho};
+        chambers::foe(s, &[HollowEcho, BelfryEcho], t)?
     } else {
         let (_, p) = s
             .combat
             .mobs
             .iter()
-            .zip(s.combat.tactics.patrols)
+            .zip(&s.combat.tactics.patrols)
             .find(|(m, _)| m.id == sim_core::HOLLOW_ECHO.id && m.alive && !m.in_combat)?;
-        (p.pos, p.yaw, 0., 0.)
+        chambers::Stand {
+            pos: p.pos,
+            yaw: p.yaw,
+            tilt: 0.,
+            lunge: 0.,
+            body: Mat4::IDENTITY,
+        }
     };
     // A slow hover on two unrelated rhythms never looks like a loop.
     let t = if s.ui.reduced_motion { 0. } else { t };
-    let lift = 0.026 * (t * 2. * FRAC_PI_4).sin() + 0.05 * (t * 0.61).sin();
-    let tilt = tilt + 0.045 * (t * 0.83).sin();
-    Some(
-        Mat4::from_translation(pos + Vec3::Y * lift)
-            * Mat4::from_rotation_y(yaw)
-            * Mat4::from_translation(Vec3::Z * lunge)
-            * Mat4::from_rotation_z(-tilt)
-            * body
-            * Mat4::from_rotation_y(PI),
-    )
+    stand.pos.y += 0.026 * (t * 2. * FRAC_PI_4).sin() + 0.05 * (t * 0.61).sin();
+    stand.tilt += 0.045 * (t * 0.83).sin();
+    Some(stand.model())
 }
 
 fn koi(t: f32, offset: f32) -> Mat4 {
@@ -447,13 +422,12 @@ fn koi(t: f32, offset: f32) -> Mat4 {
     let center = position(sim_core::POND_CENTER);
     let pos = center + Vec3::new(1.39 * t.cos(), -0.015 + 0.014 * a.cos(), 0.84 * a.sin());
     let yaw = (-1.39 * t.sin()).atan2(1.68 * a.cos()) + 0.12 * (t * 13.).sin();
-    Mat4::from_translation(pos) * Mat4::from_rotation_y(yaw)
+    stand(pos, yaw, 0.)
 }
 
 pub fn cairn(n: &glb::Node, hero: &Pose, t: f32) -> Mat4 {
     let bob = 0.18 + 0.075 * (t * 2.45).sin();
-    Mat4::from_translation(hero.pos + Vec3::Y * bob)
-        * Mat4::from_rotation_y(hero.yaw + t * 0.53)
+    stand(hero.pos + Vec3::Y * bob, hero.yaw + t * 0.53, 0.)
         * n.transform
         * Mat4::from_rotation_y(-t * 0.36)
 }

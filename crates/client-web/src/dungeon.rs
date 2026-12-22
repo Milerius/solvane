@@ -25,13 +25,7 @@ impl Game {
             u32::from(v.belfry()),
             hp,
             max,
-            u32::try_from(
-                v.pack
-                    .iter()
-                    .filter(|p| sim_core::spine::room(p.1) == v.flags & 3)
-                    .count(),
-            )
-            .unwrap_or_default(),
+            u32::try_from(crate::world_state::quarry(v).count()).unwrap_or_default(),
             u32::from(s.combat.tactics.pending.is_some()),
         ]
     }

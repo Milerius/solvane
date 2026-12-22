@@ -111,9 +111,15 @@ function checkCast(gl,frames,meshes,id,stage,walking) {
   const actors=records.map(([asset,i])=>meshes.get(asset)?.[i]).filter(n=>n?.startsWith('Mob_'));
   const rooms=id===8?[['BronzeSentinel'],['TideLurker','ThornStalker'],['BellArchon_Boss']]:
     [['ThornWisp'],['TideSentinel'],['BellArchon']];
-  const visible=rooms.slice(stage-1,stage+Number(walking)).flat();
+  // Each courtyard fills up to four, five, then six bodies with onlookers.
+  // They share three textured meshes and never enter the fight.
+  const crowd=id===8?['BellHound','ThornWisp','TideSentinel','BellHound','ThornWisp']:
+    ['TideSentinel','ThornWisp','TideSentinel','ThornWisp','BellHound'];
+  const onlookers=id===8?[2,3,5]:[3,3,5];
+  const visible=[stage,...(walking && stage<3?[stage+1]:[])].flatMap(room=>
+    [...rooms[room-1],...(walking?crowd.slice(0,onlookers[room-1]):[])]);
   assert.deepEqual(new Set(actors),new Set(visible.map(name=>'Mob_'+name)),
-    walking?'current and adjacent patrols':'active encounter cast');
+    walking?'current and adjacent patrols with their onlookers':'active encounter cast');
 }
 
 function exercise(game,gl,frames,calls,id,send,advance,meshes) {
@@ -141,17 +147,17 @@ function exercise(game,gl,frames,calls,id,send,advance,meshes) {
     near(arena[2],[0,-19,-40][stage-1]);
     grid(gl,stage);
     for(const style of [1,2,0]) {
-      game.toggle_tactical_mode();
+      const code=game.board_view(0);
       advance(1);
       const packet=inspect();
       near(packet.fx[2],style);
-      assert.equal(game.is_tactical_mode(),style!==0);
+      assert.equal(code%3,style);
       grid(gl,stage);
     }
     send(stage+'-active');
     advance(3);
     for(const [duration,opacity] of [[22,0],[2,1],[22,.4]]) {
-      game.toggle_occlusion_mode();
+      game.board_view(1);
       advance(duration);
       near(inspect().fx[1],opacity);
     }

@@ -341,7 +341,11 @@ fn linear_channel(byte: u8) -> f32 {
     if c <= 0.04045 {
         c / 12.92
     } else {
-        ((c + 0.055) / 1.055).powf(2.4)
+        // x^2.4 is x^2 times the fifth root of x^2. Newton steps settle to f32
+        // precision over this range, and spare the page a linked `powf`.
+        let square = ((c + 0.055) / 1.055) * ((c + 0.055) / 1.055);
+        let root = (0..16).fold(1., |y: f32, _| 0.8 * y + 0.2 * square / (y * y * y * y));
+        square * root
     }
 }
 
@@ -353,6 +357,15 @@ pub fn resolve_dye_linear(dyes: DyePalette) -> [[f32; 3]; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_channel_matches_the_srgb_transfer_curve() {
+        for byte in 11..=255_u8 {
+            let exact = ((f64::from(byte) / 255. + 0.055) / 1.055).powf(2.4);
+            let found = f64::from(linear_channel(byte));
+            assert!((found / exact - 1.).abs() < 1e-6, "{byte}");
+        }
+    }
 
     #[test]
     fn equipment_presets_round_trip_for_every_order() {

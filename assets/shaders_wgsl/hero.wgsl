@@ -16,7 +16,7 @@ struct CastVertex {
 }
 
 struct HeroPixel {
-    @builtin(position) clip: vec4<f32>,
+    @invariant @builtin(position) clip: vec4<f32>,
     @location(0) pos: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) tangent: vec4<f32>,
@@ -252,6 +252,7 @@ fn hero_pixel(id: u32, v: Posed, tangent: vec4<f32>, uv: vec2<f32>, pigment: vec
     return HeroPixel(frame.view_proj*vec4<f32>(v.world,1.0),v.world,geometric(m,v.normal),t,uv,id,pigment);
 }
 
+// @part classic_actor_vertices
 @vertex
 fn hero_vs(input: HeroVertex, @builtin(instance_index) i: u32) -> HeroPixel {
     let id = instance_ids[i];
@@ -280,6 +281,7 @@ fn cast_shadow(input: CastVertex, @builtin(instance_index) i: u32) -> @builtin(p
     return frame.light_vp * vec4<f32>(v.world,1.0);
 }
 
+// @part actor_finish
 fn dye(id: u32, mask: vec4<f32>) -> vec3<f32> {
     let zone = u32(surfaces[id].emission_zone.w);
     if (zone > 0u && zone <= 6u) { return surfaces[id].dyes[zone-1u].rgb; }
@@ -308,7 +310,10 @@ fn hero_fs(input: HeroPixel, @builtin(front_facing) front: bool) -> @location(0)
     let relief = textureSample(hero_normal,linear_repeat,input.uv).rgb;
     let base = albedo*input.pigment*dye(id,mask)*surfaces[id].color.rgb;
     let geo = normalize(input.normal);
-    let tangent = normalize(input.tangent.xyz - geo*dot(geo,input.tangent.xyz));
+    let t_raw = input.tangent.xyz - geo*dot(geo,input.tangent.xyz);
+    let t_len = dot(t_raw,t_raw);
+    let t_fallback = normalize(cross(select(vec3<f32>(0,1,0),vec3<f32>(1,0,0),abs(geo.y) > 0.95),geo));
+    let tangent = select(t_fallback,t_raw*inverseSqrt(t_len),t_len > 1e-8);
     let bitangent = cross(geo,tangent)*input.tangent.w;
     let mapped = mat3x3<f32>(tangent,bitangent,geo)*vec3<f32>(relief.xy*2.0-1.0,relief.z);
     let n = normalize(select(-mapped,mapped,front));

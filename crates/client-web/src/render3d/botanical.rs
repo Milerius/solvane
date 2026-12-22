@@ -13,7 +13,7 @@ pub fn visible(s: &State) -> bool {
     s.hero.preview_monster.is_none()
         && s.dungeon().is_none()
         && crate::zone_view::island(s.zone.space)
-        && (s.combat.battle.is_none() || !s.combat.tactics.full_tactical())
+        && (s.combat.battle.is_none() || !s.combat.tactics.tactical())
 }
 
 struct Batch {
@@ -41,7 +41,7 @@ struct Pass {
     vp: Uniform,
     time: Uniform,
     material: Cached<i32>,
-    lighting: Option<[Uniform; 3]>,
+    lighting: Option<[Uniform; 4]>,
 }
 
 impl Pass {
@@ -58,8 +58,10 @@ impl Pass {
             None
         } else {
             gl.uniform1i(Some(&u("bark")?), 10);
+            // Linked shadow samplers default to unit 0. Unit 11 is the optional detail array.
             gl.uniform1i(Some(&u("u_shadow")?), 0);
-            Some(program.uniforms(gl, &["u_light", "camera[0]", "climate"])?)
+            gl.uniform1i(Some(&u("pbr")?), 11);
+            Some(program.uniforms(gl, &["u_light", "camera[0]", "climate", "u_combat_fx"])?)
         };
         Ok(Self {
             vp: u("vp")?,
@@ -220,9 +222,10 @@ impl Plants {
         gl.cull(false);
         matrix(gl, &pass.vp, vp);
         gl.uniform1f(Some(&pass.time), time);
-        if let (Some([light, camera, climate]), Some(frame)) = (&pass.lighting, frame) {
+        if let (Some([light, camera, climate, fx]), Some(frame)) = (&pass.lighting, frame) {
             matrix(gl, light, frame.sun);
             gl.uniform4fv_with_f32_array(Some(climate), &frame.climate);
+            gl.uniform4fv_with_f32_array(Some(fx), &frame.combat_fx);
             gl.uniform4fv_with_f32_array(Some(camera), frame.camera.as_flattened());
         }
         for b in self.batches.iter().filter(|b| b.count > 0) {
