@@ -23,7 +23,7 @@ export function assembleCinema(classic,stages) {
   const lit=[stages.shadows,stages.surface];
   const programs={
     world:[...lit,shared.world_geometry,stages.pbr,stages.world],
-    hero:[...lit,shared.actor_pose,stages.hero],
+    hero:[...lit,shared.actor_pose,shared.actor_finish,stages.hero],
     botanical:[...lit,shared.plants,shared.leaf_cutoff,stages.botanical],
     water:[stages.shadows,shared.water_vertex,shared.waves,shared.water_optics,shared.rain_fx,stages.water],
     grass:[stages.grass],

@@ -1842,6 +1842,9 @@ def check_inventory(folder):
             permitted.update(filenames(tile, size))
         permitted.update(f"{tile.key}_1k_{role}.ktx2" for role in ("pigment_xy", "ormh"))
     for path in folder.iterdir():
+        # The independent world detail release owns this directory and its own byte cap.
+        if path.name == "world" and path.is_dir() and not path.is_symlink() and (path/"manifest.json").is_file():
+            continue
         check(path.name in permitted and path.is_file() and not path.is_symlink(),
               f"Unexpected pack entry {path.name}. Move it outside the runtime directory.")
 

@@ -1,4 +1,4 @@
-import { blockFile, formats, gpuBytes, rgba, requirePbr, validateBlocks, validateManifest, verifyBytes }
+import { blockFile, formats, gpuBytes, rgba, requirePbr, validateBlocks, validateDetail, validateManifest, verifyBytes }
   from './pbr_manifest.js?v=32';
 import { webpLevels } from './pbr_decode.js?v=32';
 
@@ -102,22 +102,61 @@ export function blockReader(load,url,index,format) {
   };
 }
 
-export async function openPack(preferred,signal,load=fetch) {
-  const {revision,blocks}=parse(await get(load,root+'release.json',signal));
+async function openRelease({revision,blocks},validate,preferred,signal,load) {
   requirePbr(typeof revision==='string' && /^[a-f0-9]{64}$/.test(revision),'release');
   const url=root+revision+'/';
   const raw=await verifyBytes(await get(load,url+'manifest.json',signal),revision);
-  const doc=validateManifest(parse(raw),raw.length);
+  const doc=validate(parse(raw),raw.length);
   const fallback=(m,n,base,signal)=>webpLevels(m,n,base,r=>get(load,url+r.file,signal,r));
   if(formats[preferred] && blocks && globalThis.DecompressionStream) {
     try {
       const index=await verifyBytes(await get(load,url+'blocks/index.json',signal),blocks);
       const entries=validateBlocks(parse(index),doc,preferred);
-      return {revision,doc,format:preferred,levels:blockReader(load,url+'blocks/',entries,preferred)};
+      return {revision,doc,format:preferred,fallback,levels:blockReader(load,url+'blocks/',entries,preferred)};
     } catch(error) {
       if(signal.aborted) throw error;
       // An absent or stale optional block release has no effect on the WebP path.
     }
   }
-  return {revision,doc,format:rgba,levels:fallback};
+  return {revision,doc,format:rgba,fallback,levels:fallback};
+}
+
+async function optional(signal,ms,read) {
+  signal.throwIfAborted();
+  const timeout=new AbortController();
+  const abort=()=>timeout.abort();
+  const limit=setTimeout(abort,ms);
+  signal.addEventListener('abort',abort,{once:true});
+  try {
+    return await read(timeout.signal);
+  } catch(error) {
+    if(signal.aborted) throw error;
+    // Neither a stalled preview nor a partial rollout can disable terrain.
+  } finally {
+    clearTimeout(limit);
+    signal.removeEventListener('abort',abort);
+  }
+}
+
+export async function openPack(preferred,signal,load=fetch) {
+  const pointer=parse(await get(load,root+'release.json',signal));
+  const [base,world]=await Promise.all([
+    openRelease(pointer,validateManifest,preferred,signal,load),
+    pointer.world && optional(signal,5000,s=>openRelease(pointer.world,validateDetail,preferred,s,load))
+  ]);
+  if(!world) return base;
+  const materials=base.doc.materials.concat(world.doc.materials);
+  const release=m=>m.auxiliary?world:base;
+  return {
+    revision:base.revision,worldRevision:world.revision,doc:{...base.doc,materials},format:base.format,
+    formats:materials.map(m=>release(m).format),
+    preview(signal) {
+      const {preview}=world.doc;
+      return optional(signal,1800,s=>get(load,root+world.revision+'/'+preview.file,s,preview));
+    },
+    levels(m,n,tail,signal,format) {
+      const pack=release(m);
+      return (format===rgba?pack.fallback:pack.levels)(m,n,tail,signal);
+    }
+  };
 }

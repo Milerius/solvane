@@ -1,7 +1,13 @@
 // The only allowed origins and file names are derived from the foundry contract.
 // Keep this module in the optional Worker graph, away from first paint.
 export const ids=['limestone_cobbles','mossy_cliff_strata','honey_cedar_planks','sun_meadow_loam'];
+export const detailIds=['couture_twill','stitched_leather','hammered_metal','limestone_ashlar',
+  'sunlit_plaster_stucco','terracotta_slate_roof','furrowed_bark','veined_leaf_blossom'];
+const detailPhysical=[[.38,1.15,0],[.28,1.35,0],[.24,1.12,0],[2.88,42,0],
+  [2.16,6.4,0],[2.52,69,0],[1.65,26,0],[1.5,4.7,0]];
+export const detailQuanta=[[48,48,7,23],[15,23,7,63]];
 export const rgba='rgba8unorm';
+export const previewBytes=detailIds.length*gpuBytes(64,rgba);
 export const formats={'bc7-rgba-unorm':'bc7','astc-4x4-unorm':'astc'};
 export const mib=1024**2;
 const tiers=['Fast 1K','Balanced 2K','Cinema 4K'];
@@ -30,20 +36,22 @@ export function gpuBytes(size,format) {
   return total;
 }
 
-function checkBasis(m,i) {
-  requirePbr(m?.id===ids[i] && tuple([m.tileMetres,m.reliefMm,m.maxWaterline],physical[i]),'material');
+function checkBasis(m,i,detail=false) {
+  const props=detail?detailPhysical[i]:physical[i];
+  requirePbr(m?.id===(detail?detailIds:ids)[i] && tuple([m.tileMetres,m.reliefMm,m.maxWaterline],props),'material');
+  if(detail) requirePbr(m.auxiliary===(i===1?'hide':i===7?'transmission':'metal'),'auxiliary');
   requirePbr(Array.isArray(m.basis) && m.basis.length===3 &&
     m.basis.every(b=>vector(b,3) && b.every(x=>Math.abs(x)<4)),'invalid basis');
   const [,a,b]=m.basis, dot=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2];
   requirePbr(dot(a,a)*dot(b,b)-dot(a,b)**2>1e-8,'degenerate basis');
-  const sizes=i===0?[512,1024,2048,4096]:[512,1024,2048];
+  const sizes=!detail && i===0?[512,1024,2048,4096]:[512,1024,2048];
   requirePbr(tuple(Object.keys(m.tiers).map(Number),sizes),'unexpected tiers');
   for(const size of sizes) {
     const t=m.tiers[size];
     requirePbr(Number.isFinite(t.pxPerM) && Math.abs(t.pxPerM-size/m.tileMetres)<=.00051,'density');
-    const keys=size===512?['webp']:size===1024?['ktx2']:['webp','deliveryRecipe'];
+    const keys=size===512?['webp']:size===1024 && !detail?['ktx2']:['webp','deliveryRecipe'];
     requirePbr(tuple(Object.keys(t).filter(k=>k!=='pxPerM').sort(),keys.sort()),'incomplete tier');
-    for(const key of keys) checkMaps(m.id,t[key],size,key);
+    for(const key of keys) checkMaps(m.id,t[key],size,key,detail);
   }
 }
 
@@ -70,8 +78,8 @@ function checkBasisSource(r,size) {
   requirePbr(r.prefix512.bytes===r.mipOffsets[0],'KTX2 prefix');
 }
 
-function checkMaps(id,list,size,key) {
-  const roles=key==='webp'?triple:pair;
+function checkMaps(id,list,size,key,detail) {
+  const roles=key==='webp' && !detail?triple:pair;
   requirePbr(Array.isArray(list) && tuple(list.map(r=>r.role),roles),'incomplete or duplicate roles');
   for(const r of list) {
     const label=size===512?'512':(size/1024)+'k';
@@ -121,8 +129,33 @@ export function validateManifest(doc,length=doc?.packBytes-doc?.assetBytes) {
     tuple(stream.targets,Object.keys(formats)) && tuple(stream.upperLevels,[2048,4096]) &&
     stream.requests===2 && stream.uploadsPerFrameBytes===2*mib && sampler.address==='repeat' &&
     [sampler.min,sampler.mag,sampler.mipmap].every(f=>f==='linear'),'stream');
-  materials.forEach(checkBasis);
+  materials.forEach((m,i)=>checkBasis(m,i));
   budgets(doc,length);
+  return doc;
+}
+
+// Its own digest and budget allow an incomplete detail release to fall back
+// independently. The terrain v1 revision and all of its wire caps stay intact.
+export function validateDetail(doc,length=doc?.packBytes-doc?.assetBytes) {
+  requirePbr(doc?.schema==='solvane.pbr.detail.v1' && doc.bootBytes===0 && doc.wasmBytes===0,'detail schema');
+  const {materials,channels,quantizationDenominators:q}=doc;
+  requirePbr(Array.isArray(materials) && materials.length===detailIds.length,'detail count');
+  requirePbr(doc.encoding==='lossless straight RGBA' && doc.orientation==='top left, repeat, tangent +Y up' &&
+    channels?.pigment_xy==='normal XY, minor, major' && channels.ormh==='AO, roughness, auxiliary, height' &&
+    Array.isArray(q) && q.length===2 && q.every((x,i)=>tuple(x,detailQuanta[i])),'detail encoding');
+  checkReceipt(doc.preview,previewBytes);
+  requirePbr(doc.preview.file==='detail_64.bin' && doc.preview.bytes===previewBytes,'preview');
+  let total=previewBytes,starters=previewBytes;
+  materials.forEach((m,i)=>{
+    checkBasis(m,i,true);
+    for(const n of [512,1024,2048]) for(const r of m.tiers[n].webp) {
+      total+=r.bytes;
+      if(n===512) starters+=r.bytes;
+    }
+  });
+  requirePbr(doc.assetBytes===total && doc.packLimitBytes===48*mib && doc.packBytes<=48*mib &&
+    doc.packBytes===total+length && length>0 && length<=65536 &&
+    doc.starterBytes===starters && starters<=4*mib,'detail budget');
   return doc;
 }
 
@@ -132,8 +165,9 @@ export function blockFile(id,size,role,format) {
 
 export function validateBlocks(index,manifest,format) {
   const entries=index[formats[format]];
+  const detail=manifest.schema==='solvane.pbr.detail.v1';
   const totals=[0,0,0,0];
-  requirePbr(Object.keys(entries).length===18,'block count');
+  requirePbr(Object.keys(entries).length===(detail?4*detailIds.length:18),'block count');
   for(const {id,tiers} of manifest.materials) {
     for(const n of [1024,2048,4096]) {
       if(!tiers[n]) continue;
@@ -149,6 +183,7 @@ export function validateBlocks(index,manifest,format) {
       }
     }
   }
-  requirePbr(totals.every((n,i)=>n<=[2.5,9,30,48][i]*mib),'block wire cap');
+  const caps=detail?[5.5,22,86,86]:[2.5,9,30,48];
+  requirePbr(totals.every((n,i)=>n<=caps[i]*mib),'block wire cap');
   return entries;
 }

@@ -1,3 +1,27 @@
+// Unit 11 must have a complete array even for the first Classic draw and
+// the frame of a device loss. One black texel selects the original atlases.
+const placeholders=new WeakMap();
+export function bindDetail(gl,texture,write) {
+  const prior=gl.getParameter(gl.ACTIVE_TEXTURE);
+  try {
+    gl.activeTexture(gl.TEXTURE0+11);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY,texture??placeholders.get(gl)??null);
+    write?.(gl.TEXTURE_2D_ARRAY);
+  } finally { gl.activeTexture(prior); }
+}
+
+export function reserveDetail(canvas) {
+  try {
+    // Same context attributes as GlDisplay. WebGPU owns a separate canvas.
+    const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
+    if(!gl || placeholders.has(gl)) return;
+    const zero=gl.createTexture();
+    if(!zero) return;
+    bindDetail(gl,zero,target=>gl.texStorage3D(target,1,gl.RGBA8,1,1,1));
+    placeholders.set(gl,zero);
+  } catch { /* WebGPU also runs without an available GL context. */ }
+}
+
 // Rust owns the capability floor and final dispatch decision. No promise
 // re-enters a borrowed Game or holds a view into its growable WASM memory.
 function checkLimits(limits,supported) {
@@ -86,6 +110,10 @@ class Generation {
       this.report('WebGL2 unavailable',this.reason);
       this.onUnavailable?.();
     }
+    // GraphicsFrame is gated by the settings panel. A lost device must
+    // activate Fast even when the player keeps both overlays closed.
+    if(failed && fallback && this.onFallback) queueMicrotask(this.onFallback);
+    this.onFallback=null;
   }
 }
 
@@ -113,6 +141,7 @@ function bridge(generation) {
       }
     },
     setQuality(name) { return generation.active && generation.renderer.setQuality(name); },
+    onFallback(callback) { generation.onFallback=callback; },
     graphics() { return generation.active?generation.renderer.graphics():{mode:'low',lost:true}; },
     forecast(value) { if(generation.active) generation.renderer.forecast(value); },
     arrival(value) { if(generation.active) generation.renderer.arrival(value); },

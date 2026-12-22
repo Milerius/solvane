@@ -47,13 +47,19 @@ export function workerPort(port,open=openPack) {
     try {
       if(msg.type==='init') {
         const release=await open(msg.format,signal);
+        let preview;
+        if(msg.preview && release.preview) {
+          try { preview=await release.preview(signal); }
+          catch { /* Missing preview data never disables verified per-surface loads. */ }
+        }
         if(signal.aborted) return;
         pack=release;
-        send({type:'ready',format:pack.format,materials:pack.doc.materials,budget:pack.doc.budget});
+        send({type:'ready',format:pack.format,formats:pack.formats,worldRevision:pack.worldRevision,
+          materials:pack.doc.materials,budget:pack.doc.budget,preview},preview?[preview.buffer]:[]);
         return;
       }
       if(!pack || msg.revision!==pack.revision) throw Error('Stale PBR revision');
-      const levels=pack.levels(pack.doc.materials[index],size,base,signal);
+      const levels=pack.levels(pack.doc.materials[index],size,base,signal,msg.format);
       for await(const planes of packets(levels,signal)) {
         if(signal.aborted) return;
         await new Promise(resolve=>{

@@ -53,7 +53,7 @@ function geometry(device,id,bytes,zero) {
       const mount=mesh.name?.startsWith('Mount_');
       const cloak=kind==='hero' && /^(Equip_Cloak_|cloak_)/.test(mesh.name);
       const clump=kind==='botanical' && mesh.name?.startsWith('Cluster_');
-      return {id,kind,index,inputs,material,min,max,clump,mount,cloak,radius:Math.sqrt(radius)};
+      return {id,kind,name:mesh.name,index,inputs,material,min,max,clump,mount,cloak,radius:Math.sqrt(radius)};
     });
   });
   const size=Math.ceil(end/4)*4;

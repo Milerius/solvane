@@ -62,23 +62,41 @@ def stage(output, folder, material, size, records, index):
             index[name][filename] = row
 
 
-def build(output):
-    doc = json.loads(foundry.MANIFEST.read_bytes())
+def stage_world(output, folder, index):
+    import build_world_detail_pbr as world
+
+    doc = json.loads((world.PACK/"manifest.json").read_bytes())
+    for (recipe, _, _), material in zip(world.RECIPES, doc["materials"], strict=True):
+        basis = foundry.np.array(material["basis"], dtype="f")
+        for size, _ in world.delivery_sources(world.PACK, folder, recipe, basis):
+            records = material["tiers"][str(size)]["deliveryRecipe"]
+            stage(output, folder, material, size, records, index)
+
+
+def build(output, detail=False):
     index = {"bc7": {}, "astc": {}}
     with tempfile.TemporaryDirectory(dir=output) as temp:
         folder = Path(temp)
-        for recipe, material in zip(foundry.TILES, doc["materials"], strict=True):
-            tiers = material["tiers"]
-            stage(output, foundry.PACK, material, 1024, tiers["1024"]["ktx2"], index)
-            basis = foundry.pigment_axes(foundry.read_maps(foundry.PACK, recipe, recipe.size)[0])
-            for size in (2048, 4096):
-                if str(size) in tiers:
-                    maps = foundry.read_maps(foundry.PACK, recipe, size)
-                    foundry.write_pair(folder, recipe, maps, basis, size)
-                    del maps
-                    stage(output, folder, material, size, tiers[str(size)]["deliveryRecipe"], index)
+        if detail:
+            stage_world(output, folder, index)
+        else:
+            stage_terrain(output, folder, index)
     (output / "index.json").write_text(json.dumps(index, sort_keys=True, separators=(",", ":")))
 
 
+def stage_terrain(output, folder, index):
+    doc = json.loads(foundry.MANIFEST.read_bytes())
+    for recipe, material in zip(foundry.TILES, doc["materials"], strict=True):
+        tiers = material["tiers"]
+        stage(output, foundry.PACK, material, 1024, tiers["1024"]["ktx2"], index)
+        basis = foundry.pigment_axes(foundry.read_maps(foundry.PACK, recipe, recipe.size)[0])
+        for size in (2048, 4096):
+            if str(size) in tiers:
+                maps = foundry.read_maps(foundry.PACK, recipe, size)
+                foundry.write_pair(folder, recipe, maps, basis, size)
+                del maps
+                stage(output, folder, material, size, tiers[str(size)]["deliveryRecipe"], index)
+
+
 if __name__ == "__main__":
-    build(Path(sys.argv[sys.argv.index("--") + 1]))
+    build(Path(sys.argv[sys.argv.index("--") + 1]), "--world" in sys.argv)

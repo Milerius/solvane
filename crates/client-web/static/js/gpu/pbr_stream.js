@@ -1,4 +1,6 @@
-import { gpuBytes, mib, requirePbr, rgba } from './pbr_manifest.js?v=32';
+import { detailIds, gpuBytes, ids, mib, requirePbr, rgba } from './pbr_manifest.js?v=32';
+import { previewArray, primeWorker } from './pbr_preview.js?v=32';
+import { checked } from './cinema_errors.js?v=32';
 
 export function blockFormat(device) {
   if(device.features?.has('texture-compression-bc')) return 'bc7-rgba-unorm';
@@ -54,14 +56,45 @@ export function uploadStripe(queue,pair,plane,allowance) {
   return count*pitch;
 }
 
-function nextSize(size,format) {
-  return size===0?512:size===512 && format===rgba?2048:size*2;
+// A cliff bounding box can surround the camera even in a tight portrait.
+// Preserve the 4K paving tier, then spend the remaining large allocations on
+// the subject. Demand still decides which tiers are useful in the first place.
+function priority(index,size,px,ceiling) {
+  if(size===512) return 0;
+  if(size===1024) return 1;
+  if(index===0 && ceiling===4096 && px>2048) return 2;
+  if(index<ids.length) return index===2?5:6;
+  if(index<=6) return 3; // Couture
+  if(index<=9) return 4; // Architecture
+  return 5; // Trees and foliage
 }
 
-// Density is the projected width of one repeat in output pixels. Prefer small
-// starters for all visible surfaces before filling the closest high mip.
+// A camera change can leave all 2K allocations occupied by the previous
+// subject. Reuse a resident Fast tail only when strictly lower priorities
+// can fund the entire promotion, including the old pair during the copy.
+function makeRoom(step,slots,density,format,ceiling,space) {
+  let possible=space, victim;
+  slots.forEach((s,index)=>{
+    if(index===step.index || s.pair?.size!==2048) return;
+    const px=density[index]??0;
+    const rank=px<2048*.60?7:priority(index,2048,px,ceiling);
+    if(rank<=step.priority) return;
+    const encoding=s.format??format, tail=gpuBytes(1024,encoding);
+    possible+=gpuBytes(2048,encoding)-tail;
+    if(tail<=space && (!victim || rank>victim.rank || (rank===victim.rank && px<victim.px))) {
+      victim={index,size:1024,evict:true,rank,px};
+    }
+  });
+  if(possible>=gpuBytes(step.size,slots[step.index].format??format)) return victim;
+}
+
+function preferred(a,b) {
+  return !b || a.priority<b.priority || (a.priority===b.priority && a.px>b.px);
+}
+
+// Density is the projected width of one repeat in output pixels.
 export function chooseMip(slots,density,format,ceiling,now,space) {
-  let promote, evict;
+  let promote, evict, blocked;
   slots.forEach((s,index)=>{
     const size=s.pair?.size??0, px=density[index]??0;
     if(px>0) s.lastSeen=now;
@@ -73,13 +106,22 @@ export function chooseMip(slots,density,format,ceiling,now,space) {
     if(size>max || (size>512 && s.cold!=null && now-s.cold>=3000)) {
       if(!evict || s.lastSeen<evict.lastSeen) evict={index,size:size/2,evict:true,lastSeen:s.lastSeen};
     }
-    const next=nextSize(size,format);
-    if(s.failed || next>max || !s.hot || (size && s.hot<12) || gpuBytes(next,format)>space) return;
-    if(!promote || size<promote.base || (size===promote.base && px>promote.px)) {
-      promote={index,size:next,base:size,px};
-    }
+    const encoding=s.format??format;
+    // The original terrain WebPs jump from 512 to 2K. Every world detail
+    // pair has a Fast 1K step even on a device with no block compression.
+    const jump=index<ids.length && size===512 && encoding===rgba;
+    const next=size===0?512:jump?2048:size*2;
+    if(s.failed || next>max || !s.hot || (size && s.hot<12)) return;
+    const step={index,size:next,base:size,px,priority:priority(index,next,px,ceiling)};
+    if(gpuBytes(next,encoding)>space) {
+      if(preferred(step,blocked)) blocked=step;
+    } else if(preferred(step,promote)) promote=step;
   });
-  return evict??promote;
+  if(evict) return evict;
+  if(blocked && preferred(blocked,promote)) {
+    return makeRoom(blocked,slots,density,format,ceiling,space)??promote;
+  }
+  return promote;
 }
 
 function materialConstant(device,material,slot) {
@@ -97,12 +139,18 @@ function launch() {
   return new Worker(new URL('./pbr_worker.js?v=32',import.meta.url),{type:'module',name:'Sun-Ink materials'});
 }
 
-export function createStream(device,cinema,options={}) {
-  return new MaterialStream(device,cinema,options.workerFactory??launch);
+export function primeStream(device,options,signal) {
+  return primeWorker(options.workerFactory??launch,blockFormat(device),signal);
+}
+
+export function createStream(device,cinema,options={},warm) {
+  const stream=new MaterialStream(device,cinema,options.workerFactory??launch);
+  if(warm) stream.start(performance.now(),warm);
+  return stream;
 }
 
 class MaterialStream {
-  slots=Array.from({length:4},()=>({lastSeen:0}));
+  slots=ids.map(()=>({lastSeen:0}));
   pending=[];
   request=0;
   epoch=0;
@@ -114,13 +162,33 @@ class MaterialStream {
     this.device=device;
     this.factory=factory;
     this.empty=materialConstant(device);
-    this.sampler=materialSampler(device,cinema);
-    this.ceiling=Math.min(device.limits.maxTextureDimension2D,cinema?4096:2048);
+    this.preset(cinema);
     this.visibility=()=>{if(globalThis.document?.hidden) this.suspend()};
     globalThis.document?.addEventListener?.('visibilitychange',this.visibility);
   }
+  preset(cinema) {
+    this.sampler=materialSampler(this.device,cinema);
+    this.ceiling=Math.min(this.device.limits.maxTextureDimension2D,cinema?4096:2048);
+    if(this.job?.pair.size>this.ceiling) this.cancel();
+  }
   resident() {
-    return this.slots.reduce((sum,s)=>sum+(s.pair?.bytes??0),0);
+    return this.slots.reduce((sum,s)=>sum+(s.pair?.bytes??0),this.preview?.bytes??this.probing??0);
+  }
+  async showPreview(bytes) {
+    let array;
+    this.starter=null;
+    this.uploaded=this.probing=bytes.length;
+    try {
+      await checked(this.device,()=>{array=previewArray(this.device,bytes)});
+      if(this.disposed || !array) return;
+      this.preview=array;
+      this.epoch++;
+    } catch {
+      // A preview is optional even if the device rejects array allocation.
+    } finally {
+      if(this.preview!==array) array?.destroy();
+      this.probing=0;
+    }
   }
   cancel() {
     if(!this.job) return;
@@ -146,7 +214,12 @@ class MaterialStream {
   }
   fail(message) {
     if(!this.job) return this.stop(message);
-    this.slots[this.job.index].failed=true;
+    const {index}=this.job, slot=this.slots[index];
+    if(index>=ids.length && !slot.pair && slot.format!==rgba) {
+      // Retry the starter once from independent lossless images. Never mix
+      // a block-compressed tail and RGBA levels in the same texture.
+      slot.format=rgba;
+    } else slot.failed=true;
     this.error=message;
     this.cancel();
   }
@@ -156,10 +229,16 @@ class MaterialStream {
       if(m.type==='failed') return this.fail(m.message);
       if(m.type==='ready' && !this.revision) {
         requirePbr(m.format===rgba || m.format===blockFormat(this.device),'unsupported blocks');
-        requirePbr(m.materials?.length===4 && !!m.revision,'release');
+        const n=m.materials?.length;
+        requirePbr((n===ids.length || n===ids.length+detailIds.length) && !!m.revision,'release');
+        if(m.formats) requirePbr(m.formats.length===n && m.formats.every(
+          f=>f===rgba || f===blockFormat(this.device)),'unsupported slot format');
         this.format=m.format;
         this.revision=m.revision;
-        this.slots.forEach((s,i)=>s.constants=materialConstant(this.device,m.materials[i],i));
+        this.worldRevision=m.worldRevision;
+        if(m.worldRevision) this.starter=m.preview;
+        this.slots=m.materials.map((material,i)=>({lastSeen:0,format:m.formats?.[i]??m.format,
+          constants:materialConstant(this.device,material,i)}));
         return;
       }
       const {job}=this;
@@ -179,8 +258,9 @@ class MaterialStream {
       }
     } catch(error) { this.fail(error.message); }
   }
-  start(now) {
-    const worker=this.worker=this.factory();
+  start(now,warm) {
+    warm?.detach();
+    const worker=this.worker=warm?.worker??this.factory();
     worker.onmessage=event=>this.receive(event.data);
     worker.onerror=event=>{
       event.preventDefault?.();
@@ -188,7 +268,9 @@ class MaterialStream {
     };
     worker.onmessageerror=()=>{if(this.worker===worker) this.stop('Worker transfer failed')};
     this.initTime=now;
-    worker.postMessage({type:'init',request:++this.request,format:blockFormat(this.device)});
+    const request=++this.request;
+    if(!warm) worker.postMessage({type:'init',request,format:blockFormat(this.device),preview:true});
+    else if(warm.reply) this.receive(warm.reply);
   }
   commit(encoder,index,pair) {
     const slot=this.slots[index],old=slot.pair;
@@ -207,7 +289,7 @@ class MaterialStream {
 
   requestLevel(step,now,encoder,space) {
     const {index,size,base,evict}=step;
-    const {device,format}=this;
+    const {device}=this, {format}=this.slots[index];
     if(evict && gpuBytes(size,format)>space) return this.commit(encoder,index,null);
     // Keep an asynchronous allocation failure local to this pair. Do not copy
     // or expose either texture until both allocations have been confirmed.
@@ -224,13 +306,18 @@ class MaterialStream {
       const failure=errors.find(Boolean);
       if(failure) return this.fail(failure.message);
       if(evict) { job.complete=true; return; }
-      this.worker.postMessage({type:'promote',request,revision:this.revision,index,size,base});
+      this.worker.postMessage({type:'promote',request,revision:this.revision,index,size,base,format});
     }).catch(error=>{if(this.job===job) this.fail(error.message)});
   }
 
   trim(budget) {
     if(this.resident()+this.retiring<=budget) return;
     this.cancel();
+    if(this.preview && budget<this.preview.bytes) {
+      this.preview.destroy();
+      this.preview=null;
+      this.epoch++;
+    }
     const order=this.slots.slice().sort((a,b)=>a.lastSeen-b.lastSeen);
     for(const slot of order) {
       if(!slot.pair) continue;
@@ -257,6 +344,11 @@ class MaterialStream {
       this.trim(budget);
       const {job,slots,format,ceiling}=this;
       const space=budget-this.resident()-this.retiring;
+      // The one-shot preview fits below even a single 512 KiB stripe.
+      // A slow frame can defer promotion without hiding the new surfaces.
+      if(this.starter && this.starter.length<=space) {
+        return void this.showPreview(this.starter);
+      }
       if(job && job.pair.bytes>space) return this.cancel();
       if(paused && job?.planes.length) job.time=now;
       if(job && now-job.time>20000) return this.fail('Promotion timeout');
@@ -293,15 +385,18 @@ class MaterialStream {
       slot.constants?.buffer.destroy();
     }
     for(const p of this.pending) p.destroy();
+    this.preview?.destroy();
     this.empty.buffer.destroy();
   }
   bindings(index,fallback) {
     const slot=this.slots[index];
-    return slot.pair?[...slot.pair.views,slot.constants]:[...fallback,this.empty];
+    const views=slot?.pair?.views??this.preview?.pairs[index];
+    return views?[...views,slot.constants]:[...fallback,this.empty];
   }
   stats() {
     const bytes=this.resident();
-    return {format:this.format,uploaded:this.uploaded,error:this.error,bytes,
+    return {format:this.format,world:this.worldRevision,uploaded:this.uploaded,error:this.error,bytes,
+      formats:this.slots.map(s=>s.format),
       peak:bytes+this.retiring+(this.job?.pair.bytes??0),sizes:this.slots.map(s=>s.pair?.size??0)};
   }
 }

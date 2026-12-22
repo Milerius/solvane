@@ -45,6 +45,8 @@ out vec4 color;
 const vec3 honey=vec3(1.,.42,.095);
 
 #include "visibility.glsl"
+#include "detail.glsl"
+#include "finish.glsl"
 // Depth and projected radius about the camera-to-hero line.
 vec2 sightLine(vec3 focus){
     vec3 ray=u_sight.xyz;
@@ -367,110 +369,9 @@ vec4 waterSurface(vec3 v,vec3 daylight,float dist,bool insideBoard){
     rgb=mix(film(rgb),mistTint,smoothstep(19.,69.,dist*(1.+hazeDensity)));
     return vec4(exteriorTint(rgb,insideBoard),1.);
 }
-
-vec3 emission(){
-    float pulse=1.;
-    if(u_fx_mode==2)pulse=1.45+.35*sin(u_time*1.8+pos.y*.66);
-    // The island's warm window panes and street glass share one emissive
-    // material. Keep forge, rune and crypt materials independently lit.
-    bool glass=all(lessThan(abs(u_emissive-vec3(1.,.44,.07)),vec3(.002)));
-    if(u_fx_mode==3 || (glass && u_fx_mode==0 && (pos.x<0. || pos.z>20.)))
-        pulse=.09+climate.w*(2.06+.08*sin(u_time*3.2+pos.x));
-    if(u_fx_mode==6)pulse=2.0+.28*sin(u_time*6.5+pos.y*5.);
-    return u_emissive*pulse;
-}
-
-vec4 sceneryBase(){
-    // Open a feathered window through scenery between camera and avatar.
-    vec4 base=pigment*u_base_color;
-    if(u_clearance<=0. && (u_fx_mode==7 || u_fx_mode>=16))return base;
-    vec2 sight=sightLine(u_focus.xyz);
-    if(u_clearance>0. && sight.x>.5)
-        base.a=mix(1.,smoothstep(.58,5.,sight.y),u_clearance);
-    else if(u_fx_mode==15){
-        // Keep 11 cm above the treads and lower high walls as in Cinema.
-        vec3 rel=pos-u_focus.xyz;
-        float front=dot(rel.xz,u_sight.xz);
-        float tread=min(3.36+.11,u_focus.y-.44+max(0.,-.48*rel.z));
-        if(front>.04 && pos.y>max(tread,u_focus.y+.22)){
-            float wall=.68*smoothstep(.10,.54,front)*smoothstep(1.75,2.35,rel.y);
-            float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-            float keep=max(.35,min(1.-wall,smoothstep(.75,1.45,sight.y)));
-            if(dither>=keep) discard;
-        }
-    }else if(u_fx_mode!=7 && u_fx_mode<16)cutaway(sight);
-    return base;
-}
-#else
-vec3 dyedAlbedo(out vec4 mask){
-    mask=texture(u_dye_mask_tex,uv);
-    vec3 tint=vec3(1.);
-    for(int i=0;i<4;i++) tint+=mask[i]*(u_dyes[i]-1.);
-    return texture(u_albedo_tex,uv).rgb*tint*u_tone;
-}
-
-vec3 mappedNormal(vec3 N){
-    vec3 tRaw=v_tangent.xyz-N*dot(N,v_tangent.xyz);
-    float tLen=dot(tRaw,tRaw);
-    vec3 tFallback=normalize(cross(abs(N.y)>.95?vec3(1.,0.,0.):vec3(0.,1.,0.),N));
-    vec3 T=tLen>1e-8?tRaw*inversesqrt(tLen):tFallback;
-    vec3 B=cross(N,T)*v_tangent.w;
-    vec3 relief=texture(u_normal_tex,uv).xyz;
-    vec3 n=normalize(mat3(T,B,N)*vec3(relief.xy*2.-1.,relief.z));
-    return gl_FrontFacing?n:-n;
-}
-
-float satinBand(vec3 halfDir, float hair, float light){
-    float hTan=dot(normalize(v_tangent.xyz),halfDir);
-    return hair*light*(1.-smoothstep(.10,.20,abs(hTan)));
-}
-
 #endif
-vec3 celLight(vec3 sky, vec3 daylight, float x){
-    float w=max(fwidth(x),.02);
-    float stepLit=smoothstep(.36-w,.36+w,x);
-    vec3 plum=mix(sky*.92,vec3(.29,.26,.41),.19);
-    return mix(plum,sky*.49+daylight,stepLit*.54+.46*smoothstep(.06,.91,x));
-}
 
-vec3 inkAndGlow(vec3 lit, vec3 base, vec3 v, float metal,vec3 silhouette){
-    // Use the unperturbed silhouette so normal-map relief never breaks the ink.
-    float g=abs(dot(silhouette,v));
-    float fw=max(fwidth(g),.002);
-    float ink=1.-smoothstep(.14-fw,.22+fw,g);
-    if(metal>.3) ink*=.7;
-    if(any(greaterThan(u_emissive,vec3(0.)))) ink=0.;
-    return mix(lit,vec3(.015,.014,.045),ink*.72)+u_emissive*(base+.35);
-}
-
-vec3 specular(vec3 lit,vec3 base,vec3 n,vec3 halfDir,float metal,float rough,float light,float ndl){
-    float nh=max(dot(n,halfDir),0.);
-    float a2=fourth(max(rough,.21));
-    float d=nh*nh*(a2-1.)+1.;
-    vec3 f0=mix(vec3(.036),base.rgb,metal);
-    lit+=light*ndl*f0*min(6.,a2/(3.14159*d*d));
-    return lit;
-}
-
-vec4 finishLight(vec3 lit,float alpha,vec3 n,float light,float dist,bool insideBoard){
-    vec3 rgb=film(lit*.9);
-    // Very fine sunlit grain breaks up the broad paving and turf facets.
-    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-    rgb+=(grain-.5)*.018;
-    rgb=mix(rgb,vec3(.85,.95,1.),.045*max(0.,n.y)*(1.-light));
-    if(!insideBoard){
-        float beyond=max(0.,dist-u_cam_pos.w-1.8);
-        float valley=1.-smoothstep(-6.,2.,pos.y);
-        float mist=(1.-exp(-(.023+.068*hazeDensity)*beyond))*(.75+.25*valley);
-        mist+=.36*smoothstep(2.,14.,-pos.y)*(1.-mist);
-        rgb=mix(rgb,mistTint,mist);
-    }
-#ifndef HERO
-    if(u_clearance<=0.)
-#endif
-        alpha=clamp(.6-pos.y*.1,0.,1.);
-    return vec4(exteriorTint(rgb,insideBoard),alpha);
-}
+#include "forward.glsl"
 
 void main(){
     vec3 view=u_cam_pos.xyz-pos;
@@ -483,13 +384,15 @@ void main(){
     }
 #endif
     vec3 v=view/dist;
+    vec3 rx=dFdx(rest),ry=dFdy(rest);
+    vec3 dx=dFdx(pos),dy=dFdy(pos);
     bool insideBoard=arena.w>0. && inMask(pos.xz-arena.xz,0);
-    vec3 daylight=dayLight;
+    Surface s;
+    s.daylight=dayLight;
 #ifdef HERO
-    vec4 mask;
-    vec4 base=vec4(dyedAlbedo(mask),1.);
-    vec3 geom=normalize(normal);
-    vec3 n=mappedNormal(geom);
+    s.base=vec4(dyedAlbedo(s.mask),1.);
+    s.geom=normalize(normal);
+    s.n=mappedNormal(s.geom);
 #else
     // After Solmere arrives leave the 10 x 17 tide pool transparent down
     // to the submerged colonnade, as in the authored bay mesh.
@@ -498,98 +401,43 @@ void main(){
     // Opaque lily pads and spray share the animated pond mesh.
     bool water=(u_fx_mode==1 || u_fx_mode==5 || u_fx_mode==11 || u_fx_mode==12) && u_base_color.a<.99;
     if(water || u_fx_mode==4 || u_fx_mode==5 || u_fx_mode==12){
-        color=waterSurface(v,daylight,dist,insideBoard);
+        color=waterSurface(v,s.daylight,dist,insideBoard);
         return;
     }
     bool terrain=u_fx_mode==8 || u_fx_mode==9;
-    bool actor=u_fx_mode==7 || u_fx_mode==16 || u_fx_mode>=19;
-    bool exterior=(u_fx_mode==0 || terrain || u_fx_mode==10) && biome.w<.5 && !any(greaterThan(u_emissive,vec3(0.)));
-    // Take derivatives before the scenery cutaway can discard fragments.
-    vec3 dx=dFdx(pos),dy=dFdy(pos);
-    // Cut through raised scenery projecting across the board. Mode 7 carries
-    // vertex-colored actors, which must keep their silhouettes in combat.
-    if(!actor && arena.w>0. && pos.y>arena.y-.63){
-        if(inMask(pos.xz-arena.xz,4))discard;
-        vec2 projected=pos.xz-arena.xz+view.xz*(arena.y-pos.y)/max(.1,view.y);
-        if(u_fx_mode<17 && pos.y>arena.y+.04 && inMask(projected,0))discard;
-        // Only cut the near parapet and overhead architecture where they
-        // obscure playable cells. Keep the four resonant pillars intact.
-        if(u_fx_mode==17 && pos.y>arena.y+.55 && inMask(projected,0) &&
-           (box(pos.xz-arena.xz)>6.4 || pos.y>arena.y+2.25))discard;
-    }
-    vec4 base=sceneryBase();
-    vec3 geom=normalize(normal);
-    vec3 n=gl_FrontFacing?geom:-geom;
-    float foliage=0.;
-    if(exterior)foliage=sunlitSurface(daylight,base.rgb,n,insideBoard);
-    if(terrain && exterior)relief(base.rgb,n,daylight,dx,dy,insideBoard);
-    float wet=0.;
-    if(exterior && u_fx_mode!=9 && pos.x< -28. && pos.z<26. && abs(pos.y-4.61)<.54){
-        wet=(1.-smoothstep(.07,.53,abs(pos.y-4.61)))*(1.-smoothstep(.16,1.1,abs(bank(pos.xz))));
-        base.rgb*=mix(vec3(1.),vec3(.47,.54,.49),wet);
-    }else if(exterior && u_fx_mode!=9 && abs(pos.y+.36)<.24){
-        wet=(1.-smoothstep(.035,.24,abs(pos.y+.36)))*(1.-smoothstep(.69,.98,n.y));
-        base.rgb*=mix(vec3(1.),vec3(.54,.61,.58),wet);
+    s.actor=u_fx_mode==7 || u_fx_mode==16 || u_fx_mode>=19;
+    s.exterior=(u_fx_mode==0 || terrain || u_fx_mode==10) && biome.w<.5 && !any(greaterThan(u_emissive,vec3(0.)));
+    if(!s.actor)cutBoard(view);
+    s.base=sceneryBase();
+    s.geom=normalize(normal);
+    s.n=gl_FrontFacing?s.geom:-s.geom;
+    s.foliage=0.;
+    if(s.exterior)s.foliage=sunlitSurface(s.daylight,s.base.rgb,s.n,insideBoard);
+    if(terrain && s.exterior)relief(s.base.rgb,s.n,s.daylight,dx,dy,insideBoard);
+    s.wet=0.;
+    if(s.exterior && u_fx_mode!=9 && pos.x< -28. && pos.z<26. && abs(pos.y-4.61)<.54){
+        s.wet=(1.-smoothstep(.07,.53,abs(pos.y-4.61)))*(1.-smoothstep(.16,1.1,abs(bank(pos.xz))));
+        s.base.rgb*=mix(vec3(1.),vec3(.47,.54,.49),s.wet);
+    }else if(s.exterior && u_fx_mode!=9 && abs(pos.y+.36)<.24){
+        s.wet=(1.-smoothstep(.035,.24,abs(pos.y+.36)))*(1.-smoothstep(.69,.98,s.n.y));
+        s.base.rgb*=mix(vec3(1.),vec3(.54,.61,.58),s.wet);
     }
 #endif
-    float ndl=max(dot(n,sun),0.);
-    float light=visibility(gl_FrontFacing?geom:-geom);
-    float metal=u_rough_metal.y;
-    float rough=u_rough_metal.x;
-#ifndef HERO
-    float glaze=exterior?rain*smoothstep(.57,.96,n.y)*(1.-.88*foliage):0.;
-    base.rgb*=1.-glaze*.31;
-    rough=mix(rough,.22,max(wet,glaze));
-#endif
-    vec3 sky=mix(vec3(.31,.185,.115),vec3(.29,.46,.71),n.y*.5+.5);
-    sky=mix(sky,vec3(.13,.16,.32),biome.w)*skyLight;
+    s.metal=u_rough_metal.y;
+    s.rough=u_rough_metal.x;
+    s.glint=vec3(0.);
+    if(textureSize(pbr,0).z>1 && !any(greaterThan(u_emissive,vec3(0.)))){
 #ifdef HERO
-    vec3 lit=base.rgb*celLight(sky,daylight,ndl*light)*(1.-metal*.42);
+        int id=textile(s.base.rgb,s.mask,s.metal);
+        if(u_breeze>=0.)id=s.mask.r>.5?6:7;
+        else if(u_plant_focus.w>0.)id=-1;
+        // Only mounts use the 256px saddle mask. This keeps cloth dyes
+        // independent of leather even if a rider picks a warm red dye.
+        else if(u_skinned==1 && textureSize(u_dye_mask_tex,0).x==256 && id!=2)id=s.mask.b>.18?1:8;
 #else
-    if(exterior){
-        float cavity=(1.-light)*(.34+.66*(1.-max(n.y,0.)));
-        sky*=mix(vec3(1.),vec3(.56,.72,.92),cavity);
+        int id=s.actor?textile(s.base.rgb,vec4(0.),s.metal):insideBoard?-1:structure(s.base.rgb,s.n);
+#endif
+        s.glint=fastDetail(id,s.base.rgb,s.n,s.rough,s.metal,rx,ry,dx,dy);
     }
-    vec3 diffuse=actor?celLight(sky,daylight,ndl*light):sky+light*ndl*daylight;
-    vec3 lit=base.rgb*diffuse*(1.-metal*.42);
-#endif
-    vec3 halfDir=normalize(v+sun);
-    lit=specular(lit,base.rgb,n,halfDir,metal,rough,light,ndl);
-    float rim=fourth(1.-clamp(dot(n,v),0.,1.));
-    float back=smoothstep(-.4,.74,dot(-v,sun));
-    lit+=daylight*light*rim*(.06+.27*back)*(.35+.65*ndl);
-#ifdef HERO
-    lit+=vec3(1.,.62,.16)*rim*light*(.05+.28*ndl);
-    lit+=.22*satinBand(halfDir,mask.g,light)*daylight;
-#else
-    if(glaze>0.){
-        vec3 R=reflect(-v,n);
-        float a=max(0.,dot(R,sun));
-        float a3=a*a*a,a12=fourth(a3);
-        float pixel=max(length(dx),length(dy));
-        lit+=glaze*(skyLight*vec3(.35,.52,.79)*(.045+.39*rim)
-            +daylight*light*fourth(a12)*a3*a3
-            +vec3(.21,.31,.4)*dropRings(pixel));
-    }
-    if(!actor)lit+=skyLight*vec3(1.,.86,.57)*rim*(.03+.16*light)*(1.2-rough);
-    lit+=foliage*rim*light*vec3(.22,.13,.025)*(.5+.5*ndl);
-#endif
-    lit+=lampLight(base.rgb,n,reflect(-v,n)*max(.0,1.-rough*.62));
-#ifdef HERO
-    lit+=base.rgb*vec3(.15,.095,.055)*(.4+.6*max(dot(n,v),0.))*(1.-metal*.65);
-    lit=inkAndGlow(lit,base.rgb,v,metal,normalize(geoNorm))+u_flash*vec3(3.2,1.3,.52);
-    if(u_plant_focus.w>0.)cutaway(sightLine(u_plant_focus.xyz));
-#else
-    if(actor){
-        lit+=vec3(1.,.62,.16)*rim*light*(.05+.28*ndl);
-        lit+=base.rgb*vec3(.15,.095,.055)*(.4+.6*max(dot(n,v),0.))*(1.-metal*.65);
-        lit=inkAndGlow(lit,base.rgb,v,metal,geom);
-    }else lit+=emission();
-    if(u_fx_mode==18)lit+=vec3(.18,1.18,.92)*(u_focus.w+rim);
-#endif
-    color=finishLight(lit,base.a,n,light,dist,insideBoard);
-#ifdef HERO
-    // The isolated turntable uses coverage alpha instead of water depth.
-    if(u_plant_focus.w<0.)color.a=1.;
-#endif
+    shade(s,v,dist,insideBoard,max(length(dx),length(dy)));
 }

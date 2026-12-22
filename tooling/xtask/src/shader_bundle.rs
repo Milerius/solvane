@@ -9,6 +9,9 @@ pub fn sources(root: &Path) -> io::Result<String> {
         fs::read_to_string(path)
     };
     let visibility = read("visibility.glsl")?;
+    let detail = read("detail.glsl")?;
+    let finish = read("finish.glsl")?;
+    let forward = read("forward.glsl")?;
     let shore = read("shore.glsl")?;
     let climate = read("climate.glsl")?;
     for name in [
@@ -30,6 +33,9 @@ pub fn sources(root: &Path) -> io::Result<String> {
         };
         for line in source
             .replace(r#"#include "visibility.glsl""#, &visibility)
+            .replace(r#"#include "detail.glsl""#, &detail)
+            .replace(r#"#include "finish.glsl""#, &finish)
+            .replace(r#"#include "forward.glsl""#, &forward)
             .replace(r#"#include "shore.glsl""#, &shore)
             .replace(r#"#include "climate.glsl""#, &climate)
             .lines()
@@ -64,21 +70,23 @@ const fn bucket(src: &[u8], i: usize) -> usize {
 
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "Source position and packed fields fit u16 by construction"
+    reason = "A match encodes only the tag, four length bits and eleven distance bits"
 )]
 pub fn pack(src: &[u8]) -> Vec<u8> {
-    assert!(src.len() < u16::MAX as usize && src.is_ascii());
+    assert!(src.is_ascii());
     // Each bucket points to the latest three-byte prefix. Follow a bounded
     // chain of earlier candidates, using one-based offsets so zero ends it.
-    let mut latest = [0_u16; BUCKETS];
-    let mut previous = [0_u16; WINDOW];
+    // Absolute positions are host-only. A file can cross 64 KiB without
+    // changing the fixed sliding window or the two-byte decoder format.
+    let mut latest = vec![0_usize; BUCKETS];
+    let mut previous = vec![0_usize; WINDOW];
     let mut out = vec![0; src.len()];
     let (mut i, mut used) = (0, 0);
     while i < src.len() {
         let mut length = 1;
         let mut distance = 0;
         if i + 2 < src.len() {
-            let mut next = latest[bucket(src, i)] as usize;
+            let mut next = latest[bucket(src, i)];
             let mut attempts = 0;
             while next > 0 && i + 1 - next <= WINDOW && attempts < 16 {
                 let j = next - 1;
@@ -90,7 +98,7 @@ pub fn pack(src: &[u8]) -> Vec<u8> {
                     length = n;
                     distance = i - j;
                 }
-                next = previous[j % WINDOW] as usize;
+                next = previous[j % WINDOW];
                 attempts += 1;
             }
         }
@@ -109,7 +117,7 @@ pub fn pack(src: &[u8]) -> Vec<u8> {
             if i + 2 < src.len() {
                 let key = bucket(src, i);
                 previous[i % WINDOW] = latest[key];
-                latest[key] = (i + 1) as u16;
+                latest[key] = i + 1;
             }
             i += 1;
         }

@@ -6,6 +6,7 @@ import { frame, stage } from '../../test/gpu_frame.mjs';
 import { prepareWebGPU } from './gpu/webgpu_bridge.js?v=32';
 import { selectedQuality, persistQuality, outputExtent, sceneExtent, resolutionGuard } from './gpu/quality.js?v=32';
 import { reverseFrame, CinemaCamera, Rain, solar, lensGain, shotDistance } from './gpu/cinema_camera.js?v=32';
+import { CinemaPasses } from './gpu/cinema_passes.js?v=32';
 
 function stalled() {
   const events=[];
@@ -105,6 +106,7 @@ test('Classic presents first, then URL selection, Balanced and Low switch in pla
   assert.ok(await bridge.setQuality('balanced'));
   reset(calls);
   const stats=submit(bridge,views,'balanced');
+  assert.deepEqual(worker.events,['init'],'preset switch adopts the in-flight manifest and preview');
   assert.equal(stats.shadows,2);
   assert.equal(calls.samplers.at(-1).maxAnisotropy,8);
   assert.ok(!calls.passes.includes('Puddle SSR'));
@@ -309,4 +311,68 @@ test('scoped allocation errors restore Classic without retiring the device or GL
   assert.equal(badge.textContent,'WebGPU');
   assert.ok(await bridge.setQuality('balanced'));
   submit(bridge,views,'balanced');
+});
+
+test('stable Cinema draws reuse only commands for the same ring, geometry, material and visibility',()=>{
+  let direct=0,storage={},recorded=0;
+  const events=[];
+  const pass={executeBundles:([id])=>events.push(id)};
+  const device={createRenderBundleEncoder(desc) {
+    assert.equal(desc.depthStencilFormat,'depth32float');
+    return {finish:()=>++recorded};
+  }};
+  const mesh={kind:'hero'},program={groups:[{},{},{}]};
+  const draws=Array.from({length:16},(_,i)=>({mesh,indices:6,first:0,count:1,start:i,family:9}));
+  const rig={current:[]},first=rig.current;
+  const owner=new CinemaPasses({
+    device,light:{},data:{frame:rig,group:(_,batch)=>batch?.visible??storage},
+    programs:{hero:program,hero_depth:program,hero_shadow:program},
+    assets:{epoch:0,resources:()=>({})},stream:{epoch:0},
+    indexed(encoder) { if(encoder===pass) direct++; }
+  });
+  const targets={pyramid:{},down:[],up:[]};
+  function render(...params) {
+    owner.refresh(targets);
+    owner.bundles.draw(owner,pass,draws,...params);
+  }
+  render();
+  render();
+  render();
+  rig.current=[];
+  render();
+  render();
+  rig.current=first;
+  render();
+  assert.equal(direct,2);
+  assert.deepEqual(events,[1,1,2,1]);
+  const slot=draws[7];
+  for(const change of [
+    ()=>slot.start++,()=>slot.first++,()=>slot.count++,()=>slot.indices++,
+    ()=>slot.mesh={...mesh},()=>slot.family=10,
+    ()=>storage={},()=>slot.batch={args:{buffer:{}},visible:{}},
+    ()=>slot.batch.args.buffer={},()=>slot.batch.visible={},
+    ()=>owner.stream.epoch++,()=>owner.assets.epoch++,()=>draws.push({...slot})
+  ]) {
+    const before=direct;
+    change();
+    render();
+    assert.equal(direct,before+1);
+    render();
+    assert.equal(events.at(-1),recorded);
+    assert.equal(direct,before+1);
+  }
+  for(const args of [['_depth'],['_shadow',0],['_shadow',1],['_shadow',1,true]]) {
+    const before=recorded;
+    render(...args);
+    render(...args);
+    assert.equal(recorded,before+1);
+  }
+  slot.batch.args.buffer={};
+  render('_shadow',1,true);
+  assert.equal(events.at(-1),recorded,'shadow draws remain direct indexed inside the bundle');
+  const before=direct;
+  draws.length=4;
+  render();
+  render();
+  assert.equal(direct,before+2);
 });
