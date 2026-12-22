@@ -1,21 +1,21 @@
 # ROADMAP.md - Solvane Tactical MMORPG (Rust + Bevy 0.20 WASM + IT Hare Architecture)
 
 > **Orchestrator:** Antigravity | **Coding, UI/UX, Formal Verification & 3D Asset Workers:** Codex (`gpt-6.3-astra`) + Claude Code (`Opus 5.6`, `prompting-claude-opus-5-6` skill, `pdd-kit`, `opengame-gui` MCP)
-> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs, `160/160` synced) | `docs/adr/` (`ADR-0001`..`ADR-0032`)
-> **Last Updated:** 2026-12-21
+> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs, `164/164` synced) | `docs/adr/` (`ADR-0001`..`ADR-0035`)
+> **Last Updated:** 2026-12-22
 > **Open-Source Repo & CI:** `https://github.com/Milerius/solvane` (`<= 5m` Push/PR CI + `<= 30m` Nightly Formal CI)
 
 ---
 
-## Live Architecture, Verification & Guardrail Snapshot (2026-12-21)
+## Live Architecture, Verification & Guardrail Snapshot (2026-12-22)
 
 | Metric | Current Verified Value | Ceiling / Target |
 |---|---:|---:|
-| Raw WASM bundle (`dist/client_web_bg.wasm`) | `765,820 B` (`747.87 KiB`, `20,612 B` headroom, Wave 29 + 31 + 32 unified) | `<= 768 KiB` (user-approved) |
-| Workspace test suite (`cargo test --workspace`) | `834 passed, 0 failed` (`168/168` client Rust, `171/171` Node JS, `9/9` xtask) | `0` failures |
+| Raw WASM bundle (`dist/client_web_bg.wasm`) | `775,784 B` (`757.60 KiB`, `10,648 B` headroom, Wave 29 + 31 + 32 + 33 unified) | `<= 768 KiB` (user-approved) |
+| Workspace test suite (`cargo test --workspace`) | `944+ passed, 0 failed` (`200+` client Rust, `245+` Node JS, `14/14` xtask) | `0` failures |
 | GitHub Actions CI (`Solvane CI` + `Nightly`) | Push/PR `4m20s` warm (`4/4` PASS); Nightly Stateright + Lean 4 + Kani + Mutants | `<= 5m` PR / `<= 30m` Nightly |
-| Tier-3 Stateright Models (`just statechart-all`) | `252,671` unique states (`5` models, `0` violations) + `24/24` real-code replays | `0` violations |
-| Kani Bounded Proofs (`just kani`) | `24/24` harnesses PASS (`cargo-kani 0.67.0`, `0` failures) | `100%` PASS |
+| Tier-3 Stateright Models (`just statechart-all`) | `283,373` unique states (`5` models, `0` violations) + `26/26` real-code replays | `0` violations |
+| Kani Bounded Proofs (`just kani`) | `23/23` harnesses PASS (`cargo-kani 0.67.0`, `0` failures) | `100%` PASS |
 | Lean 4 Machine-Checked Proofs (`just lean-check`) | `36` theorems (`0` `sorry`, `0` custom axioms) + `just anneal` scaffold | `0` `sorry` |
 | Mutation Testing (`cargo mutants -p sim-math`) | `322/331` viable caught (`97.28%` raw, `100%` non-equivalent, `0` timeouts) | `100%` non-equivalent |
 | Architectural & ECS Guardrails (`just pr-ready`) | Rust `<= 496/500`, Frontend `<= 450/450`, ECS fields `<= 14/14`, `0` zone leaks, `0` forbidden dashes | Strict one-way ratchets |
@@ -23,7 +23,7 @@
 | Client Shader & Frame Opts (Wave 28.5) | `0` GLSL `pow()`, `12 sin/frame`, uniforms `70,296->37,524`, culling `12.9->3.6 us`, idle DOM ops `0` | `>= 60 FPS` |
 | Live World Telemetry (`http://127.0.0.1:4200/`) | `92 FPS` Native WebGPU (`1920x1080`) / `106 FPS` Daylight WebGL2, `1 ms` RTT, `0.0 ms` Srv tick, `5.44 KB/s` @ 200 QUIC | `<= 16 ms` tick |
 | 3D Asset, Icon & Voice Libraries | `26` runtime GLBs (`0` overlaps, incl. 3 rideable mounts), `44/44` item icons, `22/22` monster portraits, `72/72` Cycles spell medallions, `57` Opus streams, `53` Kokoro-82M neural NPC voices (`6,898` visemes, `53` acting cues) | `0` overlaps |
-| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `436` keys x `5` locales (`2,180` translations in external `locales.tsv`, `0` missing) | `0` missing keys |
+| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `460` keys x `5` locales (`2,300` translations in external `locales.tsv`, `0` missing) | `0` missing keys |
 
 ---
 
@@ -138,7 +138,8 @@ Elevate Solvane into a living, breathing AAA tactical MMORPG from the very first
 - [ ] **Wave 29 - Rideable Mounts & Winged Sky-Drakes (Dragodinde / Muldo / Dragons):**
   - [x] **Wave 29-Art COMPLETE:** [mounts_pack.glb](assets/runtime/mounts_pack.glb) (`2.36 MiB`, `21,412` tris, `12` animations, `0` coplanar overlaps, `588/588` animation samples with `0` rider collisions, `4` dye zones each, [mounts_preview.png](assets/runtime/textures/mounts_preview.png)) for **SunStrider** (`+40%`), **ReefSkimmer** (`+45%`), and **SkyDrake** (`+55%`, `3.81 m` wingspan, solar breath emote)
   - [x] **Wave 29-Code COMPLETE ([ADR-0033](docs/adr/ADR-0033-rideable-mounts-and-server-authoritative-saddle.md), T-033, LIVE & VERIFIED):** Paperdoll slot 11, Mount Stables, `[H]` and HUD pill, server-owned saddle and speed (`1.40x` / `1.45x` / `1.55x`), automatic dismount, peer replication, and seated riders on WebGPU and WebGL2
-- [x] **Wave 32 - Living Tactical Combat ([ADR-0034](docs/adr/ADR-0034-living-tactical-combat-hud-animation-camera-and-procedural-arenas.md), T-034):** Clickable turn order, 3D-projected nameplates with exact forecasts, fighter card in every phase, planted hero stances, breathing monsters, recoil and falls, critically damped 30 m fight camera with Follow Active, seeded fair arenas for open-world patrols with crash recovery, and 45 s shared turn clock (world protocol 14, `33/33` Kani proofs, `camera.rs` clamp fix reclaiming `22.7 KiB` raw WASM)
+- [x] **Wave 32 - Living Tactical Combat ([ADR-0034](docs/adr/ADR-0034-living-tactical-combat-hud-animation-camera-and-procedural-arenas.md), T-034, LIVE & VERIFIED):** Clickable turn order, 3D-projected nameplates with exact forecasts, fighter card in every phase, planted hero stances, breathing monsters, recoil and falls, critically damped 30 m fight camera with Follow Active, seeded fair arenas for open-world patrols with crash recovery, and 45 s shared turn clock (`33/33` Kani proofs, `camera.rs` clamp fix reclaiming `22.7 KiB` raw WASM)
+- [x] **Wave 33 - Quest Audit, Crowd Bots & Living Ecology ([ADR-0035](docs/adr/ADR-0035-story-reach-crowd-playback-and-derived-ecology.md), T-035):** `12` quest bugs fixed including the unreachable Map Table (`1.77 m` vs `1.5 m` reach), all `23` story steps proved reachable, `E` / `F` story keys, per-peer crowd playback (`60` bots x `1,200` ticks, zero stuck/teleport), and six out-of-combat pack behaviours with `0` wire fields on both renderers ([report](docs/design/WAVE_33_QUEST_AUDIT_AND_LIVING_ECOLOGY.md))
 - [ ] **Wave 30 - Native WebGPU Backend (Thin `web-sys` + External WGSL + GPU Compute + Seamless WebGL2 Fallback, [ADR-0031](docs/adr/ADR-0031-native-webgpu-backend-wgsl-and-webgl2-fallback.md)):**
   - [x] **Foundation COMPLETE:** `ADR-0031` (`464 B` Group 0 UBO, Group 1 textures, Group 2 SoA SSBOs, Phase A/B/C budgets `740/760/765 KiB`), `7/7` Naga-validated external WGSL shaders (`assets/shaders_wgsl/*.wgsl`, `20` entry points, max gamma error `0.000447`), and `tools/wgsl/validate_wgsl.py` (`23` defects rejected)
   - [x] **Phase A + Wave 30-Parity COMPLETE (`785,760 B` raw WASM, `672 B` headroom, `0` `wgpu`/`naga` deps):** `RenderBackend` trait, `464 B` aligned `FrameUniforms`, SoA instance packing, thin JS WebGPU bridge compiling all `7/7` Naga-validated `.wgsl` shaders (`dist/assets/shaders_wgsl/`), `?renderer=webgpu|webgl2|auto` + live `[F3]` badge, automatic `device.lost` WebGL2 recovery, and full visual/gameplay parity (Dawnbreak & mainland NPC walk + jaw/nod speech animation in `hero.wgsl`, foliage wind sway, cloud sea + overhead tree-crown clearance, depth-occluded `13x13` tactical combat tiles/rings/spell VFX/butterflies/contact shadows, and clean top HUD spacing; verified live at **`1920x1080` @ `92 FPS`**, `0` console/HTTP errors)

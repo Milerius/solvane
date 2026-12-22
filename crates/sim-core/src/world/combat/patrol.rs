@@ -119,7 +119,9 @@ impl MobSnapshot {
 
 const RESPAWN_MS: u16 = 25_000;
 
-const CIRCUIT_MS: u16 = 8000;
+/// One side of the square: a short walk, then a long stop at the corner.
+const LEG_MS: u16 = 6000;
+pub(super) const CIRCUIT_MS: u16 = 4 * LEG_MS;
 
 #[derive(Default, Debug)]
 pub(super) struct Patrol {
@@ -141,8 +143,9 @@ impl Patrol {
     }
 
     pub(super) fn snapshot(&self, spec: MobSpec, active: Option<&ActiveBattle>) -> MobSnapshot {
-        let t = i32::from(self.phase_ms % 2000) / 2;
-        let (x, z, yaw_mrad) = match self.phase_ms / 2000 {
+        let stroll = super::ecology::stroll_ms(spec.enemies[0]);
+        let t = i32::from((self.phase_ms % LEG_MS).min(stroll)) * 1000 / i32::from(stroll);
+        let (x, z, yaw_mrad) = match self.phase_ms / LEG_MS {
             0 => (t, 0, 1571),
             1 => (1000, t, 0),
             2 => (1000 - t, 1000, -1571),
@@ -193,16 +196,22 @@ impl Patrol {
         pose.id = id;
         pose.pack = super::Pack::profile(id, MobKind::ALL[usize::from(pose.kind)], self.generation);
         if matches!(id, 17 | 18) {
-            // Distinct marker, on the opposite side of the story anchor.
-            let p = &mut pose.pos;
+            // Distinct marker, on the opposite side of the story anchor. The whole
+            // walk decides the side. A choice per step made the pack jump across.
             let space = crate::zone_registry::starting_zone(true).space;
-            for (dx, dz) in [(0, 1500), (0, -1500), (-1500, 0), (1500, 0)] {
-                if Map::surface_at_mm(space, p.x_mm + dx, p.z_mm + dz).is_walkable() {
-                    p.x_mm += dx;
-                    p.z_mm += dz;
-                    p.y_mm = Map::sample_height_mm(space, p.x_mm, p.z_mm);
-                    break;
-                }
+            let ends = [0, 1000].map(|ms| super::sanctuary::patrol(anchor, ms).map(|m| m.pos));
+            let side = [(0, 1500), (0, -1500), (-1500, 0), (1500, 0)]
+                .into_iter()
+                .find(|&(dx, dz)| {
+                    ends.into_iter()
+                        .flatten()
+                        .all(|p| Map::surface_at_mm(space, p.x_mm + dx, p.z_mm + dz).is_walkable())
+                });
+            if let Some((dx, dz)) = side {
+                let p = &mut pose.pos;
+                p.x_mm += dx;
+                p.z_mm += dz;
+                p.y_mm = Map::sample_height_mm(space, p.x_mm, p.z_mm);
             }
         }
         Some(self.decorate(pose, active))
@@ -254,7 +263,7 @@ impl CombatRoom {
     }
 
     pub(in crate::world) fn advance(&mut self, dt_ms: u16) {
-        self.sanctuary_ms = (self.sanctuary_ms + dt_ms % 4000) % 4000;
+        self.sanctuary_ms = (self.sanctuary_ms + dt_ms % CIRCUIT_MS) % CIRCUIT_MS;
         for patrol in &mut self.patrols {
             patrol.advance(dt_ms);
         }

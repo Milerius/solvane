@@ -79,6 +79,22 @@ impl Game {
         vec![]
     }
 
+    /// Closest Ley Herb that can be picked right now, in metres.
+    pub fn herb_position(&self) -> Vec<f32> {
+        let app = self.0.borrow();
+        let s = app.world.state();
+        let hero = s.hero.local.pos;
+        sim_core::harvest_sites(s.zone.space)
+            .iter()
+            .filter(|n| {
+                n.kind == sim_core::HarvestKind::LeyHerb
+                    && s.zone.harvest_ready_mask & (1 << n.id) != 0
+            })
+            .map(|n| crate::world_state::position(n.pos) - hero)
+            .min_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
+            .map_or_else(Vec::new, |d| vec![d.x + hero.x, d.z + hero.z])
+    }
+
     /// A site number selects a rendered speaker. 255 releases the camera.
     pub fn focus_speaker(&self, site: u8) {
         let mut app = self.0.borrow_mut();

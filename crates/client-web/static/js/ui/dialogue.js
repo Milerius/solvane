@@ -1,4 +1,4 @@
-import { mainlandSteps } from './mainland.js?v=32';
+import { mainlandSteps, missingStep } from './mainland.js?v=32';
 import { available, evidence, residentKeys, humanize } from './island.js?v=32';
 import { rewardTile } from './items.js?v=32';
 import { actQuests, itemsById, loadQuests, recipes, request, residents, workshops, crypt } from '../api.js?v=32';
@@ -32,7 +32,7 @@ function objective(q,hero) {
       ['Defeat the Hollow Echo in Resonance Ring','ring'];
     case 'Q0.4': return ['Forge the Initiate Charm at Tally Forge','tally_forge'];
     case 'Q0.5': return ['Board the Dawn-Skiff to Valdoria','dawn_skiff'];
-    default: return [q.summary,q.npc_id];
+    default: return [missingStep(q,m) || (q.chapter>0 && q.evidence?.length && evidence(q,hero)?'Report to '+q.npc_name:q.summary),q.npc_id];
   }
 }
 function storyQuest(site,hero) {
@@ -88,7 +88,7 @@ async function questReceipt(hud,q,answer) {
 }
 function questActions(game,hud) {
   const dialog=get('quest-modal'), action=get('quest-action');
-  const steps=mainlandSteps(game,hud,activeQuest,q=>questDialogue({...hud,story:{complete}},20,q));
+  const steps=mainlandSteps(game,hud,activeQuest,q=>questDialogue({...hud,story:{complete,talk:steps.talk}},20,q));
   const interact=get('interact');
   let lastZone, lastSite, pending, bannerTimer;
   async function travel(toMainland) {
@@ -137,7 +137,7 @@ function questActions(game,hud) {
   let lastRegion;
   function frame() {
     const space=game.space(),site=interact.dataset.site;
-    steps(space);
+    steps.frame(space);
     const station=game.workshop_receipt?.();
     if(station!==undefined) void hud.workshop.open(station);
     if(site && site!==lastSite){
@@ -181,10 +181,12 @@ function questActions(game,hud) {
       }).catch(()=>game.notify('network_error'));
     }
   }
-  return {enter,frame,travel,complete,enterCrypt:rehearsal=>game.enter_crypt(rehearsal)};
+  return {enter,frame,travel,complete,talk:steps.talk,key:steps.key,enterCrypt:rehearsal=>game.enter_crypt(rehearsal)};
 }
 function questDialogue(hud,id,selected) {
-  const site=siteNames[id],hero=sessionState.character,q=selected??storyQuest(site,hero);
+  const site=siteNames[id];
+  let hero=sessionState.character;
+  const q=selected??storyQuest(site,hero);
   if(!q) return false;
   const dialog=get('quest-modal'), action=get('quest-action'), lore=get('quest-lore');
   const active=q===activeQuest(hero) || (q.optional && available(q,hero)),returning=site==='dawnbreak_return';
@@ -202,7 +204,7 @@ function questDialogue(hud,id,selected) {
     else set('quest-note','Unpin a quest in Chronicles to track this one.');
   }
   let step=returning?q.dialogue.length-1:0;
-  function show() {
+  function show(quiet) {
     const beat=q.dialogue[step], at=step;
     const next=step+1<q.dialogue.length?()=>{
       if(!live() || step!==at) return;
@@ -213,7 +215,7 @@ function questDialogue(hud,id,selected) {
     questCard(q,site,step);
     action.disabled=false;
     toggle(action,'seal',!next);
-    hud.speech?.line({site:id,voice:q.npc_voice_id??q.npc_id,text:beat.line,next});
+    if(!quiet) hud.speech?.line({site:id,voice:q.npc_voice_id??q.npc_id,text:beat.line,next});
     if(next) {
       text(action,'Next');
       action.onclick=next;
@@ -286,6 +288,13 @@ function questDialogue(hud,id,selected) {
   show();
   hud.record(tr('action_talk')+' · '+q.npc_name);
   if(id<3) void hud.talk(id);
+  // Meeting somebody is evidence by itself. Offer the turn-in as soon as the
+  // room confirms it, without replaying the line.
+  hud.story?.talk?.(selected?q.npc_id:site,()=>{
+    if(!live()) return;
+    hero=sessionState.character;
+    if(step+1===q.dialogue.length) show(true);
+  });
   return true;
 }
 

@@ -178,7 +178,9 @@ fn strike(unit: u8) -> proto::CombatLogEvent {
 mod bodies;
 mod capstone;
 mod combat;
+mod crowd;
 mod discovery;
+mod ecology;
 mod entities;
 mod peers;
 mod playback;

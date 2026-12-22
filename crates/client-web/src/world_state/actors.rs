@@ -5,15 +5,8 @@ use super::{
 };
 use bevy_ecs::prelude::*;
 
-#[derive(Component, PartialEq)]
-pub(super) struct RemotePeer {
-    pub(super) char_id: CharId,
-    name: String,
-    class: ClassId,
-    appearance: [u8; 12],
-    equipment: [u8; 4],
-    ride: kernel::mount::Ride,
-}
+mod remote;
+pub(super) use remote::RemotePeer;
 
 #[derive(Component, Clone, Copy)]
 pub(super) struct ResidentNpc {
@@ -36,6 +29,12 @@ pub(super) struct InterpolatedPose {
     heading: i16,
     yaw: f32,
     age: f32,
+    // Playback length of the current remote segment, and how long it has
+    // shown no travel. Guides and residents never use these two.
+    window: f32,
+    still: f32,
+    // Server ticks since the remote goal last changed.
+    held: u16,
     aboard: bool,
     wave: Option<(u64, f32)>,
 }
@@ -178,87 +177,6 @@ impl InterpolatedPose {
         } else {
             self.yaw + delta * (1. - (-9. * dt).exp())
         };
-    }
-}
-
-impl RemotePeer {
-    fn new(peer: Peer) -> Self {
-        Self {
-            char_id: peer.char_id,
-            class: peer.class,
-            name: peer.name,
-            appearance: peer.appearance,
-            equipment: peer.equipment,
-            ride: peer.ride,
-        }
-    }
-
-    fn sync(
-        mut remote: Mut<Self>,
-        peer: Peer,
-        mut pose: Mut<InterpolatedPose>,
-        mut gait: Mut<GaitState>,
-        reset: bool,
-        steps: u16,
-    ) {
-        let goal = position(peer.pos);
-        let snap =
-            reset || pose.aboard != peer.aboard_skiff || goal.distance_squared(pose.pos) > 9.;
-        if snap {
-            pose.pos = goal;
-            pose.yaw = radians(peer.yaw_mrad);
-            *gait = GaitState::default();
-        }
-        let delta = goal - pose.goal;
-        // A 100 ms tick covers 0.26 m walking or 0.44 m running.
-        let run =
-            !snap && delta.x * delta.x + delta.z * delta.z > (0.35 * f32::from(steps)).powi(2);
-        if gait.run != run || gait.walking != peer.moving {
-            gait.run = run;
-            gait.walking = peer.moving;
-        }
-        if snap || pose.from != pose.pos || pose.goal != goal || pose.heading != peer.yaw_mrad {
-            pose.from = pose.pos;
-            pose.goal = goal;
-            pose.heading = peer.yaw_mrad;
-            pose.aboard = peer.aboard_skiff;
-        }
-        remote.set_if_neq(Self::new(peer));
-    }
-
-    fn advance(
-        &self,
-        pose: &mut InterpolatedPose,
-        gait: &mut GaitState,
-        zone: &ActiveZoneState,
-        seat: &mut usize,
-        fraction: f32,
-        dt: f32,
-    ) {
-        if let Some((_, age)) = &mut pose.wave {
-            *age += dt;
-        }
-        if pose.aboard {
-            pose.pos = zone.skiff.passenger(*seat);
-            *seat += 1;
-            pose.yaw = zone.skiff.yaw;
-            *gait = GaitState::default();
-            return;
-        }
-        let next = pose.from.lerp(pose.goal, fraction);
-        let travel = if gait.walking || gait.stride > 0. {
-            (next - pose.pos).with_y(0.).length()
-        } else {
-            0.
-        };
-        pose.pos = next;
-        gait.animate(
-            dt,
-            travel,
-            &mut pose.yaw,
-            pose.heading,
-            self.appearance[1] == 1,
-        );
     }
 }
 
@@ -428,11 +346,10 @@ pub(super) fn present_actors(
     let player = &state.hero.local;
     let mut seat = usize::from(player.aboard);
     let island = crate::zone_view::island(state.zone.space);
-    let mut fraction = 0.;
     let mut ease = 0.;
     if let Some(dt) = elapsed {
         state.net.tick_age += dt;
-        fraction = (state.net.tick_age * 10.).min(1.);
+        let fraction = (state.net.tick_age * 10.).min(1.);
         state.zone.skiff.advance(fraction, dt);
         if island {
             ease = 1. - (-6. * dt).exp();
@@ -445,7 +362,7 @@ pub(super) fn present_actors(
             if let Some(dt) = elapsed
                 && pose.active(&gait)
             {
-                peer.advance(&mut pose, &mut gait, &state.zone, &mut seat, fraction, dt);
+                peer.advance(&mut pose, &mut gait, &state.zone, &mut seat, dt);
             }
             if received {
                 let wave = gesture(peer.char_id, pose.wave, &cache.emotes, tick);

@@ -68,7 +68,7 @@ fn peers_interpolate_and_leave() {
     snapshot(&mut s, vec![p.clone()], 2);
     s.frame(0.05);
     assert_eq!(s.state().peers.remotes[0].equipment, p.equipment);
-    assert!((s.state().peers.remotes[0].pos.x - position(p.pos).x + 0.17).abs() < 0.001);
+    assert!((s.state().peers.remotes[0].pos.x - position(p.pos).x + 0.255).abs() < 0.001);
     snapshot(&mut s, vec![], 3);
     assert_eq!(s.state().heroes().count(), 1);
 }

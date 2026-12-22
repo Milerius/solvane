@@ -176,7 +176,7 @@ impl Plants {
                 .iter()
                 .zip(&s.combat.tactics.patrols)
                 .filter(|(m, _)| m.alive)
-                .map(|(_, p)| (p.pos, p.trot));
+                .map(|(_, p)| (p.pos, p.trot()));
             for (p, speed) in peers.chain(residents).chain(mobs) {
                 self.actors.push(p);
                 self.speeds.push(speed);

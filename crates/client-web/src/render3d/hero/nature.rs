@@ -97,6 +97,8 @@ impl Plantings {
     }
 }
 
+pub(super) const LILY: u16 = Lily as u16;
+pub(super) const BOULDER: u16 = Boulder as u16;
 pub(super) const COUNT: usize = NATURE_INSTANCES.len();
 
 pub(super) struct Plant<'a> {

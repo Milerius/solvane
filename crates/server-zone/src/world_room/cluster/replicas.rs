@@ -75,10 +75,14 @@ impl Routing {
         if zone == Zone::Dawnbreak {
             return;
         }
+        // One lane walks the whole crowd across the continent. A bot never
+        // hands off, so its owner publishes it in every region. Otherwise the
+        // crowd vanishes for anybody who crosses a seam.
         let peers = players.iter().filter(|p| {
             p.space == SpaceId::Exterior
-                && (p.aboard_skiff || zone == Zone::from_pose(p.space, p.region))
-                && !sim_core::is_bot_id(p.char_id)
+                && (p.aboard_skiff
+                    || zone == Zone::from_pose(p.space, p.region)
+                    || sim_core::is_bot_id(p.char_id))
                 && combat
                     .battle(p.char_id)
                     .is_none_or(|b| b.dungeon().run == 0)

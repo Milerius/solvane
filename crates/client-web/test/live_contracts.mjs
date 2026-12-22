@@ -153,7 +153,7 @@ test('Codex destinations resolve against real steps, stands and side-quest evide
   assert.equal(all.length,quests.quests.length);
   assert.ok(all.length>=22);
   assert.ok(quests.story_steps.length);
-  for(const s of quests.story_steps) shape(s,'key space_id x_mm z_mm');
+  for(const s of quests.story_steps) shape(s,'code key requires space_id x_mm z_mm radius_mm');
   for(const n of [...island.npcs,...island.workshops,...island.fixtures,...island.monster_patrol_anchors]) {
     shape(n,'key stand');
     shape(n.stand,'x z');

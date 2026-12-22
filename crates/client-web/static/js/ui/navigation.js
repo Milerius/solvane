@@ -2,14 +2,18 @@ import { blockingDialog } from './atelier_wm.js?v=32';
 import { loadIslandMeta, storySteps, workshops } from '../api.js?v=32';
 import { bus, fighting, get, inWorld, sessionState } from '../state.js?v=32';
 import { available, harvestStop, humanize } from './island.js?v=32';
+import { crossingLost } from './mainland.js?v=32';
 
 // The step catalog supplies all interaction stands. Only travel links and patrol
 // objectives have no story step, since the room records their evidence itself.
 const waypoint=(name,x,z)=>({name,x,z});
 const bridge=waypoint('Dawn-Skiff · Valdoria bridge',-3.75,.75);
 const shrineDoor=waypoint('Enter the shrine · inspect the map',5.25,-.25);
+// The table blocks its own center. This is open floor on its near side.
+const table=[.25,1.75];
 const exit=waypoint('Exit the shrine',0,3.818);
 const hatch=waypoint('Valdoria Waystone · Belfry hatch',-1.75,-4.68);
+const doors=[bridge,shrineDoor,exit];
 const cove=waypoint('Board at Aethelwood · sail to Solmere',4.75,-18.75);
 const packs={ring:6,echo_wisp:7,span_patrol_won:1,tide_patrol_won:3,root_patrol_won:4};
 export const objectiveMarker=site=>Object.hasOwn(packs,site)?'monster-'+packs[site]:'npc-'+site;
@@ -25,7 +29,7 @@ export function nextSite(q,hero,site) {
   if(key==='span_patch_shape') return 'span_patch_round';
   if(key==='span_place_mask') return ['span_place_left','span_place_right','span_place_glove']
     .find((_,i)=>!(m.span_place_mask & (1<<i)));
-  if(key==='root_span_crossed' && !m.root_span_south) return 'root_span_south';
+  if(key==='root_span_crossed' && (!m.root_span_south || crossingLost(m))) return 'root_span_south';
   if(key) return key;
   // Turn in at an acknowledged stand. The Keeper also collects both errands.
   if(site==='bellkeeper') return 'span_map_talk';
@@ -54,23 +58,28 @@ export async function destination(game,q,site,hero) {
     if(x!=null) return waypoint('Pack · '+game.patrol_info(packs[site]).split('\n')[0],x,z);
   }
   if(island) return islandPoint(await loadIslandMeta(),site,hero);
+  if(step?.space_id===1) return waypoint('Guild Shrine Map Table',...table);
   if(step) return waypoint(humanize(site),step.x_mm/1000,step.z_mm/1000);
   if(site==='tide_cove_boarded' || site==='tide_quay_arrived') return cove;
   if(site==='span_patch_count') {
-    const [x,z]=[[-6.25,-2.75],[-.75,-2.25],[2.75,-.25]][hero.milestones.span_patch_count??0];
+    // A picked patch takes a while to regrow. Point at one that is ready.
+    const [x,z]=[game.herb_position?.() ?? [],[[-6.25,-2.75],[-.75,-2.25],[2.75,-.25]][hero.milestones.span_patch_count??0] ?? []]
+      .find(p=>p.length) ?? [-2.25,-4.75];
     return waypoint('Gather Ley Herb',x,z);
   }
   if(q.id==='Q3.1') return hatch;
 }
 
 export function questNavigation(game,locate) {
-  let revision=0;
+  let revision=0, trip;
   const note=get('navigation-note');
   function reset() {
     revision++;
+    trip=undefined;
     note.hidden=true;
   }
   async function visit(q,site,walk) {
+    trip=undefined;
     const ticket=++revision,hero=sessionState.character,space=game.space();
     const current=()=>ticket===revision && inWorld() && hero===sessionState.character && available(q,hero) &&
       !fighting() && !document.body.matches('.fitting,.walking') && get('combat-result').hidden &&
@@ -83,7 +92,11 @@ export function questNavigation(game,locate) {
     let ok=false;
     if(goal && Number.isFinite(goal.x) && Number.isFinite(goal.z)) {
       try {
-        if(walk) ok=game.online() && game.walk_to_world(goal.x,goal.z);
+        if(walk) {
+          ok=game.online() && game.walk_to_world(goal.x,goal.z);
+          // A door or a pier is only half of the route.
+          if(ok && (doors.includes(goal) || space===2 && q.chapter>0)) trip=[q,site];
+        }
         else { locate(goal); ok=true; }
       } catch { ok=false; }
     }
@@ -91,6 +104,10 @@ export function questNavigation(game,locate) {
     note.textContent=ok?'◇ '+goal.name:goal?'Route unavailable here · '+goal.name:'Target unavailable. Try again shortly.';
     bus.emit('AudioCue',ok?'ui_bell_confirm':'ui_wood_deny');
   }
-  bus.on('ZoneChanged',reset);
+  bus.on('ZoneChanged',()=>{
+    const rest=trip;
+    reset();
+    if(rest) void visit(...rest,true);
+  });
   return {reset,visit};
 }

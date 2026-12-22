@@ -34,7 +34,7 @@ const GROVE: (i32, i32) = (-5750, -18750);
 
 pub(crate) const STEPS: &[Step] = &[
     step("span_map_talk", "quest_done:Q0.5", KEEPER),
-    step("span_line_seen", "span_map_talk", MAP),
+    step("span_line_seen", "quest_done:Q0.5", MAP),
     step("span_line_released", "span_patrol_won", RAIL),
     step("span_arch_answered", "quest_done:Q1.2", ARCH),
     step("span_hatch_seen", "span_arch_answered", ARCH),
@@ -45,7 +45,7 @@ pub(crate) const STEPS: &[Step] = &[
     step("tide_fork_returned", "tide_step_sounded", ABBEY),
     step("root_span_south", "quest_done:Q2.2", (-1750, -6250)),
     step("root_span_crossed", "root_span_south", (-1750, -14250)),
-    step("root_archivist_met", "root_span_crossed", (2750, -21250)),
+    step("root_archivist_met", "quest_done:Q2.2", (2750, -21250)),
     step(
         "root_rubbing_matched",
         "root_archivist_met",
@@ -67,16 +67,13 @@ impl Step {
         super::metadata::coords(self.space, self.x, self.z, 'M')
     }
 
-    pub fn near(&self, space: SpaceId, pos: WorldPos) -> bool {
-        self.space == space
-            && sim_core::zone_registry::within_reach(
-                pos,
-                WorldPos {
-                    x_mm: self.x,
-                    y_mm: 0,
-                    z_mm: self.z,
-                },
-            )
+    /// Client reach plus the room's grace. `tick` places a walking guide.
+    pub fn near(&self, space: SpaceId, pos: WorldPos, tick: u64) -> bool {
+        self.within(space, pos, tick, sim_core::STORY_GRACE_MM)
+    }
+
+    pub fn within(&self, space: SpaceId, pos: WorldPos, tick: u64, grace: u16) -> bool {
+        self.space == space && sim_core::story_in_reach(space, (self.x, self.z), pos, tick, grace)
     }
 
     pub fn apply(&self, hero: &mut Character) -> Result<(), StoreError> {
@@ -110,14 +107,14 @@ impl Step {
     }
 }
 
-pub(super) fn catalog() -> Vec<Value> {
+pub(crate) fn catalog() -> Vec<Value> {
     STEPS
         .iter()
         .enumerate()
         .map(|(i, s)| {
             json!({
                 "code":i+1,"key":s.key,"requires":s.required,"space_id":s.space as u8,
-                "x_mm":s.x,"z_mm":s.z,"radius_mm":1500
+                "x_mm":s.x,"z_mm":s.z,"radius_mm":sim_core::zone_registry::story_reach_mm(s.space)
             })
         })
         .collect()
@@ -144,8 +141,8 @@ async fn every_story_step_checks_prior_evidence_and_preserves_a_committed_choice
             y_mm: 0,
             z_mm: row.z,
         };
-        assert!(current.near(row.space, point));
-        assert!(!current.near(SpaceId::Dawnbreak, point));
+        assert!(current.near(row.space, point, 0));
+        assert!(!current.near(SpaceId::Dawnbreak, point, 0));
         hero.milestones.remove(row.required);
         let before = hero.clone();
         assert_eq!(

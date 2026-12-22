@@ -115,7 +115,8 @@ fn remote_entities_keep_identity_across_reordering_and_retire_on_exit() {
     assert!(world.get::<GaitState>(entity).unwrap().run);
     client.frame(0.05);
     let pose = client.world.get::<InterpolatedPose>(entity).unwrap();
-    assert!(pose.pos.abs_diff_eq(start + Vec3::X * 0.22, 1e-5));
+    // One tick of travel plays over that tick and the spare one.
+    assert!(pose.pos.abs_diff_eq(start + Vec3::X * 0.11, 1e-5));
     let view = client.state();
     let frame = view.heroes().find(|p| p.id == a.char_id).unwrap();
     assert_eq!((frame.pos, frame.equipment), (pose.pos, a.equipment));

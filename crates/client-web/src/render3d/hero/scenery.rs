@@ -1,4 +1,6 @@
-use super::{Frustum, Heroes, Mat4, MobKind, Rigid, State, Team, Vec3, model};
+use super::{Frustum, Heroes, Mat4, MobKind, Rigid, State, Team, Vec3, model, stance};
+use crate::world_state::followers;
+
 impl Heroes {
     pub(crate) fn has_props(&self) -> bool {
         self.world_props.is_some()
@@ -142,26 +144,33 @@ impl Heroes {
         if let Some(b) = &s.combat.battle {
             self.fighters(s, b, view);
         }
-        for (mob, pose) in s.combat.mobs.iter().zip(s.combat.tactics.patrols) {
-            if mob.alive
-                && s.outside_arena(pose.pos, 1.8)
-                && mob.kind != MobKind::HollowEcho as u8
-                && crate::zone_view::encounter(s.zone.space, mob.id)
-                && view.actor(pose.pos)
-            {
-                let mut monster = Rigid::patrol(mob.kind, pose.pos, pose.yaw, t);
-                if matches!(mob.kind, 0 | 6..=9) {
-                    let rate = match mob.kind {
-                        7 => 13.,
-                        6 | 9 => 7.,
-                        _ => 10.,
-                    };
-                    let beat = t * rate + f32::from(mob.id);
-                    monster.model *=
-                        Mat4::from_translation(Vec3::Y * beat.sin().abs() * 0.055 * pose.trot)
-                            * Mat4::from_rotation_x((beat * 2.).sin() * 0.05 * pose.trot);
+        self.packs(s, if s.ui.reduced_motion { 0. } else { t }, view);
+    }
+
+    fn packs(&mut self, s: &State, t: f32, view: &Frustum) {
+        let tactics = &s.combat.tactics;
+        for ((mob, lead), pack) in s
+            .combat
+            .mobs
+            .iter()
+            .zip(&tactics.patrols)
+            .zip(&tactics.followers)
+        {
+            if !mob.alive || !crate::zone_view::encounter(s.zone.space, mob.id) {
+                continue;
+            }
+            let herd = followers(mob).map(|(slot, kind)| (kind, &pack[slot]));
+            for (kind, animal) in std::iter::once((mob.kind, lead)).chain(herd) {
+                if kind == MobKind::HollowEcho as u8
+                    || !s.outside_arena(animal.pos, 1.8)
+                    || !view.actor(animal.pos)
+                {
+                    continue;
                 }
-                self.enemy(mob.kind, monster);
+                if t > 0. {
+                    self.foliage.extend(stance::morsels(kind, animal, t));
+                }
+                self.enemy(kind, stance::animal(kind, animal, t));
             }
         }
     }

@@ -1,6 +1,7 @@
 //! Live actor, postcard frames, real HTTP claims and one SQLite writer.
 //! Place the avatar at each landmark to avoid coupling the test to path timing.
 use super::*;
+mod audit;
 mod retry;
 mod walk;
 use crate::auth_http::tests::{app_with_db, request};

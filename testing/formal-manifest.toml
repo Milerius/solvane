@@ -37,7 +37,7 @@ covered_files = [
   "testing/protocol-models/src/chart.rs", "testing/protocol-models/src/combat_lifecycle_v2.rs",
   "testing/protocol-models/src/combat_lifecycle_v2/view.rs",
   "testing/protocol-models/src/dungeon_walkable_rooms.rs", "testing/protocol-models/src/paperdoll_craft_economy.rs",
-  "crates/sim-core/src/world/combat/mod.rs", "crates/sim-core/src/world/combat/patrol.rs",
+  "crates/sim-core/src/world/combat/mod.rs", "crates/sim-core/src/world/combat/patrol.rs", "crates/sim-core/src/world/combat/ecology.rs",
   "crates/sim-core/src/world/combat/admission.rs", "crates/sim-core/src/world/combat/packs.rs",
   "crates/sim-core/src/world/combat/leases.rs", "crates/sim-core/src/world/combat/turns.rs",
   "crates/sim-core/src/world/combat/actions.rs", "crates/sim-core/src/world/combat/ways.rs",
@@ -364,7 +364,7 @@ passed = 3
 "crates/server-zone/src/room/tests.rs" = "16eaadcc4d299033d4d00c7bc45639fcd9b9094c68768deab2084514475697fa"
 "crates/server-zone/src/world_room.rs" = "4e628f0a393536055933e592aa7749df7ca2afc52ea61d426a1dbb97c9e4b87b"
 "crates/server-zone/src/world_room/actions.rs" = "db931d0203a815575a6a2623c83855d45f7374844de5ff6a250b322953e39666"
-"crates/server-zone/src/world_room/broadcast.rs" = "ad60cff0a2402b61455b7df1554503df3263b3061e330de56167fc9beed98315"
+"crates/server-zone/src/world_room/broadcast.rs" = "07cf29496742239ecd68b18271ffbf64f0951c5ca573ae7aa44b3f34664b86df"
 "crates/server-zone/src/world_room/cluster.rs" = "2c2838b81c09fa8e4a5df2efc32b1986a9eed43571c06f3574facb947cce5ce3"
 "crates/server-zone/src/world_room/cluster/actor.rs" = "503a691232221606985ed774727fe40fac44344fb4decc9617e5a903404674d7"
 "crates/server-zone/src/world_room/cluster/admission.rs" = "b38ea46e3613e71f138210fccdce11a0c2e018361a2f9a3871b89cea2ac3f63e"
@@ -381,7 +381,7 @@ passed = 3
 "crates/server-zone/src/world_room/sanctuary.rs" = "6c3f46f9ac715eb096d45b29f8518b8606e54d59da596601058956515026aa42"
 "crates/server-zone/src/world_room/tests.rs" = "3c3bb0370fca93e56a01957c591809cdb99af87ac6824f8519f5c03f163b4f04"
 "crates/server-zone/src/world_room/tests/lobby.rs" = "828f0bec28047fd57f992bc33ab493f19efe1a3cfb74824452d250398f7823b3"
-"crates/server-zone/src/world_room/tests/mainland.rs" = "45de3e17698ea5654dfecd3f9afc55a413a4f0ba75571af1a4ab2ebcf50d9538"
+"crates/server-zone/src/world_room/tests/mainland.rs" = "2d1f1523064e07cee335e384ee4ad322f8e97d9c3e11b449df57be7164d71c4a"
 "crates/server-zone/src/world_room/tests/mainland/walk.rs" = "ec4f5db6da924ddacea1680adcf917928abc5557ced56d5f63f9109ff23d3274"
 "crates/server-zone/src/world_room/tests/persistence.rs" = "534a8f87f04e4f4ad3bc470f71794fec7bfa547378a4957532021bdc9256268e"
 "crates/server-zone/src/world_room/tests/settlement.rs" = "fc4d5c77772544c3ead811e57e1ca5fec09c6d0a839526526e7e42bb9ebade56"
@@ -395,7 +395,7 @@ passed = 3
 "crates/sim-core/src/board.rs" = "18bad2852d7cef5abacb7896e082098e19a743235ce421cb65c1a918ff443d57"
 "crates/sim-core/src/lib.rs" = "b11d4596ec8cd4fdf7d82891b74bbd31bc3d4bd7c67aa50cef539da5806f0ba8"
 "crates/sim-core/src/starter.rs" = "ec30cb4f4423228913bd189f68f50b7d3b46407e1e90c294a446d9ba46ed471b"
-"crates/sim-core/src/world.rs" = "856f49a1b74460cdf2ffee213599c67c161a5f4f7ec26439f72d5226be75cbac"
+"crates/sim-core/src/world.rs" = "90262c2bdf46b2ca61d1cf233c7a46aa8c1fc178257e3223226b97ae4f9d759b"
 "crates/sim-core/src/world/combat/actions.rs" = "04362b120cf3d7fa39211a017ad907abfd2da20f8612d22014f1b9d925d45366"
 "crates/sim-core/src/world/combat/admission.rs" = "542c74c7ec0598a8e28f2fb67f875fd8472823bd8ce5e2e3f459604638247c94"
 "crates/sim-core/src/world/combat/ai.rs" = "7edf8ba190f5da1a9c72139a72d6a70ce366cadbc35564506601424b955147f1"
@@ -405,13 +405,13 @@ passed = 3
 "crates/sim-core/src/world/combat/descent.rs" = "1c0b6dbccbd78aed8d009e6cd81eaac44e29014e792740f528ddd7e1366800fc"
 "crates/sim-core/src/world/combat/encounters.rs" = "d819be4b257b95f5a40f1d4c23fda4a1d19405ed7de3efaed84bcfe6c36249ab"
 "crates/sim-core/src/world/combat/encounters/fighters.rs" = "a4cdfff1060a25051124242c4b429e078ede9f086dc54437e54fd09111ef7a9c"
-"crates/sim-core/src/world/combat/encounters/recovery.rs" = "34183f754171f8d2111d6e7b9fc80423935f573da6a3752fafb19e5090246519"
+"crates/sim-core/src/world/combat/encounters/recovery.rs" = "75d00f8eb0f8a9836d534c8b709bd54ab47d40d6ed290ec63e2991661e89833b"
 "crates/sim-core/src/world/combat/forecast.rs" = "ea6dd09bbd09dae5b6194497ad9c6f7dd99e601466f2f8a682950b079239aea7"
 "crates/sim-core/src/world/combat/generator.rs" = "e7d45819511f05dc56dc6f35d6b5ed750aa7cf4f8905fe007e8b598c2fda43f6"
 "crates/sim-core/src/world/combat/leases.rs" = "ad5c55f4c83463cc1b9e090e5d3690e1f0342204fc42b3b23e12808b4675218d"
-"crates/sim-core/src/world/combat/mod.rs" = "04093fc320ef7ace8ac65480a1e9a63bcd4e706b6f785949ad6c21e10ef3358c"
+"crates/sim-core/src/world/combat/mod.rs" = "c6d917b17fbd151963771929a562d90ddb9fb4310dc1431d3a85b7265563a97b"
 "crates/sim-core/src/world/combat/packs.rs" = "a4ca627ad2fd2dd90bb3071b8eff5a889bcf144b80c56dcad95b554ca98fda2e"
-"crates/sim-core/src/world/combat/patrol.rs" = "41825c4c4a05327438a438e88e589f7a6ee3e656c650cdd42b053cc7e4d6dc1a"
+"crates/sim-core/src/world/combat/patrol.rs" = "4d076a49c901068ec8acc96b97720a4ab288f1d258b5ce86cf3a21c487627138"
 "crates/sim-core/src/world/combat/resolution.rs" = "80290382cc42ecef36e3a8a751ad97ff2f2c77003f5125315ce1d80e67470eda"
 "crates/sim-core/src/world/combat/talents.rs" = "de7876b890e01fb60f867e741abe56c30efe4ef2b31f1a9e248699e20e3e5d84"
 "crates/sim-core/src/world/combat/turns.rs" = "c3ac99e97c036858f98771a93624e1aba39bb196de240e1ef883ed00b920e105"
@@ -471,3 +471,4 @@ passed = 3
 "crates/kernel/src/mount.rs" = "50f58950801e110ef585a063a9ea02ce8b38ed8b10a0df38a6d82876999c7dd1"
 "crates/sim-core/src/world/mounts.rs" = "5b70e9881603467941e28208adf5e6b4f90839a44e1a4db544f62bf293e3dcbd"
 "crates/server-db/src/builds/mounts.rs" = "555ceae45095faa25d67e73da7e9cd4c4c39cbcf735b5967e7c11922e8c40c65"
+"crates/sim-core/src/world/combat/ecology.rs" = "b53167f060addb35565e61be5a8f4d2983fb4659dbe80eb81e006c2702192b02"

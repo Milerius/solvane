@@ -193,7 +193,7 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
       return;
     }
     if(fighting() && !escape && combatKey(game,e)) return;
-    if(!fighting() && !blockingDialog() && !mapOpen() && hud.deck?.keyboard?.(e)) return;
+    if(!fighting() && !blockingDialog() && !mapOpen() && (hud.story?.key?.(e) || hud.deck?.keyboard?.(e))) return;
     if(!fighting() && !blockingDialog() && hud.stables?.key(e)) return;
     const code=e.code || 'Key'+(e.key || '').toUpperCase(), id=shortcuts[code];
     if(id && (e.altKey || e.ctrlKey || e.metaKey)) return;

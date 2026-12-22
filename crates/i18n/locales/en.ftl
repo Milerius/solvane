@@ -216,6 +216,7 @@ gait_run = Run
 gait_walk = Walk
 region_status_attuned = Attuned
 region_status_explore = Explore to attune
+quest_objective = Finish the earlier step of this quest first.
 travel_too_far = Move closer to the door or pier.
 warp = Warp
 close = Close

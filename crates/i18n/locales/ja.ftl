@@ -216,6 +216,7 @@ gait_run = 走る
 gait_walk = 歩く
 region_status_attuned = 共鳴済み
 region_status_explore = 探索して共鳴
+quest_objective = 先にこのクエストの前の手順を終えてください。
 travel_too_far = 扉や桟橋にもっと近づいてください。
 warp = 転移
 close = 閉じる

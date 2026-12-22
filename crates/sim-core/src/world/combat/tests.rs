@@ -20,7 +20,7 @@ fn patrols_and_deployments_stay_on_connected_exterior_ground() -> Result<(), &'s
     let start = Map::world_to_cell(Exterior, SPAWN_POS.x_mm, SPAWN_POS.z_mm).ok_or("spawn")?;
     let initial = room.mobs();
     let mut last = initial.clone();
-    for tick in 0..80 {
+    for tick in 0..240 {
         for (i, mob) in room.mobs().into_iter().enumerate() {
             let spec = ROAMING_MOBS[i];
             let WorldPos {

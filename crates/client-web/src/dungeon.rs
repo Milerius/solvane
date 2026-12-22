@@ -127,7 +127,7 @@ impl Game {
 
     /// Query the last acknowledged location, never the predicted destination.
     pub fn story_near(&self, x: i32, z: i32) -> bool {
-        self.0.borrow().world.state().near_stand(x, z)
+        self.0.borrow().world.state().near_story(x, z)
     }
 
     /// Request durable step evidence at the current stand.

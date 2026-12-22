@@ -201,9 +201,18 @@ impl Ray {
         s.combat
             .mobs
             .iter()
-            .zip(s.combat.tactics.patrols)
-            .filter(|(m, _)| s.challengeable(m) || (m.in_combat && m.pack.watchable))
-            .filter_map(|(m, pose)| Some((self.hit(pose.pos, m.kind)?, m)))
+            .zip(&s.combat.tactics.patrols)
+            .zip(&s.combat.tactics.followers)
+            .filter(|((m, _), _)| s.challengeable(m) || (m.in_combat && m.pack.watchable))
+            .filter_map(|((m, lead), pack)| {
+                // Every drawn member stands for the whole pack.
+                let score = crate::world_state::followers(m)
+                    .map(|(i, kind)| (pack[i].pos, kind))
+                    .chain([(lead.pos, m.kind)])
+                    .filter_map(|(pos, kind)| self.hit(pos, kind))
+                    .min_by(f32::total_cmp)?;
+                Some((score, m))
+            })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, m)| m)
     }

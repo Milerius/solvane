@@ -38,7 +38,7 @@ pub use interest::{SpatialIndex, snapshot_for_viewer};
 pub use mounts::{equip_mount, restore_ride, toggle_mount};
 pub use navigation::FreeWorldMap;
 use navigation::PathScratch;
-pub use npcs::{NPC_COUNT, npc_pose};
+pub use npcs::{NPC_COUNT, STORY_GRACE_MM, npc_pose, story_in_reach};
 pub use transport::{
     SkiffState, prepare_dawn_skiff, restore_position, toggle_shrine_door, toggle_skiff_boarding,
     travel_dawnbreak, warp_waystone,

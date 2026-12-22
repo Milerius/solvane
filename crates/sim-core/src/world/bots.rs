@@ -202,6 +202,28 @@ impl BotBrain {
         sites[(slot + self.leg * stride) % sites.len()]
     }
 
+    // Already there, or cut off. Take the next home stop that has a route.
+    // With none at all the traveler rests and tries again on a later leg.
+    fn detour(
+        &self,
+        from: Cell,
+        paths: &mut super::navigation::PathScratch,
+        route: &mut Vec<Cell>,
+    ) {
+        let (sites, slot) = home(self.index);
+        for step in 1..=4 {
+            paths.find(
+                Exterior,
+                from,
+                sites[(slot + self.leg + step) % sites.len()],
+                route,
+            );
+            if !route.is_empty() {
+                return;
+            }
+        }
+    }
+
     pub(super) fn plan(
         &mut self,
         pose: &mut WorldTransform,
@@ -229,6 +251,9 @@ impl BotBrain {
                 self.leg = self.leg % 420 + 1;
                 gait.set_run_mode(phase.is_multiple_of(3));
                 paths.find(Exterior, from, self.target(), &mut gait.waypoints);
+                if gait.waypoints.is_empty() {
+                    self.detour(from, paths, &mut gait.waypoints);
+                }
                 self.rest_ms = None;
             }
             Some(ms) => {
@@ -310,6 +335,24 @@ mod tests {
                     assert!(Map::can_slide(Exterior, center(prev), center(next)));
                     prev = next;
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn a_bot_already_at_its_goal_takes_another_stop() {
+        let mut paths = super::super::navigation::PathScratch::default();
+        for index in 0..MAX_BOTS {
+            for leg in 0..42 {
+                let mut brain = BotBrain::new(index);
+                brain.leg = leg + 1;
+                let goal = brain.target();
+                brain.leg = leg;
+                brain.rest_ms = Some(0);
+                let mut bot = adventurer(index);
+                (bot.pose.pos.x_mm, bot.pose.pos.z_mm) = center(goal);
+                brain.plan(&mut bot.pose, &mut bot.gait, &mut paths, 100);
+                assert!(!bot.gait.waypoints.is_empty(), "{index} leg {leg}");
             }
         }
     }

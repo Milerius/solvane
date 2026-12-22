@@ -122,6 +122,57 @@ fn elder(v: Local, joint: u32, gait: vec3<f32>) -> Local {
     return Local(vec3<f32>(xz.x+bob.x,p.y+bob.y,xz.y),vec3<f32>(facing.x,n.y,facing.y));
 }
 
+// Breath, ears, tail, legs, grazing neck and head turn of the three animal
+// meshes. The same numbers in the same order as beast() in hero.vert.
+fn beast(v: Local, id: f32, gait: vec4<f32>) -> Local {
+    let walk = max(0.0,gait.y);
+    let feed = max(0.0,-gait.y);
+    let t = gait.z;
+    var p = v.position;
+    var n = v.normal;
+    let breath = wave(2.1*t);
+    let munch = feed*(0.86+0.14*wave(9.0*t));
+    if (id == 0.0) {
+        let chest = smoothstep(0.34,0.66,p.y)*(1.0-smoothstep(0.22,0.55,abs(p.z)));
+        let leg = (1.0-smoothstep(0.18,0.52,p.y))*smoothstep(0.03,0.11,abs(p.x));
+        let tail = smoothstep(0.36,0.72,-p.z);
+        let ear = smoothstep(0.93,1.08,p.y)*smoothstep(0.1,0.24,p.z);
+        let head = smoothstep(0.2,0.46,p.z+1.2*max(0.0,p.y-0.8))*smoothstep(0.34,0.56,p.y);
+        p.x *= 1.0+chest*0.045*breath;
+        p.y += chest*0.013*breath;
+        let stride = gait.x+select(3.14159265,0.0,p.x*p.z > 0.0);
+        p.z += leg*walk*0.15*cosine(stride);
+        p.y += leg*walk*0.085*max(0.0,-wave(stride));
+        p.x += tail*(0.075*wave(2.6*t)+0.09*walk*wave(gait.x)+0.06*feed*wave(6.0*t));
+        p.y += tail*(0.03*wave(1.7*t)+0.07*walk);
+        p.x += ear*0.03*wave(3.3*t)*smoothstep(0.55,0.95,wave(0.71*t));
+        let bowed = hinge(Local(p,n),vec2<f32>(0.7,0.2),head*(0.05*breath-1.12*munch));
+        let turn = swivel(head*0.8*gait.w);
+        let xz = turn*bowed.position.xz;
+        let facing = turn*bowed.normal.xz;
+        return Local(vec3<f32>(xz.x,bowed.position.y,xz.y),vec3<f32>(facing.x,bowed.normal.y,facing.y));
+    }
+    // The sentinel and the wisp hover. Shards, tendrils and horns trail.
+    let shard = smoothstep(0.36,0.5,abs(p.x));
+    let hem = 1.0-smoothstep(0.3,0.72,p.y);
+    let horn = smoothstep(1.16,1.5,p.y);
+    let head = smoothstep(0.98,1.24,p.y);
+    let side = select(1.0,-1.0,p.x < 0.0);
+    let swell = 1.0+0.028*breath*(1.0-shard);
+    p = vec3<f32>(p.x*swell,p.y,p.z*swell);
+    p.y += shard*(0.045*wave(1.6*t+1.7*side)+0.05*walk*wave(gait.x+1.57*side));
+    p.z += shard*0.09*walk*side*cosine(gait.x);
+    p.x += hem*select(0.022,0.055,id == 2.0)*wave(2.3*t+5.0*p.y);
+    p.z -= hem*0.17*walk;
+    p.x += horn*0.024*wave(1.4*t);
+    p.z += head*0.07*munch;
+    p.y -= head*0.05*munch;
+    let turn = swivel(head*0.85*gait.w);
+    let xz = turn*p.xz;
+    let facing = turn*n.xz;
+    return Local(vec3<f32>(xz.x,p.y,xz.y),vec3<f32>(facing.x,n.y,facing.y));
+}
+
 fn plant(mode: f32) -> bool { return mode >= 8.0 && mode <= 15.0; }
 
 fn place(model: mat4x4<f32>, v: Local) -> Posed {
@@ -167,8 +218,8 @@ fn guide(base: mat4x4<f32>, v: Local, id: f32, gait: vec3<f32>) -> Posed {
 
 // Shared by color and shadow. Weighted rigs use JOINTS_0 as palette indices,
 // cast parts as labels. Textured rigid modes come from hero/rigids.rs: 4 to 6
-// are walking guides, 8 to 15 the mainland plants in GLB order. The first three
-// plants are trees. The boulder (13) and the lily (14) never bend.
+// are walking guides, 8 to 15 the mainland plants in GLB order, -1 to -3 the
+// animals. The first three plants are trees. The boulder (13) and the lily (14) never bend.
 fn pose(id: u32, position: vec3<f32>, normal: vec3<f32>, j: vec4<u32>, w: vec4<f32>) -> Posed {
     let model = model_matrix(id);
     let rig = surfaces[id].rig;
@@ -178,6 +229,9 @@ fn pose(id: u32, position: vec3<f32>, normal: vec3<f32>, j: vec4<u32>, w: vec4<f
         let k = u32(rig.x) + min(j,vec4<u32>(31u));
         let skin = bones[k.x]*w.x + bones[k.y]*w.y + bones[k.z]*w.z + bones[k.w]*w.w;
         return place(model*skin,v);
+    }
+    if (mode < 0.0) {
+        return place(model,beast(v,-1.0-mode,vec4<f32>(rig.yz,frame.u_time.z+model[3].x,rig.w)));
     }
     if (mode >= 4.0 && mode <= 6.0) { return guide(model,v,mode-4.0,rig.yzw); }
     if (mode == 16.0) { return place(model,elder(v,j.x,rig.yzw)); }

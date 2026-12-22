@@ -51,13 +51,18 @@ async fn replicas_expire_after_two_ticks_and_never_reach_a_dungeon_or_another_co
     resident.region = kernel::RegionId::Solmere;
     // A neighbor cannot see an uncommitted crossing even if the source is
     // blocked on a full destination queue.
+    // Bots belong to one lane for the whole continent and never cross.
+    let traveler = peer(sim_core::BOT_ID_START, 17, 0);
     source.publish(
-        &[resident, peer(2, 17, 0)],
+        &[resident, peer(2, 17, 0), traveler],
         room.world.resource::<CombatRoom>(),
     );
     target.node = Some(place.clone());
-    assert_eq!(target.neighbors().pages[0].len(), 1);
-    assert_eq!(target.neighbors().pages[0][0].char_id, CharId(1));
+    let ids: Vec<_> = target.neighbors().pages[0]
+        .iter()
+        .map(|p| p.char_id.0)
+        .collect();
+    assert_eq!(ids, [1, sim_core::BOT_ID_START]);
     advance(PERIOD * 2).await;
     assert_eq!(target.neighbors().pages.len(), 1);
     place.key.shard = Shard::Dungeon(1);

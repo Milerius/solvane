@@ -1,7 +1,8 @@
 //! Snapshot presentation. Only an accepted action creates a new batch of effects.
 mod choreography;
 mod life;
-use super::{State, StateMut, ground, position, radians};
+use super::ecology::{FOLLOWERS, Packs, PatrolPose};
+use super::{State, StateMut, ground, position};
 use crate::{camera::millimeters, zone_view::arena_space};
 use bevy_math::Vec3;
 pub use choreography::RELEASE;
@@ -10,7 +11,7 @@ use kernel::{CellCoord as Cell, Team, WorldPos};
 pub use life::Life;
 use proto::{BattleSnapshot, CombatLogEvent as Event, MobSnapshot, WorldClientIntent as Intent};
 use sim_core::{BattlePreview, ClassSpell, HitPreview, TileMark};
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::FRAC_PI_2;
 
 /// Every natural attack announces itself. Only the Archon's pulse is a room
 /// mechanism that resolves between turns, so its body still needs a wind-up.
@@ -44,13 +45,6 @@ pub use kernel::dungeon::bell_pad;
 
 pub fn facing(direction: proto::Facing) -> f32 {
     f32::from(direction.axis()) * FRAC_PI_2
-}
-
-#[derive(Clone, Copy, Default)]
-pub struct PatrolPose {
-    pub pos: Vec3,
-    pub yaw: f32,
-    pub trot: f32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -92,7 +86,8 @@ enum ArenaStyle {
 
 #[derive(Default)]
 pub struct Tactics {
-    pub patrols: [PatrolPose; sim_core::dawnbreak_map::MONSTER_PATROL_ANCHORS.len() + 2],
+    pub patrols: Packs<PatrolPose>,
+    pub followers: Packs<[PatrolPose; FOLLOWERS]>,
     style: ArenaStyle,
     pub patrol_hover: Option<u8>,
     pub voices: Vec<(u8, u8)>,
@@ -188,28 +183,10 @@ impl Tactics {
 
     pub fn advance(
         &mut self,
-        mobs: &[MobSnapshot],
         battle: Option<&BattleSnapshot>,
         local: kernel::CharId,
         dt: f32,
     ) -> (bool, bool) {
-        let k = 1. - (-16. * dt).exp();
-        for (pose, m) in self.patrols.iter_mut().zip(mobs) {
-            let goal = position(m.pos);
-            let yaw = radians(m.yaw_mrad);
-            if pose.pos == Vec3::ZERO || pose.pos.distance_squared(goal) > 2. {
-                *pose = PatrolPose {
-                    pos: goal,
-                    yaw,
-                    trot: 0.,
-                };
-            } else {
-                let moving = f32::from(pose.pos.distance_squared(goal) > 0.0001);
-                pose.trot += (moving - pose.trot) * k;
-                pose.pos = pose.pos.lerp(goal, k);
-                pose.yaw += ((yaw - pose.yaw + PI).rem_euclid(TAU) - PI) * k;
-            }
-        }
         self.bursts.retain_mut(|fx| {
             fx.age += dt;
             fx.age < 1.1

@@ -112,6 +112,18 @@ impl State<'_> {
             )
     }
 
+    /// Story props are wider than work surfaces, and three of them walk.
+    pub fn near_story(&self, x: i32, z: i32) -> bool {
+        !self.hero.local.aboard
+            && sim_core::story_in_reach(
+                self.zone.space,
+                (x, z),
+                self.net.authoritative,
+                self.net.tick,
+                0,
+            )
+    }
+
     pub fn interaction(&self) -> Option<Poi> {
         if self.combat.room.is_some() {
             return None;
