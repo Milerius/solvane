@@ -209,15 +209,17 @@ test('hover separates total MP and Tackle tax, forecast, inspector and collision
   state.cell = 39;
   state.forecast = [1, 3, 1, 2];
   frame();
-  assert.match(get('combat-forecast').textContent, /3 MP.*Tackled!.*-1 AP.*-2 MP/);
+  assert.match(get('combat-forecast').textContent, /3 MP.*Tackled!.*−1 AP.*−2 MP/);
   state.cell = 40;
-  state.forecast = [6, 0, 1, 35, 25, 1, 5, 100, 0, 0];
-  state.floaters = [50, 80, 14, 1, 0, 90, 130, 15, 1, 0];
-  frame();
+  state.slot = 0;
+  state.forecast = [6, 1, 35, 25, 1, 5, 100, 0, 0, 0];
+  state.floaters = [50, 80, 17, 0, 0, 90, 130, 15, 1, 0];
+  frame(true);
   const strip = get('target-inspector'), previews = get('previews');
   assert.equal(strip.hidden, false);
   assert.match(strip.textContent, /Bell-Hound.*30\/72 HP.*Shield 10.*Lock 35.*Dodge 20.*Solar \+15%.*Tide -15%.*Burn/);
-  assert.match(previews.textContent, /40-40 dmg.*Lethal.*Shield break -10.*\+5 collision/);
+  assert.match(previews.textContent, /Resist 0%.*\+25% BACKSTAB!.*\+5 collision/);
+  assert.match(get('combat-forecast').textContent, /−30 · Shield −10 · Push 1 · collision \+5 · KO!/);
   assert.equal(previews.children[0].style.transform, 'translate(50px,80px)');
   assert.equal(previews.children[1].style.transform, 'translate(90px,130px)');
   state.cell = 255;
@@ -285,7 +287,7 @@ test('armed previews distinguish rear, side and front hits and show the full sta
   state.cell=40;
   state.flags=255;
   for(const [angle,label] of [[25,'+25% BACKSTAB!'],[10,'+10% FLANK'],[0,'']]) {
-    state.forecast=[6,0,1,35,angle,0,0,100,5,0];
+    state.forecast=[6,1,35,angle,0,0,100,5,0,0];
     frame(true);
     for(const id of ['combat-forecast','previews']) {
       const badges=get(id).querySelectorAll('mark');

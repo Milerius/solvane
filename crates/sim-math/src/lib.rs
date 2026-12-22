@@ -223,12 +223,14 @@ mod battlefield;
 mod combat;
 mod lens;
 mod loadout;
+mod preview;
 mod spine;
 pub use arena::*;
 pub use battlefield::*;
 pub use combat::*;
 pub use lens::*;
 pub use loadout::*;
+pub use preview::*;
 pub use spine::{dungeon_clears, dungeon_height_mm};
 
 #[cfg(test)]
@@ -250,3 +252,5 @@ mod battlefield_proofs {
 mod lens_proofs {
     include!("lens_proofs.rs");
 }
+#[cfg(kani)]
+mod preview_proofs;

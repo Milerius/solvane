@@ -23,7 +23,7 @@ impl Game {
         distance: f32,
         weight: f32,
     ) {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let mut s = app.world.state_mut();
         let home = s.hero.local.pos + bevy_math::Vec3::Y * 1.05;
         if weight <= 0. || (s.net.online && s.combat.battle.is_none() && s.hero.preview.is_none()) {
@@ -38,7 +38,7 @@ impl Game {
 
     /// World metres. Use exactly the path prediction and reconciliation of a ground click.
     pub fn walk_to_world(&self, x: f32, z: f32) -> JsResult<bool> {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let s = app.world.state();
         if !x.is_finite()
             || !z.is_finite()
@@ -62,19 +62,19 @@ impl Game {
 
     /// Mount number under the local hero, or zero on foot.
     pub fn mounted(&self) -> u8 {
-        let app = self.0.borrow();
+        let app = self.app();
         let ride = app.world.state().hero.local.ride;
         ride.active().map_or(0, |m| m as u8)
     }
 
     /// Ask to mount or dismount. The room decides and replies in the snapshot.
     pub fn toggle_mount(&self) -> JsResult {
-        self.0.borrow_mut().send(Intent::ToggleMount)
+        self.app_mut().send(Intent::ToggleMount)
     }
 
     /// Current patrol position in metres, including its movement since map export.
     pub fn patrol_position(&self, id: u8) -> Vec<f32> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         if let Some(m) = s.combat.mobs.iter().find(|m| m.alive && m.id == id) {
             return vec![camera::meters(m.pos.x_mm), camera::meters(m.pos.z_mm)];
@@ -84,7 +84,7 @@ impl Game {
 
     /// Closest Ley Herb that can be picked right now, in metres.
     pub fn herb_position(&self) -> Vec<f32> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let hero = s.hero.local.pos;
         sim_core::harvest_sites(s.zone.space)
@@ -100,7 +100,7 @@ impl Game {
 
     /// A site number selects a rendered speaker. 255 releases the camera.
     pub fn focus_speaker(&self, site: u8) {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let mut s = app.world.state_mut();
         if site != 255 && (s.combat.battle.is_some() || s.hero.preview.is_some()) {
             return;
@@ -141,7 +141,7 @@ impl Game {
 
     /// Ticks, consent, access, public rounds, reward, tier, board, rotation and unit order.
     pub fn formation(&self) -> Vec<u16> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let Some(b) = &s.combat.battle else {
             return vec![];
@@ -162,7 +162,7 @@ impl Game {
 
     /// Marker, stars, seats, ticks, joinable, public, access, champion and reach.
     pub fn pack_status(&self, id: u8) -> Vec<u16> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         if s.combat.battle.is_some() || s.hero.preview.is_some() {
             return vec![];
@@ -191,13 +191,13 @@ impl Game {
 
     /// Hovered patrol, 254 for the chamber pack, or 255 off every body.
     pub fn patrol_hover(&self) -> u8 {
-        let app = self.0.borrow();
+        let app = self.app();
         app.world.state().combat.tactics.patrol_hover.unwrap_or(255)
     }
 
     /// Fight a pack or walk toward it. False means it is still out of reach.
     pub fn engage(&self, id: u8) -> JsResult<bool> {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let s = app.world.state();
         if !s.net.online
             || s.hero.preview.is_some()
@@ -212,7 +212,7 @@ impl Game {
     /// Localized pack name, one line per fighter with name, level, species and
     /// room health when known, then the guaranteed XP and the combined level.
     pub fn patrol_info(&self, id: u8) -> String {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let text = |kind: u8, leader| {
             sim_core::MobKind::ALL
@@ -266,7 +266,7 @@ impl Game {
 
     /// 255 cancels a spectator subscription.
     pub fn pack_action(&self, id: u8, watch: bool) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let s = app.world.state();
         if s.combat.battle.is_some()
             || s.combat.subscription.is_some()
@@ -297,7 +297,7 @@ impl Game {
 
     /// Mob and delayed turn, followed by public actor tuples only.
     pub fn public_round(&self) -> Vec<u32> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let Some(id) = s.combat.watching else {
             return vec![];
@@ -320,7 +320,7 @@ impl Game {
 
     /// Bind host controls to the current reservation. Admission remains server-owned.
     pub fn host_action(&self, code: u8, value: u64) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let s = app.world.state();
         let Some(b) = &s.combat.battle else {
             return Ok(());
@@ -358,7 +358,7 @@ impl Game {
     /// follow profile `x`, 3 centers on fighter `x`, 4 zooms by `x` metres. Return
     /// the lens state: placement, intelligent, locked or held by the player.
     pub fn combat_camera(&self, op: u8, x: f32, y: f32) -> u8 {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let mut s = app.world.state_mut();
         if let Some(b) = &s.combat.battle
             && (x + y).is_finite()
@@ -384,7 +384,7 @@ impl Game {
     /// else only reads. Return the tactical mode plus three times the occlusion.
     /// The local choice outlives a fight. No intent leaves the tab.
     pub fn board_view(&self, op: u8) -> u8 {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let mut s = app.world.state_mut();
         let fighting = s.combat.battle.is_some();
         let tactics = &mut s.combat.tactics;
@@ -399,7 +399,7 @@ impl Game {
     /// Point at a fighter from its card, or release the card with 255. With
     /// `act` and an armed spell, send the intent of a click on its tile.
     pub fn combat_card(&self, id: u8, act: bool) -> JsResult<bool> {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         app.world.state_mut().combat.tactics.card = (id < 8).then_some(id);
         let s = app.world.state();
         let intent = s
@@ -418,7 +418,7 @@ impl Game {
 
     /// Six allied, then six hostile deployment tiles in assignment order.
     pub fn deployment(&self) -> Vec<u8> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         s.combat.battle.as_ref().map_or_else(Vec::new, |b| {
             b.placement_slots
@@ -431,7 +431,7 @@ impl Game {
 
     /// Request a deployment tile. The room validates it like a board click.
     pub fn deploy(&self, tile: u8) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let s = app.world.state();
         let cell = kernel::CellCoord::new(i16::from(tile % 13), i16::from(tile / 13));
         let ready = s.can_place(cell) && s.combat.tactics.pending.is_none();
@@ -443,7 +443,7 @@ impl Game {
 
     /// Room ticks left in a shared turn right now, or zero without a deadline.
     pub fn turn_clock(&self) -> u16 {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         s.combat.battle.as_ref().map_or(0, |b| {
             s.combat.tactics.turn_left(b, crate::runtime::now_ms())

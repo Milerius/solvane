@@ -2,17 +2,18 @@ import { formation, fightBubble } from './formation.js?v=32';
 import { bossCamera } from './cinematics.js?v=32';
 import { dungeonRoom } from './dungeon_room.js?v=32';
 import { dungeonHud, resonance } from './dungeon.js?v=32';
-import { challenge, compass, tacticalCopy } from './tactics.js?v=32';
+import { angleBadge, challenge, compass, tacticalCopy } from './tactics.js?v=32';
+import { decode, sentence, tilePreview } from './battle_preview.js?v=32';
 import { attr, bus, fighting, get, node, openDialogs, prop, sessionState, set, text, toggle, tr, visible } from '../state.js?v=32';
 import { combatCopy, elements, studioWords, ui, words } from './catalog.js?v=32';
 import { elementBadge, gauge, resources, statusChips, vitality } from './widgets.js?v=32';
-import { floaters, forecast, inspectTarget, patrolTip } from './targets.js?v=32';
+import { floaters, inspectTarget, patrolTip } from './targets.js?v=32';
 import { nameplates } from './plates.js?v=32';
 import { closeFighter, paintFighter } from './inspection.js?v=32';
 import { cycleView, paintViews, panFrame, releaseKeys } from './fight_controls.js?v=32';
 import { packWheel } from './packs.js?v=32';
 import { portrait } from './bestiary.js?v=32';
-import { timelineTools } from './timeline.js?v=32';
+import { timelineTools, turnBanner } from './timeline.js?v=32';
 import { paintSpell, spellById } from './deck.js?v=32';
 
 function meter(id,[hp,max,shield]) {
@@ -176,25 +177,25 @@ function turnControls(game,{turn,heroTurn,phase,enemyPlayback,pending,copy,label
   prop(get('end-turn'),'disabled',(!mine && !placing) || !!pending || phase===2);
   prop(flag,'disabled',!!pending || phase===2);
 }
-function drawForecast(game,cell,copy,previews,pill,selectedCard,tip,plates) {
-  if(previews.firstElementChild) previews.replaceChildren();
+function drawForecast(game,cell,selected,copy,{tiles,plates,pill,tip}) {
   inspectTarget(game,cell,copy);
-  const angles=[];
-  const result=cell===255?undefined:game.combat_forecast();
-  plates.forecast(result);
-  const text=result?forecast(game,copy,previews,angles,result):'';
-  toggle(pill,'warning',text.includes(tr('combat_tackled')));
+  const armed=selected===255?[]:game.combat_spell(selected);
+  const result=decode(game,cell===255?[]:game.combat_forecast(),armed);
+  plates.forecast(result.hits,armed[10]);
+  tiles.show(result,armed);
+  const text=sentence(game,result,armed);
+  toggle(pill,'warning',result.ap || result.mp);
   visible(pill,text);
   if(!text) {
     if(pill.textContent) pill.replaceChildren();
     return;
   }
-  pill.replaceChildren(...text.split(' · ').flatMap((part,i)=>{
-    const emphasized=[words()[4],words()[5]].some(label=>part.startsWith(label));
-    return [i?' · ':'',emphasized?node('mark',part):part];
-  }));
-  for(const badge of angles) pill.append(' ',badge);
-  if(selectedCard) pill.prepend(elementBadge(document.createElement('span'),selectedCard.dataset.element));
+  pill.replaceChildren(text);
+  for(const hit of result.hits ?? []) {
+    const badge=angleBadge(hit.angle);
+    if(badge) pill.append(' ',badge);
+  }
+  if(armed.length) pill.prepend(elementBadge(document.createElement('span'),armed[10]));
   tip.hide();
 }
 
@@ -229,17 +230,18 @@ function combatHud(game,closeOverlays,hud,chat) {
   const result=get('combat-result'), layer=get('combat-floaters'), locale=get('language');
   const plates=nameplates(game), begin=timelineTools(game), wheel=packWheel(game,hud.inspect);
   let revision=-1, language, copy, active=false, effects, started=0, duration;
-  const previews=get('previews'), patrol=patrolTip(game);
+  const tiles=tilePreview(), banner=turnBanner(game), patrol=patrolTip(game);
   const tip=spellControls(game,cards),pill=get('combat-forecast');
   get('open-stats').onclick=()=>openStats(game,refresh,hud);
-  let hovered=-1, selectedCard, dismissed;
+  let hovered=-1, armed=255, dismissed;
   bus.on('SpellsLoaded',()=>{revision=-1});
   function clearResult() {
     result.hidden=true;
     document.body.classList.toggle('combat',false);
     get('world-canvas').focus();
     layer.replaceChildren();
-    previews.replaceChildren();
+    tiles.clear();
+    banner.clear();
     plates.clear();
     closeFighter();
     tip.hide();
@@ -298,7 +300,8 @@ function combatHud(game,closeOverlays,hud,chat) {
     if(!terminal) visible(result,false);
     if(phase===2) duration ??= Math.floor((performance.now()-started)/1000);
     if(!active || terminal) {
-      if(previews.firstElementChild) previews.replaceChildren();
+      tiles.clear();
+      banner.clear();
       visible(get('target-inspector'),false);
       plates.clear();
       closeFighter();
@@ -329,9 +332,10 @@ function combatHud(game,closeOverlays,hud,chat) {
 
     if(!terminal) {
       plates.paint({phase,acting,selected});
+      banner.paint({turn,phase,local,acting,mine:!!heroTurn && !enemyPlayback});
       paintFighter(game);
     }
-    selectedCard=cards[selected];
+    armed=selected;
     cards.forEach((card,i)=>spellCard(game,card,i,{hero,enabled,selected,copy}));
     tip.refresh();
     effects=['',tr('combat_flank').toUpperCase(),tr('combat_backstab').toUpperCase()+'!',
@@ -360,13 +364,15 @@ function combatHud(game,closeOverlays,hud,chat) {
     const cell=game.combat_hover();
     if(cell!==hovered) {
       hovered=cell;
-      drawForecast(game,cell,copy,previews,pill,selectedCard,tip,plates);
+      drawForecast(game,cell,armed,copy,{tiles,plates,pill,tip});
     }
     panFrame(game);
     // The pill exists only while the player holds the lens.
     visible(get('recenter'),game.combat_camera?.(255,0,0)===3);
     const anchors=game.combat_floaters();
     plates.frame(anchors);
+    tiles.frame(anchors);
+    banner.tick();
     floaters(game,layer,effects,anchors,plates);
   };
 }

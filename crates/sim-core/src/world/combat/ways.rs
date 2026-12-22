@@ -134,11 +134,6 @@ pub fn way_spell(id: u8) -> Option<ClassSpell> {
 }
 
 impl ClassSpell {
-    /// Balance may tune power but never change the displacement direction.
-    pub(super) fn pulls(self) -> bool {
-        spell_rule(self.id).is_some_and(|r| r[13..].as_chunks::<2>().0.iter().any(|op| op[0] == 5))
-    }
-
     /// Test the cast axis from the actual origin.
     pub fn aligned(self, from: Cell, to: Cell) -> bool {
         let dx = from.x.abs_diff(to.x);

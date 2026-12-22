@@ -21,7 +21,7 @@ pub struct Value<'a> {
 }
 
 fn eat(src: &mut &str, c: char) -> bool {
-    *src = src.trim_start();
+    *src = src.trim_ascii_start();
     if let Some(tail) = src.strip_prefix(c) {
         *src = tail;
         true

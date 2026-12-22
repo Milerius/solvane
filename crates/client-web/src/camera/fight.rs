@@ -67,6 +67,8 @@ pub(super) struct Track {
     tiles: Vec<Vec3>,
     bounds: [Vec3; 2],
     view: Vec2,
+    // Metres and age in seconds of the last heavy blow.
+    pub(super) jolt: Vec2,
 }
 
 impl Default for Track {
@@ -84,6 +86,7 @@ impl Default for Track {
             tiles: Vec::new(),
             bounds: [Vec3::splat(-1e6), Vec3::splat(1e6)],
             view: Vec2::new(1600., 1000.),
+            jolt: Vec2::ZERO,
         }
     }
 }
@@ -317,9 +320,24 @@ impl Camera {
         self.shot.track.mode
     }
 
-    /// Lens impulse. `ease` already drains the offset at 8 per second.
-    pub fn kick(&mut self, amount: f32) {
-        self.offset.y += amount;
+    /// Start a damped vertical jolt of at most 0.14 m, or let the last one fade.
+    pub fn shake(&mut self, metres: f32, dt: f32, still: bool) {
+        self.shot.track.jolt = if still {
+            Vec2::ZERO
+        } else if metres > 0. {
+            Vec2::new(metres.min(0.14), 0.)
+        } else {
+            self.shot.track.jolt + Vec2::Y * dt
+        };
+    }
+
+    /// Exactly zero from 180 ms, so a resting lens never drifts.
+    pub(crate) fn lift(&self) -> f32 {
+        let left = 1. - self.shot.track.jolt.y / 0.18;
+        if left <= 0. {
+            return 0.;
+        }
+        self.shot.track.jolt.x * left * left * (16. * (1. - left)).sin()
     }
 }
 

@@ -312,7 +312,7 @@ fn opening(b: &Layout) -> Option<u8> {
         let sighted = super::arena::cells().filter(|&p| has(&seen, p)).any(|p| {
             b.red
                 .iter()
-                .any(|&r| distance(p, r) <= 4 && board.clear_line(p, r, |_| false))
+                .any(|&r| distance(p, r) <= 4 && board.has_line_of_sight(p, r))
         });
         if sighted {
             return Some(n);

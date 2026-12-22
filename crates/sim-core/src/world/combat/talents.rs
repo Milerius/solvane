@@ -121,9 +121,18 @@ impl ActiveBattle {
             }
         }
     }
+    // The passives below share one indexed access. The browser module keeps a
+    // panic site with its source position for every separate one.
+    fn trigger(&mut self, i: usize, spell: u8) -> bool {
+        self.units[i].trigger(spell)
+    }
+    pub(super) fn alive(&self, i: usize) -> bool {
+        self.units[i].hp > 0
+    }
     fn grant(&mut self, i: usize, n: u16) {
-        if self.units[i].hp > 0 {
-            self.effect(i, i, Op::Shield(n), None, self.units[i].pos);
+        // Only a blink reads the target tile.
+        if self.alive(i) {
+            self.effect(i, i, Op::Shield(n), None, Cell::new(0, 0));
         }
     }
     pub(super) fn field_entry(&mut self, i: usize) {
@@ -136,22 +145,26 @@ impl ActiveBattle {
             .iter()
             .position(|u| u.field() == Some(target.pos))
         {
-            self.units[j].book.cairn = [0; 2];
-            if self.units[j].team == target.team {
+            let owner = &mut self.units[j];
+            owner.book.cairn = [0; 2];
+            if owner.team == target.team {
                 self.grant(i, 18);
             } else {
                 self.apply_damage(i, 14, 1000, None);
             }
-            if self.units[j].trigger(134) {
+            if self.trigger(j, 134) {
                 self.grant(j, 10);
             }
         }
     }
     pub(super) fn absorbed(&mut self, i: usize, j: usize) {
-        if self.units[i].trigger(129) {
-            self.units[i].status.apply(Flag::Hasted);
-            if self.units[j].hp > 0 && distance(self.units[i].pos, self.units[j].pos) == 1 {
-                self.effect(i, j, Op::Push(1), None, self.units[j].pos);
+        if self.trigger(i, 129) {
+            let u = &mut self.units[i];
+            u.status.apply(Flag::Hasted);
+            let from = u.pos;
+            let foe = self.units[j];
+            if foe.hp > 0 && distance(from, foe.pos) == 1 {
+                self.effect(i, j, Op::Push(1), None, foe.pos);
             }
         }
     }
@@ -173,10 +186,10 @@ impl ActiveBattle {
             let tick = source.scaled(base, if burned { 0 } else { 3 });
             target.book.ticks[usize::from(!burned)] = u8::try_from(tick).unwrap_or_default();
         }
-        if f == Flag::Burned && self.units[i].trigger(128) {
+        if f == Flag::Burned && self.trigger(i, 128) {
             self.grant(i, 6);
         }
-        if f == Flag::Poisoned && self.units[i].trigger(136) {
+        if f == Flag::Poisoned && self.trigger(i, 136) {
             self.grant(i, 5);
         }
     }
@@ -186,43 +199,45 @@ impl ActiveBattle {
             && self.units[i]
                 .field()
                 .is_some_and(|p| distance(p, target.pos) <= 2)
-            && self.units[i].trigger(135)
+            && self.trigger(i, 135)
         {
             self.afflict(i, j, Flag::Burned);
         }
-        if reactions >= 2 && self.units[i].trigger(137) {
-            self.units[i].lp = (self.units[i].lp + 1).min(6);
+        if reactions >= 2 && self.trigger(i, 137) {
+            let u = &mut self.units[i];
+            u.lp = (u.lp + 1).min(6);
         }
-        if factor > 1000 && self.units[i].trigger(138) {
+        if factor > 1000 && self.trigger(i, 138) {
             self.units[i].charge();
         }
-        if factor == 1250 && self.units[i].trigger(139) {
+        if factor == 1250 && self.trigger(i, 139) {
             self.grant(i, 12);
         }
     }
     pub(super) fn on_heal(&mut self, i: usize, j: usize) {
-        if i != j && self.units[i].trigger(132) {
-            self.effect(i, i, Op::Heal(6), None, self.units[i].pos);
+        if i != j && self.trigger(i, 132) {
+            self.effect(i, i, Op::Heal(6), None, Cell::new(0, 0));
         }
-        if self.units[i].book.gear & 32 != 0 && self.units[i].book.used & 4 == 0 {
-            self.units[i].book.used |= 4;
+        let book = &mut self.units[i].book;
+        if book.gear & 32 != 0 && book.used & 4 == 0 {
+            book.used |= 4;
             self.grant(j, 5);
         }
     }
     pub(super) fn on_cleanse(&mut self, i: usize, j: usize, f: Flag) {
-        if f == Flag::Wet && self.units[i].trigger(131) {
+        if f == Flag::Wet && self.trigger(i, 131) {
             self.units[i].charge();
         }
         if self.units[i].team == self.units[j].team
             && matches!(f, Flag::Burned | Flag::Poisoned)
-            && self.units[i].trigger(133)
+            && self.trigger(i, 133)
         {
             self.grant(j, 10);
         }
     }
     pub(super) fn blink(&mut self, i: usize) {
         self.field_entry(i);
-        if self.units[i].trigger(130) {
+        if self.trigger(i, 130) {
             self.grant(i, 8);
         }
     }

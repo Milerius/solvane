@@ -1,5 +1,5 @@
 //! One accepted action is a short queue of timed steps.
-use super::{BattleSnapshot, Burst, Impact, VisualUnit};
+use super::{BattleSnapshot, Burst, VisualUnit};
 use bevy_math::Vec3;
 use kernel::ClassId;
 use std::f32::consts::PI;
@@ -11,6 +11,8 @@ pub(super) const POSE: f32 = 0.46;
 const SEGMENT: f32 = 0.16;
 /// Automatic fighters act faster, so an enemy round stays short.
 const HASTE: f32 = 0.7;
+/// Hit-stop of a heavy blow. Lighter ones keep the fight moving.
+pub(super) const HIT_STOP: f32 = 0.055;
 
 pub enum AnimStep {
     Walk {
@@ -38,7 +40,7 @@ pub enum AnimStep {
     },
     Impact(Burst),
     // Hit-stop. Bursts keep their own clocks, only the next motion waits.
-    Pause(f32),
+    Pause,
     Result,
 }
 
@@ -50,29 +52,22 @@ pub(super) fn flight(from: Vec3, to: Vec3) -> f32 {
 // All impacts of one cast land together. The pause follows the last of them.
 pub(super) fn hit_stop(steps: Vec<AnimStep>) -> Vec<AnimStep> {
     let mut out = Vec::with_capacity(steps.len() + 4);
-    let mut rest = 0_f32;
-    let mut cast = false;
+    let (mut rest, mut cast) = (false, false);
     for step in steps {
         match &step {
-            AnimStep::Impact(fx) if cast => {
-                rest = rest.max(match fx.kind {
-                    Impact::Hit | Impact::Flank => 0.05,
-                    Impact::Backstab | Impact::Defeated => 0.08,
-                    _ => 0.,
-                });
-            }
+            AnimStep::Impact(fx) if cast => rest |= fx.heavy,
             _ => {
-                if rest > 0. {
-                    out.push(AnimStep::Pause(rest));
+                if rest {
+                    out.push(AnimStep::Pause);
                 }
-                rest = 0.;
+                rest = false;
                 cast = matches!(step, AnimStep::Cast { .. });
             }
         }
         out.push(step);
     }
-    if rest > 0. {
-        out.push(AnimStep::Pause(rest));
+    if rest {
+        out.push(AnimStep::Pause);
     }
     out
 }
@@ -87,7 +82,7 @@ impl AnimStep {
             Self::Slide { .. } => 0.20,
             Self::Blink { .. } => 0.26,
             Self::Impact(_) => 0.,
-            Self::Pause(rest) => *rest,
+            Self::Pause => HIT_STOP,
             Self::Result => 0.45,
         }
     }
@@ -122,7 +117,7 @@ impl AnimStep {
                 pose.shrink = (t.min(1. - t) * 2.8).clamp(0., 1.);
                 pose.face(to - from, dt);
             }
-            Self::Impact(_) | Self::Pause(_) | Self::Result => {}
+            Self::Impact(_) | Self::Pause | Self::Result => {}
         }
     }
 }

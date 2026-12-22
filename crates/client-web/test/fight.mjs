@@ -8,8 +8,8 @@ export function unit({hp=80,max=100,shield=0,ap=6,mp=3,ally=1,tile=0,flags=0,bur
   return [hp,max,shield,ap,mp,6,6,ally,burn,0,0,tile,34,25,4,...res,hp,shield,1,flags,0,0,4,0,0,0,kind,unowned,order,55,rank];
 }
 
-export async function fight(overrides={}) {
-  const f=await fixture();
+export async function fight(overrides={},env) {
+  const f=await fixture(undefined,undefined,undefined,undefined,env);
   f.get('char-modal').close();
   const log=[];
   const s={turn:1,mine:1,slot:255,phase:1,local:0,acting:0,playback:0,pending:0,ready:0,ticks:0,revision:1,

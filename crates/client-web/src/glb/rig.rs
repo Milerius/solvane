@@ -80,11 +80,22 @@ struct Clip {
     frames: Vec<Frame>,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 struct Frame {
     hips: Vec3,
     chest_rise: f32,
     rotations: [Quat; BONES],
+}
+
+// The array default writes every bone in its own instruction.
+impl Default for Frame {
+    fn default() -> Self {
+        Self {
+            hips: Vec3::ZERO,
+            chest_rise: 0.,
+            rotations: [Quat::IDENTITY; BONES],
+        }
+    }
 }
 
 pub struct Palette {

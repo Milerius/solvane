@@ -6,7 +6,7 @@ impl Game {
     /// Normalized jaw aperture for the current speaker. A late viseme for
     /// the previous actor must never move the face in the new close-up.
     pub fn set_npc_mouth(&self, id: u8, open: f32) {
-        self.0.borrow_mut().world.state_mut().camera.mouth(id, open);
+        self.app_mut().world.state_mut().camera.mouth(id, open);
     }
 
     /// Host-interpolated time, regional phenomenon, normalized strength and lamps.
@@ -18,7 +18,7 @@ impl Game {
         lanterns_on: bool,
     ) {
         if day_phase_permille.is_finite() && weather_intensity.is_finite() {
-            self.0.borrow_mut().world.state_mut().zone.climate = [
+            self.app_mut().world.state_mut().zone.climate = [
                 day_phase_permille.clamp(0., 999.999),
                 f32::from(weather_code.min(3)),
                 weather_intensity.clamp(0., 1.),
@@ -29,17 +29,17 @@ impl Game {
 
     /// Disarm even a self-only spell. No gameplay action is dispatched.
     pub fn cancel_selection(&self) -> bool {
-        self.0.borrow_mut().world.state_mut().cancel_selection()
+        self.app_mut().world.state_mut().cancel_selection()
     }
 
     /// Validate the actual pointer press against the latest snapshot.
     pub fn combat_click(&self, x: i32, y: i32) -> JsResult<bool> {
-        self.0.borrow_mut().combat_click(x, y)
+        self.app_mut().combat_click(x, y)
     }
 
     /// Invalidate the HTML bar only when the room or the selection changes.
     pub fn combat_revision(&self) -> u32 {
-        self.0.borrow().world.state().combat.tactics.revision
+        self.app().world.state().combat.tactics.revision
     }
 
     /// Saved level and outstanding request flag, followed in battle by
@@ -47,7 +47,7 @@ impl Game {
     /// local and acting slots, enemy playback flag, challenge ID and status, optional victory loot,
     /// saved XP and team summary since the first observed snapshot.
     pub fn combat_stats(&self) -> Vec<u32> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let t = &s.combat.tactics;
         let mut stats = vec![
@@ -92,12 +92,12 @@ impl Game {
 
     /// Preserve the entire saved 64-bit balance as a JS `BigInt`.
     pub fn sunmarks(&self) -> u64 {
-        self.0.borrow().world.state().hero.progression.kamas
+        self.app().world.state().hero.progression.kamas
     }
 
     /// Refresh the display from an authenticated altar or quest receipt.
     pub fn wallet(&self, kamas: u64, seals: &[u16], level: u16, xp: u32) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let mut state = app.world.state_mut();
         if state
             .combat
@@ -118,32 +118,30 @@ impl Game {
 
     /// Current authoritative space, including Dawnbreak (2).
     pub fn space(&self) -> u8 {
-        self.0.borrow().world.state().zone.space as u8
+        self.app().world.state().zone.space as u8
     }
 
     /// Local cartography key of the current authoritative zone.
     pub fn local_map_id(&self) -> String {
-        crate::zone_view::descriptor(self.0.borrow().world.state().zone.space)
+        crate::zone_view::descriptor(self.app().world.state().zone.space)
             .local_map_id
             .into()
     }
 
     /// Whether this space offers the world atlas alongside local cartography.
     pub fn shows_world_atlas_toggle(&self) -> bool {
-        crate::zone_view::descriptor(self.0.borrow().world.state().zone.space)
-            .shows_world_atlas_toggle
+        crate::zone_view::descriptor(self.app().world.state().zone.space).shows_world_atlas_toggle
     }
 
     /// Request a crossing. Only a world snapshot can move the hero.
     pub fn travel_dawnbreak(&self, to_mainland: bool) -> JsResult {
-        self.0
-            .borrow_mut()
+        self.app_mut()
             .travel(Intent::TravelDawnbreak { to_mainland })
     }
 
     /// Request the full dungeon or its short rehearsal at the gate.
     pub fn enter_crypt(&self, rehearsal: bool) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let s = app.world.state();
         if s.net.online
             && crate::zone_view::island(s.zone.space)
@@ -164,8 +162,7 @@ impl Game {
 
     /// Distinguish a replay from a rehearsal even if neither awards XP.
     pub fn encounter_id(&self) -> Option<u8> {
-        self.0
-            .borrow()
+        self.app()
             .world
             .state()
             .combat
@@ -176,8 +173,7 @@ impl Game {
 
     /// One-based room, or zero outside the Silent Crypt.
     pub fn crypt_room(&self) -> u8 {
-        self.0
-            .borrow()
+        self.app()
             .world
             .state()
             .combat
@@ -189,7 +185,7 @@ impl Game {
 
     /// Station in reach, even when the optional quest lesson needs a sample.
     pub fn workshop_receipt(&self) -> Option<u8> {
-        self.0.borrow_mut().world.state_mut().ui.workshop.take()
+        self.app_mut().world.state_mut().ui.workshop.take()
     }
 
     /// Screen coordinates for the ten residents and seven station glyphs.
@@ -198,7 +194,7 @@ impl Game {
         reason = "Canvas dimensions fit in 24 bits"
     )]
     pub fn island_glyphs(&self) -> Vec<i32> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let mut points = Vec::new();
         if s.combat.battle.is_some()
@@ -230,7 +226,7 @@ impl Game {
 
     /// The chat sender's current region tag.
     pub fn region(&self) -> u8 {
-        self.0.borrow().world.state().zone.region as u8
+        self.app().world.state().zone.region as u8
     }
 
     /// Current health, cap, guard, action, movement, Ley, maximum Ley,
@@ -240,7 +236,7 @@ impl Game {
     /// 255, unowned flag, class or 255, initiative and champion code
     /// (named archmonster, plus eight for a leader).
     pub fn combat_unit(&self, id: usize) -> Vec<u32> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let Some(b) = &s.combat.battle else {
             return vec![];
@@ -296,7 +292,7 @@ impl Game {
 
     /// Local frozen book, including remaining cooldown and casts this turn.
     pub fn combat_spell(&self, slot: u8) -> Vec<u16> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let Some(u) = s
             .combat
@@ -333,8 +329,7 @@ impl Game {
 
     /// Cache key for the forecast only. A pointer move need not rebuild the spell cards.
     pub fn combat_hover(&self) -> u8 {
-        self.0
-            .borrow()
+        self.app()
             .world
             .state()
             .combat
@@ -346,12 +341,12 @@ impl Game {
 
     /// Local hover data, recomputed only on tile, locale or action changes.
     pub fn combat_forecast(&self) -> Vec<u32> {
-        self.0.borrow().world.state().forecast()
+        self.app().world.state().forecast()
     }
 
     /// Spell slots 0..3, then the name of the unit at index minus four.
     pub fn combat_name(&self, index: usize) -> String {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let key = if index < 4 {
             sim_core::class_spells(s.hero.local.class).map(|k| k[index].key)
@@ -378,30 +373,31 @@ impl Game {
 
     /// Translate dynamic combat labels from the same five-locale catalog.
     pub fn label(&self, key: &str) -> String {
-        crate::locales::translate(self.0.borrow().world.state().ui.locale, key).into()
+        crate::locales::translate(self.app().world.state().ui.locale, key).into()
     }
 
     /// Clockwise from north. Reuse the turn, placement and pending checks.
     pub fn face_direction(&self, direction: u8) -> JsResult {
         if direction < 4 {
-            self.0.borrow_mut().combat_action(13 + direction)?;
+            self.app_mut().combat_action(13 + direction)?;
         }
         Ok(())
     }
 
     /// Slots 0..9, end turn, retreat or dismiss the terminal receipt.
     pub fn combat_action(&self, action: u8) -> JsResult {
-        self.0.borrow_mut().combat_action(action)
+        self.app_mut().combat_action(action)
     }
 
-    /// Project each event to CSS pixels: kind plus 256 per unit, amount, age in ms.
+    /// Project each event to CSS pixels, five words each: x, y, then
+    /// `kind | unit << 8 | tint << 16`, `amount | absorbed << 16`, age in ms.
     #[expect(
         clippy::cast_precision_loss,
         clippy::cast_possible_truncation,
         reason = "CSS dimensions fit in 24 bits and burst ages are bounded by 1.1 seconds"
     )]
     pub fn combat_floaters(&self) -> Vec<i32> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let mut out = vec![];
         if s.combat.battle.is_some() {
@@ -420,8 +416,8 @@ impl Game {
                     out.extend([
                         x,
                         y,
-                        fx.kind as i32 | (i32::from(fx.unit) << 8),
-                        i32::try_from(fx.amount).unwrap_or(i32::MAX),
+                        fx.kind as i32 | i32::from(fx.unit) << 8 | i32::from(fx.tint) << 16,
+                        (fx.amount.min(0xffff) | fx.absorbed.min(0x7fff) << 16).cast_signed(),
                         (fx.age * 1000.) as i32,
                     ]);
                 }

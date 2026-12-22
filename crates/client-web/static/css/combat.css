@@ -165,13 +165,12 @@ body.combat #interact,body:has(#combat-result:not([hidden]),#map.visible,#char-m
 #action-bar #combat-forecast{color:#fff3cb;text-align:center;padding:2px 6px;font-size:11px;line-height:1.15;text-wrap:balance}
 #action-bar #combat-forecast .element{font-size:10px;padding:1px 5px}
 #action-bar #combat-forecast.warning{border-color:#ff8464;color:#ffd2a7}
-#combat-forecast mark{padding:2px 5px;background:#1a4350;color:var(--cyan);border-radius:4px}
 #console #turn-actions{grid-template-columns:minmax(0,1fr) 26px;gap:3px}
 #turn-actions svg,#view-tools svg,#recenter svg,#pack-wheel svg,#resonance-badge svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
 #turn-label{font-size:clamp(9px,.8vw,11px)}
 #turn-actions kbd{font-size:9px;padding:2px}
 @media(max-width:850px){#console #turn-actions{grid-template-columns:minmax(0,1fr) 22px;gap:2px}}
-#target-inspector,#patrol-tip,.prediction,.stop-badge{
+#target-inspector,#patrol-tip,.stop-badge,.readout{
  background:linear-gradient(140deg,#163740f7,#08141df7);border:1px solid #6fa69c;border-radius:8px;
  box-shadow:inset 0 1px #eff4ce44,0 3px 12px #020b1580;pointer-events:none;color:var(--ink);font:650 12px/1.35 system-ui}
 #target-inspector{position:absolute;bottom:calc(100% + 3px);right:0;width:min(100%,520px);
@@ -186,12 +185,7 @@ body.combat #interact,body:has(#combat-result:not([hidden]),#map.visible,#char-m
 #patrol-tip strong{font:600 16px var(--serif)}
 #patrol-tip b{color:var(--cyan)}
 #previews{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.prediction,.stop-badge{position:absolute;left:0;top:0;translate:-50% -100%;padding:4px 8px;white-space:nowrap;text-align:center}
-.prediction{display:grid;gap:2px;font-size:11px;border-color:#ffc083}
-.prediction strong{color:#ffd996}
-.prediction.lethal{background:#461926f5;border-color:#ff8676}
-.prediction i{height:6px;border-radius:3px;background:linear-gradient(to right,#ff7973 var(--left),transparent var(--left)),
- repeating-linear-gradient(120deg,#ffdfa4 0 2px,#ae5847 2px 4px) left/var(--now) 100% no-repeat,#061320}
+.stop-badge{position:absolute;left:0;top:0;padding:4px 8px;white-space:nowrap}
 .stop-badge{color:#ffe686;background:#4b2224;border-color:#ffa654;translate:-50% 25%;font-size:11px}
 .stop{position:absolute;inset:0 auto auto 0}
 .landing{position:absolute;translate:-50% -100%;width:26px;height:39px;background:#ffe79e99;
@@ -282,10 +276,10 @@ body:not([data-screen="world"]) #level-toast,body:is(.combat,.fitting)>#level-to
 .challenge[data-status=failed]{background:#311c28;border-color:#864357;color:#dfb3b0}
 .challenge[data-status=failed] :is(strong,b){color:#ffa197;text-decoration:line-through}
 .challenge[data-status=failed] small{color:#ffb5a6}
-#combat-forecast .backstab,.prediction .backstab,#combat-forecast .flank,.prediction .flank{
+:is(#combat-forecast,.readout) :is(.backstab,.flank){
  display:inline-block;white-space:nowrap;padding:1px 5px;color:#fff4b1;font-weight:850;letter-spacing:.025em;
  border-radius:4px;background:linear-gradient(120deg,#6e132e,#bd3244,#77122c);box-shadow:inset 0 0 0 1px #ffb659aa,0 0 7px #ff58574a}
-#combat-forecast .flank,.prediction .flank{background:linear-gradient(120deg,#693515,#995915,#603813)}
+:is(#combat-forecast,.readout) .flank{background:linear-gradient(120deg,#693515,#995915,#603813)}
 .chips{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
 .chips b{color:#ffd3a6;background:#5e2a29;line-height:1.2;border-radius:4px;box-shadow:inset 0 0 0 1px #ffffff18}
 .chips .wet,.chips .shock{color:#b4fbff;background:#134365}

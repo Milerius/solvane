@@ -90,6 +90,13 @@ impl Arena {
         }
     }
 
+    /// The board of a live room or of a wire snapshot.
+    pub(super) fn of(view: &impl super::BattleView) -> Self {
+        let (origin, mask, _) = view.battlefield();
+        let (opaque, pits) = view.obstacles();
+        Self::with_masks(origin, mask, opaque, pits)
+    }
+
     pub fn kind(&self, p: Cell) -> CellKind {
         if !self.board.in_bounds(p) {
             return CellKind::Void;
@@ -116,7 +123,17 @@ impl Arena {
         from: Cell,
         to: Cell,
     ) -> bool {
-        self.board.clear_line(from, to, |p| {
+        self.sight_blocker(units, shooter, from, to).is_none()
+    }
+
+    pub(super) fn sight_blocker(
+        &self,
+        units: &[BattleUnitSnapshot],
+        shooter: u8,
+        from: Cell,
+        to: Cell,
+    ) -> Option<Cell> {
+        self.board.line_blocker(from, to, |p| {
             units
                 .iter()
                 .any(|u| u.hp > 0 && u.id != shooter && u.pos == p)
@@ -190,7 +207,7 @@ impl Arena {
     }
 
     pub(super) fn affected(&self, s: ClassSpell, from: Cell, to: Cell, p: Cell) -> bool {
-        s.covers(from, to, p) && self.board.clear_line(to, p, |_| false)
+        s.covers(from, to, p) && self.board.has_line_of_sight(to, p)
     }
     pub fn walkable(&self, cell: Cell) -> bool {
         self.kind(cell) == CellKind::Walkable
@@ -303,9 +320,8 @@ impl BattlePreview {
 
     /// Use the full shaped board including transparent pits and cut edges.
     pub fn for_view(view: &impl super::BattleView, spell: Option<ClassSpell>) -> Self {
-        let (origin, mask, units) = view.battlefield();
-        let (opaque, pits) = view.obstacles();
-        let arena = Arena::with_masks(origin, mask, opaque, pits);
+        let (_, _, units) = view.battlefield();
+        let arena = Arena::of(view);
         let slot = view.acting_unit().unwrap_or_default();
         let mut map = Self::build(&arena, units, slot, spell);
         if let (Some(pad), Some(s), Some(&hero)) =
@@ -342,7 +358,9 @@ impl BattlePreview {
                     TileMark::SpellValidTarget
                 } else if spell.max_range == 0 {
                     TileMark::None
-                } else if arena.has_line_of_sight(units, hero.id, hero.pos, p) {
+                } else if super::spell_rule(spell.id).is_some_and(|r| r[6] == 0)
+                    || arena.has_line_of_sight(units, hero.id, hero.pos, p)
+                {
                     TileMark::SpellInRange
                 } else {
                     TileMark::SpellBlockedLoS

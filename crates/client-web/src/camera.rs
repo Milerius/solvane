@@ -195,6 +195,7 @@ impl Camera {
     }
 
     pub fn battle(&mut self, view: Option<f32>) {
+        self.shot.track.jolt = Vec2::ZERO;
         if let Some(yaw) = view {
             self.unfit();
             self.exploration = Some([self.target_yaw, self.target_pitch, self.target_distance]);
@@ -355,7 +356,12 @@ impl Camera {
     pub fn eye(&self) -> Vec3 {
         let (s, c) = self.yaw.sin_cos();
         let (up, out) = self.pitch.sin_cos();
-        self.target + Vec3::new(s * out, up, c * out) * self.distance
+        self.focus() + Vec3::new(s * out, up, c * out) * self.distance
+    }
+
+    // A jolt lifts the eye and its target together, so picking follows it.
+    fn focus(&self) -> Vec3 {
+        self.target + Vec3::Y * self.lift()
     }
 
     pub fn view_proj(&self, aspect: f32) -> Mat4 {
@@ -379,7 +385,7 @@ impl Camera {
         // Keep the hero centered in the uncovered part of the canvas.
         projection.z_axis.x -= self.offset.x;
         projection.z_axis.y -= self.offset.y;
-        projection * glam::camera::rh::view::look_at_mat4(self.eye(), self.target, Vec3::Y)
+        projection * glam::camera::rh::view::look_at_mat4(self.eye(), self.focus(), Vec3::Y)
     }
 
     pub fn screen_ray(&self, ndc_x: f32, ndc_y: f32, aspect: f32) -> (Vec3, Vec3) {

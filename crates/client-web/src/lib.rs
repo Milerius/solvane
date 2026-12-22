@@ -18,7 +18,10 @@ use proto::{
 };
 use render3d::Renderer;
 use sim_core::SpellEffect;
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Ref, RefCell, RefMut},
+    rc::Rc,
+};
 use wasm_bindgen::prelude::*;
 use web_sys::{BinaryType, Event, MessageEvent, WebSocket, Window};
 use world_state::ClientWorld;
@@ -174,6 +177,17 @@ struct App {
 #[wasm_bindgen]
 pub struct Game(Rc<RefCell<App>>);
 
+impl Game {
+    // Each separate borrow links its own panic site. One pair saves 2.1 KB.
+    fn app(&self) -> Ref<'_, App> {
+        self.0.borrow()
+    }
+
+    fn app_mut(&self) -> RefMut<'_, App> {
+        self.0.borrow_mut()
+    }
+}
+
 #[wasm_bindgen]
 impl Game {
     /// Install controls, upload the runtime asset and join Valdoria.
@@ -219,12 +233,12 @@ impl Game {
             appearance.try_into().map_err(|_| "invalid_appearance")?,
             validated_equipment(equipment)?,
         )?;
-        if !self.0.borrow().backdrop {
+        if !self.app().backdrop {
             self.leave_world()?;
         }
         let socket = connect_world()?;
         self.connect(&socket);
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         app.input.clear();
         app.world.replace(world);
         app.socket = Some(socket);
@@ -240,7 +254,7 @@ impl Game {
 
     /// Drop the character, including any fitting preview, and return to Valdoria.
     pub fn leave_world(&self) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let closed = app.close_socket();
         app.input.clear();
         app.world.disconnect();
@@ -254,18 +268,18 @@ impl Game {
 
     /// Synchronize the frontend and in-world HUD with the selected language.
     pub fn set_language(&self, code: &str) -> JsResult {
-        self.0.borrow_mut().set_language(code)
+        self.app_mut().set_language(code)
     }
 
     /// The socket must own the character before accepting a fitting edit.
     pub fn online(&self) -> bool {
-        self.0.borrow().world.state().net.online
+        self.app().world.state().net.online
     }
 
     /// FPS, RTT in ms, payload bytes/s, visible and online players (including
     /// this character), and the last authoritative tick in microseconds.
     pub fn telemetry(&self) -> Vec<u32> {
-        let app = self.0.borrow();
+        let app = self.app();
         let state = app.world.state();
         vec![
             state.ui.fps,
@@ -284,13 +298,13 @@ impl Game {
     /// HTTP owns the full item IDs. Visual variants never enter the four wire bytes.
     pub fn wearables(&self, gear: &[u8]) -> JsResult {
         let gear = render3d::visual_equipment(gear)?;
-        self.0.borrow_mut().world.state_mut().hero.wardrobe = Some(gear);
+        self.app_mut().world.state_mut().hero.wardrobe = Some(gear);
         Ok(())
     }
 
     /// Draw just the skinned model into the caller's offscreen target.
     pub fn draw_portrait(&self, gear: &[u8], yaw: f32, time: f32) -> JsResult {
-        let app = self.0.borrow();
+        let app = self.app();
         app.renderer.portrait(
             app.world.state().hero.local.appearance,
             render3d::visual_equipment(gear)?,
@@ -302,7 +316,7 @@ impl Game {
 
     /// Currently displayed local slots, including an active fitting preview.
     pub fn equipment(&self) -> Vec<u8> {
-        let app = self.0.borrow();
+        let app = self.app();
         let state = app.world.state();
         state.equip(&state.hero.local).to_vec()
     }
@@ -317,7 +331,7 @@ impl Game {
         offset_x: f32,
         pose: u8,
     ) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         if !app.backdrop {
             return Err("network_error".into());
         }
@@ -335,7 +349,7 @@ impl Game {
     pub fn preview(&self, bytes: &[u8], equipment: &[u8], x: f32, y: f32) -> JsResult {
         let look = validated(bytes)?;
         let gear = render3d::visual_equipment(equipment)?;
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         if app.backdrop {
             return Err("network_error".into());
         }
@@ -362,9 +376,9 @@ impl Game {
 
     /// Inspect sockets without changing the saved look or sending an equip action.
     pub fn preview_equipment(&self, gear: &[u8], back: bool) -> JsResult {
-        let look = self.0.borrow().world.state().hero.local.appearance;
+        let look = self.app().world.state().hero.local.appearance;
         self.preview(&look, gear, 0., 0.)?;
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let mut state = app.world.state_mut();
         let yaw = state.hero.local.yaw + if back { std::f32::consts::PI } else { 0. };
         state.camera.aim(yaw);
@@ -374,7 +388,7 @@ impl Game {
     /// Inspect a species with the fitting camera, without changing the saved build.
     pub fn preview_monster(&self, kind: u8) -> JsResult {
         let (look, gear) = {
-            let app = self.0.borrow();
+            let app = self.app();
             let s = app.world.state();
             if !s.net.online || s.combat.room.is_some() || !app.renderer.has_monster(kind) {
                 return Err("combat_unavailable".into());
@@ -382,13 +396,13 @@ impl Game {
             (s.hero.local.appearance, s.hero.local.equipment)
         };
         self.preview(&look, &gear, 0., 0.)?;
-        self.0.borrow_mut().world.state_mut().hero.preview_monster = Some(kind);
+        self.app_mut().world.state_mut().hero.preview_monster = Some(kind);
         Ok(())
     }
 
     /// Rotate the live paperdoll without changing the saved facing.
     pub fn rotate_preview(&self, pixels: f32) {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let mut s = app.world.state_mut();
         if s.hero.preview.is_some() && pixels.is_finite() {
             s.camera.orbit(pixels, 0.);
@@ -397,7 +411,7 @@ impl Game {
 
     /// Restore the previous orbit and the latest committed appearance.
     pub fn cancel(&self) {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         if app.backdrop {
             return;
         }
@@ -410,7 +424,7 @@ impl Game {
 
     /// Publish the character returned by the authenticated HTTP edit.
     pub fn save(&self, name: String, bytes: &[u8], equipment: &[u8]) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         if !app.world.state().net.online {
             return Err("network_error".into());
         }
@@ -423,40 +437,39 @@ impl Game {
 
     /// Show localized account feedback.
     pub fn notify(&self, key: String) {
-        self.0.borrow_mut().world.state_mut().ui.toast = Some((key, 4.));
+        self.app_mut().world.state_mut().ui.toast = Some((key, 4.));
     }
 
     /// Upload one independently fetched companion chunk after the first frame.
     pub fn stream(&self, index: usize, bytes: &[u8]) -> JsResult {
-        self.0.borrow_mut().renderer.stream(index, bytes)
+        self.app_mut().renderer.stream(index, bytes)
     }
 
     /// Upload gear (6 or 17), monsters (7), props (8), nature (9) or a rig (10 + class ID).
     pub fn stream_textured(&self, index: usize, bytes: &[u8], bitmaps: &js_sys::Array) -> JsResult {
-        self.0
-            .borrow_mut()
+        self.app_mut()
             .renderer
             .stream_textured(index, bytes, bitmaps)
     }
 
     /// Replace one of the neutral nature textures with a decoded atlas.
     pub fn stream_nature(&self, index: usize, bitmap: &web_sys::ImageBitmap) -> JsResult {
-        self.0.borrow_mut().renderer.stream_nature(index, bitmap)
+        self.app_mut().renderer.stream_nature(index, bitmap)
     }
 
     /// Freeze environmental animation when the system requests reduced motion.
     pub fn reduced_motion(&self, reduced: bool) {
-        self.0.borrow_mut().world.state_mut().ui.reduced_motion = reduced;
+        self.app_mut().world.state_mut().ui.reduced_motion = reduced;
     }
 
     /// Audio manifest preset from the active presentation zone.
     pub fn audio_preset(&self) -> String {
-        self.0.borrow().world.state().zone.view.audio_preset.into()
+        self.app().world.state().zone.view.audio_preset.into()
     }
 
     /// Run the shared predicted world once per animation frame.
     pub fn frame(&self, now: f64) -> JsResult {
-        self.0.borrow_mut().frame(now)
+        self.app_mut().frame(now)
     }
 }
 

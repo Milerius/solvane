@@ -60,7 +60,9 @@ use crate::WorldPeerState;
 use arena::CENTER;
 use arena::{Arena, STEPS, distance, facing, offset};
 pub use arena::{BattlePreview, TileMark, find_battle_path};
-pub use forecast::{BattleView, HitPreview, Threat, preview_hit, threat_rows};
+pub use forecast::{
+    BattleView, HitPreview, Threat, preview_cast, preview_hit, sight_blocker, threat_rows,
+};
 use kernel::{CellCoord as Cell, CharId, ClassId, RegionId, Team, WorldPos};
 pub use patrol::*;
 use serde::{Deserialize, Serialize};

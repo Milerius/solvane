@@ -244,15 +244,15 @@ test('the forecast previews the exact remaining life on each recipient',async()=
   const {s,draw,get}=await fight();
   s.slot=0;
   s.hover=90;
-  s.forecast=[6,0, 2,30,25,0,0,100,0,0, 3,20,0,0,0,100,60,0];
-  s.anchors=[300,200,16,2,0, 500,200,16,3,0, 300,200,14,2,0];
+  s.forecast=[6, 2,30,25,0,0,100,0,0,0, 3,20,0,0,0,100,60,0,0];
+  s.anchors=[300,200,16,2,0, 500,200,16,3,0, 300,240,17,0,0];
   draw();
   const plate=id=>get('nameplates').children.find(p=>p.dataset.unit===id);
   assert.ok(plate(2).classList.contains('lethal') && plate(2).classList.contains('threatened'));
   assert.equal(plate(2).children[1].style['--left'],'0%');
   assert.ok(plate(3).classList.contains('threatened') && !plate(3).classList.contains('lethal'));
   assert.equal(plate(3).children[1].style['--left'],'60%');
-  assert.equal(get('previews').children[0].style.transform,'translate(300px,166px)');
+  assert.equal(get('previews').children[0].style.transform,'translate(300px,240px)');
   s.hover=255;
   draw();
   assert.ok(!plate(2).classList.contains('threatened'));

@@ -6,7 +6,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 impl Game {
     /// Flags, crossed mask, proximity action, tower, HP, max HP, enemies, pending.
     pub fn room_stats(&self) -> Vec<u32> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let Some(v) = &s.combat.room else {
             return vec![];
@@ -32,7 +32,7 @@ impl Game {
 
     /// Keep the authoritative stamp in Rust for the button and both keys.
     pub fn room_interact(&self) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         if app.world.state().combat.room.is_some() {
             app.interact()?;
         }
@@ -41,12 +41,12 @@ impl Game {
 
     /// Drain each committed receipt once. Item keys contain no whitespace.
     pub fn take_boss_loot(&self) -> String {
-        std::mem::take(&mut self.0.borrow_mut().world.state_mut().combat.loot)
+        std::mem::take(&mut self.app_mut().world.state_mut().combat.loot)
     }
 
     /// Live character ID for a nearby player's Join command.
     pub fn dungeon_host(&self) -> u64 {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let host = s
             .combat
@@ -71,7 +71,7 @@ impl Game {
 
     /// Send only the recipe code. Healing and consumption are authoritative.
     pub fn use_tonic(&self, code: u8) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let s = app.world.state();
         if let Some(v) = &s.combat.room {
             if v.flags & 4 != 0
@@ -102,7 +102,7 @@ impl Game {
     /// Room, phase, tier, pulse, exposure, ready and tonic bits, signed pillar,
     /// then the thirteen authoritative warning rows. Missing pillars use -2.
     pub fn dungeon_stats(&self) -> Vec<i16> {
-        let app = self.0.borrow();
+        let app = self.app();
         let s = app.world.state();
         let Some(b) = &s.combat.battle else {
             return vec![];
@@ -128,12 +128,12 @@ impl Game {
 
     /// Query the last acknowledged location, never the predicted destination.
     pub fn story_near(&self, x: i32, z: i32) -> bool {
-        self.0.borrow().world.state().near_story(x, z)
+        self.app().world.state().near_story(x, z)
     }
 
     /// Request durable step evidence at the current stand.
     pub fn story_step(&self, code: u8) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let s = app.world.state();
         if s.ui.story.is_none() && s.combat.battle.is_none() && s.net.online {
             app.send(Intent::StoryStep(code))?;
@@ -143,13 +143,13 @@ impl Game {
 
     /// Wait for reconciliation before refreshing the character sheet.
     pub fn story_pending(&self) -> bool {
-        self.0.borrow().world.state().ui.story.is_some()
+        self.app().world.state().ui.story.is_some()
     }
 }
 
 impl Game {
     fn admit(&self, intent: Intent) -> JsResult {
-        let mut app = self.0.borrow_mut();
+        let mut app = self.app_mut();
         let s = app.world.state();
         if s.net.online && s.combat.battle.is_none() && s.combat.tactics.pending.is_none() {
             app.send(intent)?;

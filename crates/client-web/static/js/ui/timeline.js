@@ -149,3 +149,27 @@ export function timelineTools(game) {
     followProfile(game,saved);
   };
 }
+
+// One line over the board for 850 ms. It ends on the frame clock and never
+// takes the pointer. A new turn replaces the last one at once.
+export function turnBanner(game) {
+  const box=get('turn-flash');
+  let last, until;
+  function clear() {
+    last=undefined;
+    visible(box,false);
+  }
+  function paint({turn,phase,local,acting,mine}) {
+    if(phase!==1) return clear();
+    const key=turn+':'+acting;
+    // The last action of the hero may still play after the turn has passed.
+    if(key===last || acting===local && !mine) return;
+    last=key;
+    const ally=!!game.combat_unit(acting)[7];
+    prop(box,'className',mine?'mine':ally?'ally':'foe');
+    box.replaceChildren(node('b',mine?tr('combat_your_turn'):tr('fight_turn_of').replace('{name}',()=>game.combat_name(4+acting))));
+    until=performance.now()+850;
+    visible(box,true);
+  }
+  return {paint,clear,tick:()=>{if(!box.hidden && performance.now()>=until) visible(box,false);}};
+}

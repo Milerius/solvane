@@ -1,3 +1,4 @@
+import { affinity, chip } from './battle_preview.js?v=32';
 import { get, move, node, prop, text, toggle, tr, visible } from '../state.js?v=32';
 import { elements } from './catalog.js?v=32';
 import { stateIcons } from './states.js?v=32';
@@ -10,7 +11,9 @@ function plate(layer,id) {
   const life=node('i','','life'), low=node('div','','below');
   life.append(node('em',''),node('small',''));
   low.append(node('span','','facing'),node('b','','cue'));
-  box.append(node('span','','states'),life,node('i','','guard'),low);
+  const note=node('div','','chip');
+  note.hidden=true;
+  box.append(node('span','','states'),life,node('i','','guard'),low,note);
   layer.append(box);
   return box;
 }
@@ -47,12 +50,12 @@ export function nameplates(game) {
       text(life.lastElementChild,hp+(shield?' +'+shield:''));
       stateIcons(states,unit);
       // Show affinity only while the armed spell can deal damage.
-      const affinity=damage && !ally && elements[element]?unit[15+element]-100:0;
+      const resist=damage && !ally && elements[element]?unit[15+element]-100:0;
       const cue=low.lastElementChild;
-      visible(cue,affinity);
-      if(affinity) {
-        text(cue,tr(affinity<0?'fight_weak':'fight_resist')+' '+(affinity<0?'+':'−')+Math.abs(affinity)+'%');
-        prop(cue,'className',affinity<0?'cue weak':'cue');
+      visible(cue,resist);
+      if(resist) {
+        text(cue,affinity(resist));
+        prop(cue,'className',resist<0?'cue weak':'cue');
         prop(cue.dataset,'element',element);
       }
       spend(box,id,phase===1 && id===acting,ap,mp);
@@ -74,15 +77,15 @@ export function nameplates(game) {
     note.onanimationend=()=>note.remove();
     box.append(note);
   }
-  // Draw the exact result of the hovered cast on every recipient.
-  function forecast(data=[]) {
-    const hits=new Map();
-    if(data[0]===6) for(let i=2;i+7<data.length;i+=8) hits.set(data[i],data[i+6]);
+  // Draw the exact result of the hovered cast on every fighter it changes.
+  function forecast(hits=[],element='') {
     for(const [id,box] of plates) {
-      const hit=hits.has(id);
-      toggle(box,'threatened',hit);
-      toggle(box,'lethal',hit && !hits.get(id));
-      bar(box.children[1],'left',hit?hits.get(id)/limits.get(id):1);
+      const hit=hits.find(hit=>hit.id===id);
+      toggle(box,'threatened',hit && (hit.struck || hit.loss));
+      toggle(box,'lethal',hit && !hit.hp);
+      toggle(box,'mending',hit?.heal);
+      bar(box.children[1],'left',hit?.part ?? 1);
+      chip(box.children[4],hit,element);
     }
   }
   function frame(data) {

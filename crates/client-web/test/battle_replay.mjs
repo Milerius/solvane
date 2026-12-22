@@ -39,7 +39,7 @@ export function replayBattle(game,api,gl,time) {
   for(let i=0;i<60 && struck===undefined;i++,extra++) {
     draw();
     const data=Array.from(game.combat_floaters());
-    for(let j=0;j<data.length;j+=5) if((data[j+2]&255)===0) struck=data[j+2]>>8;
+    for(let j=0;j<data.length;j+=5) if((data[j+2]&255)===0) struck=data[j+2]>>8&255;
   }
   assert.equal(struck,1,'a damage number names its recipient');
   socket.onmessage(cast);

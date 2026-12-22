@@ -273,6 +273,7 @@ impl Effects {
                 continue;
             }
             let line = match threat {
+                _ if t.blocker == Some(patch.cell) => 1.,
                 sim_core::Threat::None => 0.,
                 sim_core::Threat::Immediate => 1.,
                 sim_core::Threat::AfterMove => 2.,

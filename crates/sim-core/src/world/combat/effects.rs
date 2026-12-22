@@ -114,7 +114,7 @@ impl ActiveBattle {
                 continue;
             }
             for i in 0..self.units.len() {
-                if targets & (1 << i) != 0 && self.units[i].hp > 0 {
+                if targets & (1 << i) != 0 && self.alive(i) {
                     self.effect(index, i, op, Some(spell), target);
                 }
             }
@@ -127,24 +127,25 @@ impl ActiveBattle {
     fn execute(&mut self, i: usize, s: ClassSpell, to: Cell, r: &[u8; 21]) {
         let caster = self.units[i];
         let allies = r[8] == 1 || (r[8] == 2 && r[9] != 3);
-        let mut slots = [(0, 0); 8];
-        let targets = forecast::targets(&mut slots, &self.units, |j, u| {
-            if r[8] == 3 {
-                return j == i;
-            }
-            u.hp > 0
+        let mut targets = vec![];
+        for (j, u) in self.units.iter().enumerate() {
+            let hit = u.hp > 0
                 && (u.team == caster.team) == allies
                 && self.arena.affected(s, caster.pos, to, u.pos)
-                && (allies || forecast::incoming(self, u.kind, 1) != 0)
-        });
+                && (allies || forecast::incoming(self, u.kind, 1) != 0);
+            if if r[8] == 3 { j == i } else { hit } {
+                targets.push((u.actor_id, j));
+            }
+        }
+        forecast::sort_few(&mut targets);
         for (op, own) in s.program() {
             if own {
-                if self.units[i].hp > 0 {
+                if self.alive(i) {
                     self.effect(i, i, op, Some(s), to);
                 }
             } else {
-                for &(_, j) in targets.iter() {
-                    if self.units[j].hp > 0 || matches!(op, EffectOp::ConsumeState(_)) {
+                for &(_, j) in &targets {
+                    if self.alive(j) || matches!(op, EffectOp::ConsumeState(_)) {
                         self.effect(i, j, op, Some(s), to);
                     }
                 }
@@ -157,14 +158,13 @@ impl ActiveBattle {
 
     fn displace_unit(&mut self, source: usize, index: usize, steps: u8, pull: bool) {
         let from = self.units[source].pos;
-        let unit = self.units[index].id;
-        let pos = self.units[index].pos;
+        let BattleUnitSnapshot { id: unit, pos, .. } = self.units[index];
         let (to, collision) = forecast::displace(&self.arena, &self.units, from, pos, steps, pull);
         self.units[index].pos = to;
         self.events.push(CombatLogEvent::Pushed { unit, to });
         if collision > 0 {
             self.apply_damage(index, collision, 1000, None);
-            if collision == 12 && self.units[index].hp > 0 {
+            if collision == 12 && self.alive(index) {
                 self.afflict(source, index, StateFlag::Rooted);
             }
         }
@@ -204,14 +204,7 @@ impl ActiveBattle {
                 });
                 let factor = forecast::factor(from, *u);
                 let reactions = spell.map_or(0, |s| (s.reactions & u.status.flags).count_ones());
-                let element = spell
-                    .map(|s| s.element)
-                    .or_else(|| match caster.kind?.archetype() {
-                        super::AiArchetype::Controller => Some(super::Element::Solar),
-                        super::AiArchetype::Skirmisher => Some(super::Element::Tide),
-                        super::AiArchetype::Protector => Some(super::Element::Root),
-                        super::AiArchetype::Pursuer => None,
-                    });
+                let element = spell.map(|s| s.element).or_else(|| caster.kind?.element());
                 let shield = u.shield;
                 self.damage(index, base, factor, element);
                 if self.units[index].shield < shield {
@@ -222,7 +215,8 @@ impl ActiveBattle {
                 }
             }
             EffectOp::Heal(n) => {
-                let amount = u32::from(spell.map_or(n, |s| caster.aid(s, n))).min(u.max_hp - u.hp);
+                let aid = spell.map_or(n, |s| caster.aid(s, n));
+                let amount = sim_math::preview_aid(aid.into(), u.hp, u.max_hp);
                 u.hp += amount;
                 self.events.push(CombatLogEvent::Healed { unit, amount });
                 if amount > 0 && spell.is_some() {
@@ -230,8 +224,8 @@ impl ActiveBattle {
                 }
             }
             EffectOp::Shield(n) => {
-                let amount = u32::from(spell.map_or(n, |s| caster.aid(s, n)))
-                    .min((u.max_hp / 2).saturating_sub(u.shield));
+                let aid = spell.map_or(n, |s| caster.aid(s, n));
+                let amount = sim_math::preview_aid(aid.into(), u.shield, u.max_hp / 2);
                 u.shield += amount;
                 u.status.apply(StateFlag::Guarded);
                 self.events.push(CombatLogEvent::Shielded { unit, amount });

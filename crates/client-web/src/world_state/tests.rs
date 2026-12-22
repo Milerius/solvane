@@ -202,6 +202,7 @@ mod crowd;
 mod discovery;
 mod ecology;
 mod entities;
+mod juice;
 mod peers;
 mod playback;
 mod spines;

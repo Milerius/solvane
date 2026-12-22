@@ -1,0 +1,68 @@
+T-039  Wave 36 Track 2 Tactical hover preview, breadcrumbs and combat feedback
+ADR-0039  2026-12-22
+
+All commands ran in the feat/wave36-combat-preview worktree on top of b382efa.
+python3 is a wrapper on this host that refuses bare calls, so recipes that call
+it ran with a plain Python 3 first on PATH. The host was shared and loaded, with
+load averages from 28 to 208 on 18 cores. Task and ADR number 38 belong to Wave
+35 Track 1 on main. Browsers were not allowed and nobody has seen the game run.
+
+just pr-ready                      PASS, 5 x 509 i18n keys, forbidden dashes 0,
+                                   frontend file 450/450, Rust file 499/500
+cargo clippy --workspace           PASS, all targets, -D warnings
+just wasm-check                    PASS
+just wasm-build                    PASS, 784,153 bytes raw, 2,279 below 786,432
+                                   (the publish step rejects the float formatter)
+                                   Baseline of this branch: 783,985 bytes
+                                   Trial merge with main at 0f14643: 785,206 bytes,
+                                   1,226 below. Size only, its tests were not run
+cargo nextest run --workspace      1004 passed, 0 failed, 2 skipped
+cargo test -p sim-math             28 passed
+cargo test -p sim-core             173 passed
+cargo test -p client-web           221 passed
+node --test, all suites            298 passed, 0 failed, with test/wasm_smoke.mjs
+                                   on the published binary
+just kani                          45 of 45 harnesses, 7 new. Run with
+                                   -j 4 --output-format terse
+just statechart-all                149 + 337824 + 220 + 45738 + 69038 = 452969
+                                   states, 0 violations
+just replay-formal                 PASS, four test binaries, 9 + 5 + 11 + 5
+just lean-check                    15 jobs
+sim-vopr                           3 passed
+cargo mutants -p sim-math          598 mutants. 132 are in *_proofs.rs, which only
+                                   Kani compiles. Of the other 466: 450 caught,
+                                   5 unviable, 11 missed and all equivalent
+just formal-sync                   PASS, 174 recorded files. It failed before the
+                                   refresh, as it must
+
+Break the fix, sim-math (scratch copies, cargo kani)
+  lethal at 1 health                4 of 4 strike harnesses failed
+  resistance before facing          preview_strike_from_the_back failed
+  push stops one tile late          preview_push failed
+  aid passes its cap by one         preview_aid failed
+  control without a guard           a_preview_without_guard_would_lie failed,
+                                    because a panic was expected
+
+Break the fix, sim-core (scratch copy, 52 tests pass unchanged)
+  allies left out of the hover      caught by the parity test
+  returned MP dropped               caught by the parity test
+  pure state change hidden          caught by the parity test
+  collision counted as the strike   caught by three tests
+  shield of the boss forgotten      caught by the choir test
+  area covers holes                 caught by the area test
+  blocker one tile late             caught by two tests
+  shooter blocks itself             caught by three or more tests
+
+Notes
+- One server test, live_bot_controls_share_the_socket_room_and_reject_invalid_
+  counts, failed once in the first server run at high load. It expects the very
+  next frame to carry the last bot count. This wave does not touch that code. It
+  passed 4 of 4 alone and in the full workspace run above.
+- cargo mutants on the changed sim-core lines was started and stopped after three
+  results (1 caught, 1 timeout, 0 missed), because each scratch copy rebuilt Bevy
+  on a loaded host. The eight faults above replace it. They are chosen by hand and
+  are not a full mutation run.
+- The edited fx.frag was not compiled on a GPU. The change is one mix() line.
+
+Not run: Anneal, which is not provisioned on this host, and a live playtest at
+1920x1080, which the task excluded.

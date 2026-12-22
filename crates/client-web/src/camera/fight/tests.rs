@@ -378,19 +378,40 @@ fn the_soft_box_ignores_small_moves_and_scales_with_the_zoom() {
 }
 
 #[test]
-fn an_impulse_ends_itself_and_picking_follows_the_same_lens() {
-    let pair = duel();
+fn a_jolt_stays_under_14_cm_ends_at_180_ms_and_picking_follows_the_same_lens() {
     let mut c = opening(13);
-    run(&mut c, shot(&pair, 0), 1., 60);
-    let steady = c.offset;
-    c.kick(0.014);
-    let point = CENTER + Vec3::X;
-    let screen = c.view_proj(1.6).project_point3(point);
-    let (origin, dir) = c.screen_ray(screen.x, screen.y, 1.6);
-    let hit = origin + dir * (-origin.y / dir.y);
-    assert!(hit.distance(point) < 0.02);
-    run(&mut c, shot(&pair, 0), 1., 60);
-    assert!(c.offset.distance(steady) < 1e-4);
+    let still = c.eye();
+    c.shake(9., 0., false);
+    let mut peak = 0_f32;
+    for ms in 0..=400_u16 {
+        let lift = c.eye().y - still.y;
+        peak = peak.max(lift.abs());
+        assert!(lift.abs() <= 0.14, "{ms}");
+        // The accumulated clock may end one step late.
+        assert!(ms < 181 || c.lift() == 0., "{ms}");
+        if ms == 20 {
+            assert!(lift > 0.05);
+            let point = CENTER + Vec3::X;
+            let screen = c.view_proj(1.6).project_point3(point);
+            let (origin, dir) = c.screen_ray(screen.x, screen.y, 1.6);
+            let hit = origin + dir * (-origin.y / dir.y);
+            assert!(hit.distance(point) < 0.02);
+        }
+        c.shake(0., 0.001, false);
+    }
+    assert!(peak > 0.09);
+    assert_eq!(c.eye(), still);
+    // Reduced motion refuses a new jolt and ends a running one at once.
+    c.shake(0.14, 0., false);
+    c.shake(0., 0.02, false);
+    assert!(c.lift() > 0.);
+    c.shake(0.14, 0.02, true);
+    assert_eq!(c.eye(), still);
+    // Leaving the fight never freezes the lens in the middle of a jolt.
+    c.shake(0.14, 0., false);
+    c.shake(0., 0.02, false);
+    c.battle(None);
+    assert_eq!(c.lift(), 0.);
 }
 
 #[test]
