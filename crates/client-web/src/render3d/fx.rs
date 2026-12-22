@@ -41,14 +41,18 @@ impl Patch {
         }
     }
 
-    fn mode(&self, s: &State, b: &BattleSnapshot) -> i32 {
+    fn mode(&self, s: &State, b: &BattleSnapshot) -> u8 {
         let t = &s.combat.tactics;
         let hover = t.hover == Some(self.cell);
         if !self.walkable {
             let row = usize::try_from(self.cell.y).unwrap_or_default();
             let bit = 1 << self.cell.x;
             return if b.pillar_mask[row] & bit != 0 {
-                45
+                if matches!(b.board_id.0, 14 | 15) {
+                    49
+                } else {
+                    45
+                }
             } else if b.pit_mask[row] & bit != 0 {
                 46
             } else {
@@ -166,17 +170,12 @@ impl Effects {
     }
 
     fn mark(&self, gl: &GlStateCache, s: &State, mode: i32, p: Vec3, size: f32) {
-        if let Some(v) = &s.combat.room {
+        if s.dungeon().is_some() {
             self.slope.set(gl, [0.; 2]);
-            self.quad(gl, mode, p.with_y(position(v.origin).y + 0.07), size, 1);
+            self.quad(gl, mode, p + Vec3::Y * 0.079, size, 1);
             return;
         }
-        if let Some(b) = s
-            .combat
-            .battle
-            .as_ref()
-            .filter(|b| b.board_id.0 != 0 || s.belfry().is_some())
-        {
+        if let Some(b) = s.combat.battle.as_ref().filter(|b| b.board_id.0 != 0) {
             self.slope.set(gl, [0.; 2]);
             self.quad(gl, mode, p.with_y(position(b.origin).y + 0.055), size, 1);
             return;
@@ -195,31 +194,16 @@ impl Effects {
     }
 
     fn room(&self, gl: &GlStateCache, s: &State, v: &sim_core::RoomView) {
-        let at = |cell| position(v.point(cell));
-        gl.depth_mask(true);
-        gl.uniform1fv_with_f32_array(Some(&self.heights), &v.floor.map(f32::from));
-        let tower = s.walking_tower();
-        // The tower has authored stonework. Extrude the exposed edges of the crypt floor.
-        self.quad(
-            gl,
-            54,
-            position(v.origin),
-            f32::from(tower),
-            if tower { 169 } else { 169 * 5 },
-        );
-        if let Some(cell) = v.chest {
-            self.quad(gl, 56, at(cell), f32::from(v.flags & 32 != 0), 12);
+        let at = |cell| position(sim_core::spine::point(cell));
+        if let Some(cell) = v.chest
+            && v.flags & 32 == 0
+        {
+            self.mark(gl, s, 3, at(cell), 0.49);
         }
-        gl.depth_mask(false);
-        self.quad(
-            gl,
-            55,
-            at(v.door.cell),
-            if v.flags & 4 == 0 { 0. } else { s.combat.seal },
-            2,
-        );
         for &(_, cell, _) in &v.pack {
-            self.mark(gl, s, 24, at(cell), 0.52);
+            if sim_core::spine::room(cell) == v.flags & 3 {
+                self.mark(gl, s, 24, at(cell), 0.52);
+            }
         }
         if let Some(cell) = v.guide {
             self.mark(gl, s, 3, at(cell), 0.42);
@@ -268,10 +252,15 @@ impl Effects {
             }
         }
         let t = &s.combat.tactics;
-        // The shot endpoint doubles as the fixed board center and display flag during the tile pass.
+        // Flat dungeon treads need a single instanced draw. Reuse the sprite
+        // uniform bank, which the subsequent particle pass always refreshes.
+        let mut tiles = [[0.; 4]; 169];
+        let mut count = 0;
+        let [lo, high] = self.bounds;
+        self.slope.set(gl, [lo, (high - lo).max(0.001).recip()]);
         let center = self.patches[84].center;
         self.endpoint
-            .set(gl, [center.x, center.z, f32::from(t.tactical())]);
+            .set(gl, [center.x, center.z, t.display.style()]);
         let hazards = b.crypt_hazards().map_or(b.warning, |(_, rows)| rows);
         let pad = b.active_pillar.map(crate::world_state::bell_pad);
         for (threat, patch) in t.threats.iter().flatten().zip(&self.patches) {
@@ -286,10 +275,18 @@ impl Effects {
             };
             let z = usize::try_from(patch.cell.y).unwrap_or_default();
             let danger = hazards[z] & (1 << patch.cell.x) != 0;
-            self.progress.set(
-                gl,
-                line + if danger { 3. } else { 0. } + if Some(patch.cell) == pad { 6. } else { 0. },
-            );
+            let flags =
+                line + if danger { 3. } else { 0. } + if Some(patch.cell) == pad { 6. } else { 0. };
+            if matches!(b.board_id.0, 14 | 15) && mode != 46 {
+                tiles[count] = patch
+                    .center
+                    .extend(f32::from(mode) + 64. * flags)
+                    .to_array();
+                count += 1;
+                continue;
+            }
+            self.progress.set(gl, flags);
+            let mode = i32::from(mode);
             if mode == 45 || mode == 46 {
                 gl.depth_mask(true);
                 self.quad(gl, mode, patch.center, 0.46, if mode == 45 { 5 } else { 6 });
@@ -298,6 +295,16 @@ impl Effects {
                 gl.uniform1fv_with_f32_array(Some(&self.heights), &patch.heights);
                 self.quad(gl, mode, patch.center, 0.5, 16);
             }
+        }
+        if count > 0 {
+            gl.uniform4fv_with_f32_array(Some(&self.particles), tiles[..count].as_flattened());
+            self.quad(
+                gl,
+                58,
+                center,
+                0.5,
+                i32::try_from(count).unwrap_or_default(),
+            );
         }
     }
 
@@ -374,6 +381,7 @@ impl Effects {
     pub fn wildlife(&self, gl: &GlStateCache, s: &State, vp: Mat4, coverage: f32) {
         let data = &s.zone.wildlife;
         if data.is_empty()
+            || s.dungeon().is_some()
             || !crate::zone_view::island(s.zone.space)
             || s.hero.preview.is_some()
             || s.combat.battle.is_some()
@@ -417,11 +425,12 @@ impl Effects {
         gl.enable(Gl::POLYGON_OFFSET_FILL);
         gl.polygon_offset(-2., -2.);
         self.light.set(gl, frame.light.sun);
+        let clock = if s.ui.reduced_motion { 0. } else { t };
         gl.uniform3f(
             Some(&self.clock),
-            t,
-            0.5 + 0.5 * (4. * t).sin(),
-            0.28 * (t * 0.8).sin(),
+            clock,
+            0.5 + 0.5 * (3.2 * clock).sin(),
+            0.28 * (clock * 0.8).sin(),
         );
         if let Some(v) = &s.combat.room {
             self.room(gl, s, v);
@@ -449,26 +458,13 @@ impl Effects {
             }
         }
         for p in chunks.iter().flat_map(super::Chunk::contacts) {
-            self.slope.set(gl, [0.; 2]);
-            let y = s.combat.room.as_ref().map_or_else(
-                || {
-                    s.belfry().map_or_else(
-                        || ground(s.zone.space, (millimeters(p.x), millimeters(p.z))).y,
-                        |b| position(b.origin).y,
-                    )
-                },
-                |v| position(v.origin).y,
-            );
-            self.quad(gl, 0, p.with_y(y + 0.055), 0.58, 1);
+            self.mark(gl, s, 0, p, 0.58);
         }
         self.weather(gl, frame, overlay);
         let cards = self.pool.fill(s, vp, t, self.bounds);
         if !cards.is_empty() {
             gl.uniform4fv_with_f32_array(Some(&self.particles), cards.as_flattened());
             self.mode.set(gl, 4);
-            if s.ui.reduced_motion {
-                gl.uniform3f(Some(&self.clock), 0., 0.5, 0.);
-            }
             let p = s.hero.local.pos;
             gl.uniform4f(
                 Some(&self.center),

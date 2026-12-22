@@ -2,6 +2,11 @@ flat in vec3 sun,skyLight,dayLight,mistTint;
 flat in float rain,hazeDensity,shadowWidth;
 uniform vec4 climate;
 
+// Pixel coordinates only. Changing the frame time must never move the veil.
+float interleavedGradient(vec2 pixel){
+    return fract(52.982*fract(dot(pixel,vec2(.06711056,.00583715))));
+}
+
 float fourth(float x){
     x*=x;
     return x*x;

@@ -1,5 +1,6 @@
 //! Snapshot presentation. Only an accepted action creates a new batch of effects.
 mod choreography;
+mod display;
 mod life;
 use super::ecology::{FOLLOWERS, Packs, PatrolPose};
 use super::{State, StateMut, ground, position};
@@ -29,6 +30,12 @@ pub fn arena_center(b: &BattleSnapshot) -> Vec3 {
 }
 
 pub fn tile(b: &BattleSnapshot, cell: Cell) -> Vec3 {
+    if matches!(b.board_id.0, 14 | 15) {
+        return position(sim_core::spine::point(sim_core::spine::tile(
+            b.dungeon_room,
+            cell,
+        )));
+    }
     if b.board_id.0 != 0 {
         return position(b.origin) + Vec3::new(f32::from(cell.x), 0., f32::from(cell.y));
     }
@@ -77,18 +84,11 @@ pub struct Burst {
     pub unit: u8,
 }
 
-#[derive(Default, PartialEq, Eq)]
-enum ArenaStyle {
-    #[default]
-    Terrain,
-    Tactical,
-}
-
 #[derive(Default)]
 pub struct Tactics {
     pub patrols: Packs<PatrolPose>,
     pub followers: Packs<[PatrolPose; FOLLOWERS]>,
-    style: ArenaStyle,
+    pub(crate) display: display::Display,
     pub patrol_hover: Option<u8>,
     pub voices: Vec<(u8, u8)>,
     pub threats: [[sim_core::Threat; 13]; 13],
@@ -139,19 +139,6 @@ impl Tactics {
         }
         let spent = u16::try_from(now.saturating_sub(self.announced) / 100).unwrap_or(u16::MAX);
         b.turn_ticks.saturating_sub(spent).max(1)
-    }
-
-    pub fn tactical(&self) -> bool {
-        self.style == ArenaStyle::Tactical
-    }
-
-    pub fn toggle_style(&mut self) {
-        self.style = if self.tactical() {
-            ArenaStyle::Terrain
-        } else {
-            ArenaStyle::Tactical
-        };
-        self.changed();
     }
 
     fn summarize(&mut self, prev: &BattleSnapshot, b: &BattleSnapshot) {

@@ -171,7 +171,7 @@ async fn disconnect_clears_steering_and_exterior_actors_never_appear_on_the_floo
     let vote = view(&mut one)?;
     assert_eq!((floor.run, floor.space), (vote.run, vote.space));
     room.advance_walks().await;
-    assert_eq!(view(&mut one)?.players[0].1, floor.players[0].1 + 1);
+    assert_eq!(view(&mut one)?.players[0].1.x, floor.players[0].1.x + 1);
     room.leave(1);
     assert!(room.walks.is_empty());
     room.drain().await?;

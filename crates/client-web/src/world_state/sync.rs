@@ -346,6 +346,13 @@ impl StateMut<'_> {
         }
         self.zone.mask = peer.attuned_mask;
         self.zone.region = peer.region;
+        // RoomView is ordered and owns the private pose. A periodic snapshot
+        // from the previous landing must never rewind a crossing.
+        if self.combat.room.is_some() {
+            p.space = self.zone.space;
+            p.pos = peer.pos;
+            return;
+        }
         let space = peer.space;
         let travel = self.net.pending_travel.is_some_and(|seq| ack >= seq);
         let snap =

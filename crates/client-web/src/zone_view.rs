@@ -14,10 +14,6 @@ pub const MAINLAND: SpaceId = SpaceId::Exterior;
 pub const ISLE: SpaceId = SpaceId::Dawnbreak;
 pub const SHRINE: SpaceId = SpaceId::ShrineInterior;
 
-pub fn tower(space: SpaceId) -> bool {
-    matches!(space, SpaceId::Nave | SpaceId::Gallery | SpaceId::Crown)
-}
-
 pub fn island(space: SpaceId) -> bool {
     space == ISLE
 }

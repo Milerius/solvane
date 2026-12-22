@@ -1,4 +1,4 @@
-//! Bounded proofs for the procedural battlefield, compiled only by Kani.
+// Bounded proofs for the procedural battlefield, compiled only by Kani.
 use super::*;
 
 type Pad = (i16, i16);

@@ -23,8 +23,8 @@ pub(super) fn turn(frame: &BattleSnapshot) -> Result<Intent> {
 }
 
 impl Journey {
-    pub(super) async fn walk(&mut self, v: &sim_core::RoomView, cell: u8) -> Result {
-        let WorldPos { x_mm, z_mm, .. } = v.point(cell);
+    pub(super) async fn walk(&mut self, v: &sim_core::RoomView, cell: kernel::CellCoord) -> Result {
+        let WorldPos { x_mm, z_mm, .. } = sim_core::spine::point(cell);
         send(&mut self.room, 1, Intent::MoveTo { x_mm, z_mm }).await;
         let path = v.path(HERO, x_mm, z_mm)?;
         for i in 0..path.len() {
@@ -38,7 +38,11 @@ impl Journey {
                 .tick += 1;
             self.room.advance_walks().await;
             if i + 1 < path.len() {
-                assert!(matches!(self.reader.try_recv()?, Reply::Dungeon(Some(_))));
+                let step = self.reader.try_recv()?;
+                assert!(
+                    matches!(step, Reply::Dungeon(Some(_))),
+                    "step {i} to {cell:?}: {step:?}"
+                );
             }
         }
         Ok(())
@@ -57,6 +61,28 @@ impl Journey {
         .await;
         Ok(())
     }
+    async fn revisit(&mut self, paid: &sim_core::RoomView) -> Result {
+        // A paid visit may still use the whole spine. The motion journal moves
+        // the seat without trying to advance a settled reward transaction.
+        self.walk(paid, CellCoord::new(0, 0)).await?;
+        let Reply::Dungeon(Some(nave)) = self.reader.try_recv()? else {
+            return Err("missing nave".into());
+        };
+        assert_eq!(
+            (nave.flags & 3, nave.unlocked, nave.revision),
+            (1, 3, paid.revision)
+        );
+        assert_eq!(nave.pack, []);
+        let db = self.room.accounts.db.clone();
+        self.room.drain().await?;
+        self.room = FreeWorldActor::new(Accounts::new(db));
+        self.reader = connect(&mut self.room).await;
+        assert_eq!(self.reader.try_recv()?, Reply::Dungeon(Some(nave.clone())));
+        self.walk(&nave, paid.chest.ok_or("no chest")?).await?;
+        assert_eq!(self.reader.try_recv()?, Reply::Dungeon(Some(paid.clone())));
+        Ok(())
+    }
+
     pub(super) async fn ceremony(&mut self, v: sim_core::RoomView) -> Result {
         // Include discoveries that the drain would otherwise add to the
         // character record in the middle of the reward comparison.
@@ -80,11 +106,7 @@ impl Journey {
             };
             assert_ne!(frame.flags & 32, 0);
             if expected {
-                let db = self.room.accounts.db.clone();
-                self.room.drain().await?;
-                self.room = FreeWorldActor::new(Accounts::new(db));
-                self.reader = connect(&mut self.room).await;
-                assert_eq!(self.reader.try_recv()?, Reply::Dungeon(Some(frame)));
+                self.revisit(&frame).await?;
             }
         }
         let current = self

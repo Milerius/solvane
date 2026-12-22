@@ -9,7 +9,7 @@ impl Heroes {
     pub(super) fn scenery(&mut self, s: &State, t: f32, view: &Frustum) {
         self.props.clear();
         self.foliage.clear();
-        if s.belfry().is_some() || s.combat.room.is_some() {
+        if s.dungeon().is_some() {
             return;
         }
         if crate::zone_view::island(s.zone.space) && s.net.online && s.hero.preview.is_none() {
@@ -18,7 +18,7 @@ impl Heroes {
         if !crate::zone_view::mainland(s.zone.space) || s.hero.preview.is_some() {
             return;
         }
-        if s.combat.battle.is_none() || !s.combat.tactics.tactical() {
+        if s.combat.battle.is_none() || !s.combat.tactics.full_tactical() {
             for p in self.plants.iter() {
                 if s.outside_arena(p.pos, 6.)
                     && let Some(plant) = p.visible(view, self.wind)
@@ -127,7 +127,7 @@ impl Heroes {
             self.showcase(s, kind);
             return;
         }
-        if s.belfry().is_some()
+        if s.dungeon() == Some(sim_core::BELFRY_DUNGEON)
             || self.monsters.is_none()
             || crate::zone_view::interior(s.zone.space)
             || s.hero.preview.is_some()
@@ -136,13 +136,16 @@ impl Heroes {
         }
         if let Some(v) = &s.combat.room {
             for &(kind, cell, _) in &v.pack {
-                let p = crate::world_state::position(v.point(cell));
+                let p = crate::world_state::position(sim_core::spine::point(cell));
                 self.enemy(kind, Rigid::patrol(kind, p, 0., t));
             }
             return;
         }
         if let Some(b) = &s.combat.battle {
             self.fighters(s, b, view);
+            if s.dungeon().is_some() {
+                return;
+            }
         }
         self.packs(s, if s.ui.reduced_motion { 0. } else { t }, view);
     }

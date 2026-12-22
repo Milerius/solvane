@@ -422,3 +422,46 @@ fn seeds_avalanche_and_separation_covers_all_36_pairs() {
         assert!(!teams_separated(&close, 7), "{i}");
     }
 }
+
+#[test]
+fn every_spine_row_has_an_exact_height_and_seal() {
+    let flights = [[100, 300, 500, 700, 900], [1140, 1420, 1700, 1980, 2260]];
+    for (index, row) in (-48_i16..=6).rev().enumerate() {
+        let expected = match index {
+            0..=12 => 0,
+            13..=17 => flights[0][index - 13],
+            18..=32 => 1000,
+            33..=37 => flights[1][index - 33],
+            38..=49 => 2400,
+            _ => [2600, 2800, 3000, 3000, 3000][index - 50],
+        };
+        assert_eq!(dungeon_height_mm(row), expected);
+        for lane in -7..=7 {
+            let gates =
+                u8::from(index >= 13) + u8::from(index >= 33) + u8::from(index == 54 && lane == 0);
+            assert_eq!(dungeon_clears(lane, row), gates);
+        }
+    }
+}
+
+#[test]
+fn reserve_capacity_and_escape_costs_hold_across_the_whole_u16_range() {
+    for value in 0..=u16::MAX {
+        let (ap, mp) = lock_dodge_loss(0, value);
+        assert_eq!(u16::from(ap), (value / 35).min(4));
+        assert_eq!(
+            u16::from(mp),
+            if value == 0 {
+                0
+            } else {
+                (value / 25 + 1).min(3)
+            }
+        );
+        for (bank, cap) in [(0, 0), (1, 3), (5, 4), (1, u16::MAX), (value, 32767)] {
+            assert_eq!(
+                bank_ap_reserve(bank, value, cap),
+                bank.saturating_add(value).min(cap)
+            );
+        }
+    }
+}

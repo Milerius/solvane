@@ -47,6 +47,7 @@ pub use species::{AiArchetype, MobKind};
 mod spells;
 mod ways;
 pub use ways::*;
+pub mod spine;
 mod talents;
 mod walking;
 pub use talents::Book;

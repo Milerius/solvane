@@ -34,8 +34,9 @@ pub const fn spend_points(current: u16, cost: u16) -> Option<u16> {
 
 /// Banks unspent AP into an AP reserve pool capped at `max_reserve`.
 pub const fn bank_ap_reserve(reserve: u16, unspent_ap: u16, max_reserve: u16) -> u16 {
-    let sum = reserve.saturating_add(unspent_ap);
-    if sum > max_reserve { max_reserve } else { sum }
+    // Account for remaining capacity so the sum cannot overflow at u16::MAX.
+    let room = max_reserve.saturating_sub(reserve);
+    max_reserve - room.saturating_sub(unspent_ap)
 }
 
 /// Manhattan distance on an integer tactical grid without overflow.
@@ -76,10 +77,12 @@ pub const fn facing_multiplier_permille(
     reason = "discounts fit and bonuses are bounded before narrowing"
 )]
 pub const fn scale_damage_permille(base: u32, multiplier_permille: u16) -> u32 {
-    if multiplier_permille < 1000 {
+    // Split off one whole base for bonuses. The fractional hit is rounded
+    // just once and the result cannot fall below the base, even at saturation.
+    let Some(extra) = multiplier_permille.checked_sub(1000) else {
         return (base as u64 * multiplier_permille as u64 / 1000) as u32;
-    }
-    let bonus = base as u64 * (multiplier_permille - 1000) as u64 / 1000;
+    };
+    let bonus = base as u64 * extra as u64 / 1000;
     base.saturating_add(capped_damage(bonus))
 }
 
@@ -93,12 +96,15 @@ pub const fn lock_dodge_loss(dodge: u16, lock: u16) -> (u8, u8) {
         return (0, 0);
     }
     let diff = lock - dodge;
-    let ap = diff / 35;
-    let mp = diff / 25 + 1;
-    (
-        if ap > 4 { 4 } else { ap as u8 },
-        if mp > 3 { 3 } else { mp as u8 },
-    )
+    let ap = match diff / 35 {
+        n @ 0..=4 => n as u8,
+        _ => 4,
+    };
+    let mp = match diff / 25 {
+        n @ 0..=2 => n as u8 + 1,
+        _ => 3,
+    };
+    (ap, mp)
 }
 
 const fn elemental_factor(resist_pct: i16) -> u16 {
@@ -115,10 +121,10 @@ const fn elemental_factor(resist_pct: i16) -> u16 {
     reason = "the quotient fits after saturation"
 )]
 const fn capped_damage(scaled: u64) -> u32 {
-    if scaled > u32::MAX as u64 {
-        u32::MAX
-    } else {
-        scaled as u32
+    const LIMIT: u64 = u32::MAX as u64;
+    match scaled {
+        0..=LIMIT => scaled as u32,
+        _ => u32::MAX,
     }
 }
 
@@ -208,25 +214,20 @@ pub const fn lerp_i32_permille(a: i32, b: i32, t_permille: u16) -> i32 {
         return b;
     }
     let delta = b as i64 - a as i64;
-    let position = a as i64 + delta * t_permille as i64 / 1000;
-    let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
-    if position < lo as i64 {
-        lo
-    } else if position > hi as i64 {
-        hi
-    } else {
-        position as i32
-    }
+    // The truncated displacement is bounded by delta in either direction.
+    (a as i64 + delta * t_permille as i64 / 1000) as i32
 }
 
 mod arena;
 mod battlefield;
 mod combat;
 mod loadout;
+mod spine;
 pub use arena::*;
 pub use battlefield::*;
 pub use combat::*;
 pub use loadout::*;
+pub use spine::{dungeon_clears, dungeon_height_mm};
 
 #[cfg(test)]
 mod tests;
@@ -238,4 +239,6 @@ mod kani_proofs {
     include!("invariants.rs");
 }
 #[cfg(kani)]
-mod battlefield_proofs;
+mod battlefield_proofs {
+    include!("battlefield_proofs.rs");
+}

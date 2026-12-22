@@ -98,6 +98,9 @@ impl Draw {
 // zero is the dry pigment layer. The other primitives are trim and lights.
 pub(super) fn surface_mode(name: &str, motion: Motion) -> i32 {
     match name {
+        "Entrance_SunkenBelfry" | "Entrance_SilentCrypt" => 17,
+        "Entrance_SunkenBelfry_Fire" | "Entrance_SilentCrypt_Fire" => 6,
+        "Entrance_SunkenBelfry_Flags" | "Entrance_SilentCrypt_Flags" => 25,
         "Sanctuary_Ground"
         | "Limestone_Strata"
         | "Resonance_Floor"

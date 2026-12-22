@@ -18,9 +18,10 @@ pub(super) struct FrameUniforms {
     lanterns: [Lane; 6],
     u_time: Lane,
     sun_dir: Lane,
+    combat_fx: Lane,
 }
 
-const _: () = assert!(size_of::<FrameUniforms>() == 464 && align_of::<FrameUniforms>() == 16);
+const _: () = assert!(size_of::<FrameUniforms>() == 480 && align_of::<FrameUniforms>() == 16);
 
 fn clip(matrix: Mat4) -> [f32; 16] {
     let mut cols = matrix.to_cols_array();
@@ -53,13 +54,14 @@ impl FrameUniforms {
             lanterns: light.lamps,
             u_time: [input.wind, step, input.wind, 0.],
             sun_dir: axis.extend(0.).to_array(),
+            combat_fx: light.combat_fx,
         }
     }
 
     // wasm-bindgen lends this stack array to JS for the duration of submit.
     // Every field is a dense run of floats, so the declared order is the ABI.
-    pub fn words(&self) -> [f32; 116] {
-        let mut words = [0.; 116];
+    pub fn words(&self) -> [f32; 120] {
+        let mut words = [0.; 120];
         let mut out = words.iter_mut();
         for field in [
             &self.view_proj[..],
@@ -73,6 +75,7 @@ impl FrameUniforms {
             self.lanterns.as_flattened(),
             &self.u_time,
             &self.sun_dir,
+            &self.combat_fx,
         ] {
             for (value, word) in field.iter().zip(out.by_ref()) {
                 *word = *value;

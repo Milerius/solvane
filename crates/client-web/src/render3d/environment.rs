@@ -2,7 +2,11 @@ use super::{Cached, Gl, JsResult, Mat4, Material, Program, State, Uniform, matri
 use bevy_math::{Vec3, Vec4};
 
 pub(super) fn climate<'a>(s: &'a State) -> &'a [f32; 4] {
-    if s.hero.preview.is_some() || palette(s)[3] > 0.5 {
+    // Lamp switch 2 selects the three coastal light palettes independently
+    // of the other indoor sky preset (the guild hall).
+    if s.dungeon().is_some() {
+        &[470., 0., 0., 2.]
+    } else if s.hero.preview.is_some() || palette(s)[3] > 0.5 {
         &[470., 0., 0., 1.]
     } else {
         &s.zone.climate
@@ -39,17 +43,36 @@ pub(super) fn sun_axis(day: f32) -> Vec3 {
     Vec3::new(x * r, y, -z * r)
 }
 pub(super) fn palette<'a>(s: &'a State) -> &'a [f32; 4] {
-    if s.combat.room.is_some() || super::vfx::crypt(s) || s.belfry().is_some() {
+    if s.dungeon().is_some() {
         &[0., 0., 0., 1.]
     } else {
         &s.zone.biome
     }
 }
 
+// Mirrored east and west. A contract test compares these centres to both GLBs.
+pub(super) fn brazier(i: usize) -> Vec3 {
+    let [x, y, z] = [
+        [3.1, 1.52, 6.72],
+        [6.65, 1.52, -3.58],
+        [1.75, 1.84, -8.42],
+        [4.12, 2.52, -11.42],
+        [6.78, 2.52, -21.15],
+        [3.24, 2.52, -26.69],
+        [2.03, 3.04, -28.42],
+        [4.21, 3.92, -31.34],
+        [7.74, 3.92, -40.86],
+        [6.32, 4.52, -46.74],
+        [2.75, 4.52, -48.66],
+    ][i / 2];
+    Vec3::new(if i & 1 == 0 { -x } else { x }, y, z)
+}
+
 pub(super) struct Environment {
     eye: Uniform,
     sight: Uniform,
     arena: Cached<[f32; 4]>,
+    combat_fx: Cached<[f32; 4]>,
     rows: Uniform,
     finish: Cached<[f32; 2]>,
     emissive: Cached<[f32; 3]>,
@@ -93,6 +116,7 @@ impl Environment {
             eye,
             sight,
             arena: arena.into(),
+            combat_fx: u("u_combat_fx")?.into(),
             rows,
             finish: finish.into(),
             emissive: emissive.into(),
@@ -104,7 +128,8 @@ impl Environment {
     }
 
     pub(super) fn set(&self, gl: &Gl, frame: &FrameLight, sight: Vec4) {
-        if frame.arena.w > 0. {
+        self.combat_fx.set(gl, frame.combat_fx);
+        if frame.arena.w != 0. || frame.combat_fx[3] > 0. {
             gl.uniform4fv_with_f32_array(Some(&self.rows), &frame.rows);
         }
         self.arena.set(gl, frame.arena.to_array());
@@ -121,6 +146,7 @@ impl Environment {
     pub(super) fn portrait(&self, gl: &Gl, eye: Vec3, focus: Vec3) {
         gl.uniform4fv_with_f32_array(Some(&self.eye), &eye.extend(eye.distance(focus)).to_array());
         self.arena.set(gl, [0.; 4]);
+        self.combat_fx.set(gl, [0., 1., 0., 0.]);
         self.biome.set(gl, [0.62, 0.38, 0., 0.]);
         self.climate.set(gl, [470., 0., 0., 0.]);
         // The studio sits outside the field's projected shadow map.
@@ -147,6 +173,7 @@ pub(super) struct FrameLight {
     // Eye and target, with distance and reciprocal for the foliage cutaway.
     pub camera: [[f32; 4]; 2],
     pub arena: Vec4,
+    pub combat_fx: [f32; 4],
     pub rows: [f32; 32],
     pub lamps: [[f32; 4]; 6],
     pub biome: [f32; 4],
@@ -159,8 +186,47 @@ fn camera_ray(eye: Vec3, focus: Vec3) -> Vec4 {
     (line * inv).extend(inv)
 }
 
+// Two 13-row bitfields leave two vec3s free. Store screen centres (NDC XY,
+// positive eye distance), unchanged by WebGPU depth remapping or reverse Z.
+fn board(s: &State, vp: Mat4, fx: [f32; 4]) -> (Vec4, [f32; 32]) {
+    let t = &s.combat.tactics;
+    let mut rows = [0.; 32];
+    let project = |p: Vec3| {
+        let clip = vp * (p + Vec3::Y * 0.96).extend(1.);
+        let w = clip.w.max(0.001);
+        [clip.x / w, clip.y / w, clip.w]
+    };
+    if let Some(b) = s.combat.battle.as_ref() {
+        for i in 0..13 {
+            rows[i] = f32::from(b.walkable_mask[i] | b.pillar_mask[i] | b.pit_mask[i]);
+            rows[i + 16] = f32::from(b.pit_mask[i]);
+        }
+        let pose = |id| {
+            let v = t.visual[usize::from(id)];
+            project(v.pos + Vec3::Y * v.hop + t.life(b, id).recoil)
+        };
+        let active = t.displayed_actor(b.active_unit);
+        let local = b
+            .units
+            .iter()
+            .find(|u| u.owner == Some(s.hero.local.id))
+            .map_or(active, |u| u.id);
+        rows[13..16].copy_from_slice(&pose(local));
+        rows[29..].copy_from_slice(&pose(active));
+        return (crate::world_state::arena_center(b).extend(1.), rows);
+    }
+    if fx[3] > 0. {
+        rows[13..16].copy_from_slice(&project(s.hero.local.pos));
+    }
+    if fx[0] > 0. || fx[1] < 1. {
+        rows[..13].copy_from_slice(&t.display.mask.map(f32::from));
+        return (t.display.center.extend(-1.), rows);
+    }
+    (Vec4::ZERO, rows)
+}
+
 impl FrameLight {
-    pub fn new(s: &State, time: f32, sun: Mat4) -> Self {
+    pub fn new(s: &State, time: f32, sun: Mat4, vp: Mat4) -> Self {
         let eye = s.camera.eye();
         let player = s.hero.local.pos + Vec3::Y * 0.55;
         let plants = camera_ray(eye, player);
@@ -169,16 +235,9 @@ impl FrameLight {
         } else {
             (player, plants)
         };
-        let mut rows = [0.; 32];
-        let arena = s.combat.battle.as_ref().map_or(Vec4::ZERO, |b| {
-            // Thirteen exact bitfields per layer, padded to four vec4s.
-            for i in 0..13 {
-                rows[i] = f32::from(b.walkable_mask[i] | b.pillar_mask[i] | b.pit_mask[i]);
-                rows[i + 16] = f32::from(b.pit_mask[i]);
-            }
-            crate::world_state::tile(b, kernel::CellCoord::new(6, 6))
-                .extend(1. + f32::from(s.combat.tactics.tactical()))
-        });
+        let display = &s.combat.tactics.display;
+        let combat_fx = display.uniforms(s.combat.battle.is_some(), s.combat.room.is_some());
+        let (arena, rows) = board(s, vp, combat_fx);
         let climate = *climate(s);
         let lamps = if climate[3] >= 0.5 {
             Self::lamps(s, time)
@@ -197,6 +256,7 @@ impl FrameLight {
             ],
             rows,
             arena,
+            combat_fx,
             lamps,
             biome: *palette(s),
             climate,
@@ -215,10 +275,10 @@ impl FrameLight {
             .filter(|(i, _)| crate::zone_view::has_lamps(s.zone.space, *i))
             .flat_map(|(_, lights)| lights.iter().copied().map(position))
             .chain(hearth);
-        for v in fixtures.chain(s.zone.view.lamps.iter().copied()) {
+        let mut consider = |v: Vec3| {
             let mut distance = v.distance_squared(s.camera.target);
             if distance >= distances[5] {
-                continue;
+                return;
             }
             let mut point = v.to_array();
             for (best, slot) in distances.iter_mut().zip(&mut lamps) {
@@ -227,39 +287,19 @@ impl FrameLight {
                     std::mem::swap(slot, &mut point);
                 }
             }
-        }
-        if let Some(v) = &s.combat.room {
-            let span = if s.walking_tower() { 8. } else { 12. };
-            let origin = position(v.origin);
-            for (lamp, (x, z)) in
-                lamps
-                    .iter_mut()
-                    .zip([(0., 0.), (0., span), (span, 0.), (span, span)])
-            {
-                *lamp = (origin + bevy_math::Vec3::new(x, 1.6, z)).to_array();
+        };
+        if s.dungeon().is_some() {
+            for i in 0..22 {
+                consider(brazier(i));
             }
-            lamps[4] = (position(v.point(v.door.cell)) + bevy_math::Vec3::Y).to_array();
-        } else if let Some(b) = s.belfry() {
-            let center = position(b.origin) + bevy_math::Vec3::new(6., 1.47, 6.);
-            lamps = [[0., -100., 0.]; 6];
-            for (lamp, (x, z)) in
-                lamps
-                    .iter_mut()
-                    .zip([(-4.67, 4.48), (-4.67, -3.13), (4.67, 4.48), (4.67, -3.13)])
-            {
-                *lamp = (center + bevy_math::Vec3::new(x, 0., z)).to_array();
-            }
-            if let Some(p) = b.active_pillar {
-                lamps[4] = (crate::world_state::tile(b, p) + bevy_math::Vec3::Y).to_array();
-            }
-        } else if super::vfx::crypt(s) {
-            for (i, lamp) in lamps.iter_mut().take(4).enumerate() {
-                *lamp = super::vfx::brazier(i).to_array();
+        } else {
+            for point in fixtures.chain(s.zone.view.lamps.iter().copied()) {
+                consider(point);
             }
         }
         let mut lights = [[0.; 4]; 6];
-        for ((slot, [x, y, z]), i) in lights.iter_mut().zip(lamps).zip(0_u8..) {
-            let phase = f32::from(i);
+        for (slot, [x, y, z]) in lights.iter_mut().zip(lamps) {
+            let phase = x * 1.7 + z * 0.6;
             let flicker =
                 0.98 + 0.025 * (time * 3.2 + phase).sin() + 0.015 * (time * 5.1 + phase).sin();
             if y > -100. {
@@ -301,7 +341,7 @@ mod tests {
             let at = crate::world_state::ground(crate::zone_view::SHRINE, (x, z)) + Vec3::Y;
             client.state_mut().camera.target = at;
             assert_eq!(Shadow::matrix(&client.state()), sun);
-            let frame = FrameLight::new(&client.state(), 0.2, sun);
+            let frame = FrameLight::new(&client.state(), 0.2, sun, Mat4::IDENTITY);
             assert_eq!(frame.climate[3], 1.);
             let mut last = 0.;
             for [lx, ly, lz, power] in frame.lamps {

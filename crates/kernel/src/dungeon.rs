@@ -17,7 +17,7 @@ pub fn key(mob: u8) -> Option<&'static str> {
     }
 }
 
-/// Exported device sockets in the centered nine-cell chamber window.
+/// Exported device sockets in the sanctum combat window.
 pub const BELL_SOCKETS: [crate::CellCoord; 4] = [
     crate::CellCoord::new(4, 6),
     crate::CellCoord::new(8, 6),
@@ -29,8 +29,8 @@ pub const BELL_SOCKETS: [crate::CellCoord; 4] = [
 pub const BELL_PADS: [crate::CellCoord; 4] = [
     crate::CellCoord::new(3, 6),
     crate::CellCoord::new(9, 7),
-    crate::CellCoord::new(6, 1),
-    crate::CellCoord::new(6, 11),
+    crate::CellCoord::new(5, 1),
+    crate::CellCoord::new(5, 11),
 ];
 
 /// Project a device socket onto its nonoccupying tactical pad.

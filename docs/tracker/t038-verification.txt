@@ -1,0 +1,160 @@
+T-038   Wave 35 Track 1   Continuous dungeons and occlusion
+2026-12-22   feat/wave35-dungeons-3d   ADR-0038
+Production baseline 39d861384d6d503ee78635224031bdb21e6d9564
+
+Scene and traversal
+
+$ blender -b --factory-startup --python-exit-code 1 -P tools/blender/build_dungeon_spines.py -- --check --render
+Blender 5.3.1 (6dba84d904e6), Cycles, 96 samples
+assets/runtime/textures/dungeon_belfry_spine_preview.png 1920x1080, 2847626 bytes
+belfry 2850 capsule probes, 63 mm maximum floor relief, 0 obstructions []
+crypt 2850 capsule probes, 62 mm maximum floor relief, 0 obstructions []
+An isolated --cast --mesh export reproduced act1_cast_pack.glb byte for byte.
+
+$ just check-assets
+python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+3 tests passed.
+python3 tooling/check_coplanar.py assets/runtime
+28 GLBs, 0 coplanar overlapping triangle pairs.
+python3 -B tools/blender/check_dungeon_spines.py
+dungeon_belfry.glb 1565108 bytes, 454033 gzip, 24 color draws, 14 unique meshes
+belfry 3 door pairs x 12 angles, 0 overlaps
+dungeon_crypt.glb 1523248 bytes, 440485 gzip, 24 color draws, 14 unique meshes
+crypt 3 door pairs x 12 angles, 0 overlaps
+dungeon_entrances.glb 269628 bytes, 66348 gzip, 6 color draws, 6 unique meshes
+Entrance_SunkenBelfry on valdoria_runtime 0 overlaps
+Entrance_SilentCrypt on world_dawnbreak_v2 0 overlaps
+
+The first swing check caught a leaf touching the grand stair at 49 degrees.
+Both leaves now lift clear before they swing. The same offsets and rotations
+are used in the client and the triangle checks. These are sampled angles.
+The HTTP metadata and simulation tests agree on 145, 170 and 225 walkable
+cells plus two flights of 15 cells each. Maximum adjacent rise is 280 mm.
+Flooding from the entry reached 145, 330, 569 and 570 cells at successive
+clear counts. A swapped corner cell, missing landing and 300 mm rise each
+failed the checker for both dungeons, then both exports passed unchanged.
+A disposable build of the baseline produced 38 pre-spine visit saves.
+All 38 restored with their motion journals and passed a second reopen.
+Wire version 15 requires deploying the client and zone together.
+The committed SQLite fixture covers the previous nave and invalid cells.
+
+Client, server and published assets
+
+$ just wgsl-check
+python3 tools/wgsl/validate_wgsl.py
+WGSL compiler: Naga 30.0.2
+Runtime inventory: 23 WGSL files, 12 assembled Cinema modules
+19/19 PASS (100%)
+
+Swapping sun_dir and combat_fx in a scratch copy caused all 19 programs
+to fail the 480-byte ABI check. Restoring the order passed all 19 again.
+GLSLANG and GLSLANG_VALIDATOR selected glslang 16.7.0 during Node smoke
+and native Rust tests. The program pairs compiled, linked and reflected.
+
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+Exit 0. No warnings.
+$ just wasm-build
+wasm-build OK (dist/client_web_bg.wasm = 783755 bytes <= 768 KiB)
+SHA-256 43f31380809ba75ba348a70fb559ddc7a5a958c304d8804f0a06855450c01a97
+2677 bytes spare. Both scene pairs, entrances and all 23 WGSL assets match
+dist byte for byte. The Cycles preview is absent from the published tree.
+
+$ cargo build -p server-zone
+Exit 0.
+$ node --test crates/client-web/*_test.mjs crates/client-web/static/js/*.mjs
+247 passed, 0 failed, 0 skipped.
+$ LIVE_ZONE=1 node --test --test-concurrency=1 crates/client-web/test/{wasm_smoke,live_contracts,pbr_live}.mjs
+22 passed, 0 failed, 0 skipped. The direct Crypt load initially omitted
+the textured boss until island streaming finished. The regression test now
+requires a single shared upload and checks the submitted meshes.
+
+The published client replay used 54 recorded packets from two ECS runs.
+WebGL2, WebGPU Low and Cinema passed the building plus grid budget of 32
+submissions, including the relevant shadow and depth passes. Actors and
+unrelated effects are separate. The tests cover all three grid styles,
+active and adjacent enemies, seal motion and fade reversal.
+Offscreen Dawn on Metal rendered 26 samples per preset at 1440x900 for Low
+and Cinema. Those captures show the 3D pass. The shared GL overlay was
+checked through calls and uniforms. No browser was opened. Live GPU, UI
+and frame rate review stay with Antigravity.
+
+Workspace
+
+$ just pr-ready
+Ratchets, workspace laws and cargo fmt passed. Zero forbidden dashes,
+bare allow attributes, production unwraps, test sleeps or oversized recipes.
+Largest Rust file 497/500. Largest frontend file 450/450.
+i18n OK (5 locales, 485 keys each, 16 deferred)
+$ cargo test --workspace
+1000 passed, 0 failed, 2 ignored. Includes 221 client and 304 server-zone
+unit tests. Both ignored Luau stress tests require saturating every core.
+$ NEXTEST_TEST_THREADS=2 just check
+Workspace Clippy with -D warnings passed.
+Summary [  81.061s] 1000 tests run: 1000 passed, 2 skipped
+A parallel run timed out during Luau reload. It passed under Cargo and in
+the two-thread Nextest rerun without changes to the test or its timeout.
+$ cargo test --locked --manifest-path tooling/xtask/Cargo.toml
+14 passed, 0 failed.
+$ cargo test --locked --manifest-path testing/sim-vopr/Cargo.toml -- --nocapture
+3 passed. 100 seeds, ticks/hits/sent/lost/reordered/replayed/corrupt =
+[4390, 405, 5982, 466, 1069, 1847, 1383]
+$ cargo clippy --locked --manifest-path testing/sim-vopr/Cargo.toml --all-targets -- -D warnings
+Exit 0.
+
+Formal and negative controls
+
+$ just verify-formal
+combat_turn 149
+combat_lifecycle_v2 337824
+dungeon_walkable_rooms 5464
+paperdoll_craft_economy 45738
+auth_revocation_and_hotreload 69038
+458213 states, 0 violations. Every safety property and witness was checked
+against the generated reports. The mount model supersedes its older count.
+Replay passed 9 ECS, 5 SQLite, 15 actor and HTTP, 5 backend.
+The four additional production test adapters in the manifest passed.
+Complete - 36 successfully verified harnesses, 0 failures, 36 total.
+Kani reported unsupported caller_location and foreign-function constructs.
+None was reachable by a harness. Two board control harnesses expect panics.
+Lean built 17 jobs. GamingProofs imports 43 theorems with no sorry.
+
+Opening an extra tread failed door_locked_until_clear at [Step(0, 1)].
+The faulty production route returned a path in place of Err("door_locked").
+Selecting board 14 on public recovery failed at [Recover]. Advancing the
+paid revision failed paid_walk_keeps_receipt_revision. The real server
+rejected step 17 of the paid return with invalid_tx_id before the fix.
+Restoring each rule passed the corresponding replay. Scratch changes to
+the riser, exit threshold, reserve and damage formulas broke their Lean
+and Kani checks. A wrong lock divisor also failed Kani.
+
+$ just mutants-sim
+cargo mutants -p sim-math --timeout 60
+424 mutants tested in 17m: 422 caught, 2 unviable
+0 missed, 0 timeouts. No mutation filters. Kani-only proofs use the same
+cfg(kani) inclusion scheme. Exact scalar checks cover simplified formulas.
+The faulty copy failed the baseline with 6 failed tests and exit 4.
+
+$ cargo anneal verify --request testing/anneal-proofs/request.json --format json
+The host lacked the capture tool. Used an isolated Linux arm64 environment
+with pinned rustc f8a08b688, Anneal 36e62be and Lean 4.35.0.
+selected_unit_verified, linux_landlock_seccomp, taint_reasons []
+capture_sha256 06b2ae85c507a83b987212cca9793669a716eb106af600cfa48aa258b5581bd5
+Only arena_row_mask is in scope. It terminates with u16 8191. Changing the
+mask to 12 columns failed audit with proof_failed. Restored and rechecked.
+The throwaway container and image were removed.
+
+$ just formal-sync
+Formal snapshot matches all 289 recorded files.
+An isolated one-line drift flagged only crates/sim-math/src/spine.rs.
+Restoring its bytes returned the checker to exit 0.
+
+Antigravity live review route
+
+Approach the Valdoria and Dawnbreak doors from 30 m away. At the south
+arch, look north through the first gate. During placement, cycle T through
+Scenic, Semi and Full. Cycle O through Ghost, Hidden and Opaque. Move
+behind an arch and check the fighter aperture and intact bell silhouettes.
+Clear each pack, stop on a tread, return across a landing and then rejoin.
+At the north dais, reveal the coffer, walk back to the nave and return to
+the torch-lit exit. Check the same path on WebGL2 and WebGPU.

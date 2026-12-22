@@ -36,6 +36,27 @@ theorem scale_damage_saturated_ge_base (base mult : Nat)
   rw [← quotient]
   exact Nat.le_min.mpr ⟨hb, scale_damage_ge_base base mult hm⟩
 
+/-- The exact quotient, including the case where the bonus alone saturates. -/
+theorem scale_hit_exact (base mult : Nat) (hb : base ≤ 2^32 - 1) :
+    (if mult < 1000 then base * mult / 1000
+     else min (2^32 - 1) (base + min (2^32 - 1) (base * (mult - 1000) / 1000))) =
+      min (2^32 - 1) (base * mult / 1000) := by
+  split
+  next h =>
+    have bound := Nat.mul_le_mul_left base (Nat.le_of_lt h)
+    omega
+  next h =>
+    have product : base * mult = 1000 * base + base * (mult - 1000) := by
+      rw [Nat.mul_comm 1000 base, ← Nat.mul_add, Nat.add_sub_of_le (Nat.le_of_not_gt h)]
+    rw [product, Nat.mul_add_div (by decide : 0 < 1000)]
+    omega
+
+/-- Filling remaining capacity equals saturating the combined balance, even
+    when the previous bank exceeds its new cap. -/
+theorem bank_room_exact (bank unspent cap : Nat) :
+    cap - ((cap - bank) - unspent) = min (bank + unspent) cap := by
+  omega
+
 def lockDodgeLoss (dodge lock : Nat) : Nat × Nat :=
   if lock ≤ dodge then (0, 0)
   else

@@ -15,14 +15,15 @@ namespace Proof
 
 open Trusted.MirAst Trusted.MirSemantics Anneal.MirWp
 
+-- The captured block has storageLive, shift, subtract, storageDead and return.
 theorem execution :
-    execProg (entryProgForBody Captured.program 0) 2 { args := [] }
+    execProg (entryProgForBody Captured.program 0) 5 { args := [] }
       (fun outcome => outcome = Spec.expectedReturn) := rfl
 
 theorem totalCorrectness : Spec.returnsThirteenColumns Captured.program := by
   have ⟨post, terminates, out, returned, result⟩ :=
     wellFormed_and_spec_of_wp (entryProgForBody Captured.program 0)
-      { args := [] } 2 (fun outcome => outcome = Spec.expectedReturn)
+      { args := [] } 5 (fun outcome => outcome = Spec.expectedReturn)
       (wpProg_of_execProg execution)
   exact ⟨post, terminates, result ▸ returned⟩
 

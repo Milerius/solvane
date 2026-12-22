@@ -17,7 +17,7 @@ pub(super) enum BackendKind {
 // WebGPU call site, where the actual extent and instance counts are known.
 #[wasm_bindgen]
 pub fn supports_webgpu(limits: &[u32]) -> bool {
-    const MIN: [u32; 8] = [3, 2048, 4, 64, 64, 464, 393_216, 393_216];
+    const MIN: [u32; 8] = [3, 2048, 4, 64, 64, 480, 393_216, 393_216];
     limits.len() == MIN.len() && limits.iter().zip(MIN).all(|(&actual, min)| actual >= min)
 }
 
@@ -276,7 +276,7 @@ impl Renderer {
         }
         self.scene.heroes.prepare(state, t, &view);
         let wind = if state.ui.reduced_motion { 0. } else { t };
-        let light = FrameLight::new(state, wind, Shadow::matrix(state));
+        let light = FrameLight::new(state, wind, Shadow::matrix(state), view.vp);
         let frame = FrameView {
             state,
             view: &view,

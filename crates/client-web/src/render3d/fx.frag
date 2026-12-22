@@ -10,6 +10,7 @@ uniform highp sampler2DShadow u_shadow;
 in vec3 shaft,rayStep;
 in vec2 uv;
 in float glow,leaf;
+flat in vec4 tileData;
 out vec4 color;
 
 vec4 butterflyColor(){
@@ -28,6 +29,10 @@ vec4 butterflyColor(){
 }
 
 vec4 livingSprite(){
+    if(leaf>10.5){
+        float ember=exp(-4.3*dot(uv,uv));
+        return vec4(1.,.35+.59*ember,.06+.52*ember,glow*ember);
+    }
     if(leaf>8.5){
         vec2 p=uv;
         p.x+=.21*(1.-p.y*p.y);
@@ -71,48 +76,65 @@ vec4 livingSprite(){
     return vec4(sprite.rgb,sprite.a*glow);
 }
 
-vec4 tileColor(float pulse,vec3 cyan){
+vec4 tileColor(float pulse,int brush){
     float box=max(abs(uv.x),abs(uv.y));
     float w=clamp(fwidth(box)*.66,.012,.05);
     float rim=smoothstep(.945-w,.945+w,box);
     vec3 ivory=vec3(1.,.959,.818);
-    if(mode==14)return vec4(mix(vec3(.12,.22,.27),ivory,rim),.42+.24*rim);
-    if(mode==48){
+    // A metre square in the world projects to a diamond in the isometric
+    // view. Measure the bevel in pixels to keep it crisp at every zoom.
+    float pixel=(1.-box)/max(length(vec2(dFdx(box),dFdy(box))),.0001);
+    if(brush==14){
+        float alpha=endpoint.z<.5?.22:.58;
+        float bevel=1.-smoothstep(.6,1.6,pixel);
+        float glint=1.-smoothstep(.04,.77,pixel);
+        vec3 edge=mix(vec3(.075,.132,.18),ivory,glint);
+        return vec4(edge,alpha*bevel);
+    }
+    if(brush==49){
+        float stroke=1.-smoothstep(1.5,2.5,pixel);
+        vec3 trim=mix(vec3(.06,.046,.09),vec3(1.,.86,.46),smoothstep(.26,1.2,pixel));
+        return vec4(trim,stroke*(endpoint.z<.5?.22:1.));
+    }
+    if(brush==48){
         // In range without a clear line. Bars and a cross, not only a color.
         float bars=smoothstep(.55,.8,sin(16.*(uv.x+uv.y)));
         float cross=1.-smoothstep(.03,.09,abs(abs(uv.x)-abs(uv.y)));
         cross*=1.-step(.34,box);
         return vec4(mix(vec3(.15,.13,.19),ivory,max(max(rim,cross),.26*bars)),.60+.3*rim);
     }
-    if(mode==43 || mode==44 || mode==47){
-        float line=1.-smoothstep(.032,.032+w,abs(box-.84+.045*pulse));
-        float light=max(line*(.61+.39*pulse),rim);
-        if(mode==47)return vec4(mix(vec3(.77,.035,.075),vec3(1.,.61,.39),light),.83);
-        vec3 blue=mode==44?vec3(.02,.72,1.):vec3(.045,.25,1.);
-        return vec4(mix(blue,mix(cyan,ivory,pulse),light),mix(mode==44?.84:.58,1.,light));
+    if(brush==43 || brush==44 || brush==47){
+        vec3 hue=(brush==47?vec3(255,74,90):vec3(57,184,255))/255.;
+        float halo=exp(-max(0.,pixel)*.45);
+        float line=1.-smoothstep(.028,.028+w,abs(box-.83+.037*pulse));
+        float hot=max(halo,line)*(.62+.38*pulse);
+        float fill=brush==44?.84:.54+.065*pulse;
+        return vec4(mix(hue,vec3(1.),.67*hot),mix(fill,1.,max(rim,hot)));
     }
 
-    bool blue=mode>=40||mode==16, emphasized=mode>=16 && mode<=19;
+    bool blue=brush>=40||brush==16, emphasized=brush>=16 && brush<=19;
     vec3 hue=blue?vec3(.09,.26,1.):vec3(.02,.84,.40);
     vec3 trim=blue?vec3(.51,.89,1.):vec3(.45,1.,.73);
     float fill=blue?.58:.52;
     if(emphasized){
-        if(mode==19)hue=vec3(.98,.13,.12);
-        fill=(mode>=18?.69:.55)+.05*pulse;
+        if(brush==19)hue=vec3(.98,.13,.12);
+        fill=(brush>=18?.69:.55)+.05*pulse;
         float inner=1.-smoothstep(.021,.021+w,abs(box-.79));
         rim=max(inner,smoothstep(.899-w,.899+w,box));
     }
-    if(emphasized||mode==42)trim=vec3(1.,.922,.518);
-    if(mode==42)rim=smoothstep(.905-w,.905+w,box);
+    if(emphasized||brush==42)trim=vec3(1.,.922,.518);
+    if(brush==42)rim=smoothstep(.905-w,.905+w,box);
     float halo=exp(-8.*(1.-box));
     float light=max(rim,halo*(emphasized?.82:.35));
     return vec4(mix(hue,trim,light),mix(fill,.99,light));
 }
 
-void drawTile(float pulse,vec3 cyan,vec3 gold,float r){
-    vec2 cell=round(center.xz-endpoint.xy);
+void drawTile(float pulse,vec3 gold,float r){
+    int brush=int(tileData.z);
+    float flags=tileData.w;
+    vec2 cell=round(tileData.xy-endpoint.xy);
     float box=max(abs(uv.x),abs(uv.y));
-    if(mode==45){
+    if(brush==45){
         vec3 rock=leaf<2.?vec3(.09,.14,.21):vec3(.16,.23,.29);
         if(leaf>3.)rock=mix(vec3(.23,.32,.40),vec3(.79,.91,1.),smoothstep(.82,.94,box));
         float bevel=smoothstep(.86,.99,box);
@@ -120,7 +142,7 @@ void drawTile(float pulse,vec3 cyan,vec3 gold,float r){
         float glyph=1.-smoothstep(.02,.07,cut);
         rock*=1.-.52*bevel-.28*step(.91,fract(uv.y*1.5));
         color=vec4(rock+vec3(.34,.26,.12)*glyph,1.);
-    }else if(mode==46){
+    }else if(brush==46){
         // Four inward faces below the playing plane, a dark floor and a copper lip.
         if(leaf>4.5){
             if(box<.92)discard;
@@ -131,21 +153,23 @@ void drawTile(float pulse,vec3 cyan,vec3 gold,float r){
             color=vec4(vec3(.008,.009,.028)+vec3(.16,.12,.24)*seam*wall,1.);
         }
     }else{
-        color=tileColor(pulse,cyan);
-        if(endpoint.z>.5){
-            vec3 slate=mod(cell.x+cell.y,2.)==0.?vec3(68,89,107):vec3(96,123,134);
-            color=vec4(mix(slate/255.,color.rgb,mode==14?0.:color.a),1.);
-            color.rgb*=1.-.55*smoothstep(.94,1.,box);
+        color=tileColor(pulse,brush);
+        if(endpoint.z>1.5 && brush!=49){
+            float checker=mod(cell.x+cell.y,2.)==0.?-.05:.05;
+            float luma=.42+.28*leaf+checker;
+            vec3 slate=vec3(.964,1.001,1.095)*luma;
+            color=vec4(mix(slate,color.rgb,brush==14?0.:color.a),1.);
+            color.rgb*=mix(1.,.65,smoothstep(.935,.995,box));
         }
-        float threat=mod(progress,3.);
-        if(mod(progress,6.)>=3.){
+        float threat=mod(flags,3.);
+        if(mod(flags,6.)>=3.){
             float hatch=smoothstep(.57,.84,sin(11.*(uv.x-uv.y)-u_clock.x*2.));
             float glowLine=exp(-19.*abs(box-.66));
             color.rgb=mix(color.rgb,vec3(.99,.025,.11),.49+.32*hatch+.13*pulse);
             color.rgb+=glowLine*vec3(1.,.19,.25);
             color.a=max(color.a,.58+.23*hatch+.12*pulse);
         }
-        if(progress>=6.){
+        if(flags>=6.){
             float halo=1.-smoothstep(.045,.14,abs(r-.55-.11*pulse));
             color=mix(color,vec4(.38,1.,.9,1.),halo);
         }
@@ -154,7 +178,7 @@ void drawTile(float pulse,vec3 cyan,vec3 gold,float r){
             if(threat>1.5)band*=.15+.65*step(-.35,cos(14.*(uv.x+uv.y)));
             color=mix(color,vec4(.98,.10,.26,1.),.88*band);
         }
-        if(mode==19)color=mix(color,vec4(gold,1.),1.-smoothstep(.025,.075,abs(r-.61)));
+        if(brush==19)color=mix(color,vec4(gold,1.),1.-smoothstep(.025,.075,abs(r-.61)));
     }
 
 }
@@ -259,50 +283,8 @@ void main(){
         }
         return;
     }
-    if(mode==54){
-        if(leaf<0.){
-            vec2 block=fract(vec2(uv.x*.5,uv.y*3.)+vec2(.5,0.));
-            float mortar=step(.024,block.x)*step(.065,block.y);
-            float trim=exp(-92.*abs(uv.y-.89));
-            color=vec4(mix(vec3(.012,.024,.044),vec3(.11,.24,.25),mortar*smoothstep(-.85,1.,uv.y))
-                +trim*vec3(.83,.56,.27),1.);
-            return;
-        }
-        float border=max(abs(uv.x),abs(uv.y));
-        float vein=.018*sin(dot(shaft.xz,vec2(4.,8.))+sin(shaft.z*13.));
-        vec3 slate=vec3(.105,.205,.24)+.027*leaf+vein;
-        float bevel=smoothstep(.86,.95,border)-smoothstep(.95,.995,border);
-        color=vec4(mix(slate,vec3(.04,.07,.10),smoothstep(.93,.99,border))+.09*bevel,1.-.84*center.w);
-        return;
-    }
-    if(mode==55){
-        float open=center.w;
-        vec3 heat=mix(vec3(1.,.04,.13),gold,open);
-        vec2 q=vec2(uv.x,1.26*max(uv.y-.16,0.));
-        float arch=length(q);
-        float rim=exp(-19.*abs(arch-.78));
-        float cut=abs(uv.x)+abs(uv.y)*1.1;
-        float glyph=exp(-42.*abs(cut-.45))+exp(-50.*abs(r-.55));
-        float bars=.5+.5*cos(uv.x*31.);
-        bars*=bars*bars;
-        bars*=bars;
-        float seal=(.25+glyph+.46*bars)*(1.-smoothstep(.72,.79,arch))*step(open, .5+.5*uv.y);
-        float sill=exp(-7.*abs(uv.y))+.5*exp(-20.*abs(r-.71));
-        float light=leaf>.5?sill:rim+seal+.22*exp(-5.*abs(arch-.78));
-        color=vec4(mix(heat,vec3(1.,.95,.69),.46*rim),min(1.,light*(.87+.13*pulse)));
-        return;
-    }
-    if(mode==56){
-        float frame=max(abs(uv.x),abs(uv.y));
-        float trim=max(step(.83,frame),1.-step(.072,abs(abs(uv.x)-.58)));
-        vec3 oak=vec3(.30,.105,.065)+.032*sin(uv.y*23.);
-        vec3 c=mix(oak,gold,trim)*(.65+.09*leaf);
-        if(leaf<.5 && abs(uv.x)+abs(uv.y)*.45<.29)c=mix(vec3(.86,.39,1.),gold,step(.17,r));
-        color=vec4(c+.09*glow+.12*pulse*trim,1.);
-        return;
-    }
-    if((mode>=14 && mode<20)||(mode>=40 && mode<50)){
-        drawTile(pulse,cyan,gold,r);
+    if(mode==58 || (mode>=14 && mode<20)||(mode>=40 && mode<50)){
+        drawTile(pulse,gold,r);
         return;
     }
     if(mode==29){

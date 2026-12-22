@@ -354,13 +354,15 @@ impl super::ActiveBattle {
     pub(super) fn expected_layout(&self) -> Option<Layout> {
         let a = &self.arena;
         let Some(genesis) = a.genesis else {
-            let layout = Layout::new(a.board_id, a.rotation)?;
-            // Belfry chambers add fixed line-of-sight pillars to the template.
-            return Some(if self.mob_id == super::BELFRY_DUNGEON {
-                layout.chamber(self.dungeon.room)
-            } else {
-                layout
-            });
+            if matches!(
+                self.mob_id,
+                super::BELFRY_DUNGEON | super::SILENT_CRYPT | super::CRYPT_REHEARSAL
+            ) {
+                let room = self.dungeon.room;
+                return ((1..=3).contains(&room) && a.origin == super::spine::origin(room))
+                    .then(|| super::spine::board(room, self.mob_id == super::BELFRY_DUNGEON));
+            }
+            return Layout::new(a.board_id, a.rotation);
         };
         if !super::patrol::public(self.mob_id) {
             return None;

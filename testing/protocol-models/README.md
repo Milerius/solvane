@@ -1,7 +1,7 @@
 # Protocol verification
 
 Run `just statechart-all` to check all five graphs. Run `just replay-formal` for
-24 ECS, SQLite, actor and loopback tests. The [manifest](../formal-manifest.toml) records the
+34 ECS, SQLite, actor and loopback tests. The [manifest](../formal-manifest.toml) records the
 exact bounds and production files. Use `just formal-sync` to detect source drift.
 
 The diagrams merge states with the same operator label. Every transition between
@@ -70,7 +70,11 @@ stateDiagram-v2
 
 ## Public patrol and reconnect
 
-`combat_lifecycle_v2` explored 168,228 states.
+`combat_lifecycle_v2` explored 337,824 states. A public reservation picks a
+generated board in 8 through 13. A rematch can change that board. Recovery
+must keep the original reservation. Assigning board 14 on `Recover` failed
+`public_board_excludes_private_spines` immediately. The real patrol replay
+checks both the board and its masks against the original reservation.
 
 Initiative alternates two allies and two enemies, skipping defeated enemies.
 Recovery starts grace for every retained seat. A disconnected hero can resume.
@@ -98,31 +102,41 @@ stateDiagram-v2
     TakingTurns --> GracePeriod: restore checkpoint
     TakingTurns --> Retreat: withdraw
     TakingTurns --> Victory: last enemy down
+    Victory --> Placement: new reservation
     [*] --> Placement
 ```
 
 ## Walkable chambers
 
-`dungeon_walkable_rooms` explored 220 states.
+`dungeon_walkable_rooms` explored 5,464 states. Each of two seats can walk in
+either direction on both five-tread galleries. The model reduces a courtyard
+to one position and a near/far bit. It keeps all ten treads. Only a change
+to the party crossing mask advances the revision while walking. Both seats
+must regroup to engage. Each can reveal the paid receipt or leave separately.
 
-Each seat can wait across an unlocked door. The party must regroup to engage.
-Boss clear grants loot. Opening the chest reveals the saved receipt per seat.
-Recovery reconstructs the reveal mask from the durable visit.
+Letting a seat step one tread past a seal broke `door_locked_until_clear`
+at `Step(0, 1)`. The matching change to the simulation turned `door_locked`
+into a successful route. Advancing the revision on every room change broke
+`paid_walk_keeps_receipt_revision` on the return trip. The real actor tried
+to advance a settled transaction and rejected the step with `invalid_tx_id`.
 
-Removing the seal check broke `door_locked_until_clear` on the first crossing,
-`single_pack_engagement` when the second seat followed and
-`boss_chest_idempotent` after bypassing both packs and clearing the boss.
-The real room path returned `door_locked` at the first step of those traces.
+The two-player [ECS replay](tests/replay/spine.rs) visits both dungeons,
+tests a split party, restores a tread in each gallery and returns to the
+nave after opening the coffer. It checks the [wire frames](tests/replay/spine_frames.txt)
+also consumed by the native client and the published WASM test. The actor
+replay reopens SQLite on the return trip and checks the unchanged receipt.
 
 ```mermaid
 stateDiagram-v2
     Boss --> PaidChest: clear
+    BothRevealed --> Outside: last seat exits
     ExploreFirst --> FirstPack: engage pack
     ExploreSecond --> SecondPack: engage pack
     ExploreThird --> Boss: engage pack
     FirstDoor --> ExploreSecond: last seat crosses
     FirstPack --> FirstDoor: clear
     PaidChest --> BothRevealed: reveal
+    PaidChest --> Outside: last seat exits
     SecondDoor --> ExploreThird: last seat crosses
     SecondPack --> SecondDoor: clear
     [*] --> ExploreFirst
@@ -130,7 +144,9 @@ stateDiagram-v2
 
 ## Equipment and crafting
 
-`paperdoll_craft_economy` explored 15,036 states.
+`paperdoll_craft_economy` explored 45,738 states. The saddle holds a Sun
+Strider or an unlocked Reef Skimmer. The model also checks that entering
+battle dismounts the rider. The SQLite replay exercises both stalls.
 
 The writer validates the final candidate after removing a displaced offhand.
 Crafting and altar receipts have separate keys. An aborted candidate leaves all

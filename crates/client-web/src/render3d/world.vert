@@ -79,7 +79,7 @@ void main(){
     }else{
         vec3 local=a_pos;
         normal=a_norm;
-        if(u_fx_mode>=19){
+        if(u_fx_mode>=19 && u_fx_mode<=22 && climate.w<1.5){
             float breath=.012*sin(2.2*u_time);
             speak(local,normal,breath);
             local.y+=breath*smoothstep(.3,1.1,local.y);
@@ -88,6 +88,11 @@ void main(){
         pos=(u_model*vec4(local,1.)).xyz;
         normal=mat3(u_model)*normal;
         pigment=a_col;
+        // Bend the whole embroidered surface, including its goldwork.
+        if(u_fx_mode==25){
+            float phase=2.31*u_time+1.79*pos.y+.65*pos.x;
+            pos.z+=.049*sin(phase)+.016*sin(2.2*phase);
+        }
         if(u_fx_mode==10){
             bool crown=pos.y-u_hero_pos.y>1.45;
             float base=crown?u_model[3].y-1.6:u_hero_pos.y;

@@ -196,7 +196,9 @@ impl State<'_> {
 
     pub fn heroes(&self) -> impl Iterator<Item = &Pose> {
         // Hide overlapping arrivals during fitting, while still reconciling every peer.
-        let others = if self.hero.preview.is_some() || self.belfry().is_some() {
+        let others = if self.hero.preview.is_some()
+            || (self.combat.room.is_none() && self.dungeon().is_some())
+        {
             &[][..]
         } else {
             self.peers.remotes.as_slice()
@@ -207,7 +209,12 @@ impl State<'_> {
             .into_iter()
             .chain(&self.peers.partners)
             .chain(others.iter().filter(|p| {
-                self.peers.partners.iter().all(|h| h.id != p.id) && self.outside_arena(p.pos, 1.8)
+                self.combat
+                    .room
+                    .as_ref()
+                    .is_none_or(|r| seat(r, p.id).is_some())
+                    && self.peers.partners.iter().all(|h| h.id != p.id)
+                    && self.outside_arena(p.pos, 1.8)
             }))
     }
 

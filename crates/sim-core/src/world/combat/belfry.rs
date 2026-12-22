@@ -1,8 +1,7 @@
-//! Native chamber scripts. Coordinates follow the glTF tile origins, including
-//! the two bells outside the playable square.
+//! Sunken Belfry encounters on the shared physical dungeon spine.
 use super::{
     ActiveBattle, BELFRY_DUNGEON, BattleAction, BattleStatus, Cell, ClassSpell, CombatLogEvent,
-    EffectOp, MobKind, Team, WorldPos, offset,
+    EffectOp, MobKind, Team, offset,
 };
 
 use kernel::dungeon::{BELL_SOCKETS as BELLS, bell_pad};
@@ -15,23 +14,15 @@ fn marked(rows: &[u16; 13], p: Cell) -> bool {
 impl ActiveBattle {
     pub(super) fn belfry_room(&mut self, room: u8) {
         use MobKind::{BelfryEcho, BellArchon, BronzeSentinel, ThornStalker, TideLurker};
-        let Some(layout) = super::Layout::new(kernel::BoardId(7), if room == 2 { 2 } else { 0 })
-        else {
-            return;
-        };
-        let (x_mm, y_mm, wave): (i32, i32, &[_]) = match room {
-            1 => (-24000, 0, &[BronzeSentinel, BelfryEcho]),
-            2 => (-6000, 2000, &[TideLurker, ThornStalker]),
-            _ => (12000, 4000, &[BellArchon]),
+        let wave: &[_] = match room {
+            1 => &[BronzeSentinel, BelfryEcho],
+            2 => &[TideLurker, ThornStalker],
+            _ => &[BellArchon],
         };
         self.reset_room(
             room,
-            WorldPos {
-                x_mm,
-                y_mm,
-                z_mm: -6000,
-            },
-            layout.chamber(room),
+            super::spine::origin(room),
+            super::spine::board(room, true),
             wave,
         );
         let d = self.dungeon;

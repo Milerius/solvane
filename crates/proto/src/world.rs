@@ -11,7 +11,7 @@ pub use sim_core::{
 };
 
 /// Free-World schema negotiated independently of the combat protocol.
-pub const WORLD_PROTOCOL_VERSION: u16 = 14;
+pub const WORLD_PROTOCOL_VERSION: u16 = 15;
 
 /// Browser upgrade token. Envelope schema is negotiated separately in Join.
 pub const WORLD_SUBPROTOCOL: &str = "world.v8";
@@ -374,10 +374,15 @@ pub fn encode_world_server(frame: &WorldServerEnvelope) -> Result<Vec<u8>, WireE
             128 + players.len().min(49) * 64 + mobs.len().min(16) * 56
         }
         WorldServerEnvelope::BattleUpdate(Some(_)) => 512,
+        WorldServerEnvelope::Dungeon(Some(_)) => 192,
         _ => 32,
     };
     let bytes = crate::encode(frame, capacity)?;
-    if matches!(frame, WorldServerEnvelope::BattleUpdate(_)) && bytes.len() > 4096 {
+    if matches!(
+        frame,
+        WorldServerEnvelope::BattleUpdate(_) | WorldServerEnvelope::Dungeon(_)
+    ) && bytes.len() > 4096
+    {
         return Err(WireError::InvalidBattle);
     }
     Ok(bytes)

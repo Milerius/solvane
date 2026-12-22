@@ -4,7 +4,7 @@ const asset=name=>readFileSync(new URL('../../../assets/runtime/'+name+'.glb',im
 export const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
 
 export function frame(count=65) {
-  const words=new Float32Array(116);
+  const words=new Float32Array(120);
   words.set(identity);
   words.set(identity,16);
   words.set([0,2,4,0,0,0,1,.25,470,0,0,0,1],32);

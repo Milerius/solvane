@@ -1,6 +1,4 @@
-//! Private starter encounters. The Crypt reuses the clear tactical floor as an
-//! instanced board. The free-world actor remains at the courtyard entrance.
-
+//! The Crypt shares the spine coordinates and has its own cover and encounters.
 use super::{
     ActiveBattle, Arena, BattleLoot, BattleStatus, BattleUnitSnapshot, HOLLOW_ECHO, MobKind,
     MobSnapshot, RegionId, Team, WorldPeerState,
@@ -185,18 +183,17 @@ impl ActiveBattle {
     }
 
     pub(super) fn open_room(&mut self, room: u8) {
-        let Some(layout) = super::Layout::new(kernel::BoardId(3), room - 1) else {
-            return;
-        };
         let wave: &[_] = match room {
             1 => &[MobKind::EchoWisp],
             2 => &[MobKind::CloisterSentinel, MobKind::ChalkBeetle],
             _ => &[MobKind::Latchback],
         };
-        let mut origin = isle::RING_ORIGIN;
-        origin.x_mm -= 2000;
-        origin.z_mm -= 2000;
-        self.reset_room(room, origin, layout, wave);
+        self.reset_room(
+            room,
+            super::spine::origin(room),
+            super::spine::board(room, false),
+            wave,
+        );
     }
 
     pub(super) fn advance_crypt(&mut self) {

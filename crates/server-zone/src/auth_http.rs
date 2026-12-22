@@ -325,6 +325,7 @@ pub(super) fn routes(auth: Arc<Auth>, world: Mailbox) -> Router {
         .route("/api/catalog", get(workshop::catalog))
         .route("/api/dungeons", get(workshop::dungeons))
         .route("/api/zone-meta/belfry", get(workshop::belfry))
+        .route("/api/zone-meta/crypt", get(workshop::crypt))
         .route("/api/professions", get(workshop::professions))
         .route(
             "/api/character/equip/preview",

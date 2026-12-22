@@ -36,3 +36,4 @@ bench:
 check-assets:
     python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
     python3 tooling/check_coplanar.py assets/runtime
+    python3 -B tools/blender/check_dungeon_spines.py

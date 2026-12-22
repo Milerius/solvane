@@ -20,7 +20,7 @@ FRAME = (
     ("climate", V4, 160), ("biome", V4, 176), ("arena", V4, 192),
     ("arena_rows", "array<vec4<f32>,8>", 208),
     ("lanterns", "array<Lantern,6>", 336),
-    ("u_time", V4, 432), ("sun_dir", V4, 448),
+    ("u_time", V4, 432), ("sun_dir", V4, 448), ("combat_fx", V4, 464),
 )
 
 # Consecutive bindings within each group. Check address space and access as well as type.
@@ -157,8 +157,8 @@ def check_layout(structs, compute):
         require((offset | stride) % 16 == 0, f"misaligned {name}")
         fields.append((name, kind, offset))
         offset += stride * count
-    require(tuple(fields) == FRAME and offset == 464,
-            "FrameUniforms violates the 464-byte field order, types or array strides")
+    require(tuple(fields) == FRAME and offset == 480,
+            "FrameUniforms violates the 480-byte field order, types or array strides")
     require(structs.get("Surface") == "color:vec4<f32>,finish:vec4<f32>,emission_zone:vec4<f32>,"
             "rig:vec4<f32>,dyes:array<vec4<f32>,6>", "invalid 160-byte Surface")
     require(structs.get("Particle") == "position_age:vec4<f32>,velocity_life:vec4<f32>,"

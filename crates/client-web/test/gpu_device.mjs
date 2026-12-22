@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 function beginPass(calls,info) {
   calls.passes.push(info.label);
   calls.attachments.push(info);
-  let active,ended=false;
+  let active,indices,ended=false;
   const groups=[];
   function check() {
     assert.ok(active && !ended);
@@ -48,9 +48,14 @@ function beginPass(calls,info) {
     setIndexBuffer(buffer,type,offset,size) {
       assert.ok(buffer.usage&GPUBufferUsage.INDEX);
       assert.equal(type,'uint16');
+      indices=buffer.label;
       assert.ok(offset%2===0 && offset+size<=buffer.size);
     },
-    drawIndexed(...parameters) { check(); calls.draws.push([active.label,...parameters]); },
+    drawIndexed(...parameters) {
+      check();
+      calls.draws.push([active.label,...parameters]);
+      calls.indexed?.push([indices,info.label,...parameters]);
+    },
     drawIndexedIndirect(buffer,offset) {
       check();
       assert.ok(buffer.usage&GPUBufferUsage.INDIRECT);
@@ -232,7 +237,7 @@ export function gpuHost(options={}) {
       arrayBuffer:()=>readFile(new URL('../../..'+file,import.meta.url)),
       text:()=>readFile(new URL('../../..'+file,import.meta.url),'utf8')};
   }
-  const supported=actual=>[3,2048,4,64,64,464,393216,393216].every((n,i)=>actual[i]>=n);
+  const supported=actual=>[3,2048,4,64,64,480,393216,393216].every((n,i)=>actual[i]>=n);
   const badge={};
   return {boot:{navigator,canvas,badge,load,supported},badge,surface,calls,device,lost,listeners};
 }

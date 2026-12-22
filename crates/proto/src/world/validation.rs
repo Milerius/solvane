@@ -53,6 +53,25 @@ impl BattleSnapshot {
         usize::from(id) < self.units.len()
     }
 
+    fn valid_spine(&self) -> bool {
+        let room = self.dungeon_room;
+        let bell = match self.mob_id {
+            sim_core::BELFRY_DUNGEON => true,
+            sim_core::SILENT_CRYPT | sim_core::CRYPT_REHEARSAL => false,
+            _ => return self.board_id.0 < 14,
+        };
+        let layout = sim_core::spine::board(room, bell);
+        (1..=3).contains(&room)
+            && self.origin == sim_core::spine::origin(room)
+            && self.rotation == 0
+            && self.board_id == layout.board_id
+            && self.walkable_mask == layout.floor
+            && self.pillar_mask == layout.pillars
+            && self.pit_mask == layout.pits
+            && self.placement_slots == layout.blue
+            && self.red_slots == layout.red
+    }
+
     fn valid_board(&self) -> bool {
         let n = self.units.len();
         if !(2..=8).contains(&n)
@@ -60,7 +79,8 @@ impl BattleSnapshot {
             || self.events.len() > 256
             || usize::from(self.active_unit) >= n
             || self.rotation > 3
-            || !(1..=13).contains(&self.board_id.0)
+            || !(1..=15).contains(&self.board_id.0)
+            || !self.valid_spine()
             || (self.board_id.0 > 7 && !self.distinct_pads())
         {
             return false;
@@ -98,21 +118,7 @@ pub(super) fn check(frame: &Frame) -> Result<(), WireError> {
             battle: Some(b), ..
         }
         | Frame::BattleUpdate(Some(b)) => b.valid_board(),
-        Frame::Dungeon(Some(v)) => {
-            let floor =
-                |cell: u8| cell < 169 && v.floor[usize::from(cell / 13)] & (1 << (cell % 13)) != 0;
-            v.run != 0
-                && v.revision != 0
-                && v.flags & 3 != 0
-                && v.door.cell < 13
-                && (1..=4).contains(&v.players.len())
-                && v.players.iter().all(|p| floor(p.1) && p.2 <= p.3)
-                && v.pack.len() <= 4
-                && v.pack.iter().all(|p| floor(p.1))
-                && v.floor.iter().all(|&row| row < 8192)
-                && v.chest.is_none_or(floor)
-                && (floor(v.door.cell) == (v.flags & 4 != 0))
-        }
+        Frame::Dungeon(Some(v)) => v.valid_floor(),
         Frame::WatchUpdate(Some(r)) => r.actors.len() <= 8 && r.actors.iter().all(|a| valid(a.3)),
         _ => true,
     };

@@ -1,5 +1,5 @@
 import { dungeonAccess, itemsById } from '../api.js?v=32';
-import { loadBelfry } from '../assets.js?v=32';
+import { loadBelfry, loadCrypt } from '../assets.js?v=32';
 import { get, node, sessionState, set, tr, inWorld, fighting, text, toggle, visible } from '../state.js?v=32';
 import { atlasIcon } from './items.js?v=32';
 
@@ -59,10 +59,11 @@ export function dungeonLobby(game,requests,atlas) {
     paintChest(get('gate-chest'),null);
     dialog.showModal();
     try {
-      const [data,rooms]=await Promise.all([dungeonAccess(id),belfry?loadBelfry(game):null]);
+      const [data,rooms]=await Promise.all([dungeonAccess(id),belfry?loadBelfry(game):loadCrypt(game)]);
       if(!live()) return;
       const access=data.dungeons.find(d=>d?.mob===mob);
-      set('gate-rooms',rooms?rooms.map(r=>r.name.replaceAll('_',' ')).join('  /  '):'Three rooms · Avoid the glowing stripes');
+      const route=rooms.map(r=>r.name.replaceAll('_',' ')).join('  /  ');
+      set('gate-rooms',belfry?route:route+' · Avoid the glowing stripes');
       get('gate-stock').append(stack(access.key,access.keys),...data.tonics.map(t=>stack(t.item,t.stock)));
       const modes=[{tier:0,enemy_percent:100},...data.tiers];
       const enter=tier=>{

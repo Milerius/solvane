@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { record, reflect } from './gl_trace.mjs';
 import { gpuHost } from './gpu_device.mjs';
 import { borrowFrames, replayBattle } from './battle_replay.mjs';
+import { replaySpines } from './spine_replay.mjs';
 import { replayHall } from './guild_replay.mjs';
 import { replayMounts } from './mount_replay.mjs';
 import { once } from 'node:events';
@@ -229,7 +230,7 @@ for(const quality of ['low','cinema4k']) test(quality+' published WASM borrows i
   assert.ok(calls.draws.some(([name])=>name==='hero'));
   assert.equal(gl.draws.length,0,'no duplicate GL world or studio geometry');
   const [frame,player,models,surfaces,bones,draws]=sizes[1];
-  assert.deepEqual([frame,player],[464,16]);
+  assert.deepEqual([frame,player],[480,16]);
   assert.equal(models/64,surfaces/160);
   assert.ok(bones>=24*64 && draws>0 && draws%24===0);
   let time=16;
@@ -274,6 +275,9 @@ for(const quality of ['low','cinema4k']) test(quality+' published WASM borrows i
 });
 
 for(const quality of ['webgl2','low','cinema4k']) {
+  test(quality+' replays continuous dungeons, gate motion and all three tactical modes',async()=>{
+    await replaySpines(quality,bridge=>bootstrap(binary,'spine-'+quality,bridge),()=>gl,output,upload);
+  });
   test(quality+' published Guild Hall draws both flights and lights the entrance',async()=>{
     const start=makeBridge=>bootstrap(binary,'hall-'+quality,makeBridge);
     await replayHall(quality,start,()=>gl,output);

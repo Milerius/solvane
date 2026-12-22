@@ -69,7 +69,7 @@ async fn health_reports_wire_version() -> TestResult {
             "region": "eu-west",
             "partition_status": "active",
             "transport_endpoint": "/ws/world",
-            "protocol_version": 14,
+            "protocol_version": 15,
             "draining": false,
             "content_version": 1,
             "field_shards": 0,

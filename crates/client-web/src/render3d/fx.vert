@@ -9,7 +9,8 @@ uniform float heights[25];
 uniform float progress;
 uniform highp int mode;
 uniform vec3 u_clock; // Seconds, pulse and wind offset.
-uniform vec4 particles[128];
+uniform vec4 particles[169];
+flat out vec4 tileData; // Cell XZ, brush, hazard flags.
 out vec2 uv;
 out float glow,leaf;
 
@@ -36,6 +37,14 @@ vec3 ambientMote(){
         if(slot<40.){
             glow*=.58+.31*sin(phase*1.6);
             size=.095+.033*cos(phase);
+        }else if(endpoint.z>1.5){
+            // The slot threshold brings up more embers as the stairs rise.
+            float rank=(slot-40.)/24.;
+            float density=1.-.78*smoothstep(-43.,-4.,instance.z);
+            leaf=11.;
+            glow*=smoothstep(rank-.08,rank+.08,density)*sin(3.14159*age);
+            size=.036+.014*cos(phase);
+            q.y*=1.6;
         }else{
             leaf=1.;
             tilt=phase*1.56+.83*sin(phase);
@@ -51,7 +60,7 @@ vec3 ambientMote(){
     }else if(slot<112.){
         bool halo=slot<100.;
         size=halo?.51:.082;
-        glow=endpoint.z*(halo?.56+.085*sin(phase*3.2):1.-age);
+        glow=min(1.,endpoint.z)*(halo?.56+.085*sin(phase*3.2):1.-age);
     }else if(slot<120.){
         float wings=.5+.5*sin(u_clock.x*(25.+3.*cos(slot))+slot);
         q.x*=.24+.76*wings;
@@ -209,6 +218,7 @@ vec3 weather(){
 void main(){
     uv=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
     vec3 p=center.xyz;
+    tileData=vec4(center.xz,float(mode),progress);
     glow=1.;
     leaf=0.;
     shaft=vec3(0.);
@@ -216,44 +226,6 @@ void main(){
     float phase=u_clock.x*2.6+center.x+center.z;
     if(mode==57){
         p=weather();
-    }else if(mode==54){
-        int x=gl_InstanceID%13,z=gl_InstanceID/13%13,face=gl_InstanceID/169;
-        if((int(heights[z])&(1<<x))==0){gl_Position=vec4(2.,2.,2.,1.);return;}
-        p+=vec3(x,.014,z);
-        if(face==0){
-            p.xz+=uv*.5;
-            leaf=mod(float(x+z),2.);
-        }else{
-            int signum=face%2==0?1:-1;
-            int nx=x+(face<=2?signum:0),nz=z+(face>2?signum:0);
-            if(nx>=0&&nx<13&&nz>=0&&nz<13&&(int(heights[nz])&(1<<nx))!=0){
-                gl_Position=vec4(2.,2.,2.,1.);
-                return;
-            }
-            vec2 side=vec2(float(signum),uv.x);
-            p.xz+=(face<=2?side:side.yx)*.5;
-            p.y+=(uv.y-1.)*1.35;
-            leaf=-1.;
-        }
-        shaft=p;
-    }else if(mode==55){
-        leaf=float(gl_InstanceID);
-        if(gl_InstanceID==0)p+=vec3(uv.x*1.12,(uv.y+1.)*1.40,-.22);
-        else p+=vec3(uv.x*1.06,.053,uv.y*.66);
-    }else if(mode==56){
-        // Two beveled coffers. The upper half pivots about the back hinge.
-        int f=gl_InstanceID%6;
-        bool lid=gl_InstanceID>=6;
-        vec3 q=vec3(uv,float(1-2*(f%2)));
-        q=f<2?q:f<4?q.zyx:q.xzy;
-        leaf=float(f);
-        glow=lid?1.:0.;
-        q*=vec3(.57,lid?.135:.245,.38);
-        if(lid){
-            float a=center.w*1.23;
-            q.yz=rotateCard(q.yz+vec2(.135,.38),-a)+vec2(.54,-.38);
-        }else q.y+=.285;
-        p+=q;
     }else if(mode==5){
         vec4 home=particles[2*gl_InstanceID],motion=particles[2*gl_InstanceID+1];
         leaf=home.w;
@@ -267,6 +239,11 @@ void main(){
             vec3 up=billboardUp();
             p=home.xyz+.185*((.64+.37*glow)*right*uv.x+up*uv.y);
         }
+    }else if(mode==58){
+        vec4 tile=particles[gl_InstanceID];
+        tileData=vec4(tile.xz,mod(tile.w,64.),floor(tile.w/64.));
+        leaf=clamp((tile.y-slope.x)*slope.y,0.,1.);
+        p=tile.xyz+vec3(uv.x*.5,.076,uv.y*.5);
     }else if(mode==45 || mode==46){
         int face=gl_InstanceID;
         leaf=float(face);
@@ -283,6 +260,7 @@ void main(){
         uv=vec2(ij)*.5-1.;
         p.xz+=uv*center.w;
         p.y=heights[ij.x+5*ij.y]+.047;
+        leaf=clamp((center.y-slope.x)*slope.y,0.,1.);
     }else if(mode==29){
         float i=float(gl_InstanceID);
         float t=max(0.,progress-.045*i);

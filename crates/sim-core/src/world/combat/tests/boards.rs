@@ -3,11 +3,6 @@ use kernel::BoardId;
 
 #[test]
 fn seven_shaped_templates_and_rotations_preserve_all_deployments() -> Result<(), &'static str> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let b = Layout::new(BoardId(7), 0).ok_or("belfry")?;
-        assert_eq!(b.chamber(0), b);
-    }
     for (id, counts) in (1..=7).zip([
         (132, 5, 6),
         (123, 6, 15),

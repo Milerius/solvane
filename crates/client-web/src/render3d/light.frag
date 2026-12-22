@@ -6,7 +6,7 @@ uniform vec3 u_emissive;
 uniform vec4 u_cam_pos,u_sight,u_lanterns[6];
 uniform mat4 u_light;
 uniform vec2 u_rough_metal;
-uniform vec4 biome,arena;
+uniform vec4 biome,arena,u_combat_fx;
 uniform vec4 arenaRows[8];
 // Layer zero includes all shaped cells. Layer four opens the pit floors.
 bool inMask(vec2 delta,int layer){
@@ -16,9 +16,27 @@ bool inMask(vec2 delta,int layer){
     return (row&(1<<cell.x))!=0;
 }
 float box(vec2 p){return max(abs(p.x),abs(p.y));}
+// Distance to the union of square cells, including chamfered and broken rims.
+// The first outside tile centre reaches 0.68 luma at full focus.
+float dimWeight(vec2 p){
+    if(box(p)>7.5)return 1.;
+    if(inMask(p,0))return 0.;
+    vec2 cell=floor(p+.5);
+    float d2=1.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+        vec2 c=cell+vec2(x,y);
+        if(inMask(c,0)){
+            vec2 q=max(abs(p-c)-.5,0.);
+            d2=min(d2,dot(q,q));
+        }
+    }
+    float d=sqrt(d2);
+    return smoothstep(0.,1.,d)+2.24*d2*(1.-d)*(1.-d);
+}
 vec3 exteriorTint(vec3 rgb,bool insideBoard){
-    if(arena.w==0. || insideBoard)return rgb;
-    return rgb*vec3(.39,.49,.59);
+    if(u_combat_fx.x<=.001 || insideBoard)return rgb;
+    vec3 dim=mix(vec3(1.),vec3(.50,.50,.52),u_combat_fx.x);
+    return rgb*mix(vec3(1.),dim,dimWeight(pos.xz-arena.xz));
 }
 #ifdef HERO
 in vec3 geoNorm;
@@ -56,9 +74,15 @@ vec2 sightLine(vec3 focus){
 
 void cutaway(vec2 sight){
     if(sight.x>.86 && pos.y>.54 && sight.y<.85){
-        float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+        float dither=interleavedGradient(gl_FragCoord.xy);
         if(dither>smoothstep(.50,.85,sight.y)) discard;
     }
+}
+
+vec3 fireColor(float z){
+    if(climate.w<1.5)return honey;
+    vec3 flame=mix(vec3(255.,178.,89.),vec3(255.,155.,61.),smoothstep(-11.5,-6.5,z));
+    return linear22(mix(flame,vec3(217.,130.,54.),1.-smoothstep(-31.5,-26.5,z))/255.);
 }
 
 // A bounded inverse-square pool shared by wood, stone, actors and ripples.
@@ -78,13 +102,85 @@ vec3 lampLight(vec3 base,vec3 n,vec3 reflection){
         glint*=glint;
         glint*=glint;
         glint*=glint;
-        lit+=honey*flicker*pool*(.038+base*max(0.,dot(n,l))+glint*3.)*(3.25+biome.w);
-        lit+=honey*(.062*flicker)/(r2+.04);
+        vec3 fire=fireColor(u_lanterns[i].z);
+        lit+=fire*flicker*pool*(.038+base*max(0.,dot(n,l))+glint*3.)*(3.25+biome.w);
+        lit+=fire*(.062*flicker)/(r2+.04);
     }
     return lit;
 }
 
 #ifndef HERO
+// clip.w is linear eye distance, independent of the depth-buffer convention.
+float aperture(vec3 fighter,vec4 clip,vec2 radius){
+    if(fighter.z<=clip.w+.02)return 1.;
+    vec2 v=(clip.xy/clip.w-fighter.xy)*fighter.z/radius;
+    return smoothstep(.45,1.,dot(v,v));
+}
+
+float coverAlpha(vec3 view,bool actor){
+    if(actor || u_fx_mode==18 || u_fx_mode==19 || u_fx_mode==23 || u_fx_mode==24)return 1.;
+    vec2 delta=pos.xz-arena.xz;
+    float alpha=1.;
+    if(arena.w!=0. && pos.y>arena.y+.55){
+        vec2 projected=delta+view.xz*(arena.y-pos.y)/max(.1,view.y);
+        bool front=box(delta)<9.5 && dot(delta,u_sight.xz)>.5;
+        if(((u_fx_mode==17 || u_fx_mode==25) && front) || inMask(projected,0))
+            alpha=u_combat_fx.y;
+    }
+    if(u_combat_fx.w>0. && (u_fx_mode>=17 || arena.w>0.)){
+        vec4 clip=u_vp*vec4(pos,1.);
+        mat4 m=transpose(u_vp);
+        vec2 radius=u_combat_fx.w*vec2(length(cross(m[0].xyz,m[3].xyz)),
+                                        length(cross(m[1].xyz,m[3].xyz)));
+        // The last three lanes of each 13-row layer are free.
+        alpha*=min(aperture(arenaRows[3].yzw,clip,radius),
+                   aperture(arenaRows[7].yzw,clip,radius));
+    }
+    return alpha;
+}
+
+vec3 coastLight(vec3 lit,vec3 base,vec3 n,vec3 v,bool insideBoard){
+    if(u_fx_mode==24){
+        float t=u_time*.53;
+        float swell=sin(pos.x*.86+pos.z*1.12+t)+.43*sin(pos.z*3.71-t);
+        float crest=smoothstep(.86,1.43,swell);
+        vec3 sea=mix(vec3(.015,.125,.208),vec3(.082,.42,.46),crest);
+        float mist=smoothstep(18.,48.,distance(u_focus.xz,pos.xz));
+        return mix(sea,vec3(.33,.51,.59),mist);
+    }
+    float detail=1.;
+    if(insideBoard && u_fx_mode==23){
+        if(u_combat_fx.z>1.5){
+            // The common cell pass supplies the top face, keep physical risers.
+            float high=clamp((pos.y-arena.y)/.6,0.,1.);
+            return vec3(.91,.95,1.)*(.23+.28*high)*(abs(n.y)<.62?.65:1.);
+        }
+        // Inlay sits just above each 20 cm tread. Leave the stone itself lit.
+        float rise=pos.y-arena.y, trim=rise-.2*round(5.*rise);
+        if(u_combat_fx.z>.5 && trim>.004 && trim<.08 && abs(n.y)>.62)detail=.75;
+    }
+    if(climate.w<1.5)return lit;
+    float entry=smoothstep(-11.5,-6.5,pos.z);
+    float boss=1.-smoothstep(-31.5,-26.5,pos.z);
+    vec3 bounce=mix(vec3(.65,.52,.41),vec3(110.,143.,168.)/255.,entry);
+    bounce=mix(bounce,vec3(.34,.255,.34),boss);
+    lit=lit*mix(1.,.72,boss)+base*bounce*(.36+.11*n.y);
+    // Warm shaft through the oculus. Integrate along the visible ray only,
+    // tapering the illuminated dust from the dais to the opening overhead.
+    if(pos.z< -36. || u_cam_pos.z< -36.){
+        vec2 d=pos.xz-vec2(0.,-46.);
+        float r=length(d);
+        float along=clamp(-dot(v.xz,d)/max(.001,dot(v.xz,v.xz)),0.,length(u_cam_pos.xyz-pos));
+        float h=pos.y+along*v.y;
+        float radius=2.49-.112*(h-3.);
+        float beam=1.-smoothstep(.72,1.,length(d+along*v.xz)/max(.2,radius));
+        beam*=smoothstep(2.94,3.8,h)*(1.-smoothstep(9.4,10.14,h));
+        float pool=(1.-smoothstep(1.38,2.61,r))*max(0.,n.y);
+        lit+=vec3(1.,.67,.24)*(.14*beam+base*pool*1.62);
+    }
+    return lit*detail;
+}
+
 float canopy(vec2 p){
     float t=u_time*.25;
     p+=vec2(.52,-.31)*t;
@@ -113,11 +209,18 @@ vec3 toLinear(vec3 rgb){
 // PNG rows run downward. Increasing tangent Y points up the image, toward
 // world -Z on flat ground or +Y along the vertical strata.
 void relief(inout vec3 base,inout vec3 n,inout vec3 daylight,vec3 dx,vec3 dy,bool insideBoard){
-    if(insideBoard)return;
-    // Cloud shade remains visible on inlay even where the atlas weight is zero.
-    vec2 shadeUV=pos.xz*.052+vec2(.006,-.003)*u_time;
-    float shadow=textureGrad(cloud_mist,shadeUV,dx.xz*.052,dy.xz*.052).a;
-    daylight*=1.-.14*shadow;
+    if(insideBoard && u_combat_fx.z>1.5)return;
+    float stone=1.;
+    if(u_fx_mode==17 || u_fx_mode==23){
+        // Batched cypress, ivy and enamel keep their own colours and normals.
+        float hi=max(base.r,max(base.g,base.b)),lo=min(base.r,min(base.g,base.b));
+        float chroma=(hi-lo)/max(hi,.001);
+        stone=mix(u_fx_mode==23?.72:.62,.04,smoothstep(.26,.65,chroma));
+    }else{
+        vec2 shadeUV=pos.xz*.052+vec2(.006,-.003)*u_time;
+        float shadow=textureGrad(cloud_mist,shadeUV,dx.xz*.052,dy.xz*.052).a;
+        daylight*=1.-.14*shadow;
+    }
     bool cliff=abs(n.y)<.62;
     bool wood=u_fx_mode==9;
     bool meadow=base.g>max(base.r,base.b)+.018;
@@ -138,7 +241,7 @@ void relief(inout vec3 base,inout vec3 n,inout vec3 daylight,vec3 dx,vec3 dy,boo
     float strength=dye.a*pigmentWeight;
     if(strength<=.001)return;
     vec4 detail=textureGrad(terrain_normal_ao,uv,gx,gy);
-    float amount=strength*detail.a;
+    float amount=strength*detail.a*stone;
     if(amount<=.001)return;
     vec3 baked=toLinear(dye.rgb);
     // Keep dark inlay and saturated enamel intact on otherwise pale tiles.
@@ -369,6 +472,7 @@ vec4 waterSurface(vec3 v,vec3 daylight,float dist,bool insideBoard){
 }
 
 vec3 emission(){
+    if(u_fx_mode==26)return vec3(0.);
     float pulse=1.;
     if(u_fx_mode==2)pulse=1.45+.35*sin(u_time*1.8+pos.y*.66);
     // The island's warm window panes and street glass share one emissive
@@ -377,6 +481,7 @@ vec3 emission(){
     if(u_fx_mode==3 || (glass && u_fx_mode==0 && (pos.x<0. || pos.z>20.)))
         pulse=.09+climate.w*(2.06+.08*sin(u_time*3.2+pos.x));
     if(u_fx_mode==6)pulse=2.0+.28*sin(u_time*6.5+pos.y*5.);
+    if(u_fx_mode==6 && climate.w>1.5)return fireColor(pos.z)*pulse;
     return u_emissive*pulse;
 }
 
@@ -394,10 +499,10 @@ vec4 sceneryBase(){
         float tread=min(3.36+.11,u_focus.y-.44+max(0.,-.48*rel.z));
         if(front>.04 && pos.y>tread){
             float wall=smoothstep(.10,.54,front)*smoothstep(1.65,2.15,rel.y);
-            float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+            float dither=interleavedGradient(gl_FragCoord.xy);
             if(dither>=min(1.-wall,smoothstep(1.95,2.8,sight.y))) discard;
         }
-    }else if(u_fx_mode!=7 && u_fx_mode<16)cutaway(sight);
+    }else if(u_fx_mode!=7 && u_fx_mode<16 && arena.w==0. && climate.w<1.5)cutaway(sight);
     return base;
 }
 #else
@@ -451,7 +556,7 @@ vec3 specular(vec3 lit,vec3 base,vec3 n,vec3 halfDir,float metal,float rough,flo
 vec4 finishLight(vec3 lit,float alpha,vec3 n,float light,float dist,bool insideBoard){
     vec3 rgb=film(lit*.9);
     // Very fine sunlit grain breaks up the broad paving and turf facets.
-    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+    float grain=interleavedGradient(gl_FragCoord.xy);
     rgb+=(grain-.5)*.018;
     rgb=mix(rgb,vec3(.85,.95,1.),.045*max(0.,n.y)*(1.-light));
     if(!insideBoard){
@@ -498,27 +603,21 @@ void main(){
         return;
     }
     bool terrain=u_fx_mode==8 || u_fx_mode==9;
-    bool actor=u_fx_mode==7 || u_fx_mode==16 || u_fx_mode>=19;
+    bool actor=u_fx_mode==7 || u_fx_mode==16 || (u_fx_mode>=19 && u_fx_mode<=22 && climate.w<1.5);
     bool exterior=(u_fx_mode==0 || terrain || u_fx_mode==10) && biome.w<.5 && !any(greaterThan(u_emissive,vec3(0.)));
     // Take derivatives before the scenery cutaway can discard fragments.
     vec3 dx=dFdx(pos),dy=dFdy(pos);
-    // Cut through raised scenery projecting across the board. Mode 7 carries
-    // vertex-colored actors, which must keep their silhouettes in combat.
-    if(!actor && arena.w>0. && pos.y>arena.y-.63){
-        if(inMask(pos.xz-arena.xz,4))discard;
-        vec2 projected=pos.xz-arena.xz+view.xz*(arena.y-pos.y)/max(.1,view.y);
-        if(u_fx_mode<17 && pos.y>arena.y+.04 && inMask(projected,0))discard;
-        // Only cut the near parapet and overhead architecture where they
-        // obscure playable cells. Keep the four resonant pillars intact.
-        if(u_fx_mode==17 && pos.y>arena.y+.55 && inMask(projected,0) &&
-           (box(pos.xz-arena.xz)>6.4 || pos.y>arena.y+2.25))discard;
-    }
+    // Only actual pits remove the floor. Retiring masks no longer cut holes.
+    if(!actor && arena.w>0. && pos.y>arena.y-.63 && inMask(pos.xz-arena.xz,4))discard;
+    float alpha=coverAlpha(view,actor);
+    if(interleavedGradient(gl_FragCoord.xy)>=alpha)discard;
     vec4 base=sceneryBase();
     vec3 geom=normalize(normal);
     vec3 n=gl_FrontFacing?geom:-geom;
     float foliage=0.;
     if(exterior)foliage=sunlitSurface(daylight,base.rgb,n,insideBoard);
-    if(terrain && exterior)relief(base.rgb,n,daylight,dx,dy,insideBoard);
+    if((terrain && exterior) || u_fx_mode==23 || (u_fx_mode==17 && u_rough_metal.y<.3))
+        relief(base.rgb,n,daylight,dx,dy,insideBoard);
     float wet=0.;
     if(exterior && u_fx_mode!=9 && pos.x< -28. && pos.z<26. && abs(pos.y-4.61)<.54){
         wet=(1.-smoothstep(.07,.53,abs(pos.y-4.61)))*(1.-smoothstep(.16,1.1,abs(bank(pos.xz))));
@@ -581,6 +680,9 @@ void main(){
         lit+=base.rgb*vec3(.15,.095,.055)*(.4+.6*max(dot(n,v),0.))*(1.-metal*.65);
         lit=inkAndGlow(lit,base.rgb,v,metal,geom);
     }else lit+=emission();
+    lit=coastLight(lit,base.rgb,n,v,insideBoard);
+    lit*=mix(.30,1.,alpha);
+    if(u_fx_mode==26)lit*=.28;
     if(u_fx_mode==18)lit+=vec3(.18,1.18,.92)*(u_focus.w+rim);
 #endif
     color=finishLight(lit,base.a,n,light,dist,insideBoard);

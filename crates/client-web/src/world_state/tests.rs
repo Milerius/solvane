@@ -204,5 +204,6 @@ mod ecology;
 mod entities;
 mod peers;
 mod playback;
+mod spines;
 mod studio;
 mod travel;

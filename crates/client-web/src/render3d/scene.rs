@@ -9,7 +9,7 @@ use kernel::SpaceId;
 use std::f32::consts::{FRAC_PI_4, PI};
 
 mod chambers;
-use chambers::{HALL, MAIN_CAST};
+use chambers::{CRYPT, FACADES, HALL, MAIN_CAST};
 mod draw;
 pub use draw::Draw;
 use draw::surface_mode;
@@ -159,7 +159,7 @@ struct Object {
     motion: Motion,
     space: SpaceId,
     visible: bool,
-    room: u8,
+    parent: u16,
     mode: i32,
 }
 
@@ -175,16 +175,14 @@ pub struct Chunk {
 }
 
 impl Object {
-    fn hidden(&self, s: &super::State) -> bool {
-        if s.hero.preview_monster.is_some() {
-            return self.room != 4 || !self.visible;
+    fn hidden(&self, s: &super::State, index: usize) -> bool {
+        if !self.visible {
+            return true;
         }
-        if s.combat.room.is_some() {
-            return !s.walking_tower() || self.room == 0 || !self.visible;
+        if s.hero.preview_monster.is_some() || s.dungeon().is_some() {
+            return !matches!(index, CAST | MAIN_CAST);
         }
-        (s.belfry().is_some() && self.room == 0)
-            || self.space != s.zone.space
-            || !self.visible
+        self.space != s.zone.space
             || s.combat.battle.is_some()
                 && matches!(
                     self.motion,
@@ -198,7 +196,7 @@ impl Chunk {
         let mut data = glb::parse(bytes)?;
         if index == CAST {
             data.dawn_cast()?;
-        } else if matches!(index, HALL | MAIN_CAST) {
+        } else if matches!(index, HALL | MAIN_CAST | CRYPT | FACADES) {
             chambers::prepare(&mut data, index)?;
         } else {
             validate(&data, index)?;
@@ -208,10 +206,14 @@ impl Chunk {
         let mut objects = Vec::with_capacity(data.nodes.len());
         let mut models = Vec::with_capacity(data.nodes.len());
         let mut cairn = None;
-        for (room, &root) in (1u8..).zip(&data.roots) {
+        for &root in &data.roots {
             let parent = &data.nodes[root];
             // The exporter uses one level of children for the bridges and hall.
-            let space = crate::zone_view::scene_space(matches!(index, ISLAND | CAST), &parent.name);
+            let space = crate::zone_view::scene_space(
+                matches!(index, ISLAND | CAST)
+                    || index == FACADES && parent.name == "Entrance_SilentCrypt",
+                &parent.name,
+            );
             for i in std::iter::once(root).chain(parent.children.iter().copied()) {
                 let node = &data.nodes[i];
                 let companion = node.name == "Golem_Cairn";
@@ -242,11 +244,7 @@ impl Chunk {
                     motion,
                     space,
                     visible: true,
-                    room: match index {
-                        HALL => room,
-                        CAST | MAIN_CAST => 4,
-                        _ => 0,
-                    },
+                    parent: u16::try_from(root).map_err(|_| "scene node index")?,
                     mode: surface_mode(&node.name, motion),
                 });
             }
@@ -293,9 +291,13 @@ impl Chunk {
     }
 
     pub fn animate(&mut self, s: &super::State, t: f32) {
+        if matches!(self.index, HALL | CRYPT) {
+            self.chamber(s);
+            return;
+        }
         self.update(s, t);
         for (mask, object) in self.masks.iter_mut().zip(&self.objects) {
-            *mask = layers(object.motion, object.hidden(s));
+            *mask = layers(object.motion, object.hidden(s, self.index));
         }
     }
 
@@ -303,7 +305,6 @@ impl Chunk {
         match self.index {
             CAST => return self.cast(s, t),
             MAIN_CAST => return self.mainland_cast(s, t),
-            HALL => return self.chamber(s),
             _ => {}
         }
         for (o, model) in self.objects.iter().zip(&mut self.models) {
@@ -350,7 +351,7 @@ impl Chunk {
         if let Some((_, pos, yaw, _)) = s.residents().next() {
             let (pos, yaw) = s.camera.speaking(4).unwrap_or((pos, yaw));
             self.objects[0].visible = s.hero.preview.is_none()
-                && s.combat.room.is_none()
+                && s.dungeon().is_none()
                 && s.net.online
                 && s.outside_arena(pos, 2.);
             self.models[0] = Mat4::from_translation(pos) * Mat4::from_rotation_y(yaw + PI);
@@ -398,7 +399,7 @@ fn echo_model(s: &super::State, t: f32) -> Option<Mat4> {
             .pack
             .iter()
             .find(|p| p.0 == sim_core::MobKind::BelfryEcho as u8)?;
-        (position(room.point(p.1)), 0., 0., 0.)
+        (position(sim_core::spine::point(p.1)), 0., 0., 0.)
     } else if let Some(b) = &s.combat.battle {
         let u = b.units.iter().find(|u| {
             matches!(

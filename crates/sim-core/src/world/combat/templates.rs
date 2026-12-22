@@ -208,20 +208,4 @@ impl Layout {
         b.red = b.red.map(|p| rotate(p, r));
         Some(b)
     }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn chamber(mut self, room: u8) -> Self {
-        // Exported 9x9 is centered in the instance. Its LoS sockets are
-        // fixed in world coordinates even when the arena rotates.
-        for &(x, z) in match room {
-            1 => &[(4, 5), (8, 5)][..],
-            2 => &[(6, 6)][..],
-            3 => &[(4, 6), (8, 6)][..],
-            _ => &[],
-        } {
-            self.floor[z] &= !(1 << x);
-            self.pillars[z] |= 1 << x;
-        }
-        self
-    }
 }

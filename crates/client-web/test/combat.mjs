@@ -53,7 +53,7 @@ test('the C shortcut follows the toast during victory and stays blocked during a
 async function encounter() {
   const f = await fixture();
   const { get, game, env, app, hud } = f;
-  const packets = [], state = { phase: 1, mine: 1, slot: 255, tactical: false, cell: 255,
+  const packets = [], state = { phase: 1, mine: 1, slot: 255, style: 0, veil: 1, cell: 255,
     pending: 0, playback: 0, forecast: [], floaters: [], revision: 1 };
   const enemy = [30, 72, 10, 1, 3, 0, 0, 0, 2, 0, 0, 40, 35, 20, 1, 115, 85, 100, 100, 30, 10];
   Object.assign(game, {
@@ -68,8 +68,9 @@ async function encounter() {
     combat_hover: () => state.cell,
     combat_forecast: () => state.forecast,
     combat_floaters: () => state.floaters,
-    is_tactical_mode: () => state.tactical,
-    toggle_tactical_mode() { state.tactical = !state.tactical; state.revision++; },
+    is_tactical_mode: () => state.style !== 0,
+    toggle_tactical_mode() { state.style = (state.style + 1) % 3; state.revision++; },
+    toggle_occlusion_mode() { state.veil = (state.veil + 1) % 3; state.revision++; },
     cancel_selection() {
       const armed = state.slot < 10;
       state.slot = 255;
@@ -146,10 +147,22 @@ test('tactical shortcut and grid button preserve armed state and issue no gamepl
   frame();
   assert.equal(get('tactical').getAttribute('aria-pressed'), 'true');
   press('KeyT', 't', { repeat: true });
-  assert.equal(state.tactical, true);
+  assert.equal(state.style, 1);
   state.mine = 0;
   get('tactical').click();
   frame();
+  assert.equal(state.style, 2);
+  assert.equal(get('tactical').getAttribute('aria-pressed'), 'true');
+  press('KeyO', 'o', { repeat: true });
+  assert.equal(state.veil, 1);
+  for (const opacity of [2, 0, 1]) {
+    press('KeyO', 'o');
+    frame();
+    assert.equal(state.veil, opacity);
+  }
+  press('KeyT', 't');
+  frame();
+  assert.equal(state.style, 0);
   assert.equal(get('tactical').getAttribute('aria-pressed'), 'false');
   assert.equal(state.slot, 2);
   assert.deepEqual(packets, []);

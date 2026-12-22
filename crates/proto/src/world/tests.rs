@@ -173,6 +173,7 @@ fn combat_and_legacy_world_versions_are_rejected_in_both_directions() -> postcar
         11,
         12,
         13,
+        14,
     ] {
         check_incompatible(version)?;
     }
@@ -269,5 +270,86 @@ fn a_mounted_peer_round_trips_and_a_full_view_stays_within_one_frame() -> Result
             .map_err(|_| WireError::InvalidBattle)?,
         [32]
     );
+    Ok(())
+}
+
+#[test]
+fn signed_dungeon_views_and_court_masks_are_checked_both_ways()
+-> Result<(), Box<dyn std::error::Error>> {
+    use WorldServerEnvelope::{BattleUpdate, Dungeon};
+    use sim_core::{BELFRY_DUNGEON, CombatRoom, WAYSTONES, descend, restore_position};
+    let mut world = spawn_valdoria_world();
+    let host = CharId(1);
+    for id in (1..=4).map(CharId) {
+        add_free_player(&mut world, id, "Mage".into(), ClassId::RIFTWEAVER);
+        restore_position(
+            &mut world,
+            id,
+            kernel::SpaceId::Exterior,
+            WAYSTONES[0].1,
+            0,
+            0,
+        )
+        .ok_or("gate")?;
+        descend(
+            &mut world,
+            id,
+            BELFRY_DUNGEON,
+            0,
+            (id != host).then_some(host),
+            9.into(),
+        )?;
+    }
+    let mut visit = world
+        .resource::<CombatRoom>()
+        .battle(host)
+        .ok_or("admission")?
+        .clone();
+    let snapshot = BattleSnapshot::from(&visit);
+    visit.start_visit();
+    visit.checkpoint(u64::MAX)?;
+    let v = visit.room_view(host).ok_or("visit")?;
+    assert_eq!((v.players.len(), v.pack.len()), (4, 4));
+    assert!(v.pack.iter().any(|m| m.1.y < -12));
+    for frame in [
+        Dungeon(Some(v.clone())),
+        BattleUpdate(Some(snapshot.clone())),
+    ] {
+        let bytes = encode_world_server(&frame)?;
+        assert!(bytes.len() <= 4096);
+        assert_eq!(decode_world_server(&bytes)?, frame);
+    }
+    let reject = |frame: WorldServerEnvelope| -> postcard::Result<()> {
+        assert_eq!(encode_world_server(&frame), Err(WireError::InvalidBattle));
+        assert_eq!(
+            decode_world_server(&postcard::to_allocvec(&frame)?),
+            Err(WireError::InvalidBattle)
+        );
+        Ok(())
+    };
+    for case in 0..7 {
+        let mut bad = v.clone();
+        match case {
+            0 => bad.players[1].1 = CellCoord::new(1, -7),
+            1 => bad.players[1].0 = host,
+            2 => bad.door.cell.y += 1,
+            3 => bad.door.target = kernel::SpaceId::Exterior,
+            4 => bad.floor[0] ^= 1,
+            5 => bad.flags |= 32,
+            _ => bad.origin.y_mm += 1000,
+        }
+        reject(Dungeon(Some(bad)))?;
+    }
+    for case in 0..5 {
+        let mut bad = snapshot.clone();
+        match case {
+            0 => bad.board_id = kernel::BoardId(3),
+            1 => bad.origin.z_mm += 1,
+            2 => bad.pillar_mask[5] = 0,
+            3 => bad.placement_slots.swap(1, 2),
+            _ => bad.rotation = 2,
+        }
+        reject(BattleUpdate(Some(bad)))?;
+    }
     Ok(())
 }

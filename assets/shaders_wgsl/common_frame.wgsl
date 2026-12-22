@@ -16,6 +16,7 @@ struct FrameUniforms {
     lanterns: array<Lantern, 6>,
     u_time: vec4<f32>, // visual seconds, step seconds, wind seconds, portrait flag
     sun_dir: vec4<f32>,
+    combat_fx: vec4<f32>, // dim, architecture opacity, grid style, fighter radius in metres
 }
 
 struct Surface {
@@ -184,8 +185,30 @@ fn on_board(p: vec3<f32>) -> bool {
     return frame.arena.w > 0.0 && in_arena_mask(p.xz - frame.arena.xz, 0u);
 }
 
+// Distance to the nearest occupied square of the shaped 13-row mask.
+// The first tile centre outside the boundary reaches 0.68 luma.
+fn dim_weight(p: vec2<f32>) -> f32 {
+    if (max(abs(p.x),abs(p.y)) > 7.5) { return 1.0; }
+    if (in_arena_mask(p,0u)) { return 0.0; }
+    let cell = floor(p+0.5);
+    var d2 = 1.0;
+    for (var y=-1; y<=1; y++) {
+        for (var x=-1; x<=1; x++) {
+            let c = cell+vec2<f32>(f32(x),f32(y));
+            if (in_arena_mask(c,0u)) {
+                let q = max(abs(p-c)-0.5,vec2<f32>(0.0));
+                d2 = min(d2,dot(q,q));
+            }
+        }
+    }
+    let d = sqrt(d2);
+    return smoothstep(0.0,1.0,d)+2.24*d2*(1.0-d)*(1.0-d);
+}
+
 fn exterior_tint(rgb: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
-    return select(rgb, rgb * vec3<f32>(0.39,0.49,0.59), frame.arena.w > 0.0 && !on_board(p));
+    if (frame.combat_fx.x <= 0.001) { return rgb; }
+    let dim = mix(vec3<f32>(1.0),vec3<f32>(0.50,0.50,0.52),frame.combat_fx.x);
+    return rgb*mix(vec3<f32>(1.0),dim,dim_weight(p.xz-frame.arena.xz));
 }
 
 // A blended window opens the nearest leaf layer of a crown over the hero.
@@ -207,6 +230,12 @@ fn sight_line_cutaway(p: vec3<f32>, pixel: vec2<f32>, plant: bool) -> bool {
     return depth > 0.86 && p.y > 0.54 && noise(pixel) > smoothstep(0.50,0.85,projected);
 }
 
+fn fire_color(z: f32) -> vec3<f32> {
+    if (frame.climate.w < 1.5) { return vec3<f32>(1.0,0.42,0.095); }
+    let flame = mix(vec3<f32>(255,178,89),vec3<f32>(255,155,61),smoothstep(-11.5,-6.5,z));
+    return decode_gamma(mix(flame,vec3<f32>(217,130,54),1.0-smoothstep(-31.5,-26.5,z))/255.0);
+}
+
 fn lamp_light(p: vec3<f32>, base: vec3<f32>, n: vec3<f32>, reflection: vec3<f32>) -> vec3<f32> {
     var lit = vec3<f32>(0.0);
     if (frame.climate.w < 0.5) { return lit; }
@@ -219,9 +248,9 @@ fn lamp_light(p: vec3<f32>, base: vec3<f32>, n: vec3<f32>, reflection: vec3<f32>
         let pool = (1.0 - smoothstep(12.0,36.0,r2)) / (0.85+r2);
         let glint = gloss32(saturate(dot(l,reflection)));
         let energy = (0.038 + base * max(0.0,dot(n,l)) + glint*3.0) * (3.25+frame.biome.w);
-        lit += lamp.w * (pool*energy + 0.062/(r2+0.04));
+        lit += fire_color(lamp.z) * lamp.w * (pool*energy + 0.062/(r2+0.04));
     }
-    return lit * vec3<f32>(1.0,0.42,0.095);
+    return lit;
 }
 
 // @part classic_shadow

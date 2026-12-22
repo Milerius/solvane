@@ -1,4 +1,5 @@
 //! WASM queries and commands for combat and travel.
+mod display;
 use super::{Game, Intent, JsResult, SpellEffect, effect_code, hud, world_state};
 use wasm_bindgen::prelude::wasm_bindgen;
 #[wasm_bindgen]
@@ -25,20 +26,6 @@ impl Game {
                 f32::from(lanterns_on),
             ];
         }
-    }
-
-    /// Switch the local arena display without changing aim or sending an intent.
-    pub fn toggle_tactical_mode(&self) {
-        let mut app = self.0.borrow_mut();
-        let mut s = app.world.state_mut();
-        if s.combat.battle.is_some() {
-            s.combat.tactics.toggle_style();
-        }
-    }
-
-    /// The local display preference survives leaving a fight.
-    pub fn is_tactical_mode(&self) -> bool {
-        self.0.borrow().world.state().combat.tactics.tactical()
     }
 
     /// Disarm even a self-only spell. No gameplay action is dispatched.

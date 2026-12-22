@@ -125,7 +125,7 @@ async fn walk_floor(
         };
         return combat::action(socket, *seq, action).await;
     }
-    let p = v.point(cell);
+    let p = sim_core::spine::point(cell);
     let path = v.path(v.players[0].0, p.x_mm, p.z_mm)?;
     *seq += 1;
     socket

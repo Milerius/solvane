@@ -11,8 +11,9 @@ use web_sys::WebGlBuffer;
 
 pub fn visible(s: &State) -> bool {
     s.hero.preview_monster.is_none()
+        && s.dungeon().is_none()
         && crate::zone_view::island(s.zone.space)
-        && (s.combat.battle.is_none() || !s.combat.tactics.tactical())
+        && (s.combat.battle.is_none() || !s.combat.tactics.full_tactical())
 }
 
 struct Batch {

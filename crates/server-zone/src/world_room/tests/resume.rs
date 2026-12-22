@@ -250,7 +250,7 @@ async fn paid_wall_collision_steering_and_periodic_positions_survive_an_exact_dr
     send(&mut room, 5, steer(1, 0)).await;
     room.advance_walks().await;
     let side = view(&mut reader)?;
-    assert_eq!(side.players[0].1, original.players[0].1 + 1);
+    assert_eq!(side.players[0].1.x, original.players[0].1.x + 1);
     send(&mut room, 5, steer(0, 0)).await;
     room.advance_walks().await;
     assert!(!room.walks.contains_key(&id));
@@ -264,7 +264,7 @@ async fn paid_wall_collision_steering_and_periodic_positions_survive_an_exact_dr
     send(&mut room, 5, steer(0, -1)).await;
     room.advance_walks().await;
     let final_view = view(&mut reader)?;
-    assert_eq!(final_view.players[0].1, side.players[0].1 - 13);
+    assert_eq!(final_view.players[0].1.y, side.players[0].1.y - 1);
     room.drain().await?;
     assert_eq!(db.active_dungeon(a, id).await?, command);
     db.close().await?;
@@ -295,7 +295,7 @@ async fn a_mutable_floor_save_can_neither_cross_a_locked_door_nor_overwrite_a_co
     let conn = dir.connection()?;
     let raw: String = conn.query_row("SELECT progress FROM dungeon_progress", [], |r| r.get(0))?;
     let saved: serde_json::Value = serde_json::from_str(&raw)?;
-    for case in 0..9 {
+    for case in 0..11 {
         let mut bad = saved.clone();
         match case {
             0 => bad[0] = 255.into(),
@@ -303,9 +303,11 @@ async fn a_mutable_floor_save_can_neither_cross_a_locked_door_nor_overwrite_a_co
             2 => bad[1]["revision"] = 999.into(),
             3 => bad[1]["placement_ms"] = 31_000.into(),
             4 => bad[1]["cells"] = serde_json::Value::Null,
-            5 => bad[1]["cells"][0] = 4.into(),
-            6 => bad[1]["cells"][0] = 41.into(),
-            7 => bad[1]["cells"][0] = 201.into(),
+            5 => bad[1]["cells"][0] = serde_json::json!({"x": 1, "y": -7}),
+            6 => bad[1]["cells"][0] = serde_json::json!({"x": -4, "y": 4}),
+            7 => bad[1]["cells"][0] = serde_json::json!({"x": 7, "y": 5}),
+            8 => bad[1]["cells"] = serde_json::json!([4, 107, 109, 95]),
+            9 => bad[1]["cells"] = serde_json::json!([41, 107, 109, 95]),
             _ => bad[1]["hp"] = 1000.into(),
         }
         conn.execute("UPDATE dungeon_progress SET progress=?", [bad.to_string()])?;
@@ -341,5 +343,80 @@ async fn a_mutable_floor_save_can_neither_cross_a_locked_door_nor_overwrite_a_co
     }
     assert_eq!(resumed(&db).await?, previous);
     db.close().await?;
+    Ok(())
+}
+
+// These are the geometry fields written by 39d8613. Leave the authenticated
+// run, members and content pin from the actual admission in this database.
+fn previous_nave(battle: &mut serde_json::Value) -> Result {
+    let source: serde_json::Value = serde_json::from_str(include_str!("resume/nave_39d8613.json"))?;
+    for key in ["arena", "placement_slots", "red_slots", "walk"] {
+        battle[key] = source[key].clone();
+    }
+    battle["pack"]["board_id"] = 7.into();
+    battle["units"][0]["pos"] = source["placement_slots"][0].clone();
+    for index in 0..2 {
+        battle["units"][index + 1]["pos"] = source["red_slots"][index].clone();
+    }
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
+async fn previous_nave_reopens_on_the_same_tile_and_preserves_paid_admission() -> Result {
+    let _clock = hold_clock_for_writer();
+    let dir = TestDir::create()?;
+    let mut command = paid(&dir).await?;
+    previous_nave(&mut command[1])?;
+    replace(&dir, &command)?;
+    let conn = dir.connection()?;
+    let raw: String = conn.query_row("SELECT progress FROM dungeon_progress", [], |r| r.get(0))?;
+    let mut saved: serde_json::Value = serde_json::from_str(&raw)?;
+    saved[1]["cells"] = serde_json::json!([95, 107, 109, 95]);
+    conn.execute(
+        "UPDATE dungeon_progress SET progress=?",
+        [saved.to_string()],
+    )?;
+    let db = dir.db()?;
+    let mut b = resumed(&db).await?;
+    let run = b.dungeon().run;
+    let v = b.room_view(CharId(1)).ok_or("lost seat")?;
+    assert_eq!(v.players[0].1, CellCoord::new(0, 3));
+    assert_eq!(b.pack().board_id, kernel::BoardId(14));
+    assert_eq!(v.unlocked, 0);
+    let next = super::super::dungeon::checkpoint(&mut b, run, RunEvent::Advance)?;
+    db.save_dungeon(next).await?;
+    db.close().await?;
+    let db = dir.db()?;
+    let again = resumed(&db).await?;
+    assert_eq!(again.room_view(CharId(1)), b.room_view(CharId(1)));
+    assert_eq!(again.dungeon(), b.dungeon());
+    assert_eq!(again.content_version(), 1);
+    db.close().await?;
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
+async fn old_cells_are_checked_before_projection_to_the_wider_floor() -> Result {
+    let _clock = hold_clock_for_writer();
+    let dir = TestDir::create()?;
+    let mut command = paid(&dir).await?;
+    previous_nave(&mut command[1])?;
+    for case in 0..6 {
+        let mut bad = command[1].clone();
+        match case {
+            0 => bad["walk"]["cells"][0] = 4.into(),
+            1 => bad["walk"]["cells"][0] = 41.into(),
+            2 => bad["walk"]["cells"][0] = 201.into(),
+            3 => bad["walk"]["progress"]["crossed"] = 1.into(),
+            4 => bad["arena"]["origin"]["x_mm"] = 0.into(),
+            _ => bad["arena"]["mask"][0] = 8191.into(),
+        }
+        let checkpoint: sim_core::DescentCheckpoint = serde_json::from_value(bad)?;
+        assert_eq!(
+            checkpoint.into_battle(),
+            Err("combat_unavailable"),
+            "case {case}"
+        );
+    }
     Ok(())
 }

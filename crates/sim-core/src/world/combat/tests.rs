@@ -328,6 +328,7 @@ mod phase_b;
 mod preview;
 mod projection;
 
+mod corridors;
 mod dungeon;
 mod entities;
 mod sanctuary;

@@ -129,7 +129,7 @@ fn removing_any_fence_has_a_reachable_counterexample() {
 async fn replay(steps: &[Step]) -> TestResult {
     let db = server_db::DbReactor::in_memory()?;
     let (a, c) = db.create_guest(1, "Mira".into(), [0; 12], None).await?;
-    let mut room = FreeWorldActor::new(Accounts::new(db.clone()));
+    let mut room = Box::new(FreeWorldActor::new(Accounts::new(db.clone())));
     let mut events = db.revocations();
     let mut model = State::default();
     let mut inboxes = vec![];

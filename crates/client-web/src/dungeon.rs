@@ -11,7 +11,8 @@ impl Game {
         let Some(v) = &s.combat.room else {
             return vec![];
         };
-        let (_, hp, max) = crate::world_state::seat(v, s.hero.local.id).unwrap_or_default();
+        let (hp, max) =
+            crate::world_state::seat(v, s.hero.local.id).map_or((0, 0), |(_, hp, max)| (hp, max));
         let action = match s.room_action() {
             Some(Intent::EngagePack { .. }) => 1,
             Some(Intent::OpenBossChest { .. }) => 2,
@@ -21,10 +22,16 @@ impl Game {
             v.flags.into(),
             v.crossed.into(),
             action,
-            u32::from(s.walking_tower()),
+            u32::from(v.belfry()),
             hp,
             max,
-            u32::try_from(v.pack.len()).unwrap_or_default(),
+            u32::try_from(
+                v.pack
+                    .iter()
+                    .filter(|p| sim_core::spine::room(p.1) == v.flags & 3)
+                    .count(),
+            )
+            .unwrap_or_default(),
             u32::from(s.combat.tactics.pending.is_some()),
         ]
     }

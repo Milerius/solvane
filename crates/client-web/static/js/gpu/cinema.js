@@ -26,7 +26,7 @@ export async function prepareCinema(env,mode,signal) {
 }
 
 class Cinema {
-  frame=new Float32Array(116);
+  frame=new Float32Array(120);
   guard=resolutionGuard();
 
   constructor(env,mode,programs,lut) {

@@ -28,7 +28,7 @@ export function projectedRepeats(list,models,n,f,camera) {
   const density=[0,0,0,0];
   const focal=camera.words[138]*camera.words[113]/camera.words[109];
   for(const {mesh,mode,start} of list) {
-    if(mesh.kind!=='world' || (mode!==8 && mode!==9)) continue;
+    if(mesh.kind!=='world' || (mode!==8 && mode!==9 && mode!==17 && mode!==23)) continue;
     const distance=nearDistance(mesh,models,n,start,f);
     const px=focal/Math.max(distance,.22*camera.words[121],.35);
     if(mode===9) density[2]=Math.max(density[2],1.8*px);
@@ -46,7 +46,7 @@ export class CinemaScene {
   contacts=new Float32Array(32*8);
   clumps=new Uint32Array(2*maxGrass);
   lengths=new Float32Array(this.clumps.buffer);
-  shadowWords=new Float32Array(116);
+  shadowWords=new Float32Array(120);
   viewGroups=new Map();
   constructor(device,data,camera) {
     this.device=device;
@@ -58,7 +58,7 @@ export class CinemaScene {
       return {buffer:result,offset:0,size};
     };
     this.view=buffer('Cinema view',cameraBytes,GPUBufferUsage.UNIFORM);
-    this.layers=Array.from({length:camera.count},(_,i)=>buffer('CSM '+i,464,GPUBufferUsage.UNIFORM));
+    this.layers=Array.from({length:camera.count},(_,i)=>buffer('CSM '+i,480,GPUBufferUsage.UNIFORM));
     this.dust=buffer('Pollen',pollenCount*48);
     this.feet=buffer('Contacts',this.contacts.byteLength);
     this.grass=buffer('Clumps',this.clumps.byteLength);

@@ -36,7 +36,7 @@ function lighting() {
   return (name,value)=>{
     if(name==='u_clock') {
       const [t,pulse,wind]=value;
-      assert.ok(Math.abs(.5+.5*Math.sin(4*t)-pulse)<1e-6);
+      assert.ok(Math.abs(.5+.5*Math.sin(f(f(3.2)*t))-pulse)<1e-6);
       assert.ok(Math.abs(.28*Math.sin(f(f(.8)*t))-wind)<1e-6);
     }
     if(name==='camera[0]') {
@@ -59,9 +59,17 @@ function lighting() {
     if(name!=='u_lanterns[0]') return;
     assert.equal(value.length,24);
     for(let i=0;i<6;i++) {
-      const sin=rate=>Math.sin(f(f(time*f(rate))+i));
+      // Flicker belongs to the physical fixture. Sorting by camera distance
+      // must not change its phase when two sconces exchange uniform slots.
+      const [x,y,z,energy]=value.slice(i*4,i*4+4);
+      if(energy===0) {
+        assert.deepEqual([x,y,z],[0,0,0]);
+        continue;
+      }
+      const phase=f(f(f(1.7)*x)+f(f(.6)*z));
+      const sin=rate=>Math.sin(f(f(time*f(rate))+phase));
       const expected=.98+.025*sin(3.2)+.015*sin(5.1);
-      assert.ok(Math.abs(value[i*4+3]-expected)<1e-6,'lantern '+i);
+      assert.ok(Math.abs(energy-expected)<1e-6,'lantern '+i);
     }
   };
 }
@@ -78,7 +86,11 @@ export function record(context) {
   context.depthMask=value=>{depth=value};
   // Depth-only draws occlude. They must not count as painted geometry.
   Object.assign(context,{ink:true,occluders:0,effects:[],colorMask:red=>{context.ink=red},
-    drawArraysInstanced:()=>{context.effects.push([current.state.mode?.[0],context.ink])}});
+    drawArraysInstanced:(_primitive,_start,_vertices,count)=>{
+      const mode=current.state.mode?.[0];
+      context.effects.push([mode,context.ink]);
+      if(mode===58) context.grids?.push([count,context.particles]);
+    }});
   const toggle=(cap,on)=>{
     if(cap===0xb44) cull=on;
     if(cap===0xbe2) blend=on;
@@ -134,7 +146,10 @@ export function record(context) {
       if (uniform) {
         checkUniform(current,key,args);
         const {name}=args[0];
-        verifyLight(name,key.endsWith('v')?args.at(-1):args.slice(1));
+        const values=key.endsWith('v')?args.at(-1):args.slice(1);
+        verifyLight(name,values);
+        if(['arena','u_combat_fx','arenaRows[0]'].includes(name)) context.uniforms.set(name,[...values]);
+        if(context.grids && name==='particles[0]') context.particles=[...values];
         if (['u_base_color','u_emissive','u_rough_metal','u_model','u_tone','u_clearance',
              'u_fx_mode','u_skinned','u_breeze','u_flash','u_dyes[0]','mode'].includes(name)) {
           current.state[name]=key.endsWith('v')?[...args.at(-1)]:args.slice(1);
@@ -144,6 +159,9 @@ export function record(context) {
       } else {
         if (key.startsWith('draw') && key!=='drawBuffers') {
           const {state,id}=current;
+          if(context.architecture && context.ink && key==='drawElements') {
+            context.architecture.push([context.vao?.file,state.u_fx_mode?.[0],state.u_model]);
+          }
           const values=Object.keys(state).sort().map(k=>[k,state[k]]);
           digest.update(JSON.stringify([id,context.vao,depth,cull,blend,key,args,values]));
         }

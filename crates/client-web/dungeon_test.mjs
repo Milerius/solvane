@@ -27,7 +27,7 @@ test('hatch shares the streamed hall and both casts, shows server tier costs and
   env.window.openWorldSite(19);
   const rooms=await app.loadBelfry(game);
   await flush();
-  assert.deepEqual(rooms.map(r=>r.tile_origin),[[-22,0,-4],[-4,2,-4],[14,4,-4]]);
+  assert.deepEqual(rooms.map(r=>r.tile_origin),[[-6,0,-6],[-6,1,-26],[-7,2.4,-48]]);
   assert.deepEqual(zoneRequests,[['GET','/api/zone-meta/belfry']]);
   assert.deepEqual(uploads.map(([i])=>i).sort(),[6,8,9]);
   assert.ok(uploads.every(([,bytes])=>bytes>1000));
@@ -45,6 +45,22 @@ test('hatch shares the streamed hall and both casts, shows server tier costs and
   cards[1].click();
   assert.deepEqual(sent,[[16,2]]);
   assert.equal(get('dungeon-modal').open,false);
+});
+
+test('crypt lobby waits for stonework and shares its boss pack with Dawnbreak',async()=>{
+  const {hud,game,get,replies,uploads,zoneRequests,app}=await fixture();
+  get('char-modal').close();
+  const sent=[];
+  game.descend=(...args)=>sent.push(args);
+  replies.push({...status,dungeons:[{...status.dungeons[0],mob:14,story:true,key:'key_silent_crypt'}]});
+  await hud.dungeon(14);
+  assert.deepEqual(zoneRequests,[['GET','/api/zone-meta/crypt']]);
+  assert.deepEqual(uploads.map(([i])=>i).sort((a,b)=>a-b),[8,10]);
+  await app.loadIsland(game);
+  assert.equal(uploads.filter(([i])=>i===8).length,1);
+  assert.match(get('gate-rooms').textContent,/Silt Steps.*Counterweight Hall.*Wardens Vault/);
+  get('gate-tiers').children[0].click();
+  assert.deepEqual(sent,[[14,0]]);
 });
 
 test('zero stock gates replays, host IDs keep all 64 bits and stale receipts cannot admit',async()=>{

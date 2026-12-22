@@ -4,7 +4,7 @@ use std::{cell::RefCell, rc::Rc};
 
 #[test]
 fn accepts_the_exact_device_floor_and_rejects_each_missing_capability() {
-    let limits = [3, 2048, 4, 64, 64, 464, 393_216, 393_216];
+    let limits = [3, 2048, 4, 64, 64, 480, 393_216, 393_216];
     assert!(supports_webgpu(&limits));
     assert!(!supports_webgpu(&[]));
     for field in 0..limits.len() {
@@ -55,7 +55,7 @@ fn device_lost_replays_the_same_frame_once_before_retiring_and_pins_gl() -> JsRe
     let (client, _) = joined();
     let state = client.state();
     let view = Frustum::new(state.camera.view_proj(1.6));
-    let light = FrameLight::new(&state, 0., Shadow::matrix(&state));
+    let light = FrameLight::new(&state, 0., Shadow::matrix(&state), view.vp);
     let log = Rc::new(RefCell::new(Vec::new()));
     let probe = |name| Probe {
         name,
@@ -102,7 +102,7 @@ fn loss_while_streaming_holds_the_old_surface_until_the_first_gl_frame() -> JsRe
     let (client, _) = joined();
     let state = client.state();
     let view = Frustum::new(state.camera.view_proj(1.6));
-    let light = FrameLight::new(&state, 0., Shadow::matrix(&state));
+    let light = FrameLight::new(&state, 0., Shadow::matrix(&state), view.vp);
     let log = Rc::new(RefCell::new(Vec::new()));
     let gpu = Probe {
         name: "gpu",

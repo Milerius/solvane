@@ -3,6 +3,7 @@
 use super::*;
 mod audit;
 mod retry;
+mod spines;
 mod walk;
 use crate::auth_http::tests::{app_with_db, request};
 use kernel::WorldPos;
@@ -349,17 +350,7 @@ async fn paid_run_persists_the_exact_turn_and_rejects_empty_or_repeated_drinks()
 async fn metadata_and_station_bindings_match_exported_geometry() -> Result {
     use sim_core::{FreeWorldMap as Map, workshop_in_reach};
     let mut j = Journey::start().await?;
-    let data = request(&j.app, "GET /api/zone-meta/belfry", "", &Value::Null, 200)
-        .await?
-        .body;
-    let chambers = &data["chambers"];
-    assert_eq!(chambers[0]["los_cells"], json!([[2, 3], [6, 3]]));
-    assert_eq!(chambers[1]["los_cells"], json!([[4, 4]]));
-    assert_eq!(chambers[2]["los_cells"], json!([[2, 4], [6, 4]]));
-    assert_eq!(
-        chambers[2]["bell_pillars"],
-        json!([[2, 4], [6, 4], [4, -1], [4, 9]])
-    );
+    spines::assert_exports(&j.app).await?;
     let ext = SpaceId::Exterior;
     let start = Map::world_to_cell(ext, sim_core::SPAWN_POS.x_mm, sim_core::SPAWN_POS.z_mm)
         .ok_or("spawn")?;

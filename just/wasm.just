@@ -7,3 +7,8 @@ wasm-check:
 [group('wasm')]
 wasm-build:
     {{XTASK}} wasm-build
+
+# Assemble the exact classic and Cinema shader programs used by the browser.
+[group('wasm')]
+wgsl-check:
+    python3 tools/wgsl/validate_wgsl.py

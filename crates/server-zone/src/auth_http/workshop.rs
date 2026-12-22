@@ -215,6 +215,16 @@ pub(super) async fn belfry() -> Cached {
     .clone()
 }
 
+pub(super) async fn crypt() -> Cached {
+    static META: std::sync::OnceLock<Cached> = std::sync::OnceLock::new();
+    META.get_or_init(|| {
+        Cached::json(axum::body::Bytes::from_static(include_bytes!(
+            "../../../../assets/runtime/dungeon_crypt_meta.json"
+        )))
+    })
+    .clone()
+}
+
 pub(super) async fn dungeons(
     State(auth): State<Arc<Auth>>,
     headers: HeaderMap,

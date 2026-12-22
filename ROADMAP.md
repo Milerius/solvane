@@ -1,7 +1,7 @@
 # ROADMAP.md - Solvane Tactical MMORPG (Rust + Bevy 0.20 WASM + IT Hare Architecture)
 
 > **Orchestrator:** Antigravity | **Coding, UI/UX, Formal Verification & 3D Asset Workers:** Codex (`gpt-6.3-astra`) + Claude Code (`Opus 5.6`, `prompting-claude-opus-5-6` skill, `pdd-kit`, `opengame-gui` MCP)
-> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs, `164/164` synced) | `docs/adr/` (`ADR-0001`..`ADR-0035`)
+> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs, `289/289` synced) | `docs/adr/` (`ADR-0001`..`ADR-0036`, `ADR-0038`)
 > **Last Updated:** 2026-12-22
 > **Open-Source Repo & CI:** `https://github.com/Milerius/solvane` (`<= 5m` Push/PR CI + `<= 30m` Nightly Formal CI)
 
@@ -11,19 +11,19 @@
 
 | Metric | Current Verified Value | Ceiling / Target |
 |---|---:|---:|
-| Raw WASM bundle (`dist/client_web_bg.wasm`) | `775,784 B` (`757.60 KiB`, `10,648 B` headroom, Wave 29 + 31 + 32 + 33 unified) | `<= 768 KiB` (user-approved) |
-| Workspace test suite (`cargo test --workspace`) | `944+ passed, 0 failed` (`200+` client Rust, `245+` Node JS, `14/14` xtask) | `0` failures |
+| Raw WASM bundle (`dist/client_web_bg.wasm`) | `783,755 B` (`765.39 KiB`, `2,677 B` headroom, Wave 35 Track 1) | `<= 768 KiB` (user-approved) |
+| Workspace test suite (`cargo test --workspace`) | `1,000 passed, 0 failed, 2 ignored` including `221` client tests. Separate suites passed `247` Node JS tests and `14` xtask tests. | `0` failures |
 | GitHub Actions CI (`Solvane CI` + `Nightly`) | Push/PR `4m20s` warm (`4/4` PASS); Nightly Stateright + Lean 4 + Kani + Mutants | `<= 5m` PR / `<= 30m` Nightly |
-| Tier-3 Stateright Models (`just statechart-all`) | `283,373` unique states (`5` models, `0` violations) + `26/26` real-code replays | `0` violations |
-| Kani Bounded Proofs (`just kani`) | `23/23` harnesses PASS (`cargo-kani 0.67.0`, `0` failures) | `100%` PASS |
-| Lean 4 Machine-Checked Proofs (`just lean-check`) | `36` theorems (`0` `sorry`, `0` custom axioms) + `just anneal` scaffold | `0` `sorry` |
-| Mutation Testing (`cargo mutants -p sim-math`) | `322/331` viable caught (`97.28%` raw, `100%` non-equivalent, `0` timeouts) | `100%` non-equivalent |
-| Architectural & ECS Guardrails (`just pr-ready`) | Rust `<= 496/500`, Frontend `<= 450/450`, ECS fields `<= 14/14`, `0` zone leaks, `0` forbidden dashes | Strict one-way ratchets |
+| Tier-3 Stateright Models (`just statechart-all`) | `458,213` unique states (`5` models, `0` violations) + `34/34` real-code replays | `0` violations |
+| Kani Bounded Proofs (`just kani`) | `36/36` harnesses PASS (`cargo-kani 0.67.0`, `0` failures) | `100%` PASS |
+| Lean 4 Machine-Checked Proofs (`just lean-check`) | `43` theorems (`0` `sorry`, `0` custom axioms). Anneal verified the selected `arena_row_mask` MIR unit on Linux. | `0` `sorry` |
+| Mutation Testing (`cargo mutants -p sim-math`) | `422/422` viable caught (`100%`, `2` unviable, `0` timeouts) | `100%` non-equivalent |
+| Architectural & ECS Guardrails (`just pr-ready`) | Rust `<= 497/500`, Frontend `<= 450/450`, ECS fields `<= 14/14`, `0` zone leaks, `0` forbidden dashes | Strict one-way ratchets |
 | Server Hot-Path Benchmarks (Wave 28.5 release) | AOI 200p `856.72 us` (`2.17x` med), turn+AI `6.59 us` (`2.80x`), BFS `1.37 us` (`3.19x`), room p99 `93.91 us` (`1.65x`), DB read `30.24 us` (`1.27x`) | `<= 16 ms` tick |
 | Client Shader & Frame Opts (Wave 28.5) | `0` GLSL `pow()`, `12 sin/frame`, uniforms `70,296->37,524`, culling `12.9->3.6 us`, idle DOM ops `0` | `>= 60 FPS` |
 | Live World Telemetry (`http://127.0.0.1:4200/`) | `92 FPS` Native WebGPU (`1920x1080`) / `106 FPS` Daylight WebGL2, `1 ms` RTT, `0.0 ms` Srv tick, `5.44 KB/s` @ 200 QUIC | `<= 16 ms` tick |
-| 3D Asset, Icon & Voice Libraries | `26` runtime GLBs (`0` overlaps, incl. 3 rideable mounts), `44/44` item icons, `22/22` monster portraits, `72/72` Cycles spell medallions, `57` Opus streams, `53` Kokoro-82M neural NPC voices (`6,898` visemes, `53` acting cues) | `0` overlaps |
-| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `460` keys x `5` locales (`2,300` translations in external `locales.tsv`, `0` missing) | `0` missing keys |
+| 3D Asset, Icon & Voice Libraries | `28` runtime GLBs (`0` overlaps, incl. 3 rideable mounts), `44/44` item icons, `22/22` monster portraits, `72/72` Cycles spell medallions, `57` Opus streams, `53` Kokoro-82M neural NPC voices (`6,898` visemes, `53` acting cues) | `0` overlaps |
+| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `485` keys per locale (`16` deferred, `0` missing) | `0` missing keys |
 
 ---
 
@@ -55,6 +55,7 @@ Players explore a continuous 3D world with real-game MMORPG UI/UX, living NPC/bo
 
 - [x] Continuous 3-region continent (`Valdoria`, `Solmere`, `Aethelwood`) connected by bridges, Waystone Arches, Suntide Skiff, and Guild Shrine interior ([ADR-0004](docs/adr/ADR-0004-continuous-continent-and-transport.md))
 - [x] **Wave 34 Grand Guild Hall** ([ADR-0036](docs/adr/ADR-0036-grand-guild-hall.md), [Cycles preview](assets/runtime/textures/guild_hall_preview.png)). Explore the hearth hall, map chamber, library and armory. Twin stairs lead to the Guildmaster's gallery 3.36 m above the nave. The local map, server and client share the 26 by 22 m floor plan.
+- [x] **Wave 35 Track 1** ([ADR-0038](docs/adr/ADR-0038-continuous-multi-room-dungeons-and-occlusion-shaders.md), [Cycles preview](assets/runtime/textures/dungeon_belfry_spine_preview.png), [verification](docs/tracker/t038-verification.txt)). Sunken Belfry and Silent Crypt each have three courtyards, two reversible stairways, hinged gates and a physical exit. The server saves party crossings and restores existing runs. WebGL2 and WebGPU share fighter visibility, the 500 ms exterior fade and three tactical styles. Live browser QA stays with Antigravity.
 - [x] Wave 9 Living World: `0..=60` authoritative moving player bots, patrolling regional NPCs, `74` Blender 3D nature foliage instances, canopy/caustics shaders, butterflies, frustum culling, and live `#net-crowd` telemetry (`120 FPS`, `1 ms` RTT, `0.1 ms` server tick) ([ADR-0013](docs/adr/ADR-0013-living-crowd-bots-and-realistic-nature.md))
 - [x] Clean-room REA benchmark suite & permanent local study skill (`ankama-cleanroom-study`):
   - [ANKAMA_UI_UX_BENCHMARK_STUDY.md](docs/design/ANKAMA_UI_UX_BENCHMARK_STUDY.md) · [ANKAMA_CONTENT_AND_ANIMATION_DEEP_DIVE.md](docs/design/ANKAMA_CONTENT_AND_ANIMATION_DEEP_DIVE.md)

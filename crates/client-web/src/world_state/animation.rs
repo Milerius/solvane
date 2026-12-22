@@ -51,6 +51,9 @@ impl StateMut<'_> {
         }
         let combat = &mut *self.combat;
         let tactics = &mut combat.tactics;
+        tactics
+            .display
+            .step(combat.battle.as_ref(), dt, self.ui.reduced_motion);
         let scene = ecology::Scene {
             hero: self.hero.local.pos,
             space: self.zone.space,

@@ -46,12 +46,13 @@ export function combatKey(game,e) {
   const match=/^(?:Digit|Numpad)([0-9])$/.exec(e.code);
   const slot=match?(Number(match[1])+9)%10:
     [...'1234567890',...'&é"\'(-è_çà'].indexOf(e.key)%10;
+  const occlusion=e.code==='KeyO' || e.key==='o' || e.key==='O';
   const tactical=e.code==='KeyT' || e.key==='t' || e.key==='T';
   const space=e.code==='Space' || e.key===' ';
   const home=e.code==='Home', follow=e.code==='KeyV', pan=directions[e.code];
   // Space presses a control that has keyboard focus, like Enter does.
   if(space && e.target?.matches?.('button:focus-visible:not(#end-turn),summary:focus-visible')) return false;
-  if(slot<0 && !tactical && !space && !home && !follow && !pan) return false;
+  if(slot<0 && !occlusion && !tactical && !space && !home && !follow && !pan) return false;
   // Arrows walk the initiative cards while one of them has focus.
   if(pan && e.code.startsWith('Arrow') && e.target?.closest?.('#initiative')) return false;
   if(blockingDialog() || !get('combat-result').hidden) {
@@ -65,6 +66,7 @@ export function combatKey(game,e) {
   if(e.repeat || e.altKey || e.ctrlKey || e.metaKey) return true;
   if(pan) held.add(e.code);
   else if(tactical) game.toggle_tactical_mode();
+  else if(occlusion) game.toggle_occlusion_mode();
   else if(home) game.combat_camera?.(1,0,0);
   else if(follow) toggleFollow(game);
   else if(space) {

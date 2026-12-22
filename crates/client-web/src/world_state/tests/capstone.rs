@@ -70,20 +70,25 @@ fn private_room_tracks_stride_crossing_latest_revision_and_paid_receipt() {
         space: crate::zone_view::NAVE,
         flags: 1,
         crossed: 0,
+        unlocked: 0,
+        tier: 0,
         origin: p.pos,
         floor: [511; 13],
         door: sim::DoorTrigger {
-            cell: 4,
+            cell: Cell::new(0, -12),
             target: crate::zone_view::MAINLAND,
         },
         chest: None,
         guide: None,
-        players: vec![(p.char_id, 43, 76, 80)],
-        pack: vec![(1, 29, 60)],
+        players: vec![(p.char_id, Cell::new(0, 6), 76, 80)],
+        pack: vec![(1, Cell::new(-1, 5), 60)],
     };
     client.receive(Reply::Dungeon(Some(room.clone())), 0);
-    assert!(client.state().walking_tower());
-    assert_eq!(client.state().hero.local.pos, position(room.point(43)));
+    assert_eq!(client.state().dungeon(), Some(sim::BELFRY_DUNGEON));
+    assert_eq!(
+        client.state().hero.local.pos,
+        position(sim::spine::point(room.players[0].1))
+    );
     assert_eq!(
         client.state().room_action(),
         Some(Intent::EngagePack {
@@ -95,17 +100,18 @@ fn private_room_tracks_stride_crossing_latest_revision_and_paid_receipt() {
     client.receive(Reply::Dungeon(Some(room.clone())), 0);
     assert_eq!(client.state().room_action(), None);
     room.crossed = 0;
-    room.players[0].1 = 52;
+    room.players[0].1 = Cell::new(-2, -46);
     client.receive(Reply::Dungeon(Some(room.clone())), 0);
     assert_eq!(client.state().room_action(), None);
     room.flags = 3 | 4 | 16;
-    room.chest = Some(54);
+    room.unlocked = 3;
+    room.chest = Some(sim::spine::CHEST);
     room.pack.clear();
     client.receive(Reply::Dungeon(Some(room.clone())), 0);
     assert_eq!(client.state().combat.seal, 0.);
     assert_eq!(client.state().room_action(), None);
     room.revision += 3;
-    room.players[0].1 += 1;
+    room.players[0].1.x -= 1;
     client.receive(Reply::Dungeon(Some(room.clone())), 0);
     assert_eq!(
         client.state().room_action(),
@@ -132,6 +138,6 @@ fn private_room_tracks_stride_crossing_latest_revision_and_paid_receipt() {
     assert_eq!(client.state().room_action(), None);
     client.receive(Reply::Dungeon(None), 0);
     snapshot(&mut client, vec![p], 2);
-    assert!(!client.state().walking_tower());
+    assert_eq!(client.state().dungeon(), None);
     assert!(client.state().combat.room.is_none());
 }

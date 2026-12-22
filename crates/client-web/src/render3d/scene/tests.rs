@@ -118,21 +118,44 @@ fn sanctuary_water_nodes_bind_to_brook_and_cascade_shaders() -> Result<(), &'sta
 
 #[test]
 fn chambers_and_cast_load_the_runtime_glbs() -> Result<(), &'static str> {
-    let mut scene = glb::parse(include_bytes!(
-        "../../../../../assets/runtime/dungeon_belfry.glb"
+    for (bytes, slot) in [
+        (
+            include_bytes!("../../../../../assets/runtime/dungeon_belfry.glb").as_slice(),
+            HALL,
+        ),
+        (
+            include_bytes!("../../../../../assets/runtime/dungeon_crypt.glb").as_slice(),
+            CRYPT,
+        ),
+    ] {
+        assert!(bytes.len() <= 1536 * 1024);
+        let mut scene = glb::parse(bytes)?;
+        chambers::prepare(&mut scene, slot)?;
+        assert_eq!(scene.meshes.len(), 14);
+        for (&root, origin) in
+            scene
+                .roots
+                .iter()
+                .zip([[0., 0., 0.], [0., 1., -19.], [0., 2.4, -40.]])
+        {
+            assert_eq!(
+                scene.nodes[root].transform.w_axis.truncate(),
+                Vec3::from_array(origin)
+            );
+        }
+    }
+    let mut facades = glb::parse(include_bytes!(
+        "../../../../../assets/runtime/dungeon_entrances.glb"
     ))?;
-    chambers::prepare(&mut scene, HALL)?;
-    assert_eq!(scene.meshes.len(), 10);
-    for (&root, origin) in scene
+    chambers::prepare(&mut facades, FACADES)?;
+    for (&r, p) in facades
         .roots
         .iter()
-        .zip([[-22., 0., -4.], [-4., 2., -4.], [14., 4., -4.]])
+        .zip([[-1.75, 0., -4.68], [59., 2., -4.78]])
     {
-        let parent = &scene.nodes[root];
-        assert_eq!(
-            parent.transform.w_axis.truncate(),
-            Vec3::from_array(origin) + Vec3::new(4., 0., 4.)
-        );
+        let n = &facades.nodes[r];
+        assert_eq!(n.transform.w_axis.truncate(), Vec3::from_array(p));
+        assert_eq!(n.children.len(), 2);
     }
     let mut actors = glb::parse(include_bytes!(
         "../../../../../assets/runtime/act1_cast_pack.glb"
@@ -156,12 +179,8 @@ fn signed_bells_and_spire_tiles_share_the_world_origin() {
     let (mut client, _) = joined();
     let mut b = encounter();
     b.mob_id = sim_core::BELFRY_DUNGEON;
-    b.board_id = kernel::BoardId(7);
-    b.origin = kernel::WorldPos {
-        x_mm: 12000,
-        y_mm: 4000,
-        z_mm: -6000,
-    };
+    b.board_id = kernel::BoardId(14);
+    b.origin = sim_core::spine::origin(3);
     b.dungeon_room = 3;
     b.active_pillar = Some(Cell::new(6, 1));
     b.units[1].kind = Some(sim_core::MobKind::BellArchon);
@@ -169,7 +188,10 @@ fn signed_bells_and_spire_tiles_share_the_world_origin() {
     b.hero_turn = true;
     for (x, y, z) in [(4, 6, 0.), (8, 6, 0.), (6, 1, -5.), (6, 11, 5.)] {
         let p = Cell::new(x, y);
-        assert!(tile(&b, p).abs_diff_eq(Vec3::new(12. + f32::from(x), 4., z), 0.00001));
+        assert!(tile(&b, p).abs_diff_eq(
+            Vec3::new(f32::from(x) - 6., if y == 1 { 2.8 } else { 2.4 }, z - 40.),
+            0.00001
+        ));
         assert!(kernel::dungeon::BELL_PADS.contains(&bell_pad(p)));
     }
     client.receive(crate::Reply::BattleUpdate(Some(b)), 0);
@@ -178,7 +200,7 @@ fn signed_bells_and_spire_tiles_share_the_world_origin() {
     assert!(archon.is_some_and(|m| {
         m.w_axis
             .truncate()
-            .abs_diff_eq(Vec3::new(18., 4., -1.), 0.00001)
+            .abs_diff_eq(Vec3::new(0., 2.4, -41.), 0.00001)
     }));
 }
 
@@ -296,5 +318,116 @@ fn the_packed_hall_isolated_from_transit_has_animated_fire_and_light_anchors()
     let hot = fire(&scene)?;
     assert_eq!(cold.w_axis, hot.w_axis);
     assert_ne!(cold.y_axis, hot.y_axis);
+    Ok(())
+}
+
+#[test]
+fn continuous_scenery_includes_every_room_and_only_resonators_ignore_fade()
+-> Result<(), &'static str> {
+    use crate::world_state::tests::{encounter, joined};
+    let (mut client, _) = joined();
+    let mut halls = [
+        Chunk::upload(
+            None,
+            HALL,
+            include_bytes!("../../../../../assets/runtime/dungeon_belfry.glb"),
+        )
+        .map_err(|_| "belfry")?,
+        Chunk::upload(
+            None,
+            CRYPT,
+            include_bytes!("../../../../../assets/runtime/dungeon_crypt.glb"),
+        )
+        .map_err(|_| "crypt")?,
+    ];
+    for mob in [
+        sim_core::BELFRY_DUNGEON,
+        sim_core::SILENT_CRYPT,
+        sim_core::CRYPT_REHEARSAL,
+    ] {
+        let tower = mob == sim_core::BELFRY_DUNGEON;
+        for room in 1..=3 {
+            let mut b = encounter();
+            b.mob_id = mob;
+            b.dungeon_room = room;
+            b.resonance_tier = 2;
+            b.board_id = kernel::BoardId(if tower { 14 } else { 15 });
+            b.origin = sim_core::spine::origin(room);
+            if tower && room == 3 {
+                b.active_pillar = Some(kernel::dungeon::BELL_SOCKETS[2]);
+            }
+            client.receive(crate::Reply::BattleUpdate(Some(b)), 0);
+            for hall in &mut halls {
+                hall.animate(&client.state(), 0.);
+                let color = hall.draws(layer::OPAQUE).collect::<Vec<_>>();
+                if tower != (hall.index == HALL) {
+                    assert!(color.is_empty());
+                    assert!(hall.draws(layer::SHADOW).next().is_none());
+                    continue;
+                }
+                assert_eq!(color.len(), 24);
+                assert_eq!(hall.draws(layer::SHADOW).count(), 1);
+                assert_eq!(color.iter().filter(|(_, _, m)| *m == 23).count(), 1);
+                assert_eq!(
+                    color
+                        .iter()
+                        .filter(|(_, _, m)| *m == 18 || *m == 19)
+                        .count(),
+                    4
+                );
+                assert_eq!(
+                    color.iter().filter(|(_, _, m)| *m == 18).count(),
+                    usize::from(tower && room == 3)
+                );
+                assert_eq!(color.iter().filter(|(_, _, m)| *m == 2).count(), 3);
+                assert_eq!(color.iter().filter(|(_, _, m)| *m == 26).count(), 1);
+                assert!(
+                    color
+                        .iter()
+                        .any(|(n, _, m)| n.name == "South_Foreground" && *m == 17)
+                );
+                assert!(
+                    color
+                        .iter()
+                        .any(|(n, _, m)| n.name == "Tidal_Horizon" && *m == 24)
+                );
+                for (n, model, _) in &color {
+                    if n.name.starts_with("Gate_") {
+                        let open = room
+                            > if n.name.starts_with("Gate_Nave") {
+                                1
+                            } else {
+                                2
+                            };
+                        assert_eq!(model.x_axis.z < -0.98, open, "{}", n.name);
+                        assert_eq!(model.w_axis.x, n.transform.w_axis.x);
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn all_flame_cores_are_bound_to_actual_fixtures() -> Result<(), &'static str> {
+    use crate::render3d::environment::brazier;
+    let scene = glb::parse(include_bytes!(
+        "../../../../../assets/runtime/dungeon_belfry.glb"
+    ))?;
+    let mesh = scene
+        .nodes
+        .iter()
+        .find(|n| n.name == "Sconce_Flames")
+        .and_then(|n| n.mesh)
+        .ok_or("fire")?;
+    let positions = scene.meshes[mesh][0].attributes[0];
+    for i in 0..22 {
+        let center = brazier(i);
+        assert!(positions.as_chunks::<12>().0.iter().any(|p| {
+            let xyz = [0, 4, 8].map(|i| f32::from_le_bytes([p[i], p[i + 1], p[i + 2], p[i + 3]]));
+            center.distance(Vec3::from_array(xyz)) < 0.3
+        }));
+    }
     Ok(())
 }

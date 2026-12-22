@@ -109,6 +109,7 @@ fn check_uniforms(vert: &str, frag: &str, reflection: &str, light: &str, actor: 
         "u_lanterns",
         "u_shadow",
         "u_sight",
+        "u_combat_fx",
         "keeper",
         "leaves",
         "bark",
@@ -120,7 +121,7 @@ fn check_uniforms(vert: &str, frag: &str, reflection: &str, light: &str, actor: 
             "climate" => frag != DEPTH && frag != LEAF_DEPTH && frag.contains("climate"),
             "u_bed" => frag == light,
             "u_tone" => frag == actor,
-            "u_sight" => frag == light || frag == actor,
+            "u_sight" | "u_combat_fx" => frag == light || frag == actor,
             _ => vert.contains(name) || frag.contains(name),
         };
         if declared {

@@ -330,7 +330,7 @@ fn cross_party(mut b: ActiveBattle, party: [CharId; 4]) -> Result<ActiveBattle, 
     for (n, id) in party.into_iter().enumerate() {
         let view = b.room_view(id).ok_or("missing floor")?;
         assert_eq!(view.flags & 4, 4);
-        let dest = view.point(view.door.cell);
+        let dest = spine::point(view.door.cell);
         for cell in view.path(id, dest.x_mm, dest.z_mm)? {
             assert!(!b.step_room(id, cell)?);
         }
@@ -341,7 +341,7 @@ fn cross_party(mut b: ActiveBattle, party: [CharId; 4]) -> Result<ActiveBattle, 
         assert_eq!(next.crossed, if n == 3 { 0 } else { (1 << (n + 1)) - 1 });
     }
     let v = b.room_view(HERO).ok_or("next")?;
-    let dest = v.point(v.pack[0].1);
+    let dest = spine::point(v.pack[0].1);
     for cell in v.path(HERO, dest.x_mm, dest.z_mm)? {
         b.step_room(HERO, cell)?;
     }
@@ -353,14 +353,11 @@ fn cross_party(mut b: ActiveBattle, party: [CharId; 4]) -> Result<ActiveBattle, 
 fn sculpted_floors_reject_voids_side_entries_and_premature_walks() -> Result<(), &'static str> {
     for room in 1..=3 {
         let mut b = chamber(room, 1)?;
+        b.dungeon.revision = 1;
         b.explore(false);
         let id = b.units[0].owner.ok_or("missing owner")?;
         let sealed = b.room_view(id).ok_or("landing")?;
-        assert_eq!(sealed.origin.x_mm, -22000 + 18000 * i32::from(room - 1));
-        assert_eq!(sealed.origin.z_mm, -4000);
-        assert!(sealed.floor[9..].iter().all(|n| *n == 0));
-        assert!(sealed.floor.iter().all(|n| *n < 512));
-        let p = sealed.point(sealed.door.cell);
+        let p = spine::point(sealed.door.cell);
         assert_eq!(sealed.path(id, p.x_mm, p.z_mm), Err("door_locked"));
         assert!(sealed.path(id, i32::MIN, i32::MAX).is_err());
         assert!(b.engage_pack(id).is_err());
@@ -376,8 +373,7 @@ fn sculpted_floors_reject_voids_side_entries_and_premature_walks() -> Result<(),
             assert_eq!(b.units[0].ap, ap);
             assert!(b.rest(id, 1).is_err());
         }
-        let paths = v.floor.iter().map(|n| n.count_ones()).sum::<u32>();
-        assert_eq!(paths, if room == 2 { 80 } else { 79 });
+        assert!(v.valid_floor());
         for cell in 0u8..169 {
             let p = v.point(cell);
             let path = v.path(id, p.x_mm, p.z_mm);
@@ -385,17 +381,13 @@ fn sculpted_floors_reject_voids_side_entries_and_premature_walks() -> Result<(),
                 path.is_ok(),
                 v.floor[usize::from(cell / 13)] & (1 << (cell % 13)) != 0
             );
-            if cell == v.door.cell {
-                let path = path?;
-                assert_eq!(path.last(), Some(&cell));
-                assert_eq!(path[path.len() - 2], cell + 13);
+        }
+        if room == 3 {
+            for cell in v.path(id, -1000, -48000)? {
+                b.step_room(id, cell)?;
             }
+            assert_eq!(b.step_room(id, spine::EXIT), Err("door_locked"));
         }
-        let side = v.point(v.door.cell - 1);
-        for cell in v.path(id, side.x_mm, side.z_mm)? {
-            b.step_room(id, cell)?;
-        }
-        assert_eq!(b.step_room(id, v.door.cell), Err("door_locked"));
     }
     Ok(())
 }

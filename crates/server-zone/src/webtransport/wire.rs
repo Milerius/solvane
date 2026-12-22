@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn handshake_requires_version_unreliable_support_and_one_bearer() {
-        let mut msg = vec![0, 14, 0, 158, 2, b'X'];
+        let mut msg = vec![0, 15, 0, 158, 2, b'X'];
         assert_eq!(hello(&msg), Ok("X"));
         for len in 0..6 {
             assert!(hello(&msg[..len]).is_err());

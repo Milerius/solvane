@@ -238,9 +238,9 @@ async function fixture(initial = hero, space = 0, items = catalog, spellbook, ov
     mounted:()=>0, toggle_mount:()=>{}, is_tactical_mode: () => false, patrol_hover: () => 255, label: key => labels.get(key), notify: () => {},
     save: (name, look, gear) => saves.push([name, [...look], [...gear]]), wallet() {} };
   const fetch = async (url, { method, headers, body }) => {
-    if (url === '/api/zone-meta/belfry') {
+    if (url === '/api/zone-meta/belfry' || url === '/api/zone-meta/crypt') {
       zoneRequests.push([method,url]);
-      return {ok:true,json:()=>JSON.parse(read('../../assets/runtime/dungeon_belfry_meta.json'))};
+      return {ok:true,json:()=>JSON.parse(read(`../../assets/runtime/dungeon_${url.split('/').at(-1)}_meta.json`))};
     }
     if (url === '/api/zone-meta/dawnbreak') {
       zoneRequests.push(method);

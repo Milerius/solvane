@@ -73,10 +73,10 @@ pub(crate) enum Action {
     Rematch,
 }
 
-/// A small digest of `Genesis::layout`. The board is a function of the
-/// reservation counter and nothing else.
+/// A representative generation per reservation. Public Genesis IDs occupy
+/// 8..=13. The two fixed dungeon spines have separate IDs 14 and 15.
 fn generated(fight: u8) -> u8 {
-    fight % 3
+    8 + fight % 6
 }
 
 /// A seat that withdrew holds no deployment tile.
@@ -448,6 +448,9 @@ impl Model for Lifecycle {
             }),
             Property::always("board_frozen_until_release", |_, s: &Battle| {
                 s.board == generated(s.fight)
+            }),
+            Property::always("public_board_excludes_private_spines", |_, s: &Battle| {
+                (8..=13).contains(&s.board)
             }),
             Property::always("placements_distinct", |_, s: &Battle| {
                 s.phase != Phase::Placement

@@ -142,10 +142,7 @@ impl Pool {
     pub fn fill(&mut self, s: &State, vp: Mat4, time: f32, heights: [f32; 2]) -> &[[f32; 4]] {
         self.count = 0;
         let combat = s.combat.battle.is_some();
-        if s.hero.preview.is_some()
-            || s.belfry().is_some()
-            || (combat && s.combat.tactics.tactical())
-        {
+        if s.hero.preview.is_some() || (combat && s.combat.tactics.full_tactical()) {
             return &[];
         }
         let board = s
@@ -155,7 +152,7 @@ impl Pool {
             .map(|b| Board::new(vp, position(b.origin) + Vec3::new(6., 0., 6.), heights));
         let cap = if combat { COMBAT } else { CAPACITY };
         let t = if s.ui.reduced_motion { 0. } else { time };
-        if !combat && !s.ui.reduced_motion {
+        if !combat && !s.ui.reduced_motion && s.dungeon().is_none() {
             self.reactions(s, t);
         }
         // Interleave the six families for the smaller combat budget.
@@ -184,23 +181,18 @@ impl Pool {
     }
 }
 
-// The Crypt uses the island's ring origin. Place four warm sources just
-// beyond the board perimeter, shared by the lighting and ember passes.
-pub(super) fn crypt(s: &State) -> bool {
-    s.combat
-        .battle
-        .as_ref()
-        .is_some_and(|b| matches!(b.mob_id, sim_core::SILENT_CRYPT | sim_core::CRYPT_REHEARSAL))
-}
-
-pub(super) fn brazier(i: usize) -> Vec3 {
-    let edge = |n| if i & n == 0 { -0.75 } else { 8.75 };
-    position(sim_core::dawnbreak_map::RING_ORIGIN) + Vec3::new(edge(1), 1.65, edge(2))
-}
-
 fn fixture(s: &State, i: usize) -> Option<Vec3> {
-    if crypt(s) {
-        return Some(brazier(i));
+    if s.dungeon().is_some() {
+        // Keep the patrol walk and adjacent landings lit from the same sockets.
+        let z = s.camera.target.z;
+        let start = if z < -29. {
+            10
+        } else if z < -9. {
+            4
+        } else {
+            0
+        };
+        return Some(super::environment::brazier(start + i % 12));
     }
     let preset = &s.zone.view;
 
@@ -228,7 +220,7 @@ fn lamp_particle(
     }
     let age = (seed + 0.55 * t).fract();
     let drift = Vec3::new(0.27 * sine + age * 0.23, age * 1.43, 0.22 * phase.cos());
-    let fire = if crypt(s) {
+    let fire = if s.dungeon().is_some() {
         lamp()
     } else {
         s.zone.view.hearth.or_else(lamp)
@@ -245,6 +237,10 @@ impl Pool {
         let index = usize::from(slot);
         let (sin, cos) = (self.sine[index], self.cosine[index]);
         let phase = seed + t * (0.32 + 0.11 * cos);
+        let dungeon = s.dungeon().is_some();
+        if dungeon && slot >= 64 && !(88..112).contains(&slot) {
+            return None;
+        }
         if crate::zone_view::interior(s.zone.space) && !(88..112).contains(&slot) {
             return None;
         }
@@ -253,6 +249,8 @@ impl Pool {
                 let age = (seed + t * (0.115 + 0.024 * cos)).fract();
                 let height = if slot < 40 {
                     1.4 + 0.89 * phase.sin() + 0.46 * sin
+                } else if dungeon {
+                    0.18 + 4.6 * age
                 } else {
                     4.6 * (1. - age) + 0.1 * (phase * 3.).sin()
                 };
@@ -348,6 +346,28 @@ mod tests {
     }
 
     #[test]
+    fn both_spines_trade_outdoor_particles_for_rising_embers() {
+        let pool = Pool::default();
+        for mob in [sim_core::BELFRY_DUNGEON, sim_core::SILENT_CRYPT] {
+            let (mut client, _) = joined();
+            let mut battle = encounter();
+            battle.mob_id = mob;
+            client.receive(Reply::BattleUpdate(Some(battle)), 0);
+            let s = client.state();
+            assert_eq!(super::super::environment::climate(&s)[3], 2.);
+            for slot in 40..128 {
+                let sample = pool.particle(&s, 1., slot);
+                if slot < 64 {
+                    let (p, age, _) = sample.unwrap();
+                    assert!((p.y - s.hero.local.pos.y - 0.18 - 4.6 * age).abs() < 0.0001);
+                } else {
+                    assert_eq!(sample.is_some(), (88..112).contains(&slot));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn combat_rejects_ground_and_projected_overlap_and_tactical_hides_all() {
         let (mut client, _) = joined();
         let battle = encounter();
@@ -373,6 +393,7 @@ mod tests {
             }
         }
         assert_eq!(peak, 32);
+        client.state_mut().combat.tactics.toggle_style();
         client.state_mut().combat.tactics.toggle_style();
         let s = client.state();
         assert_eq!(pool.fill(&s, s.camera.view_proj(1.6), 3., [0.; 2]).len(), 0);
@@ -431,6 +452,7 @@ fn simultaneous_beams_blossoms_dust_and_rings_fit_the_existing_draw() {
     client.receive(Reply::BattleUpdate(Some(encounter())), 0);
     for tactical in [false, true] {
         if tactical {
+            client.state_mut().combat.tactics.toggle_style();
             client.state_mut().combat.tactics.toggle_style();
         }
         let s = client.state();

@@ -61,12 +61,18 @@ function rigLoader(game) {
     return rigs.get(order);
   };
 }
-let islandUpload;
-function loadIsland(game) {
+// The Crypt's Latchback uses mesh 5 even on a direct return to its vault.
+let islandUpload, worldProps;
+function loadProps(game) {
+  worldProps ??= textured('world_npcs_and_altars.glb').then(pack=>upload(game,8,pack))
+    .catch(error=>{worldProps=undefined;throw error});
+  return worldProps;
+}
 
+function loadIsland(game) {
   islandUpload ??= Promise.all([
     loadIslandMeta(),
-    textured('world_npcs_and_altars.glb').then(pack=>upload(game,8,pack)),
+    loadProps(game),
     asset('world_dawnbreak_v2.glb').then(bytes=>game.stream(5,bytes)),
     loadCast(game),
     asset('dawnbreak_v2_foliage.glb').then(bytes=>game.stream(7,bytes)),
@@ -89,6 +95,9 @@ async function stream(game,loadRig) {
     }
   });
   world.push(loadBelfry(game).catch(error=>streamError('Belfry',error)));
+  world.push(loadCrypt(game).catch(error=>streamError('Crypt',error)));
+  world.push(asset('dungeon_entrances.glb').then(bytes=>game.stream(11,bytes))
+    .catch(error=>streamError('Dungeon entrances',error)));
   world.push(loadIsland(game).catch(error=>streamError('Dawnbreak Isle',error)));
   const nature='nature_foliage_pack.glb';
   world.push(textured(nature).then(pack=>upload(game,9,pack)).catch(error=>streamError(nature,error)));
@@ -120,7 +129,7 @@ async function natureTexture(game,file,index) {
 
 // Both the ring and the Spire use the cast pack. Share one decode across
 // background streaming, travel and a reconnect directly into a chamber.
-let cast, belfry;
+let cast, belfry, crypt;
 function loadCast(game) {
   cast ??= asset('dawnbreak_cast_pack.glb').then(bytes=>game.stream(6,bytes))
     .catch(error=>{cast=undefined;throw error});
@@ -133,4 +142,12 @@ export function loadBelfry(game) {
     asset('act1_cast_pack.glb').then(bytes=>game.stream(9,bytes))
   ]).then(([meta])=>meta.chambers).catch(error=>{belfry=undefined;throw error});
   return belfry;
+}
+
+export function loadCrypt(game) {
+  crypt ??= Promise.all([
+    api('zone-meta/crypt'),loadProps(game),
+    asset('dungeon_crypt.glb').then(bytes=>game.stream(10,bytes))
+  ]).then(([meta])=>meta.chambers).catch(error=>{crypt=undefined;throw error});
+  return crypt;
 }

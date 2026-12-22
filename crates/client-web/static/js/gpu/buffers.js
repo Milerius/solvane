@@ -15,12 +15,12 @@ function ambient() {
 
 function uniforms(device) {
   const align=Math.max(16,device.limits.minUniformBufferOffsetAlignment);
-  const stride=Math.ceil(464/align)*align;
+  const stride=Math.ceil(480/align)*align;
   const usage=GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST;
   const frame=device.createBuffer({label:'FrameUniforms',size:3*stride,usage});
   const player=device.createBuffer({label:'Player',size:3*align,usage});
   const ring=Array.from({length:3},(_,i)=>({
-    resources:[binding(frame,464,i*stride),binding(player,16,i*align)],groups:new Map()
+    resources:[binding(frame,480,i*stride),binding(player,16,i*align)],groups:new Map()
   }));
   let slot=0;
   function upload(words,feet) {
@@ -38,7 +38,7 @@ function uniforms(device) {
 
 function validate(words,feet,models,surfaces,bones,commands) {
   const n=models.length/16;
-  if(words.length!==116 || words[39]<=0 || feet.length!==4 || !Number.isInteger(n) ||
+  if(words.length!==120 || words[39]<=0 || feet.length!==4 || !Number.isInteger(n) ||
      surfaces.length!==40*n || bones.length%512 || commands.length%6) throw Error('Invalid frame layout');
   for(const data of [words,feet,models,surfaces,bones]) {
     for(let i=0;i<data.length;i++) if(!Number.isFinite(data[i])) throw Error('Invalid frame value');

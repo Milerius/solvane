@@ -52,13 +52,13 @@ pub const fn legal_paperdoll(
 /// storage limit. A bonus never slows the rider.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "The branch above keeps the value within u16"
+    reason = "only values in the inclusive u16 range are narrowed"
 )]
 pub const fn ride_speed(base_mm_s: u16, bonus_permille: u16) -> u16 {
+    const LIMIT: u32 = u16::MAX as u32;
     let speed = (base_mm_s as u32).saturating_mul(1000 + bonus_permille as u32) / 1000;
-    if speed > u16::MAX as u32 {
-        u16::MAX
-    } else {
-        speed as u16
+    match speed {
+        0..=LIMIT => speed as u16,
+        _ => u16::MAX,
     }
 }

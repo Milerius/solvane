@@ -1,6 +1,6 @@
 fn world_hole(input: WorldPixel) -> bool {
     let finish=surfaces[input.id].finish;
-    return (finish.w<=0.0 && scenery_cutaway(input.pos,input.clip.xy,finish.z)) || arena_cut(input.pos,finish.z);
+    return (finish.w<=0.0 && scenery_cutaway(input.pos,input.clip.xy,finish.z)) || arena_cut(input.pos,input.clip.xy,finish.z);
 }
 
 @fragment
@@ -66,14 +66,19 @@ fn shade_world(input: WorldPixel, front: bool) -> ScenePixel {
     let s=surfaces[input.id];
     let mode=s.finish.z;
     let glow=s.emission_zone.xyz;
+    let detailed=!on_board(p) || frame.combat_fx.z<1.5;
     let exterior=(mode==0.0 || mode==8.0 || mode==9.0 || mode==10.0) &&
-        frame.biome.w<0.5 && all(glow==vec3<f32>(0.0)) && !on_board(p);
+        frame.biome.w<0.5 && all(glow==vec3<f32>(0.0)) && detailed;
     let a=atmosphere();
     let v=unit(frame.cam_pos.xyz-p);
     var key=daylight(a);
     let dye=input.pigment*s.color.rgb;
     var material=Stone(dye,vec3<f32>(0),1.0,s.finish.x,s.finish.y,0.0);
     let foliage=smoothstep(0.018,0.13,dye.g-max(dye.r,dye.b));
+    if (detailed && (mode==23.0 || (mode==17.0 && s.finish.y<0.3))) {
+        let relief=pavement(p,geo,dx,dy,dye,s.finish,front);
+        material=blend_stone(material,relief,stone_weight(dye,mode));
+    }
     if (exterior) {
         let flecks=mix(vec3<f32>(0.77,0.83,0.92),vec3<f32>(1.09,1.06,1.01),canopy(p.xz));
         key*=mix(vec3<f32>(1),flecks,smoothstep(0.55,0.78,geo.y));
@@ -113,6 +118,7 @@ fn shade_world(input: WorldPixel, front: bool) -> ScenePixel {
     let reflection=reflect(-v,n)*(1.0-material.rough*0.62)*(1.0-material.coverage);
     lit+=lamp_light(p,base,n,reflection);
     lit+=emission(p,mode,glow)*select(1.0,2.4,mode==2.0 || mode==3.0 || mode==6.0);
+    lit=finish_architecture(lit,p,base,n,v,mode);
     if (mode==18.0) { lit+=vec3<f32>(0.18,1.18,0.92)*(1.12+0.35*wave(4.0*frame.u_time.x)+rim); }
     return scene_pixel(lit,p,n,material.rough,material.coverage);
 }

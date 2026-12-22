@@ -74,6 +74,10 @@ def run(tmp):
         "content_reload::tests::manual_activation_reports_busy_invalid_and_unavailable_without_swapping",
         "room::tests::combat_retry_enemy_phase_and_reset",
         "world_room::tests::settlement::journal_traces_replay_against_both_writer_paths_with_real_database_reopens",
+        "world_room::tests::mainland::real_crypt_first_clear_and_resonant_chest_at_the_gate",
+        "world_room::tests::resume::previous_nave_reopens_on_the_same_tile_and_preserves_paid_admission",
+        "world_room::tests::resume::old_cells_are_checked_before_projection_to_the_wider_floor",
+        "world_room::tests::resume::a_mutable_floor_save_can_neither_cross_a_locked_door_nor_overwrite_a_command",
     ]
     check_cases([test], cases, env)
     # The process fixtures use private loopback ports and disposable databases.

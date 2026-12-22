@@ -44,6 +44,15 @@ function drawLists(assets,data) {
       const mesh=assets.mesh(commands[i]);
       if(!mesh || !indices || !count || first+indices>mesh.index.count || start+count>n ||
          !masks.includes(mask)) throw Error('Invalid GPU draw range');
+      // Rings, bells and paired door leaves share indexed geometry. Bind
+      // their adjacent instance ranges together, keeping each surface mode.
+      const spine=mesh.id===8 || mesh.id===10;
+      const prev=opaque.at(-1);
+      if(spine && mask===COLOR && prev?.mesh===mesh && prev.first===first &&
+         prev.indices===indices && prev.start+prev.count===start) {
+        prev.count+=count;
+        continue;
+      }
       const draw=draws[i/6]??={};
       draw.mesh=mesh;
       draw.first=first;
@@ -52,7 +61,8 @@ function drawLists(assets,data) {
       draw.count=count;
       draw.batch=null;
       if(mask&SHADOW) casters.push(draw);
-      else if(mask===COLOR) distant.push(draw);
+      // The dungeon's combined masonry already casts into all cascades.
+      else if(mask===COLOR && !spine) distant.push(draw);
       if(mask&COLOR) {
         if(mesh.kind==='botanical') {
           draw.batch=data.culling(culled.length,mesh,models,n,start,count,first,indices);

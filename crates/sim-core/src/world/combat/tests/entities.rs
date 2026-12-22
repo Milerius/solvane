@@ -330,7 +330,7 @@ fn reboot_freezes_clocks_until_a_reconnect_or_the_recovery_deadline() -> Result<
 }
 
 #[test]
-fn both_dungeons_validate_their_rotated_chambers_exploration_and_chest_visits()
+fn both_dungeons_validate_their_spine_chambers_exploration_and_chest_visits()
 -> Result<(), &'static str> {
     let world = party()?;
     let b = world

@@ -1,7 +1,7 @@
 // The ABI already contains forward [0,w] eye depth. Convert a private copy
 // to [w,0] exactly once, leaving the forward shadow matrix and WASM intact.
 export const cameraBytes=640;
-export function reverseFrame(source,target=new Float32Array(116)) {
+export function reverseFrame(source,target=new Float32Array(120)) {
   target.set(source);
   for(let i=2;i<16;i+=4) target[i]=source[i+1]-source[i];
   return target;

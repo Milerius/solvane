@@ -1,8 +1,9 @@
 //! Portable checkpoints contain stable IDs only, never process-local entity handles.
 use super::{ActiveBattle, CombatRoom, EncounterBinding, RECONNECT_MS, World, commit_encounter};
 use crate::world::combat::{
-    Arena, BELFRY_DUNGEON, SILENT_CRYPT, Team,
+    Arena, BELFRY_DUNGEON, Layout, SILENT_CRYPT, Team,
     patrol::{CIRCUIT_MS, public},
+    walking::SavedCells,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -19,7 +20,7 @@ pub struct DescentProgress {
     revision: u64,
     placement_ms: u16,
     offline_turn_ms: u16,
-    cells: Option<[u8; 4]>,
+    cells: Option<SavedCells>,
 }
 
 impl DescentProgress {
@@ -37,7 +38,7 @@ impl DescentProgress {
             revision: b.dungeon.revision,
             placement_ms: b.placement_ms,
             offline_turn_ms: clocks.offline_turn_ms,
-            cells: b.walk.map(super::super::walking::Walk::cells),
+            cells: b.walk.map(|w| SavedCells::World(w.cells())),
         })
     }
 
@@ -49,6 +50,7 @@ impl DescentProgress {
             return Err(INVALID);
         }
         if let Some(cells) = self.cells {
+            let cells = cells.resolve(b)?;
             b.walk.as_mut().ok_or(INVALID)?.restore_cells(cells);
         }
         b.placement_ms = self.placement_ms;
@@ -75,6 +77,13 @@ impl ActiveBattle {
     /// Validate opaque saves before using slots, board coordinates or visit bits.
     /// A finished battle can be restored only as a paid chest visit.
     pub fn validate_checkpoint(&self) -> Result<(), &'static str> {
+        self.validate_with_layout(self.expected_layout().ok_or(INVALID)?)
+    }
+
+    pub(in crate::world::combat) fn validate_with_layout(
+        &self,
+        layout: Layout,
+    ) -> Result<(), &'static str> {
         let n = self.units.len();
         let allies = self.anchors.len();
         let paid = self.dungeon.run != 0;
@@ -108,7 +117,6 @@ impl ActiveBattle {
         {
             return Err(INVALID);
         }
-        let layout = self.expected_layout().ok_or(INVALID)?;
         let mut arena = Arena::instance(self.arena.origin, self.arena.space, layout);
         arena.genesis = self.arena.genesis;
         if self.arena != arena

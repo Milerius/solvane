@@ -20,7 +20,7 @@ fn dye_modulates_only_rgb_of_its_own_material() {
 }
 
 #[test]
-fn tactical_crypt_omits_botanical_color_and_shadow_passes() {
+fn crypt_never_overlays_island_botany_in_any_display_mode() {
     use crate::{
         world_state::tests::{encounter, joined},
         zone_view::ISLE,
@@ -28,13 +28,15 @@ fn tactical_crypt_omits_botanical_color_and_shadow_passes() {
     let (mut client, _) = joined();
     let mut b = encounter();
     b.mob_id = sim_core::SILENT_CRYPT;
-    b.origin = sim_core::dawnbreak_map::RING_ORIGIN;
+    b.origin = sim_core::spine::origin(1);
+    b.board_id = kernel::BoardId(15);
+    b.dungeon_room = 1;
     b.units[1].kind = Some(sim_core::MobKind::EchoWisp);
     client.receive(crate::Reply::BattleUpdate(Some(b)), 0);
     let mut s = client.state_mut();
     s.zone.space = ISLE;
-    for _ in 0..2 {
-        assert_eq!(botanical::visible(&s.view()), !s.combat.tactics.tactical());
+    for _ in 0..3 {
+        assert!(!botanical::visible(&s.view()));
         s.combat.tactics.toggle_style();
     }
 }

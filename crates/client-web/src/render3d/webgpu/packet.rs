@@ -129,7 +129,7 @@ impl Packet {
         self.bones.clear();
         self.commands.clear();
         let s = frame.state;
-        let outside = crate::zone_view::mainland(s.zone.space) && s.belfry().is_none();
+        let outside = crate::zone_view::mainland(s.zone.space) && s.dungeon().is_none();
         let mut mask = layer::OPAQUE | layer::BLEND;
         if outside {
             mask |= layer::BAY;
@@ -145,7 +145,7 @@ impl Packet {
             // The final six indices fill the opening until Solmere arrives.
             self.plane(4., if tide { 24 } else { 30 }, Passes::Water);
         }
-        if s.zone.view.has_cloud_sea {
+        if s.zone.view.has_cloud_sea && s.dungeon().is_none() {
             // The far bank first, then the near one. water_vs sets their depth.
             self.plane(13., 30, Passes::Cascade);
             self.plane(14., 30, Passes::Cascade);
@@ -198,7 +198,7 @@ impl Packet {
                 surface.0[7] = fade;
                 if mode == 16 {
                     surface.gait(frame.state.resident_motion(0));
-                } else if mode > 18 {
+                } else if (19..=22).contains(&mode) && frame.state.dungeon().is_none() {
                     surface.0[13] = frame.state.camera.speaker().1;
                 }
                 // The mainland exporter labels translucent Cascade material 5.
@@ -210,7 +210,7 @@ impl Packet {
                 } else if m.blend || mode == 5 {
                     Passes::Water
                 } else {
-                    Passes::ColorAndShadow
+                    Passes::opaque(c.casts(node))
                 };
                 self.part([c.index, mesh, p], draw.count, &model, &surface, passes);
             }

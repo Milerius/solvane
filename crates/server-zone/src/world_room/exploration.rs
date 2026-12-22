@@ -1,6 +1,7 @@
 //! Exploration commands are serialized by the room, including door checkpoints.
 use super::{CharId, CombatRoom, FreeWorldActor, Reply, SocketId, WorldPeerState, saved_character};
 use bevy_ecs::prelude::{InRef, Query, With};
+use kernel::CellCoord as Cell;
 use proto::WorldClientIntent as Intent;
 use server_db::RunEvent;
 use sim_core::{ActiveBattle, ActorIdentity, CombatLease, Locomotion, RoomView};
@@ -9,25 +10,24 @@ use std::collections::VecDeque;
 const DENIED: &str = "combat_unavailable";
 pub(super) struct Route {
     run: u64,
-    room: u8,
-    steps: VecDeque<u8>,
+    unlocked: u8,
+    steps: VecDeque<Cell>,
     direction: Option<(i8, i8)>,
 }
 impl Route {
-    fn step(&mut self, v: &RoomView, id: CharId) -> Option<u8> {
-        if self.run != v.run || self.room != v.flags & 7 {
+    fn step(&mut self, v: &RoomView, id: CharId) -> Option<Cell> {
+        if self.run != v.run || self.unlocked != v.unlocked {
             return None;
         }
         let Some((x, z)) = self.direction else {
             return self.steps.pop_front();
         };
         let cell = v.players.iter().find(|p| p.0 == id)?.1;
-        let delta = if x.unsigned_abs() > z.unsigned_abs() {
-            x.signum()
+        Some(if x.unsigned_abs() > z.unsigned_abs() {
+            Cell::new(cell.x + i16::from(x.signum()), cell.y)
         } else {
-            z.signum() * 13
-        };
-        cell.checked_add_signed(delta)
+            Cell::new(cell.x, cell.y + i16::from(z.signum()))
+        })
     }
 }
 pub(super) type Steering = crate::aoi::hash::Index<CharId, (i8, i8)>;
@@ -65,7 +65,7 @@ impl FreeWorldActor {
                         id,
                         Route {
                             run: v.run,
-                            room: v.flags & 7,
+                            unlocked: v.unlocked,
                             steps: VecDeque::new(),
                             direction: ((x, z) != (0, 0)).then_some((x, z)),
                         },
@@ -98,7 +98,7 @@ impl FreeWorldActor {
                 let Some(row) = view.players.iter().find(|r| r.0 == p.char_id) else {
                     return false;
                 };
-                p.pos = view.point(row.1);
+                p.pos = sim_core::spine::point(row.1);
                 p.space = view.space;
                 p.moving = walks.contains_key(&p.char_id);
                 true
@@ -196,7 +196,7 @@ impl FreeWorldActor {
             Intent::MoveTo { .. } | Intent::Steer { .. } => {
                 let mut route = Route {
                     run: v.run,
-                    room: v.flags & 7,
+                    unlocked: v.unlocked,
                     steps: VecDeque::new(),
                     direction: None,
                 };
@@ -287,12 +287,16 @@ impl FreeWorldActor {
             self.walks.remove(&id);
             return Ok(());
         };
+        let before = b.progress();
         let leave = b.step_room(id, cell)?;
-        if cell == v.door.cell {
+        // Persist changes to the party crossing mask before publishing. Travel
+        // between cleared rooms belongs to the motion journal. Even a settled
+        // party can still walk all the way back to the nave.
+        if b.progress() != before {
+            return self.save_walk(id, b, RunEvent::Advance).await;
+        }
+        if leave {
             self.walks.remove(&id);
-            if !leave {
-                return self.save_walk(id, b, RunEvent::Advance).await;
-            }
             let owner = self.member(id).ok_or(DENIED)?.0;
             let db = self.accounts.db.clone();
             self.wait_for_db(

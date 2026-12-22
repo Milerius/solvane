@@ -149,6 +149,9 @@ fn proof_lock_dodge_loss_bounds() {
     assert!(ap <= 4 && mp <= 3);
     if dodge >= lock {
         assert_eq!((ap, mp), (0, 0));
+    } else {
+        assert_eq!(u16::from(ap), ((lock - dodge) / 35).min(4));
+        assert_eq!(u16::from(mp), ((lock - dodge) / 25 + 1).min(3));
     }
 }
 
@@ -177,6 +180,13 @@ fn proof_facing_multiplier_bounds_and_damage_monotone() {
     assert!(matches!(factor, 1000 | 1100 | 1250));
     let (base, multiplier, level) = kani::any();
     let damage = scale_damage_permille(base, multiplier);
+    // Check both sides of the permille scale independently and the exact
+    // identity at 1000 for every base. Lean proves the quotient split.
+    assert_eq!(
+        scale_damage_permille(1000, multiplier),
+        u32::from(multiplier)
+    );
+    assert_eq!(scale_damage_permille(base, 1000), base);
     assert!(multiplier < 1000 || damage >= base);
     assert_eq!(xp_for_next_level(level), 100 * u32::from(level.max(1)));
 }
@@ -290,7 +300,7 @@ fn proof_bank_ap_reserve_respects_cap() {
     let unspent: u16 = kani::any();
     let cap: u16 = kani::any();
     let out = bank_ap_reserve(reserve, unspent, cap);
-    assert!(out <= cap);
+    assert_eq!(out, reserve.saturating_add(unspent).min(cap));
 }
 
 #[kani::proof]
@@ -316,4 +326,33 @@ fn ride_speed_is_bounded_by_its_bonus() {
     let speed = ride_speed(base, bonus);
     assert!(speed >= base);
     assert!(speed <= 6820);
+}
+
+#[kani::proof]
+fn dungeon_stride_and_landings() {
+    let z: i16 = kani::any();
+    let height = dungeon_height_mm(z);
+    let north = dungeon_height_mm(z.saturating_sub(1));
+    assert!((0..=3000).contains(&height));
+    assert!((0..=280).contains(&(north - height)));
+    if (-11..=-7).contains(&z) {
+        assert_eq!(height, -1300 - 200 * i32::from(z));
+    }
+    if (-31..=-27).contains(&z) {
+        assert_eq!(height, 1000 - 140 * (53 + 2 * i32::from(z)));
+    }
+    assert!(z < -6 || height == 0);
+    assert!(!(-26..=-12).contains(&z) || height == 1000);
+    assert!(!(-43..=-32).contains(&z) || height == 2400);
+    assert!(z > -46 || height == 3000);
+}
+
+#[kani::proof]
+fn dungeon_no_lane_bypasses_a_seal() {
+    let (x, z): (i16, i16) = kani::any();
+    let seals = dungeon_clears(x, z);
+    assert_eq!(
+        seals,
+        u8::from(z < -6) + u8::from(z < -26) + u8::from(x == 0 && z == -48)
+    );
 }

@@ -10,7 +10,7 @@ fn ambient_draws_follow_the_same_climate_and_suppression_as_gl() {
     let mut packet = Packet::default();
     let mut ambient = |s: &State, weather, lamps, interior| {
         let view = Frustum::new(s.camera.view_proj(1.6));
-        let mut light = FrameLight::new(s, 1., Mat4::IDENTITY);
+        let mut light = FrameLight::new(s, 1., Mat4::IDENTITY, view.vp);
         light.climate = [930., weather, 1., lamps];
         light.biome[3] = interior;
         packet.prepare(
@@ -122,7 +122,7 @@ fn prepared(scene: &mut Scene, state: &crate::world_state::State<'_>, t: f32) ->
         chunk.animate(state, t);
     }
     let view = Frustum::new(state.camera.view_proj(1.6));
-    let light = FrameLight::new(state, t, Mat4::IDENTITY);
+    let light = FrameLight::new(state, t, Mat4::IDENTITY, view.vp);
     let mut packet = Packet::default();
     packet.prepare(
         scene,

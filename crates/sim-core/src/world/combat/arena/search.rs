@@ -101,6 +101,7 @@ impl Arena {
         self.floor().exclude(units).route(start, goal)
     }
 
+    #[cfg(test)]
     pub(in crate::world::combat) fn path(
         &self,
         start: Cell,

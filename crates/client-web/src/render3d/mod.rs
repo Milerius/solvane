@@ -215,7 +215,7 @@ impl Lighting {
         let Some(index) = n.mesh else {
             return;
         };
-        let double = mode == 10 || dyes.is_some() || blend;
+        let double = matches!(mode, 10 | 17 | 23..=25) || dyes.is_some() || blend;
         let mut first = true;
         for draw in &chunk.meshes[index] {
             let mat = &chunk.materials[draw.material];
@@ -342,7 +342,8 @@ impl GlDisplay {
         self.shadow.render(gl, scene, input, &self.actors);
         self.viewport(input.extent)?;
         let gl = &self.gl;
-        let outside = crate::zone_view::mainland(state.zone.space) && state.belfry().is_none();
+        let clouds = state.zone.view.has_cloud_sea && state.dungeon().is_none();
+        let outside = crate::zone_view::mainland(state.zone.space) && state.dungeon().is_none();
         self.sky(frame, vp);
         let light = &self.light;
         light.pass.begin(gl, state, wind, vp);
@@ -362,8 +363,7 @@ impl GlDisplay {
         self.actors.color(gl, &scene.heroes, frame, vp);
         self.fx.wildlife(gl, state, vp, 0.);
         gl.program(&light.pass.shader);
-        self.bed
-            .resolve(gl, outside || state.zone.view.has_cloud_sea);
+        self.bed.resolve(gl, outside || clouds);
         if outside {
             self.sea(&scene.chunks);
             if state.combat.battle.is_none() {
@@ -372,7 +372,7 @@ impl GlDisplay {
         }
         gl.blend(true);
         gl.depth_mask(false);
-        if state.zone.view.has_cloud_sea {
+        if clouds {
             gl.cull(false);
             gl.vao(None);
             for mode in [13, 14] {

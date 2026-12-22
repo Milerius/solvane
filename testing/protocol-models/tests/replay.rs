@@ -7,10 +7,9 @@ use sim_core::{
     ActiveBattle, ActorIdentity,
     BattleAction::{self, *},
     BattlePhase, BattlePreview, BattleStatus, CombatLease, CombatRoom, EncounterCheckpoint, Facing,
-    HeroStats, SILENT_CRYPT, SpaceMembership, TileMark, WorldTransform, add_free_player,
-    challenge_mob, commit_encounter, descend, equip_mount, join_battle, player_state,
-    remove_free_player, snapshot_free_world, spawn_valdoria_world, step_free_world, toggle_mount,
-    turn_ticks,
+    HeroStats, TileMark, WorldTransform, add_free_player, challenge_mob, commit_encounter,
+    equip_mount, join_battle, player_state, remove_free_player, snapshot_free_world,
+    spawn_valdoria_world, step_free_world, toggle_mount, turn_ticks,
 };
 
 const A: CharId = CharId(101);
@@ -40,13 +39,19 @@ fn next(b: &ActiveBattle) -> Replay<BattleAction> {
         .iter()
         .filter(|u| u.team == Team::Enemy && u.hp > 0);
     let shot = BattlePreview::for_view(b, Some(spell));
-    if let Some(target) = enemies
-        .clone()
-        .find(|u| shot.mark(u.pos) == TileMark::SpellValidTarget)
+    let device = b.dungeon().pillar.map(kernel::dungeon::bell_pad);
+    let goal = device.or_else(|| {
+        enemies
+            .clone()
+            .map(|u| u.pos)
+            .find(|&p| shot.mark(p) == TileMark::SpellValidTarget)
+    });
+    if let Some(target) = goal
+        && shot.mark(target) == TileMark::SpellValidTarget
     {
         return Ok(CombatCast {
             spell_slot: 0,
-            target: target.pos,
+            target,
         });
     }
     let moves = BattlePreview::for_view(b, None);
@@ -56,7 +61,8 @@ fn next(b: &ActiveBattle) -> Replay<BattleAction> {
         .min_by_key(|p| {
             enemies
                 .clone()
-                .map(|u| u.pos.x.abs_diff(p.x) + u.pos.y.abs_diff(p.y))
+                .map(|u| device.unwrap_or(u.pos))
+                .map(|target| target.x.abs_diff(p.x) + target.y.abs_diff(p.y))
                 .min()
         });
     Ok(candidate.map_or(CombatEndTurn, CombatMove))
@@ -147,79 +153,8 @@ fn patrol_reconnect_turn_authority_and_release() -> Replay {
     Ok(())
 }
 
-fn walk(b: &mut ActiveBattle, id: CharId, cell: u8) -> Replay {
-    let view = b.room_view(id).ok_or("room")?;
-    let point = view.point(cell);
-    for step in view.path(id, point.x_mm, point.z_mm)? {
-        assert!(!b.step_room(id, step)?);
-    }
-    Ok(())
-}
-
-fn chamber(b: &mut ActiveBattle, room: u8) -> Replay {
-    let v = b.room_view(A).ok_or("landing")?;
-    assert_eq!(v.flags & 7, room);
-    let door = v.point(v.door.cell);
-    assert_eq!(v.path(A, door.x_mm, door.z_mm), Err("door_locked"));
-    walk(b, A, v.pack[0].1)?;
-    b.engage_pack(A)?;
-    assert!(b.engage_pack(B).is_err());
-    b.checkpoint(v.run)?;
-    *b = win(ready(b)?)?;
-    b.explore(true);
-    b.checkpoint(v.run)?;
-    if room < 3 {
-        walk(b, A, v.door.cell)?;
-        b.checkpoint(v.run)?;
-        let waiting = b.room_view(A).ok_or("next")?;
-        assert_eq!(waiting.flags & 0b1011, (room + 1) | 8);
-        assert_eq!(b.room_view(B).ok_or("previous")?.flags & 3, room);
-        assert!(b.engage_pack(A).is_err());
-        walk(b, B, v.door.cell)?;
-        b.checkpoint(v.run)?;
-        assert_eq!(b.room_view(B).ok_or("together")?.players.len(), 2);
-    }
-    Ok(())
-}
-
-#[test]
-fn walk_all_three_chambers_and_reveal_per_seat() -> Replay {
-    let mut world = spawn_valdoria_world();
-    for id in [A, B] {
-        add_free_player(&mut world, id, "Mage".into(), ClassId::RIFTWEAVER);
-    }
-    for (actor, mut pose, mut zone) in world
-        .query::<(&ActorIdentity, &mut WorldTransform, &mut SpaceMembership)>()
-        .iter_mut(&mut world)
-    {
-        if [A, B].contains(&actor.char_id) {
-            pose.pos = sim_core::dawnbreak_map::CRYPT_GATE;
-            zone.space = kernel::SpaceId::Dawnbreak;
-        }
-    }
-    descend(&mut world, A, SILENT_CRYPT, 0, None, stats())?;
-    descend(&mut world, B, SILENT_CRYPT, 0, Some(A), stats())?;
-    let mut b = ready(world.resource::<CombatRoom>().battle(A).ok_or("descent")?)?;
-    b.start_visit();
-    b.checkpoint(9)?;
-    for room in 1..=3 {
-        chamber(&mut b, room)?;
-    }
-    for id in [A, B] {
-        let v = b.room_view(id).ok_or("boss")?;
-        assert_eq!(v.flags & 32, 0);
-        walk(&mut b, id, v.chest.ok_or("chest")?)?;
-        b.reveal(id)?;
-        let opened = b.clone();
-        b.reveal(id)?;
-        assert_eq!(b, opened);
-    }
-    assert_eq!(
-        b.progress().ok_or("progress")?.1.ok_or("revealed")?.opened,
-        3
-    );
-    Ok(())
-}
+#[path = "replay/spine.rs"]
+mod spine;
 
 fn terminal_patrol(expire: bool) -> Replay {
     let mut world = spawn_valdoria_world();
@@ -369,7 +304,10 @@ fn digest(b: &ActiveBattle) -> impl PartialEq + std::fmt::Debug + use<> {
 fn recovery_rebuilds_the_reserved_board() -> Replay {
     let (world, _) = at_patrol(&[A, B])?;
     let b = world.resource::<CombatRoom>().battle(A).ok_or("host")?;
-    assert!(b.board().0.0 > 7, "a public patrol owns a generated arena");
+    assert!(
+        (8..=13).contains(&b.board().0.0),
+        "a public patrol owns a generated arena"
+    );
     let active = ready(b)?;
     for saved in [b, &active] {
         let mut fresh = spawn_valdoria_world();
@@ -397,6 +335,7 @@ fn a_rematch_after_release_changes_the_board() -> Replay {
     step_free_world(&mut world, 100);
     challenge_mob(&mut world, A, mob, stats())?;
     let again = world.resource::<CombatRoom>().battle(A).ok_or("rematch")?;
+    assert!((8..=13).contains(&again.board().0.0));
     assert_ne!(digest(again), first);
     Ok(())
 }

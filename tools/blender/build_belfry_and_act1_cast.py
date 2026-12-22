@@ -7,9 +7,8 @@ import json
 import struct
 import zlib
 import sys
-from math import cos, sin, pi, tau, radians
+from math import cos, sin, tau, radians
 from pathlib import Path
-from random import Random
 
 import bpy
 import numpy as np
@@ -19,19 +18,13 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import build_dawnbreak_cast as loom
-from build_dawnbreak_cast import (local, body, grid, lathe, tube, ring, gem, jewel,
+from build_dawnbreak_cast import (local, lathe, tube, ring, gem, jewel,
                                   orb, shaft, feather, fin, link, kit, BATCH, O)
 
 OUT = HERE.parents[1] / "assets/runtime"
-WORLD = OUT / "dungeon_belfry.glb"
-META = WORLD.with_name("dungeon_belfry_meta.json")
 CAST = OUT / "act1_cast_pack.glb"
-ROOMS = ("Navigators_Nave", "Pendulum_Gallery", "Spire_Crown")
 CAST_IDS = ("NPC_BridgeKeeper", "NPC_TideCantor", "NPC_RootWarden",
             "Mob_BronzeSentinel", "Mob_TideLurker", "Mob_ThornStalker")
-LOS = [[(2, 3), (6, 3)], [(4, 4)], [(2, 4), (6, 4)]]
-BELLS = [(2, 4), (6, 4), (4, -1), (4, 9)]
-ORIGINS = [(-18, 0, 0), (0, 2, 0), (18, 4, 0)]
 SIGNS = (-1, 1)
 GOLD, LIGHT, BRASS, RUST, DARK = "mf6ae48", "mffe597", "mbd6926", "m843923", "m48212a"
 INK, NIGHT, BLUE, AZURE, LILAC = "131228", "23224b", "353782", "5066c4", "abadfc"
@@ -51,151 +44,13 @@ def pigment(key):
 
 
 loom.pigment = pigment
-LIGHTS = {}
 PIVOTS = {}
-
-
-def block(p, size, color, bevel=0, angle=0):
-    x, y, z = (s / 2 for s in size)
-    with local(p, (0, 0, angle)):
-        if not bevel:
-            grid([[(a*x, b*y, h) for a, b in [(-1,-1),(1,-1),(1,1),(-1,1)]]
-                  for h in (-z, z)], color, 0)
-            return
-        rows = []
-        for h, cut in [(-z, 0), (z-bevel, 0), (z, bevel)]:
-            u, v, t = x-cut, y-cut, bevel*(1.4 if not cut else .8)
-            rows.append([(a,b,h) for a,b in [(-u+t,-v),(u-t,-v),(u,-v+t),(u,v-t),
-                                             (u-t,v),(-u+t,v),(-u,v-t),(-u,-v+t)]])
-        grid(rows, color, 0)
 
 
 def radial(n, radius, height, phase=0):
     for i in range(n):
         a = tau*(i+phase)/n
         yield (radius*sin(a), -radius*cos(a), height), 360*(i+phase)/n
-
-
-def terrace(i):
-    if i == 2:
-        lathe([(-2110,4800),(-1770,6270),(-1500,6410),(-1370,6480),(-815,6690),
-               (-720,6900),(-370,6840),(-278,6770),(-168,6770)],
-              [NIGHT,BRASS,GOLD,BLUE,BRASS,NIGHT,LIGHT,STEEL], 8, 0, phase=.5)
-        for pos, a in radial(32, 6380, -1030, .5):
-            with local(pos, (0,0,a)):
-                jewel(O, 117, 210, AQUA if int(a/11.25)%4==0 else GOLD)
-    else:
-        for h, w, d, col in [(-1390,9200,550,NIGHT),(-1034,10100,220,BRASS),
-                             (-735,10380,430,BLUE),(-501,10600,90,GOLD),(-315,10500,310,CLAY)]:
-            block((0,0,h), (w,w,d), col, min(55,d*.36))
-    for j in range(4):
-        block((0,-(6200 if i==2 else 5270)-313*j,-218-208*j), (2740+290*j,392,390), [CLAY,SAND], 32)
-        block((0,-(6398 if i==2 else 5468)-313*j,-100-208*j), (2580+290*j,21,35), GOLD)
-    for s in SIGNS:
-        for j in range(5):
-            with local((s*(1680+694*j),-5240 if i!=2 else -5830,-755), (0,0,45)):
-                lathe([(-620,77),(-291,245),(110,221),(334,282),(510,170)],
-                      [BRASS,STEEL,BRASS,GOLD],4,0)
-    for a in range(0,360,90):
-        with local(angles=(0,0,a)):
-            block((0,-4740,-105),(8970,458,198),[STEEL,BRASS],24)
-            block((0,-4640,14),(8870,32,25),LIGHT)
-            for x in range(-4,5):
-                block((1000*x,-4790,15),(104,104,35),AQUA if x==0 else GOLD,0,45)
-
-
-def flagstones(i):
-    rng = Random(31+i)
-    colors = [("e8c793","f0d7a6","dfb985","fff0c4"), ("84a7bf","95c7d0","88b5be","b5d3d5"),
-              ("646797","777dad","888ac3","9594be")][i]
-    for x in range(-4,5):
-        for y in range(-4,5):
-            with local((x*1000,y*1000,0)):
-                v = rng.randrange(2)+((x+y)%2)*2
-                block((0,0,-94),(983,983,188),[CLAY if not i else STEEL,colors[v]],21)
-                if rng.random() < .21:
-                    a = rng.choice([0,90,180,270])
-                    with local(angles=(0,0,a)):
-                        path = [(-453,-232,5),(-211,-144,5),(-237,-54,5),(132,77,5)]
-                        tube(path,[12,10,7,1],CLAY if not i else BLUE,3,0)
-                        tube([(-215,-145,6),(-38,-182,6),(44,-271,6)],[7,4,1],STEEL,3)
-                if abs(x)==abs(y)==4 or (x==0 and y==0):
-                    block((0,0,4),(432,432,22),BRASS,0,45)
-                    block((0,0,15),(344,344,12),NIGHT,0,45)
-                    block((0,0,27),(116,116,4),AQUA,0,45)
-    for radius,z,col in [(1880,10,GOLD),(2020,13,BRASS),(3800,12,LIGHT)]:
-        ring((0,0,z),radius,14,col,n=48,sides=4)
-    for p,a in radial(16, 2000, 25):
-        with local(p,(0,0,a)):
-            gem(O,80,224,13,LIGHT,(90,0,0))
-
-
-def arch(radius, width, depth, count, col, start=0, end=180):
-    for j in range(count):
-        theta = start+(end-start)*j/count
-        r = radius+width*(1.09 if j==count//2 else 1)
-        rows = []
-        for k in (.045,.5,.955):
-            a = radians(theta+(end-start)*k/count)
-            rows.append([(t*cos(a), y, t*sin(a)) for t,y in
-                         [(radius,-depth),(r,-depth),(r,depth),(radius,depth)]])
-        grid(rows,col[j%len(col)],0)
-
-
-def column(x, h, size=1):
-    with local((x,0,-153),scale=(size,size,1)):
-        lathe([(0,414),(305,399),(369,359),(480,313),(545,290),(h-250,225),
-               (h-188,311),(h-110,322),(h,391),(h+155,376)],
-              [CLAY,SAND,BRASS,GOLD,PAPER,BRASS,LIGHT,SAND,CHALK],8,0,phase=.5)
-        for p,a in radial(8,246,0):
-            with local(p,(0,0,a)):
-                fin([(0,-24,516,37,29),(0,0,h-363,26,22),(0,3,h-249,4,7)],SAND,4)
-        jewel((0,-289,h-392),111,225,AQUA)
-
-
-def banner(p, length, col):
-    with local(p):
-        tube([(-403,0,0),(403,0,0)],42,GOLD)
-        def hem(k, a):
-            return 1, (64*cos(4*a)+122*cos(2*a))*(k<2)
-        lathe([(-length,325,35),(-length+64,336,43),(-length*.45,346,75,31,-115),
-               (8,361,49)],[GOLD,col,col],12,.3,hem)
-        jewel((19,-209,-length*.48),144,311,LIGHT)
-        gem((0,-49,-length-160),66,118,51,GOLD)
-
-
-def nave():
-    for a in (0,90,-90):
-        with local(angles=(0,0,a)):
-            count = 3 if a==0 else 2
-            with local((0 if not a else 1490,4970,0)):
-                for j in range(count+1):
-                    with local((0,0,19*a/90)):
-                        column(-4480+2980*j,2601)
-                for j in range(count):
-                    with local((-2990+2980*j,0,2580)):
-                        arch(1240,248,284,11,[PAPER,SAND,PAPER])
-                        arch(1130,89,231,9,[GOLD])
-                        jewel((0,-327,411),155,362,FIRE)
-                        tube([(0,-277,1237),(0,-315,688)],19,BRASS)
-                        if j!=1:
-                            banner((0,63,879),2030,BLUE)
-                if not a:
-                    block((0,0,4300),(9560,752,317),[CLAY,PAPER],74)
-                    block((0,0,4483),(9640,823,121),GOLD,31)
-                    for x in range(-4,5):
-                        jewel((1100*x,-396,4285),142,137,JADE)
-                        block((1100*x,0,4576),(322,494,55),BRASS,16)
-                        gem((1100*x,0,4740),103,223 if x%2 else 349,101,LIGHT)
-    for x in (-2000,2000):
-        with local((x,1000,0)):
-            lathe([(-65,459),(250,425),(331,341),(463,307),(1850,210),
-                   (1950,270),(2110,238),(2490,17)],
-                  [SAND,GOLD,BRASS,PAPER,BRASS,LIGHT,SAND],4,0,phase=.5)
-            for a in range(0,360,90):
-                with local(angles=(0,0,a)):
-                    jewel((0,-192,1290),106,424,AQUA)
-                    gem((0,-217,744),50,97,35,BRASS)
 
 
 def bell(p, scale=1, tilt=0):
@@ -211,169 +66,6 @@ def bell(p, scale=1, tilt=0):
         tube([(0,0,981),(0,0,-98)],60,DARK)
         orb((0,0,-136),(147,147,171),GOLD)
         ring((0,0,1290),138,49,BRASS,(90,0,0),12,sides=5)
-
-
-def window(x):
-    with local((x,5000,2240)):
-        arch(1170,247,205,13,[STEEL,BLUE])
-        arch(1061,83,185,13,[GOLD])
-        for j in range(7):
-            u = (j-3)*297
-            top = (1110**2-u*u)**.5
-            block((u,39,(top-2134)/2),(272,98,top+2134),
-                  [JADE,AZURE,SEA,AQUA,SEA,AZURE,JADE][j])
-            gem((u,-45,-990+abs(j-3)*182),134,723,53,LILAC if j%2 else MINT)
-        for r in (378,926):
-            ring((0,-91,0),r,45,GOLD,(90,0,0),20,sides=4)
-        for j in range(8):
-            with local((0,-112,0),(0,45*j,0)):
-                gem((0,0,609),172,309,39,(AZURE,AQUA,BLUE,LILAC))
-        jewel((0,-146,0),274,349,FIRE)
-
-
-def gallery():
-    for s in SIGNS:
-        with local((s*4870,0,0)):
-            for y in range(-4,5):
-                with local((0,y*1020,0)):
-                    lathe([(-227,132),(213,128),(313,69),(741,51),(889,122),(966,71),
-                           (1177,8)], [BRASS,GOLD,STEEL,GOLD,BRASS,LIGHT],6,0)
-                if y<4:
-                    gem((0,y*1020+510,487),306,357,43,BRASS,(0,0,90))
-            for z in (170,815):
-                block((0,0,z),(127,8430,111),GOLD,21)
-            column(0,5120,.91)
-        with local((s*4110,0,0)):
-            block((0,0,4960),(1590,480,239),STEEL,38)
-            tube([(s*431,0,4996),(s*431,0,3934)],62,BRASS)
-            with local(actor='Pendulum_W' if s<0 else 'Pendulum_E'):
-                bell((0,0,2610),1.08,s*18)
-            ring((s*431,0,4851),145,43,GOLD,(90,0,0),12,sides=5)
-    for x in (-3000,0,3000):
-        window(x)
-    for x in (-4500,-1500,1500,4500):
-        with local((x,4950,0)):
-            column(0,2240)
-    lathe([(-21,448),(145,434),(182,461),(269,374),(642,357),(710,446),(798,438),
-           (834,318),(857,295)], [BRASS,GOLD,BRASS,TEAL,BRASS,GOLD,STEEL,AQUA],12,0)
-    ring((0,0,865),218,27,GOLD,n=12)
-    for p,a in radial(8,364,458):
-        with local(p,(0,0,a)):
-            gem(O,82,149,42,AQUA)
-
-
-def crown():
-    for index,(x,y) in enumerate(BELLS):
-        with local(((x-4)*1000,(4-y)*1000,0),actor="Resonant_Bell_"+str(index)):
-            lathe([(-164,458),(235,442),(307,354),(445,311),(1146,255),(1280,326),
-                   (1371,395),(1443,374)], [NIGHT,GOLD,BRASS,BLUE,BRASS,LIGHT,STEEL],8,0)
-            for p,a in radial(4,279,801):
-                with local(p,(0,0,a)):
-                    jewel(O,119,331,AQUA)
-            bell((0,0,1600),.63)
-            gem((0,0,2760),115,238,115,AQUA)
-    for s in SIGNS:
-        with local((s*3750,4700,0)):
-            column(0,3460,1.98)
-            for j in range(3):
-                with local((s*(401+j*312),0,0)):
-                    lathe([(-240-56*j,366),(336+78*j,309),(3080-400*j,218),(3460-j*387,241),
-                           (4940-503*j,26)], [GOLD,NIGHT,BRASS,LIGHT],5,0)
-            banner((0,-738,3000),2320,WINE)
-        with local((s*5170,0,0)):
-            lathe([(-217,417),(172,381),(1780,303),(1980,387),(2610,11)],
-                  [BRASS,BLUE,GOLD,LIGHT],6,0)
-    with local((0,4730,3450)):
-        arch(3200,754,501,19,[BRASS,GOLD,BRASS,RUST])
-        arch(2840,267,388,23,[LIGHT,GOLD])
-        arch(4015,103,265,23,[LIGHT])
-        for j in range(-4,5):
-            with local((0,-517,0),(0,j*18,0)):
-                jewel((0,0,3533),156,377,AQUA)
-        bell((0,-110,487),1.62)
-        tube([(0,0,2491),(0,0,3031)],77,GOLD)
-    with local((0,1100,6430),(14,0,0),actor='Shattered_Oculus'):
-        for start,end,z in [(0,48,68),(56,119,-177),(124,199,0),(205,269,210),(284,359,78)]:
-            with local((0,0,z),(90,0,0)):
-                arch(2940,393,109,6,[LIGHT,GOLD],start,end)
-                arch(3470,87,77,5,[GOLD],start,end)
-        for j in range(22):
-            with local(angles=(0,0,j*360/22+3)):
-                gem((0,3920,50*cos(j)),118,423 if j%2 else 677,96,
-                    LIGHT if j%3 else AQUA,(90,0,0))
-
-
-def firepot(x,y):
-    with local((x,y,0)):
-        lathe([(-117,337),(212,322),(332,173),(755,143),(801,243),(941,384),
-               (1016,413),(1076,401),(1076,326),(981,295)],
-              [STEEL,BRASS,NIGHT,GOLD,BRASS,RUST,LIGHT,BRASS,DARK],9,.57)
-        for k in range(5):
-            with local(angles=(0,0,k*72)):
-                fin([(111,0,1007-11*k,144,122),(175,0,1211+27*k,99,104),(109,54,1412,65,57),
-                     (174,68,1580+101*cos(k),6,7)], FIRE,5)
-        fin([(0,0,1016,164,168),(0,0,1417,143,158),(-76,34,1681,71,77),
-             (83,40,1980,8,7)],FIRE)
-        for j in range(5):
-            gem((203*sin(7*j),115*cos(j),1751+117*j),19,48,16,FIRE)
-
-
-def build_rooms():
-    for i, fn in enumerate([nave,gallery,crown]):
-        pos = [(s*4670, y) for s in SIGNS for y in (-4480,3130)]
-        LIGHTS[ROOMS[i]] = [(x,-y,1470) for x,y in pos]
-        with local(actor=ROOMS[i],scale=(-1,-1,1)):
-            terrace(i)
-            flagstones(i)
-            for s in SIGNS:
-                with local((s*4671,-3721,0),(0,0,0)):
-                    for j in range(7):
-                        a = tau*j/7+.22
-                        u,v = 270*sin(a),232*cos(a)
-                        fin([(u/2,v/2,-34-7*j,73,55),(u,v,110+j*17,85,57),
-                             (u*1.41,v*1.36,193+48*j,4,5)], [TEAL,JADE if j%2 else MINT],4)
-            for x in (-3500,-2500,2500,3500):
-                for y in (-3500,3500):
-                    with local((x,y,15),(0,0,45)):
-                        for a in range(0,360,90):
-                            with local(angles=(0,0,a)):
-                                gem((0,215,0),58,154,9,GOLD,(90,0,0))
-            fn()
-            for x,y in pos:
-                firepot(x,y)
-
-
-def fittings(i):
-    if i==1:
-        return [("Pendulum_W",(3679,3990,0)),("Pendulum_E",(-3679,3990,0))]
-    if i!=2:
-        return []
-    parts = [("Resonant_Bell_"+str(j),((4-x)*1000,(y-4)*1000,0))
-             for j,(x,y) in enumerate(BELLS)]
-    return parts+[("Shattered_Oculus",(0,-1100,6430))]
-
-
-def metadata(pack):
-    doc = dict(units="metres", axes="glTF +X east, +Y up, +Z south. Cells [column,row].",
-               bounds="World AABBs inclusive. Tile origins are NW cell centres.",
-               chambers=[])
-    for i,key in enumerate(ROOMS):
-        offset = V(ORIGINS[i])
-        root = pack.nodes[pack.doc["scenes"][0]["nodes"][i]]
-        boxes = []
-        for obj in [root]+[pack.nodes[j] for j in root.get("children",[])]:
-            at = obj.get("translation",O) if obj!=root else O
-            for prim in pack.doc["meshes"][obj["mesh"]]["primitives"]:
-                acc = pack.doc["accessors"][prim["attributes"]["POSITION"]]
-                boxes.append([[a+b+c for a,b,c in zip(acc[k],offset,at)] for k in ("min","max")])
-        lo = [min(box[0][j] for box in boxes) for j in range(3)]
-        hi = [max(box[1][j] for box in boxes) for j in range(3)]
-        lamps = [[offset.x+x/1000,offset.y+z/1000,offset.z+y/1000] for x,y,z in LIGHTS[key]]
-        doc["chambers"].append(dict(name=key,translation=list(offset),bounds=dict(min=lo,max=hi),
-            tile_origin=list(offset+V((-4,0,-4))),columns=9,rows=9,tile_size=1,
-            los_cells=LOS[i],bell_pillars=BELLS if i==2 else [],brazier_lights=lamps,
-            anchors=[(0,7),(6,0)] if i==1 else [],fittings=[k for k,_ in fittings(i)]))
-    META.write_text(json.dumps(doc,indent=2)+"\n")
 
 
 def bind(pack, name, parent, child):
@@ -400,8 +92,8 @@ def bind(pack, name, parent, child):
 def export(path):
     pack = loom.Pack()
     roots = []
-    for i, key in enumerate(ROOMS if path==WORLD else CAST_IDS):
-        at = ORIGINS[i] if path==WORLD else (3*i,0,0)
+    for i, key in enumerate(CAST_IDS):
+        at = (3*i,0,0)
         node = pack.node(key,translation=at)
         roots.append(node)
         if key in PIVOTS:
@@ -411,10 +103,6 @@ def export(path):
             pack.mesh(key,child)
         else:
             pack.mesh(key,node)
-            if path==WORLD:
-                for part,pivot in fittings(i):
-                    joint = pack.node(part,node,translation=loom.xyz(pivot))
-                    pack.mesh(part,joint,pivot)
     pack.doc.update(scene=0,scenes=[dict(name=path.stem,nodes=roots)],
                     buffers=[dict(byteLength=len(pack.binary))])
     data = json.dumps(pack.doc,separators=(",",":")).encode()
@@ -423,10 +111,7 @@ def export(path):
     path.write_bytes(struct.pack("<4sIII4s",b"glTF",2,size,len(data),b"JSON")+data+
                      struct.pack("<I4s",len(pack.binary),b"BIN\0")+pack.binary)
     print(path.name,size,{k:sum(len(c)//3 for c in m.values()) for k,m in BATCH.items()})
-    if path==WORLD:
-        metadata(pack)
-    elif path==CAST:
-        loom.verify_export(CAST,CAST_IDS[:3])
+    loom.verify_export(path, CAST_IDS[:3])
     BATCH.clear()
 
 
@@ -508,12 +193,8 @@ def pack_png(path):
 
 def photograph(path):
     scene = setup(path)
-    if path==WORLD:
-        w,h,title = 1600,900,"dungeon_belfry"
-        width,look,eye = stage_world()
-    else:
-        w,h,title = 1800,1000,"act1_cast"
-        width,look,eye = stage_cast()
+    w,h,title = 1800,1000,"act1_cast"
+    width,look,eye = stage_cast()
     scene.camera.location = V(look)+V(eye)
     scene.camera.rotation_euler = V(eye).to_track_quat("Z","Y").to_euler()
     scene.camera.data.ortho_scale = width
@@ -523,37 +204,23 @@ def photograph(path):
     pack_png(Path(scene.render.filepath))
 
 
-def stage_world():
-    floor(-3.2,(.009,.017,.058))
-    for entry,(x,y,z,rot) in zip(json.loads(META.read_text())["chambers"],
-                                [(-12.15,-3,0,25),(12.15,-3,0,-25),(0,5,0,0)]):
-        root = bpy.data.objects[entry["name"]]
-        root.location = (x,y,z)
-        root.rotation_mode = 'XYZ'
-        root.rotation_euler.z = radians(rot)
-        bpy.context.view_layer.update()
-        for at in entry["brazier_lights"]:
-            a,b,c = V(at)-V(entry["translation"])
-            lamp(root.matrix_world @ V((a,-c,b)),1000,(1,.213,.023),.61)
-        lamp((x-5,y-4,z+10),1010,(1,.65,.32),5,(x,y,z))
-        lamp((x+4,y+6,z+9),2800,(.28,.6,1),4,(x,y,z+1))
-        lamp((x,y+3,-2.4),1650,(.09,.34,1),2)
-    lamp((-19,-6,9),1320,(1,.64,.27),5,(-13,0,0))
-    return 42.4,(0,.92,1.24),(0,-40,30)
-
-
 def main():
-    for path,which in [(WORLD,"--world"),(CAST,"--cast")]:
-        if ({"--world","--cast"} & set(sys.argv)) and which not in sys.argv:
-            continue
-        if "--render" not in sys.argv:
-            (build_rooms if path==WORLD else build_cast)()
-            export(path)
-        if "--mesh" not in sys.argv:
-            photograph(path)
-
-
-
+    args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+    if "--world" in args or "--cast" not in args:
+        # Keep the original entry point, with one source of truth for both spines.
+        from build_dungeon_spines import main as build_world
+        flags = [] if "--mesh" in args else ["--render"]
+        if "--render" in args:
+            flags.append("--preview-only")
+        if "--draft" in args and "--mesh" not in args:
+            flags.append("--draft")
+        build_world(flags)
+    if "--cast" in args or "--world" not in args:
+        if "--render" not in args:
+            build_cast()
+            export(CAST)
+        if "--mesh" not in args:
+            photograph(CAST)
 
 
 def hero_stance(i):

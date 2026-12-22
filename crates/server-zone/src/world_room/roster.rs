@@ -257,9 +257,9 @@ impl FreeWorldActor {
         realm: &'static str,
     ) -> Result<(), &'static str> {
         const INVALID: &str = "combat_unavailable";
-        let (schema, mut battle): (u16, ActiveBattle) =
+        let (schema, saved): (u16, sim_core::DescentCheckpoint) =
             serde_json::from_str(&data.checkpoint).map_err(|_| INVALID)?;
-        battle.validate_checkpoint()?;
+        let mut battle = saved.into_battle()?;
         let d = battle.dungeon();
         if (d.run, d.revision, battle.mob_id(), d.tier)
             != (data.run, data.revision, data.mob, data.tier)

@@ -7,6 +7,7 @@ use crate::{
     },
     world_state::tests::{encounter, joined},
 };
+use bevy_math::Vec3;
 use std::mem::offset_of;
 
 #[test]
@@ -32,15 +33,15 @@ fn wgsl_frame_fields_are_identical_to_the_rust_abi() {
         };
     }
     layout!(view_proj=>0, light_vp=>64, cam_pos=>128, cam_ray_inv_dist=>144,
-        climate=>160, biome=>176, arena=>192, arena_rows=>208, lanterns=>336, u_time=>432, sun_dir=>448);
+        climate=>160, biome=>176, arena=>192, arena_rows=>208, lanterns=>336, u_time=>432, sun_dir=>448, combat_fx=>464);
     assert_eq!(align_of::<FrameUniforms>(), 16);
-    assert_eq!(size_of::<FrameUniforms>(), 464);
+    assert_eq!(size_of::<FrameUniforms>(), 480);
     assert_eq!(size_of::<Lane>(), 16);
 }
 
 #[test]
 fn every_word_in_the_borrowed_slice_reaches_its_little_endian_byte_offset() {
-    let mut next = (1_u16..=116).map(f32::from);
+    let mut next = (1_u16..=120).map(f32::from);
     let mut word = || next.next().unwrap_or_default();
     let frame = FrameUniforms {
         view_proj: std::array::from_fn(|_| word()),
@@ -54,9 +55,10 @@ fn every_word_in_the_borrowed_slice_reaches_its_little_endian_byte_offset() {
         lanterns: std::array::from_fn(|_| std::array::from_fn(|_| word())),
         u_time: std::array::from_fn(|_| word()),
         sun_dir: std::array::from_fn(|_| word()),
+        combat_fx: std::array::from_fn(|_| word()),
     };
     let actual = frame.words().map(f32::to_ne_bytes);
-    let expected: Vec<_> = (1_u16..=116)
+    let expected: Vec<_> = (1_u16..=120)
         .flat_map(|i| f32::from(i).to_le_bytes())
         .collect();
     assert_eq!(actual.as_flattened(), &expected);
@@ -69,7 +71,7 @@ fn day_and_night_match_gl_camera_and_shadow_with_only_depth_remapped() {
         client.state_mut().zone.climate = [day, 3., 0.75, 1.];
         let s = client.state();
         let view = Frustum::new(s.camera.view_proj(1.6));
-        let light = FrameLight::new(&s, 8., Shadow::matrix(&s));
+        let light = FrameLight::new(&s, 8., Shadow::matrix(&s), view.vp);
         let frame = FrameUniforms::new(FrameView {
             state: &s,
             view: &view,
@@ -108,7 +110,7 @@ fn two_padded_arena_layers_and_reduced_motion_are_preserved() {
     client.state_mut().ui.reduced_motion = true;
     let s = client.state();
     let view = Frustum::new(s.camera.view_proj(1.6));
-    let light = FrameLight::new(&s, 0., Shadow::matrix(&s));
+    let light = FrameLight::new(&s, 0., Shadow::matrix(&s), view.vp);
     let frame = FrameUniforms::new(FrameView {
         state: &s,
         view: &view,
@@ -123,6 +125,12 @@ fn two_padded_arena_layers_and_reduced_motion_are_preserved() {
     expected[0] = 5.;
     expected[12] = 4097.;
     expected[28] = 4096.;
+    let actor = s.combat.tactics.visual[0].pos + Vec3::Y * 0.96;
+    let clip = view.vp * actor.extend(1.);
+    let projected = [clip.x / clip.w, clip.y / clip.w, clip.w];
+    expected[13..16].copy_from_slice(&projected);
+    expected[29..].copy_from_slice(&projected);
     assert_eq!(frame.arena_rows, expected);
+    assert_eq!(frame.combat_fx, [0., 1., 0., 1.15]);
     assert_eq!(frame.u_time, [0.; 4]);
 }

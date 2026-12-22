@@ -94,14 +94,13 @@ fn canonical_layouts_are_unchanged() {
     for id in 1..=7 {
         all.extend((0..4).filter_map(|r| Layout::new(BoardId(id), r)));
     }
-    let crypt = (0..3).filter_map(|r| Layout::new(BoardId(3), r));
-    let belfry =
-        (1..=3).filter_map(|n| Some(Layout::new(BoardId(7), 2 * u8::from(n == 2))?.chamber(n)));
-    all.extend(crypt.chain(belfry));
+    for bell in [false, true] {
+        all.extend((1..=3).map(|stage| spine::board(stage, bell)));
+    }
     assert_eq!(all.len(), 34);
     let golden = all.iter().fold(0, |h, b| sim_math::mix_seed(h ^ digest(b)));
     assert_eq!(
-        golden, 14_155_366_530_778_649_434,
+        golden, 3_737_502_738_090_276_019,
         "authored boards are a saved contract"
     );
 }
@@ -213,7 +212,11 @@ fn only_public_patrols_generate_and_a_rematch_moves_everyone() -> Result<(), &'s
         let b = room.battle(HERO).ok_or("battle")?.clone();
         let public = !matches!(mob, 6 | 14);
         assert_eq!(b.arena.genesis.is_some(), public, "{mob}");
-        assert_eq!(b.board().0.0 >= FIRST_GENERATED, public, "{mob}");
+        assert_eq!(
+            (FIRST_GENERATED..FIRST_GENERATED + 6).contains(&b.board().0.0),
+            public,
+            "{mob}"
+        );
         assert_eq!(b.pack.board_id, b.board().0);
         b.validate_checkpoint()?;
         for (u, p) in b.units[1..].iter().zip(b.red_slots) {
