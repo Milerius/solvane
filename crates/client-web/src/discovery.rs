@@ -57,6 +57,18 @@ impl Game {
         Ok(true)
     }
 
+    /// Mount number under the local hero, or zero on foot.
+    pub fn mounted(&self) -> u8 {
+        let app = self.0.borrow();
+        let ride = app.world.state().hero.local.ride;
+        ride.active().map_or(0, |m| m as u8)
+    }
+
+    /// Ask to mount or dismount. The room decides and replies in the snapshot.
+    pub fn toggle_mount(&self) -> JsResult {
+        self.0.borrow_mut().send(Intent::ToggleMount)
+    }
+
     /// Current patrol position in metres, including its movement since map export.
     pub fn patrol_position(&self, id: u8) -> Vec<f32> {
         let app = self.0.borrow();

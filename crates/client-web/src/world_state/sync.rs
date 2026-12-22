@@ -380,6 +380,8 @@ impl StateMut<'_> {
         }
         p.space = space;
         p.aboard_skiff = peer.aboard_skiff;
+        self.hero.local.ride = peer.ride;
+        p.set_ride(peer.ride);
         p.attuned_mask = self.zone.mask;
         p.region = peer.region;
         if ack < self.net.last_motion && !snap {

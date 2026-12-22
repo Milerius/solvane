@@ -123,3 +123,33 @@ fn mount_canopy_maul_on_all_rigs() -> Result<(), &'static str> {
 fn mount_bark_sun_on_all_rigs() -> Result<(), &'static str> {
     check_mount(5, 2, "offhand_bark_sun", 3596)
 }
+
+#[test]
+fn a_saddle_only_unpacks_a_known_mount_into_its_own_mesh() -> Result<(), &'static str> {
+    let mut words = [0.; saddle::WORDS];
+    for (word, i) in words.iter_mut().zip(0_u16..) {
+        *word = f32::from(i);
+    }
+    for unknown in [0, 4, u8::MAX] {
+        assert!(Saddle::unpack(unknown, &words).is_none());
+    }
+    let mut heroes = Heroes::new();
+    for kind in 1..=3 {
+        let s = Saddle::unpack(kind, &words).ok_or("mount")?;
+        assert_eq!(s.pose.bones[31][15].to_bits(), 511_f32.to_bits());
+        assert_eq!(s.seat.w_axis, glam::Vec4::new(524., 525., 526., 527.));
+        assert_eq!(
+            s.joints[17].map(f32::to_bits),
+            [596., 597., 598., 599.].map(f32::to_bits)
+        );
+        let seat = heroes.mount(s, Vec3::X, Mat4::IDENTITY, true);
+        assert_eq!(seat.w_axis.w.to_bits(), 527_f32.to_bits());
+        let key = heroes.keys.last().ok_or("queued")?;
+        assert_eq!(key.body(), (MOUNTS, usize::from(kind) - 1));
+        assert!(!key.seated && key.shadow && key.gear == [0; 4]);
+    }
+    assert_eq!(heroes.visible_peers(), 0, "animals are not players");
+    let radii: Vec<_> = heroes.contacts().map(|(_, r, _)| r.to_bits()).collect();
+    assert_eq!(radii, [0.95_f32.to_bits(); 3]);
+    Ok(())
+}

@@ -63,6 +63,7 @@ impl Checkpoints {
             pos: p.pos,
             yaw_mrad: p.yaw_mrad,
             attuned: p.attuned_mask,
+            mounted: p.ride.mounted,
         };
         let visits = delta
             | self

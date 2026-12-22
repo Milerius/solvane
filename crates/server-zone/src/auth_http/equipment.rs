@@ -2,7 +2,7 @@
 use serde_json::{Value, json};
 use server_db::{GEAR, PANOPLIES};
 
-pub(super) const REV: &str = "act1.27.1";
+pub(super) const REV: &str = "act1.29.1";
 pub(super) const KEYS: [&str; 12] = [
     "head",
     "cloak",
@@ -15,7 +15,7 @@ pub(super) const KEYS: [&str; 12] = [
     "ring1",
     "ring2",
     "charm",
-    "companion",
+    "mount",
 ];
 const WEIGHT: [u32; 12] = [100, 90, 100, 80, 80, 120, 80, 90, 60, 60, 70, 0];
 const GRADES: [&str; 7] = [
@@ -45,7 +45,7 @@ pub(super) fn extend(v: &mut Value) {
             .enumerate()
             .map(|(code, key)| {
                 let model = kernel::paperdoll::VISUAL.iter().position(|&n| n == code);
-                let mut row = json!({"code":code,"key":key,"enabled":code!=11,"mask":1u16<<code,
+                let mut row = json!({"code":code,"key":key,"enabled":true,"mask":1u16<<code,
             "weight":WEIGHT[code],"model_index":model});
                 if code == 2 {
                     row["two_hand_weight"] = json!(180);
@@ -111,6 +111,8 @@ pub(super) fn gear() -> Vec<Value> {
                 RIDERS[s.riders.trailing_zeros() as usize].1
             } else if let Some(i) = g.set {
                 PANOPLIES[i].name
+            } else if slot == 11 {
+                "Rideable mount"
             } else {
                 "Dawnbreak practice equipment"
             };

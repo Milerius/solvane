@@ -104,6 +104,7 @@ pub(super) fn build_json(b: &server_db::Build) -> Value {
     v["slots"] = json!(b.slots);
     v["equipment_items"] = json!(b.slots);
     v["version"] = json!(b.version);
+    v["mount_stalls"] = json!(b.stalls());
     v["stats"]["initiative"] = json!(b.initiative);
     v["stats"]["resist"] = json!(b.grants.resist);
     v["gear_bonus"] = json!(b.grants);

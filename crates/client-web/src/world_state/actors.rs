@@ -12,6 +12,7 @@ pub(super) struct RemotePeer {
     class: ClassId,
     appearance: [u8; 12],
     equipment: [u8; 4],
+    ride: kernel::mount::Ride,
 }
 
 #[derive(Component, Clone, Copy)]
@@ -188,6 +189,7 @@ impl RemotePeer {
             name: peer.name,
             appearance: peer.appearance,
             equipment: peer.equipment,
+            ride: peer.ride,
         }
     }
 
@@ -395,6 +397,7 @@ fn extract_peer(
         slot.name.clone_from(&peer.name);
         slot.appearance = peer.appearance;
         slot.equipment = peer.equipment;
+        slot.ride = peer.ride;
     } else if !pose.is_changed() && !gait.is_changed() {
         return;
     }

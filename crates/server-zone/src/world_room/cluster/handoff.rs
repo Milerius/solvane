@@ -101,6 +101,7 @@ fn pose(p: &WorldPeerState) -> SavedPosition {
         pos: p.pos,
         yaw_mrad: p.yaw_mrad,
         attuned: p.attuned_mask,
+        mounted: p.ride.mounted,
     }
 }
 
@@ -174,6 +175,7 @@ impl FreeWorldActor {
                 || proof.position.pos != seat.entity.2.pos
                 || proof.position.yaw_mrad != seat.entity.2.yaw_mrad
                 || proof.combat_lease != seat.entity.5.battle_id
+                || proof.position.mounted != seat.entity.3.ride.mounted
                 || self.sessions.contains_key(&seat.socket)
                 || sim_core::player_state(&mut self.world, seat.entity.0.char_id).is_some()
             {

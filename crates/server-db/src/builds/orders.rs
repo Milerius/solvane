@@ -5,7 +5,7 @@ use super::{
 };
 use crate::sql::CachedSql;
 use auth::StoreError;
-use kernel::{AccountId, CharId};
+use kernel::{AccountId, CharId, mount::Mount};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
 
@@ -68,7 +68,7 @@ impl DbReactor {
         busy: bool,
     ) -> Result<Build, StoreError> {
         self.write(move |db| {
-            let h = character(db, owner, id, false)?;
+            let mut h = character(db, owner, id, false)?;
             if let Some(request) = order.request
                 && let Some(b) = order.replay(db, id, request)?
             {
@@ -84,6 +84,9 @@ impl DbReactor {
             }
             let mut gear = build.slots;
             let next = order.key.as_deref().map(item).transpose()?;
+            if let Some(mount) = next.and_then(|g| Mount::from_key(g.id)) {
+                super::mounts::stable(db, &mut h, mount, order.preview)?;
+            }
             *gear.get_mut(order.slot).ok_or(INVALID)? = next.map(|g| g.id);
             let mut displaced = None;
             if order.slot == 2 && next.is_some_and(|g| g.two_handed) {

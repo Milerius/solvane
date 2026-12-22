@@ -5,6 +5,7 @@ import { setBadge } from './sets.js?v=32';
 import { fighting, get, inWorld, node, notice, regionLabel, regionNames, sessionState, set, tr } from '../state.js?v=32';
 import { bonuses, charmIcon, gearOf, itemIcon, pieceName, prices, slotKeys, socketName } from './inventory.js?v=32';
 import { dungeonAccess, errorKey, itemsById, loadCatalog, rememberHero, request } from '../api.js?v=32';
+import { mounts } from '../mounts.js?v=32';
 import { gauge } from './widgets.js?v=32';
 import { ui, words } from './catalog.js?v=32';
 
@@ -124,7 +125,9 @@ function sheetActions(game,requests) {
   }
   function equip(item,remove,at) {
     const hero=sessionState.character, slot=at ?? itemSlot(hero,item);
-    if(!(hero.inventory[item.id]>0) || (worn(hero)[slot]===item.id)!==remove || conflict(hero,item,slot)) return;
+    // The first saddling claims an open stall, so the bag can still be empty.
+    const stall=mounts.findIndex(m=>m.key===item.id), owned=hero.inventory[item.id]>0 || !!hero.mount_stalls?.[stall];
+    if(!(owned || remove) || (worn(hero)[slot]===item.id)!==remove || conflict(hero,item,slot)) return;
     const fields=equipFields(hero,slot,remove?null:item.id);
     if(fields.expected_version) fields.request_id=requestId();
     return apply('equip',fields);

@@ -104,6 +104,7 @@ fn world_client_round_trips_and_rejects_suffixes() -> Result<(), WireError> {
         WorldClientIntent::WarpWaystone(RegionId::Aethelwood),
         WorldClientIntent::ToggleShrineDoor,
         WorldClientIntent::ToggleSkiff,
+        WorldClientIntent::ToggleMount,
         WorldClientIntent::TravelDawnbreak { to_mainland: true },
         WorldClientIntent::TravelDawnbreak { to_mainland: false },
         WorldClientIntent::SetRunMode(false),
@@ -158,7 +159,21 @@ fn world_server_round_trips_and_rejects_suffixes() -> Result<(), WireError> {
 
 #[test]
 fn combat_and_legacy_world_versions_are_rejected_in_both_directions() -> postcard::Result<()> {
-    for version in [crate::PROTOCOL_VERSION, 2, 3, 4, 5, 6, 7, 8, 9, 10] {
+    for version in [
+        crate::PROTOCOL_VERSION,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+    ] {
         check_incompatible(version)?;
     }
     Ok(())
@@ -211,5 +226,48 @@ fn act_one_postcard_tags_match_the_render_catalog() -> postcard::Result<()> {
     ]) {
         assert_eq!(postcard::to_allocvec(&kind)?, [code]);
     }
+    Ok(())
+}
+
+#[test]
+fn a_mounted_peer_round_trips_and_a_full_view_stays_within_one_frame() -> Result<(), WireError> {
+    use kernel::mount::{Mount, Ride};
+    let WorldServerEnvelope::Welcome { players, .. } = welcome(WORLD_PROTOCOL_VERSION) else {
+        return Err(WireError::InvalidBattle);
+    };
+    let row = |ride, i: u64| WorldPeerState {
+        char_id: CharId(1000 + i),
+        name: "Twenty letters long.".into(),
+        ride,
+        ..players[0].clone()
+    };
+    let rides = Mount::ALL.map(|mount| Ride {
+        mount: Some(mount),
+        mounted: true,
+    });
+    let frame = |players| WorldServerEnvelope::Snapshot {
+        last_seq: u64::MAX,
+        tick: u64::MAX,
+        total_online: u16::MAX,
+        server_tick_us: u16::MAX,
+        skiff: (&sim_core::SkiffState::default()).into(),
+        players,
+        satchel: [u16::MAX; 3],
+        harvest_ready_mask: u64::MAX,
+        emotes: vec![],
+        mobs: sim_core::CombatRoom::default().mobs(),
+    };
+    let mounted = frame((0..49).map(|i| row(rides[(i % 3) as usize], i)).collect());
+    let bytes = encode_world_server(&mounted)?;
+    assert_eq!(decode_world_server(&bytes)?, mounted);
+    assert!(bytes.len() <= 4096, "{}", bytes.len());
+    let on_foot = frame((0..49).map(|i| row(Ride::default(), i)).collect());
+    // One byte per rider beyond the empty saddle.
+    assert_eq!(bytes.len(), encode_world_server(&on_foot)?.len() + 49);
+    assert_eq!(
+        postcard::to_allocvec(&WorldClientIntent::ToggleMount)
+            .map_err(|_| WireError::InvalidBattle)?,
+        [32]
+    );
     Ok(())
 }

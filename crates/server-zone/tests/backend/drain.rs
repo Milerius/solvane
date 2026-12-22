@@ -14,6 +14,7 @@ pub(super) async fn placement(fixture: &Fixture, server: &Server) -> Result<(Str
         pos: CombatRoom::default().mobs()[0].pos,
         yaw_mrad: 1571,
         attuned: 3,
+        mounted: false,
     };
     db.save_positions(vec![(AccountId(1), CharId(1), pose, 0)])
         .await?;

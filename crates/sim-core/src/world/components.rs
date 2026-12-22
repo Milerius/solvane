@@ -5,7 +5,7 @@ use super::{
     WorldPos, equipment_for_join, is_bot_id,
 };
 use bevy_ecs::prelude::{Bundle, Component, Entity, World};
-use kernel::MatchId;
+use kernel::{MatchId, mount::Ride};
 
 /// Stable character identity, independent of the ECS allocation order.
 #[derive(Component, Debug)]
@@ -49,6 +49,8 @@ pub struct Locomotion {
     pub aboard_skiff: bool,
     /// Horizontal speed in millimeters per second.
     pub speed_mm_s: u16,
+    /// Equipped mount and saddle state.
+    pub ride: Ride,
     /// Whether the player is in motion.
     pub moving: bool,
     /// Run when true and walk when false.
@@ -119,6 +121,7 @@ impl Actor {
                 aboard_skiff: false,
                 sprint: true,
                 speed_mm_s: RUN_MM_S,
+                ride: Ride::default(),
                 moving: false,
                 waypoints: vec![],
                 steer_x: 0,
@@ -187,6 +190,7 @@ impl WorldPeerState {
             yaw_mrad: pose.yaw_mrad,
             surface: pose.surface,
             moving: gait.moving,
+            ride: gait.ride,
         }
     }
 }

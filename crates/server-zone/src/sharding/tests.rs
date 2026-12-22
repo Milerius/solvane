@@ -161,6 +161,7 @@ async fn replay(steps: &[Step]) -> Test {
             },
             yaw_mrad: -12,
             attuned: 3,
+            mounted: false,
         },
         visits: 2,
     };

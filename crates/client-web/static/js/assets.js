@@ -1,6 +1,7 @@
 import { installWearables } from './ui/wearables.js?v=32';
 import { api, loadIslandMeta } from './api.js?v=32';
 import { get, heroFiles } from './state.js?v=32';
+import { installMounts } from './mounts.js?v=32';
 
 async function asset(file) {
   const response=await fetch('/assets/'+file+'?v=32',{cache:'no-store'});
@@ -92,6 +93,12 @@ async function stream(game,loadRig) {
   const nature='nature_foliage_pack.glb';
   world.push(textured(nature).then(pack=>upload(game,9,pack)).catch(error=>streamError(nature,error)));
   await Promise.all([...world,...Array.from(heroFiles.keys(),loadRig)]);
+  await loadMounts(game).catch(error=>console.warn('Mounts unavailable',error));
+}
+// Last in line. Riders stay on foot until the stable is resident.
+async function loadMounts(game) {
+  const pack=await textured('mounts_pack.glb');
+  upload(game,18,{...pack,bytes:installMounts(pack.bytes)});
 }
 
 export { asset, loadIsland, rigLoader, stream, textured, upload };

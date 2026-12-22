@@ -18,7 +18,7 @@ async fn preview_displacement_and_receipt_replay_survive_reopen() -> TestResult 
         )
         .await?;
     }
-    let mut order = json!({"char_id":"1","expected_version":"3","catalog_rev":"act1.27.1","slot":2,"item_id":"weapon_practice_mallet"});
+    let mut order = json!({"char_id":"1","expected_version":"3","catalog_rev":"act1.29.1","slot":2,"item_id":"weapon_practice_mallet"});
     let view = request(
         &app,
         "POST /api/character/equip/preview",

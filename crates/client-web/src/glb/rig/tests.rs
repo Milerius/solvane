@@ -30,7 +30,7 @@ fn check_bind_pose(scene: &Scene) -> Result<()> {
         hips: rig.rest[1].w_axis.truncate(),
         ..Frame::default()
     });
-    for matrix in bind.bones {
+    for matrix in bind.bones.into_iter().take(BONES) {
         assert!(Mat4::from_cols_array(&matrix).abs_diff_eq(Mat4::IDENTITY, 1e-6));
     }
     assert_eq!(bind.sockets.len(), 4);
@@ -227,6 +227,51 @@ fn every_order_locks_both_ankles_through_support_even_while_waving() -> Result<(
                 }
             }
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn saddle_joints_reach_the_named_bones_and_hips_rest_on_the_socket() -> Result<()> {
+    const JOINTS: [&str; RIDER_JOINTS] = [
+        "Spine",
+        "Chest",
+        "Neck",
+        "Head",
+        "ShoulderL",
+        "UpperArmL",
+        "ForearmL",
+        "HandL",
+        "ShoulderR",
+        "UpperArmR",
+        "ForearmR",
+        "HandR",
+        "ThighL",
+        "ShinL",
+        "FootL",
+        "ThighR",
+        "ShinR",
+        "FootR",
+    ];
+    for (hero, _) in HEROES {
+        let scene = load(hero, Layout::Skinned)?;
+        let rig = scene.rig.ok_or("skin")?;
+        let rest = [[0., 0., 0., 1.]; RIDER_JOINTS];
+        let pose = rig.seated(0., &rest, None);
+        let hips = rig.inverse[1].inverse().w_axis.truncate();
+        let seat = Mat4::from_cols_array(&pose.bones[1]).transform_point3(hips);
+        assert!(seat.length() < 1e-5, "hips {seat}");
+        for (i, name) in JOINTS.into_iter().enumerate() {
+            let mut turned = rest;
+            turned[i] = Quat::from_rotation_x(0.7).to_array();
+            let moved = rig.seated(0., &turned, None);
+            let first = (0..BONES)
+                .find(|&b| pose.bones[b].map(f32::to_bits) != moved.bones[b].map(f32::to_bits));
+            assert_eq!(scene.nodes[first.ok_or(name)?].name, name);
+        }
+        let hand = |wave| rig.seated(0., &rest, wave).sockets[1].w_axis;
+        assert!(hand(Some(0.7)).distance(hand(None)) > 0.2, "riders wave");
+        assert_eq!(hand(Some(1.5)), hand(None));
     }
     Ok(())
 }

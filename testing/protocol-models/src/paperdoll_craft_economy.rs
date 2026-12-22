@@ -6,7 +6,10 @@ use stateright::{Model, Property};
 #[derive(Clone, Copy)]
 pub(crate) struct Economy;
 
-// Gear codes are from server-db/src/registry.rs. Companion stays disabled.
+// Gear codes are from server-db/src/registry.rs. Slot 11 holds the owned Sun
+// Strider and the Reef Skimmer, whose stall opens at a saved milestone.
+const SKIMMER: u8 = 50;
+const SADDLE: usize = 11;
 const ITEMS: [&[u8]; 12] = [
     &[21],
     &[2],
@@ -19,13 +22,20 @@ const ITEMS: [&[u8]; 12] = [
     &[28, 36],
     &[28, 36],
     &[47],
-    &[],
+    &[49, SKIMMER],
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 enum Lease {
     Idle,
     Reserved,
+}
+
+/// The milestone stall and the persisted saddle flag.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+struct Stable {
+    open: bool,
+    mounted: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -43,6 +53,7 @@ pub(crate) struct Sheet {
     charms: u8,
     receipts: u8,
     bad_rollback: bool,
+    stable: Stable,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -51,11 +62,16 @@ pub(crate) enum Action {
     Retire,
     Equip { slot: usize, item: u8, expected: u8 },
     Craft { tx: u8, fail: bool },
+    OpenStall,
+    ToggleMount,
 }
 
 impl Sheet {
     fn equip(&mut self, slot: usize, item: u8, expected: u8) {
         if self.lease == Lease::Reserved || self.version != expected {
+            return;
+        }
+        if item == SKIMMER && !self.stable.open {
             return;
         }
         let mut next = self.slots;
@@ -84,6 +100,7 @@ impl Sheet {
             }
         }
         self.slots = next;
+        self.stable.mounted &= next[SADDLE] != 0;
         self.version += 1;
     }
 
@@ -137,6 +154,10 @@ impl Model for Economy {
             charms: 0,
             receipts: 0,
             bad_rollback: false,
+            stable: Stable {
+                open: false,
+                mounted: false,
+            },
         }]
     }
 
@@ -146,6 +167,7 @@ impl Model for Economy {
         } else {
             Action::Reserve
         });
+        out.extend([Action::OpenStall, Action::ToggleMount]);
         // Three successful gear changes, in any order with three orders.
         if s.version - s.tonics - s.charms < 3 {
             for (slot, items) in ITEMS.iter().enumerate() {
@@ -170,7 +192,15 @@ impl Model for Economy {
     fn next_state(&self, s: &Sheet, a: Action) -> Option<Sheet> {
         let mut t = *s;
         match a {
-            Action::Reserve => t.lease = Lease::Reserved,
+            // Entering a battle and leaving the saddle are one world step.
+            Action::Reserve => {
+                t.lease = Lease::Reserved;
+                t.stable.mounted = false;
+            }
+            Action::OpenStall => t.stable.open = true,
+            Action::ToggleMount => {
+                t.stable.mounted ^= s.slots[SADDLE] != 0 && s.lease == Lease::Idle;
+            }
             Action::Retire => t.lease = Lease::Idle,
             Action::Equip {
                 slot,
@@ -207,7 +237,12 @@ impl Model for Economy {
             Property::always("two_hand_and_ring_exclusivity", |_, s: &Sheet| {
                 (s.slots[2] != 8 || s.slots[3] == 0)
                     && (s.slots[8] == 0 || s.slots[8] != s.slots[9])
-                    && s.slots[11] == 0
+            }),
+            Property::always("rider_has_a_mount_and_no_battle", |_, s: &Sheet| {
+                !s.stable.mounted || (s.slots[SADDLE] != 0 && s.lease == Lease::Idle)
+            }),
+            Property::always("locked_stall_never_reaches_the_saddle", |_, s: &Sheet| {
+                s.slots[SADDLE] != SKIMMER || s.stable.open
             }),
             Property::always("reserved_build_is_read_only", |_, s: &Sheet| !s.busy_write),
             Property::always("version_conflict_is_read_only", |_, s: &Sheet| {
@@ -222,6 +257,9 @@ impl Model for Economy {
                     && s.marks + 20 * s.charms == 40
                     && s.seals + s.charms == 2
             }),
+            Property::sometimes("rides_an_unlocked_mount", |_, s: &Sheet| {
+                s.stable.mounted && s.slots[SADDLE] == SKIMMER
+            }),
             Property::sometimes("both_grades_and_both_recipes", |_, s: &Sheet| {
                 s.slots[4] == 35 && s.slots[8] == 36 && s.tonics == 2 && s.charms == 1
             }),
@@ -232,7 +270,7 @@ impl Model for Economy {
 impl StatechartView for Economy {
     const NAME: &'static str = "paperdoll_craft_economy";
     fn bounds(&self) -> String {
-        "12 slots, 13 gear IDs, three gear commits, three tonic IDs, one altar ID, repeated failures/retries".into()
+        "12 slots, 15 gear IDs, one locked stall, three gear commits, three tonic IDs, one altar ID, repeated failures/retries".into()
     }
     fn state(s: &Sheet) -> &'static str {
         match (s.tonics > 0, s.charms > 0) {
@@ -250,6 +288,8 @@ impl StatechartView for Economy {
             Action::Equip { .. } => "change equipment",
             Action::Craft { tx: 4, .. } => "forge charm",
             Action::Craft { .. } => "craft tonic",
+            Action::OpenStall => "open stall",
+            Action::ToggleMount => "toggle mount",
         }
     }
 }

@@ -173,6 +173,7 @@ pub enum Layout {
     WorldProps,
     Nature,
     Skinned,
+    Mounts,
 }
 
 fn accessor<'a>(v: &Value, views: &[&'a [u8]]) -> Result<Accessor<'a>> {
@@ -244,10 +245,15 @@ fn primitive<'a>(
     } else {
         attributes[2] = get("TANGENT", Format::Vec4)?;
         attributes[3] = get("TEXCOORD_0", Format::Uv)?;
-        if layout == Layout::Skinned {
+        if matches!(layout, Layout::Skinned | Layout::Mounts) {
+            let joints = if layout == Layout::Mounts {
+                rig::PALETTE
+            } else {
+                rig::BONES
+            };
             attributes[4] = get("JOINTS_0", Format::Bytes)?;
             attributes[5] = get("WEIGHTS_0", Format::Normalized)?;
-            if attributes[4].iter().any(|&i| usize::from(i) >= rig::BONES)
+            if attributes[4].iter().any(|&i| usize::from(i) >= joints)
                 || attributes[5]
                     .as_chunks::<4>()
                     .0

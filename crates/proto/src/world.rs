@@ -11,7 +11,7 @@ pub use sim_core::{
 };
 
 /// Free-World schema negotiated independently of the combat protocol.
-pub const WORLD_PROTOCOL_VERSION: u16 = 13;
+pub const WORLD_PROTOCOL_VERSION: u16 = 14;
 
 /// Browser upgrade token. Envelope schema is negotiated separately in Join.
 pub const WORLD_SUBPROTOCOL: &str = "world.v8";
@@ -160,6 +160,8 @@ pub enum WorldClientIntent {
         /// Committed checkpoint.
         revision: u64,
     },
+    /// Climb onto or leave the mount in paperdoll slot 11.
+    ToggleMount,
 }
 
 /// Saved progression visible to the owning socket.

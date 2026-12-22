@@ -4,7 +4,8 @@ import GamingProofs.ContinentMath
 namespace GamingProofs
 
 /-- An inclusive test at a saturating cap returns that same cap on equality.
-    Covers bank_ap_reserve, both lock_dodge_loss components and capped_damage. -/
+    Covers bank_ap_reserve, both lock_dodge_loss components, capped_damage and
+    ride_speed. -/
 theorem cap_equality_mutant (n limit : Nat) :
     (if n > limit then limit else n) = (if n ≥ limit then limit else n) := by
   split <;> split <;> omega

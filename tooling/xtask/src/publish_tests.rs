@@ -99,6 +99,8 @@ fn sensory_assets_replace_stale_trees_and_publish_only_runtime_textures() -> std
         "equipment_sets_meta.json",
         "equipment_act1_ext_pack.glb",
         "equipment_act1_ext_meta.json",
+        "mounts_pack.glb",
+        "mounts_meta.json",
         "item_icons_adr27_meta.json",
         "monster_portraits_meta.json",
         "dungeon_belfry.glb",
@@ -113,8 +115,11 @@ fn sensory_assets_replace_stale_trees_and_publish_only_runtime_textures() -> std
     for name in packs {
         assert_eq!(fs::read_to_string(dst.join(name))?, name);
     }
-    fs::remove_file(src.join("equipment_act1_ext_meta.json"))?;
-    assert!(copy_runtime_assets(&scratch.0, &scratch.0.join("dist")).is_err());
+    for name in ["mounts_pack.glb", "equipment_act1_ext_meta.json"] {
+        fs::remove_file(src.join(name))?;
+        assert!(copy_runtime_assets(&scratch.0, &scratch.0.join("dist")).is_err());
+        fs::write(src.join(name), name)?;
+    }
     assert!(!dst.join("world_preview.png").exists());
     assert!(!dst.join("audio/old.ogg").exists());
     assert_eq!(

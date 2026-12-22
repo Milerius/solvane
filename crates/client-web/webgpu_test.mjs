@@ -25,8 +25,8 @@ function frame(count=65) {
     for(let c=0;c<4;c++) transforms[4*(c*n+i)+c]=1;
     surfaces.set([1,1,1,1,.5,0,0,0,0,0,0,0,i===1?0:-1],40*i);
   }
-  const bones=new Float32Array(384);
-  for(let i=0;i<24;i++) bones.set(identity,16*i);
+  const bones=new Float32Array(512);
+  for(let i=0;i<32;i++) bones.set(identity,16*i);
   const commands=[
     0,0,3,0,1,3, 26<<16,0,3,1,1,3, 6<<16,0,3,2,1,3,
     15<<16,0,24,3,1,4, 0,0,3,3,1,8, 0,0,4,0,760,16
@@ -254,7 +254,7 @@ test('device loss and uncaptured errors stop all submissions until GL has repain
 
 test('malformed draw ranges, camera, palette and singular matrices stop before encoding',async()=>{
   for(const mutate of [
-    a=>a[0][39]=0,a=>a[1][0]=NaN,a=>a[2][0]=0,a=>a[3][12]=24,
+    a=>a[0][39]=0,a=>a[1][0]=NaN,a=>a[2][0]=0,a=>a[3][12]=1,
     a=>a[5][4]=500,a=>a[5][2]=0xffff_ffff,a=>a[5]=new Uint32Array(5)
   ]) {
     const {boot,calls}=gpuHost();
@@ -335,20 +335,20 @@ test('mipmaps keep original PNG channels and discard pending work on eviction an
   bridge.shutdown();
 });
 
-test('the exact 393216-byte storage floor accommodates 256 independent 24-bone palettes',async()=>{
-  const size=256*24*64;
+test('an exact 524288-byte storage limit accommodates 256 independent 32-bone palettes',async()=>{
+  const size=256*32*64;
   const {boot,calls,badge}=gpuHost({limits:{maxStorageBufferBindingSize:size}});
   const bridge=await prepareWebGPU(boot);
   stage(bridge);
   const args=frame(0);
   args[4]=new Float32Array(size/4);
   for(let offset=0;offset<args[4].length;offset+=16) args[4].set(identity,offset);
-  args[3][40+12]=255*24;
+  args[3][40+12]=255*32;
   assert.equal(bridge.submit(...args),true,badge.title);
   const {resource}=calls.bindings.flatMap(g=>g.entries).find(e=>e.resource.buffer?.label==='Storage 2');
   assert.equal(resource.size,size);
   assert.equal(resource.buffer.size,size);
-  args[4]=new Float32Array(257*24*16);
+  args[4]=new Float32Array(257*32*16);
   assert.equal(bridge.submit(...args),false);
   assert.equal(calls.submit,1);
   assert.match(badge.title,/storage limit/);

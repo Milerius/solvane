@@ -383,7 +383,13 @@ impl Hud {
             let Some(hero) = s.heroes().find(|h| h.id == emote.char_id) else {
                 continue;
             };
-            let Some((x, y)) = project(hero.pos) else {
+            // The seat adds about half a metre to a hero's height.
+            let lift = if hero.ride.active().is_some() {
+                0.55
+            } else {
+                0.
+            };
+            let Some((x, y)) = project(hero.pos + Vec3::Y * lift) else {
                 continue;
             };
             if used == self.bubbles.len() {

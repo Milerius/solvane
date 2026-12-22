@@ -26,7 +26,7 @@ const build={...hero,version:4,level:45,worn,slots:worn,equipment_items:worn,equ
   deck,offhand_locked:true,stats:{...hero.stats,resist:[0,0,0,0]},inventory:Object.fromEntries(items.map(i=>[i.id,1]))};
 const panoplies=Array.from({length:8},(_,i)=>({name:'Set '+i,required_count:5,
   pieces:[worn[0],worn[2],'a','b','c'],thresholds:[{ap:1},{lock:5},{dodge:5},{mp:1}]}));
-const snapshot={...catalog,items,panoplies,catalog_rev:'act1.27.1'};
+const snapshot={...catalog,items,panoplies,catalog_rev:'act1.29.1'};
 const start=(hero=build)=>fixture(hero,0,snapshot,book);
 
 test('all 72 named icons and costs match the six Orders and four tabs',async()=>{
@@ -144,14 +144,14 @@ test('all 44 items resolve in the published atlases and seven exact rarity frame
   grades.forEach((g,i)=>assert.ok(css.includes('[data-rarity='+g+']{--quality:'+colors[i]+'}')));
 });
 
-test('paperdoll columns reflect slot masks, 2H lock, reserved companion and unique equipment',async()=>{
+test('paperdoll columns reflect slot masks, 2H lock, open mount slot and unique equipment',async()=>{
   const {app,get}=await start();
   const columns=get('gear-slots').children.map(row=>row.firstElementChild);
   assert.deepEqual(columns.map(b=>+b.dataset.slot),[0,4,5,6,7,10,1,2,3,8,9,11]);
   assert.equal(columns[8].title,'Locked by 2H Weapon');
   assert.equal(columns[8].disabled,true);
-  assert.equal(columns[11].title,'Act I Reserved');
-  assert.equal(columns[11].disabled,true);
+  assert.match(columns[11].title,/^Mount · /);
+  assert.equal(columns[11].disabled,false);
   assert.equal(get('chase-limits').textContent,'Relic 1/1Epic 1/1');
   assert.match(app.conflict(build,app.itemsById.get('charm_tideglass'),10),/Relic/);
   assert.match(app.conflict({...build,offhand_locked:false},app.itemsById.get('offhand_bark_sun'),3),/Epic/);

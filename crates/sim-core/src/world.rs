@@ -21,18 +21,21 @@ pub mod combat;
 pub mod gameplay;
 mod interest;
 mod motion;
+mod mounts;
 mod navigation;
 mod npcs;
 mod transport;
 
 use bevy_ecs::prelude::*;
-use kernel::{CharId, ClassId, RegionId, SpaceId, SurfaceKind, WorldPos};
+use kernel::{CharId, ClassId, RegionId, SpaceId, SurfaceKind, WorldPos, mount::Ride};
+use mounts::gait_speed;
 use serde::{Deserialize, Serialize};
 
 pub use bots::{BOT_ID_START, BotSwarm, FreeWorld, MAX_BOTS, is_bot_id};
 pub use combat::*;
 pub use gameplay::*;
 pub use interest::{SpatialIndex, snapshot_for_viewer};
+pub use mounts::{equip_mount, restore_ride, toggle_mount};
 pub use navigation::FreeWorldMap;
 use navigation::PathScratch;
 pub use npcs::{NPC_COUNT, npc_pose};
@@ -80,6 +83,8 @@ pub struct WorldPeerState {
     pub surface: SurfaceKind,
     /// Whether to play a locomotion animation.
     pub moving: bool,
+    /// Equipped mount and saddle state.
+    pub ride: Ride,
 }
 
 // Keep the destination string's allocation when refreshing a recycled wire row.
@@ -396,7 +401,7 @@ impl Locomotion {
     /// Change speed while retaining the current route.
     pub fn set_run_mode(&mut self, sprint: bool) {
         self.sprint = sprint;
-        self.speed_mm_s = if sprint { RUN_MM_S } else { WALK_MM_S };
+        self.speed_mm_s = gait_speed(sprint, self.ride);
     }
 }
 

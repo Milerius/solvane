@@ -381,3 +381,50 @@ fn station_lesson_samples_do_not_gate_recipes_but_server_reach_does() {
         assert_eq!(client.state().net.workshop, None);
     }
 }
+
+#[test]
+fn rides_follow_snapshots_for_the_local_hero_and_every_peer() {
+    use kernel::mount::{Mount, Ride};
+    let ride = |mount, mounted| Ride {
+        mount: Some(mount),
+        mounted,
+    };
+    for (mine, theirs, speed) in [
+        (
+            ride(Mount::SunStrider, true),
+            ride(Mount::SkyDrake, true),
+            6.16,
+        ),
+        (
+            ride(Mount::SkyDrake, true),
+            ride(Mount::ReefSkimmer, false),
+            6.82,
+        ),
+        (ride(Mount::SkyDrake, false), Ride::default(), 4.4),
+    ] {
+        let (mut client, mut local) = joined();
+        let mut other = local.clone();
+        other.char_id = CharId(9);
+        local.ride = mine;
+        other.ride = theirs;
+        snapshot(&mut client, vec![local, other.clone()], 1);
+        client.frame(0.1);
+        assert_eq!(client.state().hero.local.ride, mine);
+        let state = client.state();
+        let peer = state.heroes().find(|h| h.id == other.char_id);
+        assert_eq!(peer.map(|h| h.ride), Some(theirs));
+        // Prediction moves at the replicated speed. It never picks its own.
+        client.predict(
+            2,
+            Intent::Steer {
+                dir_x: 100,
+                dir_z: 0,
+            },
+        );
+        client.frame(0.1);
+        let start = client.state().hero.local.pos;
+        client.frame(0.1);
+        let moved = client.state().hero.local.pos.distance(start) / 0.1;
+        assert!((moved - speed).abs() < speed * 0.1, "{moved} vs {speed}");
+    }
+}

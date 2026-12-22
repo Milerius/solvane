@@ -44,6 +44,7 @@ async fn seed(fixture: &Fixture) -> Result<Vec<String>> {
                 pos: sim_core::WAYSTONES[0].1,
                 yaw_mrad: 0,
                 attuned: 1,
+                mounted: false,
             },
             0,
         ));

@@ -10,6 +10,8 @@ mod environment;
 mod limits;
 #[path = "backend/luau.rs"]
 mod luau;
+#[path = "backend/mounts.rs"]
+mod mounts;
 #[path = "backend/privy.rs"]
 mod privy;
 #[path = "backend/quic.rs"]

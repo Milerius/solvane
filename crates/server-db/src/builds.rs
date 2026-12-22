@@ -7,11 +7,14 @@ use auth::{Character, CharacterSummary, StoreError};
 use kernel::{
     AccountId, CharId, ClassId,
     deck::Deck,
+    mount::Mount,
     paperdoll::{Grants, Slots, VISUAL},
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
+mod mounts;
 mod orders;
+pub(super) use mounts::migrate as migrate_mounts;
 pub use orders::EquipmentOrder;
 const INVALID: StoreError = StoreError::InvalidItem;
 fn item(id: &str) -> Result<&'static Item, StoreError> {
@@ -140,6 +143,7 @@ pub(super) fn sync(db: &Connection, h: &Character, old: Option<&Character>) -> D
         if !h.inventory.contains_key("weapon_practice_mallet") {
             db.execute_cached("INSERT INTO equipment_legacy_access SELECT char_id,item_id FROM character_inventory WHERE char_id=?",[id.0])?;
         }
+        mounts::grant(db, id, Mount::SunStrider)?;
     }
     if old.is_none_or(|o| {
         o.level != h.level || o.appearance.to_bytes()[0] != h.appearance.to_bytes()[0]
@@ -326,7 +330,7 @@ fn project_slots(db: &Connection, h: &Character, slots: Slots) -> DbResult<Build
         slots,
         deck: deck(db, h)?,
         version,
-        initiative: class.initiative() + 3 * invested,
+        initiative: class.initiative() + 3 * invested + grants.initiative,
     })
 }
 

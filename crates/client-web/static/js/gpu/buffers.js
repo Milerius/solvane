@@ -39,7 +39,7 @@ function uniforms(device) {
 function validate(words,feet,models,surfaces,bones,commands) {
   const n=models.length/16;
   if(words.length!==116 || words[39]<=0 || feet.length!==4 || !Number.isInteger(n) ||
-     surfaces.length!==40*n || bones.length%384 || commands.length%6) throw Error('Invalid frame layout');
+     surfaces.length!==40*n || bones.length%512 || commands.length%6) throw Error('Invalid frame layout');
   for(const data of [words,feet,models,surfaces,bones]) {
     for(let i=0;i<data.length;i++) if(!Number.isFinite(data[i])) throw Error('Invalid frame value');
   }
@@ -49,7 +49,7 @@ function validate(words,feet,models,surfaces,bones,commands) {
     const det=m[x]*(m[y+1]*m[z+2]-m[y+2]*m[z+1])+m[x+1]*(m[y+2]*m[z]-m[y]*m[z+2])+
       m[x+2]*(m[y]*m[z+1]-m[y+1]*m[z]);
     const base=surfaces[40*i+12];
-    if(!det || (base!==-1 && (!Number.isInteger(base) || base<0 || (base+24)*16>bones.length))) {
+    if(!det || (base!==-1 && (!Number.isInteger(base) || base<0 || (base+32)*16>bones.length))) {
       throw Error('Invalid model or palette');
     }
   }

@@ -224,6 +224,12 @@ fn locomotion(
     let step = step.into_inner();
     let skiff = skiff.into_inner();
     for (mut zone, mut pose, mut gait, lease) in &mut actors {
+        // Every entry path already dismounts. This also covers shard handoffs.
+        if gait.ride.mounted
+            && (lease.battle_id.is_some() || gait.aboard_skiff || zone.space != SpaceId::Exterior)
+        {
+            gait.dismount();
+        }
         if lease.battle_id.is_some() {
             continue;
         }

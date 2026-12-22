@@ -4,6 +4,7 @@ pub mod deck;
 pub mod dungeon;
 pub mod dye_catalog;
 pub mod gear;
+pub mod mount;
 pub mod paperdoll;
 /// Stable workshop recipe code for an equipped item.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

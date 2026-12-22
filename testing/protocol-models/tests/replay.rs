@@ -1,11 +1,15 @@
 //! Run real ECS commands through a fresh two-seat patrol and a managed visit.
-use kernel::{CellCoord, CharId, ClassId, Team};
+use kernel::{
+    CellCoord, CharId, ClassId, Team,
+    mount::{Mount, Ride},
+};
 use sim_core::{
     ActiveBattle, ActorIdentity,
     BattleAction::{self, *},
     BattlePhase, BattlePreview, BattleStatus, CombatLease, CombatRoom, Facing, HeroStats,
     SILENT_CRYPT, SpaceMembership, TileMark, WorldTransform, add_free_player, challenge_mob,
-    descend, join_battle, remove_free_player, spawn_valdoria_world, step_free_world,
+    descend, equip_mount, join_battle, player_state, remove_free_player, spawn_valdoria_world,
+    step_free_world, toggle_mount,
 };
 
 const A: CharId = CharId(101);
@@ -294,4 +298,35 @@ fn offline_pass_then_personal_expiry_and_last_retreat() -> Replay {
 #[test]
 fn defeat_by_enemy_turns_releases_both_heroes() -> Replay {
     terminal_patrol(false)
+}
+
+// The saddle steps of paperdoll_craft_economy on the live schedule.
+#[test]
+fn a_battle_empties_the_saddle_and_refuses_it_until_release() -> Replay {
+    let mut world = spawn_valdoria_world();
+    let mob = world.resource::<CombatRoom>().mobs()[1];
+    add_free_player(&mut world, A, "Mage".into(), ClassId::RIFTWEAVER);
+    for mut pose in world.query::<&mut WorldTransform>().iter_mut(&mut world) {
+        pose.pos = mob.pos;
+    }
+    assert_eq!(toggle_mount(&mut world, A), Err("mount_unequipped"));
+    equip_mount(&mut world, A, Some(Mount::ReefSkimmer));
+    assert!(toggle_mount(&mut world, A)?.mounted);
+    challenge_mob(&mut world, A, mob.id, stats())?;
+    let saddle = |world: &mut _| player_state(world, A).map(|p| p.ride);
+    let idle = Ride {
+        mount: Some(Mount::ReefSkimmer),
+        mounted: false,
+    };
+    assert_eq!(saddle(&mut world), Some(idle));
+    assert_eq!(toggle_mount(&mut world, A), Err("combat_busy"));
+    let b = world.resource::<CombatRoom>().battle(A).ok_or("battle")?;
+    let b = win(b.after_for(A, CombatReady)?)?;
+    world.resource_mut::<CombatRoom>().commit(b);
+    step_free_world(&mut world, 100);
+    assert_eq!(saddle(&mut world), Some(idle), "nobody remounts by itself");
+    assert!(toggle_mount(&mut world, A)?.mounted);
+    equip_mount(&mut world, A, None);
+    assert_eq!(saddle(&mut world), Some(Ride::default()));
+    Ok(())
 }

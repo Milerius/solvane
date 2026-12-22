@@ -26,8 +26,8 @@ pub enum Slot {
     Ring2 = 9,
     /// Charm.
     Charm = 10,
-    /// Companion.
-    Companion = 11,
+    /// Rideable mount.
+    Mount = 11,
 }
 /// Stable Rarity indices.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -75,6 +75,9 @@ pub struct Grants {
     pub resist: [u8; 4],
     /// Four signatures followed by Ember and Dew.
     pub riders: u8,
+    /// Turn priority. Receipts written before mounts lack this field.
+    #[serde(default)]
+    pub initiative: u16,
 }
 impl Grants {
     /// Combine disjoint slot and threshold grants.
@@ -85,6 +88,7 @@ impl Grants {
         self.ap += other.ap;
         self.mp += other.mp;
         self.mastery += other.mastery;
+        self.initiative += other.initiative;
         self.riders |= other.riders;
         for i in 0..4 {
             self.elements[i] += other.elements[i];
