@@ -121,7 +121,7 @@ Scale horizontally across `us-east`, `eu-west`, and `ap-northeast`, harden secur
 
 ## Milestone M6: Living Immersion, Voiced Cinematics, Day/Night Weather, Next-Gen Graphics & Rideable Mounts / Dragons [WAVE 28 LIVE -> WAVE 29 NEXT]
 
-Elevate Solvane into a living, breathing AAA tactical MMORPG from the very first second a player arrives.
+- [x] [Solvane Master Lore Bible](docs/design/WORLD_LORE_AND_STORYLINE.md) (T-038). Six volumes connect the opening quests to the five acts of the Seven Tolls. Interactive Library shelves, new voyages and later encounters are proposed work.
 
 - [x] **Wave 28A - Gilded Successes `[U]`, Cartographic Atlas `[M]`, Voiced Lip-Sync Dialogue & 72-Spell Spellbook `[K]` (LIVE & VERIFIED `?v=31`):**
   - [WAVE_28_SUCCESSES_ATLAS_AND_CINEMATIC_VOICED_DIALOGUE.md](docs/design/WAVE_28_SUCCESSES_ATLAS_AND_CINEMATIC_VOICED_DIALOGUE.md) & [ANKAMA_SPELLBOOK_ICONS_AND_CLASS_IDENTITY_STUDY.md](docs/design/ANKAMA_SPELLBOOK_ICONS_AND_CLASS_IDENTITY_STUDY.md)

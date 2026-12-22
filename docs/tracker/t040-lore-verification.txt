@@ -1,0 +1,22 @@
+T-040  Solvane 7-Volume Master Lore Bible & 3-Model Roundtable Canon  2026-12-22T20:32:00Z
+feat/solvane-lore-bible merged cleanly into main
+
+Collaborative 3-round roundtable between Codex gpt-6.3-astra, Claude Opus 5.6, and Gemini Neon (XHigh), paired with a clean-room REA 7.1.0 study of Dofus 3 Unity and Wakfu (docs/design/ANKAMA_LORE_QUEST_COHERENCE_AND_ENCYCLOPEDIA_REA_STUDY.md).
+
+Volumes locked (81,260 words across Volumes 00-06; 156,747 words including roundtable memos, transcript, legacy archive and REA study):
+- docs/lore/00_SOLVANE_UNIVERSE_BIBLE.md (8,729w)
+- docs/lore/01_THE_SIX_ORDERS_AND_FOUR_WAYS.md (5,984w)
+- docs/lore/02_FACTIONS_AND_CAST.md (11,337w)
+- docs/lore/03_ATLAS_OF_REGIONS_MONSTERS_AND_BOSSES.md (17,512w)
+- docs/lore/04_CHRONICLE_OF_THE_SEVEN_TOLLS.md (24,578w)
+- docs/lore/05_LORE_TO_GAME_INTEGRATION_GUIDE.md (5,997w)
+- docs/lore/06_SUCCESSES_PRESTIGE_AND_GAMIFICATION.md (7,123w)
+- docs/lore/roundtable/ROUNDTABLE_TRANSCRIPT.md + r1/r2 memos (6 files)
+- docs/design/WORLD_LORE_AND_STORYLINE.md (updated index)
+- docs/design/ANKAMA_LORE_QUEST_COHERENCE_AND_ENCYCLOPEDIA_REA_STUDY.md (7,638w)
+
+Verification:
+- just pr-ready PASS (0 forbidden dashes, 0 forbidden strings, workspace laws & i18n OK)
+- 12/12 Stele carvings synchronized verbatim (16 words each) across Volumes 03, 04 and 06
+- 15/15 Library brass plaques (TURN THE PAGE OVER), 4 scrolls and 2 Witness Tomes locked canonically in Volume 04
+- 0 runtime/WASM delta (docs-only canon lock; implementation moves to Wave 37)
