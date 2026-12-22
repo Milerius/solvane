@@ -1,46 +1,48 @@
 # From the shelf to the game
 
-**05 / Lore integration guide** · [Master index](../design/WORLD_LORE_AND_STORYLINE.md) · [Scripts and reveal order](04_CHRONICLE_OF_THE_SEVEN_TOLLS.md) · [Performance cards](02_FACTIONS_AND_CAST.md) · [Field guide](03_ATLAS_OF_REGIONS_MONSTERS_AND_BOSSES.md)
+**05 / Lore integration guide** · [Master index](../design/WORLD_LORE_AND_STORYLINE.md) · [Successes & prestige](06_SUCCESSES_PRESTIGE_AND_GAMIFICATION.md) · [Scripts and reveal order](04_CHRONICLE_OF_THE_SEVEN_TOLLS.md) · [Performance cards](02_FACTIONS_AND_CAST.md) · [Field guide](03_ATLAS_OF_REGIONS_MONSTERS_AND_BOSSES.md) · [Roundtable record](roundtable/ROUNDTABLE_TRANSCRIPT.md)
 
 Start with a single tooth. Win the Ring, inspect the brass bell, find **L01. Third Tooth** in the Library, close the book, change language and read it again. The same dirty paw should turn up on both copies. That small trip exercises the whole route from a verified action to a piece of writing that belongs to a character.
 
-This volume describes future work. **Current** means a contract or asset in this checkout. **Proposed** means a content or engineering decision for a future change. New names in the manuscripts give writers something to call people in private. Map labels, voiced takes, IDs, quest receipts, level bands, combat rules and gear bonuses keep their current meanings.
+This volume describes live contracts and converged future work. **Current** means a contract or asset in this checkout. **Proposed** means a content or engineering decision locked by the Round 3 canon for a future change. Map labels, voiced takes, IDs, quest receipts, level bands, combat rules and gear bonuses keep their current meanings.
 
-[Text](#1-put-each-line-in-one-place) · [Encyclopedia](#2-open-the-encyclopedia-at-the-right-sentence) · [Library](#3-let-readers-find-the-books) · [Voice](#4-carry-a-voice-from-the-kitchen-to-the-quay) · [Act II](#proposed-act-ii-quest-chain) · [Props](#6-give-the-environment-a-memory) · [Checks](#7-evidence-to-attach-to-each-change)
+[Text](#1-put-each-line-in-one-place) · [Atlas & Districts](#2-two-tier-atlas-eight-seals-nine-journeys) · [Encyclopedia](#3-five-tab-zero-dead-end-encyclopedia) · [Guild Hall & Library](#4-grand-guild-hall-library-scoreboards-and-tally-rope) · [Voice & Pacing](#5-carry-a-voice-from-the-kitchen-to-the-quay) · [Voyages & Quests](#6-take-the-next-boat) · [Trivet & Memory](#7-trivet-visibility-and-environment-memory) · [Checks](#8-evidence-to-attach-to-each-change)
+
+---
 
 ## 1. Put each line in one place
 
 | Current source | What it owns | Proposed addition |
 |---|---|---|
-| [English keys](../../crates/i18n/locales/en.ftl) and the four sibling files | Short interface copy, names, original Chronicle titles, place and spell labels | Shared actions such as `lore_turn_over` and a short accessible label for each new interaction |
+| [English keys](../../crates/i18n/locales/en.ftl) and the four sibling files | Short interface copy, names, original Chronicle titles, place and spell labels | Shared action verbs only: `lore_turn_over`, `knock_rail`, `lift_rope`, `emote_two_knocks`, and short accessible interaction labels |
 | [Public lore](../../crates/server-zone/src/auth_http/lore.rs) | Three introductions, with `id`, `name_key`, `region`, English `dialogue` and four `translations` | Keep the introductions available on first meeting. Attach later conversation to the quest and speaker. |
-| [Quest catalog](../../crates/server-zone/src/quests.rs), [targets](../../crates/server-zone/src/quests/metadata.rs) and [steps](../../crates/server-zone/src/quests/steps.rs) | Objectives, prerequisites, evidence, rewards, dialogue order and interaction points | Add a stable key per new beat. Derive the journal, caption, line for recording and replay from that beat. |
-| [Public guide](../../crates/server-zone/src/auth_http/discovery.rs), [equipment](../../crates/server-zone/src/auth_http/equipment.rs), [workshop](../../crates/server-zone/src/auth_http/workshop.rs) and [live content](../../crates/server-zone/src/content_reload/bestiary.rs) | The facts behind the Encyclopedia and catalog | Join a short field note by entity type and ID. Longer readings open separately. |
-| [Act I recording script](ACT_1_STORYLINE_AND_QUESTS.md), [voice builder](../../tools/audio/build_npc_voices.py) and [voice manifest](../../assets/runtime/audio/voices_meta.json) | Existing text, direction, take identity, timing and jaw motion | A separate list for new performances, with its own coverage check |
-| [Chronicle](04_CHRONICLE_OF_THE_SEVEN_TOLLS.md) and [universe bible](00_SOLVANE_UNIVERSE_BIBLE.md) | Authoring copy, private history and intended discoveries | Extract approved lines by hand into reviewed language files. Keep production notes, alternatives and unearned explanations out of play. |
+| [Quest catalog](../../crates/server-zone/src/quests.rs), [targets](../../crates/server-zone/src/quests/metadata.rs) and [steps](../../crates/server-zone/src/quests/steps.rs) | Objectives, prerequisites, evidence, rewards, dialogue order and interaction points | Add a stable key per new beat and atomic quest card. Derive journal, caption, voice take and replay from that beat. |
+| [Public guide](../../crates/server-zone/src/auth_http/discovery.rs), [equipment](../../crates/server-zone/src/auth_http/equipment.rs), [workshop](../../crates/server-zone/src/auth_http/workshop.rs) and [live content](../../crates/server-zone/src/content_reload/bestiary.rs) | The facts behind the Encyclopedia and catalog | Join short field notes by entity type and ID; add `is_boss: bool` and district `name`; populate empty `drop_ids` and 15 bare item `desc` lines. |
+| [Act I recording script](ACT_1_STORYLINE_AND_QUESTS.md), [voice builder](../../tools/audio/build_npc_voices.py) and [voice manifest](../../assets/runtime/audio/voices_meta.json) | Existing 53 recordings, direction, take identity, timing and jaw motion | Separate production manifest for Act II-V chained two-clip takes (`//`) with per-voice word caps. |
+| [Chronicle](04_CHRONICLE_OF_THE_SEVEN_TOLLS.md), [universe bible](00_SOLVANE_UNIVERSE_BIBLE.md) and [prestige bible](06_SUCCESSES_PRESTIGE_AND_GAMIFICATION.md) | Authoring copy, private history, intended discoveries and prestige catalog | Extract approved lines by hand into external `data/lore/locales/` packs. Keep production notes and unearned explanations out of play. |
 
-### Two language budgets
+### Two language budgets (zero WASM growth)
 
-**Current.** [The native build](../../crates/i18n/build.rs) splits a line at its first `=`, trims both sides and places each sorted key once beside its five values. The last decoded offset has to fit in a `u16`. At this revision 490 keys occupy **58,720 of 65,535 UTF-8 bytes**, leaving **6,815** before any other team adds a label. Recount the encoded lengths of the keys once and all five values before each batch. Compression cannot buy more decoded offsets.
+**Current.** [The native build](../../crates/i18n/build.rs) splits a line at its first `=`, trims both sides and places each sorted key once beside its five values. The last decoded offset has to fit in a `u16`. At this revision 490 keys occupy **58,720 of 65,535 UTF-8 bytes**, leaving **6,815 bytes** before any other team adds a label. Recount encoded lengths of the keys once and all five values before each batch. Compression cannot buy more decoded offsets.
 
-[The publisher](../../tooling/xtask/src/publish.rs) writes `dist/assets/locales.tsv`. [The web client](../../crates/client-web/src/locales.rs) installs six nonempty tab-separated cells per row in strictly increasing key order. The localized HTTP view is `/api/locales/en.json` and its language siblings. The checked-in [graphics table](../../crates/i18n/locales.tsv) adds 16 deferred labels. This is why `just pr-ready` reports 506 keys per language. Edit the five `.ftl` sources. Use a single physical line per key, no tabs, duplicate keys, inline annotations or multiline message syntax.
+[The publisher](../../tooling/xtask/src/publish.rs) writes `dist/assets/locales.tsv`. [The web client](../../crates/client-web/src/locales.rs) installs six nonempty tab-separated cells per row in strictly increasing key order. The localized HTTP view is `/api/locales/en.json` and its language siblings. The checked-in [graphics table](../../crates/i18n/locales.tsv) adds 16 deferred labels (`506` keys per language reported by `just pr-ready`). Edit the five `.ftl` sources using a single physical line per key, no tabs, duplicate keys, inline annotations or multiline message syntax.
 
-**Proposed interface example.** Put `lore_turn_over = <value>` in each sibling file. Have a native reader test the verb on an actual page.
+**Proposed interface keys (strictly minimal in `crates/i18n`).** Add only essential shared UI verbs such as `lore_turn_over`, `emote_two_knocks`, and the authored `Q3.1` action labels (`Knock on the rail` / `Lift the rope`) across all five locales:
 
 | en | fr | es | pt | ja |
 |---|---|---|---|---|
 | Turn the page over | Retourne la page | Dale la vuelta a la página | Vire a página | ページを裏返す |
 
-**Proposed reading files.** Use a separate five-file set under `data/lore/locales/{en,fr,es,pt,ja}.ftl`. Keep the same simple line convention. Compile with a host tool, outside the client build. Check the five key sets for equality, nonempty translations, unique IDs, paragraph order, valid entity references, permitted reveal states and a resolvable key for every caption, including sound cues. Reject unknown or missing fields before publication. Keep the server quest text and English transcript in agreement with a fixture test.
+**Proposed on-demand external bundles (`data/lore/locales/`).** Route **100%** of Five Suppers scripts, Act II-V chained dialogues, 3-tone player replies (`sincere / joke / kindness`), Library leaves/scrolls/tomes/codices, Pell & Merren Kitchen & Yard notices, Stele carvings, item micro-stories, and Volume 06 Successes/Titles/Ornaments/Hats into external five-file bundles under `data/lore/locales/{en,fr,es,pt,ja}.ftl`. Never place long prose or prestige strings inside `crates/i18n/locales/*.ftl`. Compile with a host tool outside the client build. Check all five key sets for equality, nonempty translations, unique IDs, paragraph order, valid entity references, permitted reveal states and resolvable sound-cue captions. Reject unknown or missing fields before publication.
 
 ```ftl
 leaf_01_title = Third Tooth
-leaf_01_p1 = In payment for one Warden Cape, I received a pup's third tooth.
-leaf_01_p2 = He came back for it before I had entered it in the ledger.
-leaf_01_p3 = I have closed the account with a dirty paw.
+leaf_01_p1 = A Bell Pup paid his third tooth for a Warden Cape.
+leaf_01_p2 = Before I could enter the sale he came back for the tooth.
+leaf_01_p3 = We settled on a print of his paw.
 ```
 
-A proposed source row for both the rail and the shelf follows. The field key identifies a physical interaction. The prerequisite makes the copy eligible for discovery. Recording the discovery puts it on the shelf.
+A proposed source row binds field interaction, prerequisite evidence, and Library slot cleanly:
 
 ```json
 {
@@ -55,169 +57,228 @@ A proposed source row for both the rail and the shelf follows. The field key ide
 }
 ```
 
-1. Publish public field notes in small, revisioned files such as `assets/lore/<rev>/fr/valdoria.json`. Request a single language on first expansion. Reuse an existing entry and retry affordance while the note loads. A failed note leaves the original card intact.
-2. Keep private pages in the zone service. A proposed authenticated reading request selects a character, locale and leaf ID. Verify ownership and evidence there. Return only eligible text with an ID, revision, locale, title and ordered paragraphs. Keep that response out of public caches. Leave unopened leaves, the solution text and the ending out of search, initial downloads, filenames and achievement descriptions.
-3. Render text nodes in the existing JS windows. Create emphasis from controlled styles and separate paragraphs. Treat content as text throughout. Cancel on close or change of character, language or session. Discard responses from an earlier request even if they arrive last. Clear private in-memory pages on logout. On a missing translation keep a localized retry and the previously working view.
-4. Save the discovery once. A reread changes neither inventory nor the progress of a quest. Field and Library share the same record, including corrected translations. Voice, caption, reading order and text size remain independent controls.
+1. Publish public field notes in small, revisioned files such as `assets/lore/<rev>/fr/valdoria.json`. Request a single language on first expansion. Reuse an existing entry and retry affordance while loading. A failed note leaves the original card intact.
+2. Keep private pages in the zone service. An authenticated reading request selects character, locale and entry ID, verifies ownership and evidence server-side, returns only eligible text, and stays out of public caches. Unread leaves, solution text and the Act V ending stay out of search, initial downloads, filenames and achievement descriptions.
+3. Render text nodes in existing JS windows. Cancel on close or change of character, language or session; discard stale responses; clear private in-memory pages on logout.
+4. Save each discovery once. Field props, Library cases and `[B]` Tab 5 share the same server record across all five languages. Voice, caption, reading order and text size stay independent controls.
 
 ### A zero-byte target for the WASM module
 
-Keep all of the above in host tooling, server data, optional assets and panel JS. Never embed a chapter in Rust, the simulation, a snapshot, a shader, a startup JS string or the default locale table. The client frame loop has no reading work to do. Publish the reading manifest and its assets together. Keep the previous revision available while old clients close their books.
+Keep all reading packs, Library panels, Encyclopedia links, Quick-Claim Chest UI, and 5-piece SVG/CSS Nameplate Ornaments in host tooling, server data, optional assets and panel JS. Never embed chapters, lore notices, or prestige strings in Rust, the simulation, a snapshot, a shader or startup JS.
 
-Take clean `just wasm-build` measurements before and after each text-only implementation wave with identical toolchain, flags and compression. Record both raw `client_web_bg.wasm` bytes and gzipped bytes. Compare the module itself for identity. **Target growth is 0 bytes** for both sizes. Despite the [ratchet](../../ratchets.toml) name `wasm_gzip_kib_max`, [the build gate](../../tooling/xtask/src/main.rs) measures the raw optimized module against 768 KiB (786,432 bytes). Record changes to startup TSV, JS, optional audio and per-page transfers separately. A new interactive space or simulation rule gets its own change and budget. This manuscript adds no executable content.
+Take clean `just wasm-build` measurements before and after each text/UI implementation wave with identical toolchain, flags and compression. Record both raw `client_web_bg.wasm` bytes and gzipped bytes. **Target growth is 0 bytes** for both sizes. Despite the [ratchet](../../ratchets.toml) key `wasm_gzip_kib_max`, [the build gate](../../tooling/xtask/src/main.rs) measures the raw optimized module against 768 KiB (786,432 bytes).
 
-## 2. Open the Encyclopedia at the right sentence
+---
 
-**Current.** Follow `/api/encyclopedia` through [the four tabs](../../crates/client-web/static/js/ui/encyclopedia.js) and [Bestiary](../../crates/client-web/static/js/ui/bestiary.js). `/api/catalog` shares equipment facts. The [registry](../../crates/server-db/src/registry.rs), [monster definitions](../../data/content/monsters.toml), [drops](../../data/content/drops.toml) and [spell definitions](../../data/content/spells.toml) own numbers and membership. No piece of flavor text can grant a spell, define a weakness, award a drop or change a set threshold.
+## 2. Two-tier Atlas: eight seals, nine journeys
 
-| Surface | Join and placement | First acceptance case |
-|---|---|---|
-| Bestiary | `families[].id` for habits, `monsters[].id` for an individual's note. Preserve `family_id`, `kind`, `name_key`, `is_archmonster` and `audio_kind_id`. Put one observation after the existing `lore` and before the expandable account. | Find the Bell Pup by its local name. Gildwing the First has a separate account and the same base kind. Searching for the new observation finds the right row only after it becomes public. |
-| Items & Panoplies | Join `items[].id` below `desc`. Link `panoplies[].id` to its short story. Use `pieces` and `choice_groups` as supplied. | Show the cape's history with either display name. Replacing a piece keeps the current set calculation and preview. No hidden line replaces its acquisition source. |
-| Professions & Recipes | Link an anecdote using the recipe's stable ID. Keep `workshop_recipes`, profession, output, station, ingredients and Tally Altar prices visible. | A reader can follow a piece to its maker and return to the same selection. A charm with no gear output remains readable. |
-| Zones & Dungeons | Join `zones[].id` and `dungeons[].id`. Put a landmark beside `level_range`. Preserve `locked`, `charted_only`, `unlock_quest`, `quest_id`, `requires`, `rooms` and `tiers`. | The Silent Crypt (14) and Belfry of the Bell-Archon (16) keep their combat instructions. A locked island shows a route clue and quest. A field observation never produces a travel button by itself. |
+**Current.** [discovery.rs](../../crates/server-zone/src/auth_http/discovery.rs#L140-L155) publishes **8 `zone_id` rows** (`dawnbreak`, `valdoria`, `solmere`, `aethelwood`, `vaelen_koi`, `coralis`, `rimehold`, `chorus_rift`) with fixed order, names, `level_range`, `unlock_quest`, `charted_only` and `locked` flags, plus a `districts` array filtered by `zone_id` in [encyclopedia.js](../../crates/client-web/static/js/ui/encyclopedia.js#L76-L77). Existing tests index zones by position and pin `chorus_rift` at Lv 110-200.
 
-The [fitting mirror and the wardrobe](03_ATLAS_OF_REGIONS_MONSTERS_AND_BOSSES.md#counter-labels-and-stable-doors) use different naming conventions. An `equip_` pattern such as *Brass Astrolabe* is a fitting label. It cannot grant an equippable item or substitute for Dovei's Tea Astrolabe in a quest.
+**Proposed Two-Tier Atlas Contract (zero schema breaks).** Keep all **8 live `zone_id` rows byte-identical** (same keys, order, names, level bands and frontier locks). Host all **9 distinct regional journeys** and their side roads as explicit **`districts` rows** (`id`, `name`, `zone_id`, `level_range`, `unlock_quest`, `locked`) behind those 8 existing seals. No new top-level `zone_id` is required, no published level band moves, and the main road runs **Lv 1 to 100 without a gap** while the four live frontier charts keep their exact bands as side roads beside it.
 
-**Family routing.** Use `sun_meadow`, `briar_thorn`, `hollow`, `clockwork` and `salt_reef` for the first five families. `archmonsters` is a filter across families. The seventeen base rows use IDs 0 through 16. The five champion rows use 17 through 21. For example, Bramblemaw the Untamed is row 18 with kind 2, the Thorn-Wisp. The [live overlay](../../crates/server-zone/src/content_reload/bestiary.rs) supplies English lore by kind, so add a champion note after that lookup. Keep the original lore within its validated length. Extend search with the visible localized note using the same normalization as display.
-
-Keep `ink_spirits` at Vaelen-Koi, `alchimeras` at Coralis and `gearwolves` at Rimehold in the existing guide. Add a second territory for an outer-island population only when there are actual packs. A family with no live specimen can have a drawing and a rumor. Its bestiary count, Success ledger and rewards still come from the server.
-
-**The label is allowed to change.** Use [older item names](../../crates/auth/src/items.rs) in letters and [current inventory names](../../crates/server-db/src/registry.rs) in the card heading. Use the same ID in every language.
-
-| Item ID | Names a reader may know |
-|---|---|
-| `helm_sun_crest` | Sun-Crested Helm / Helm Sun Crest |
-| `weapon_bell_hammer` | Bell-Hammer / Bell Hammer |
-| `offhand_sun_buckler` | Sun-Bell Buckler / Sun Buckler |
-| `offhand_spirit_orb` | Spirit Focus / Spirit Orb |
-| `cloak_warden_cape` | Warden Mantle / Warden Cape |
-| `mount_sky_drake` | Winged Sky-Drake / Sky Drake |
-
-A useful first regression test joins all 44 equipment rows, three mounts and eight sets to the atlas. Reject two notes for the same ID, an unbound name or a proposed item that already appears in a drop table. Keep proposed Heartstones, inscriptions and Order relics out of inventory until their own content changes land.
-
-## 3. Let readers find the books
-
-**Current.** The [Grand Guild Hall floor plan](../adr/ADR-0036-grand-guild-hall.md) puts the Library west of the Map Table in `ShrineInterior`. [The generator](../../tools/blender/guild_hall/wings.py) places five ground-floor `Guild_Archive` fixtures and two smaller copies upstairs. [The hall tests](../../crates/sim-core/src/world/tests/guild_hall.rs) protect the south entrance, stairs, table circuit and Library approach. Keep the table at (0, 0), its 24 accessible perimeter cells and its existing Walk There point at (250, 1750).
-
-**Proposed.** Give the five floor fixtures stable interaction IDs. Bind them in the placement source by wall and position. Never address a book by mesh draw order. Positions below are local **(x, z) in millimetres**, north is negative z. The suggested standing cells connect to the south spawn through ground-floor walkable cells in [the exported grid](../../assets/runtime/continent_meta.json). Check actual approach, facing, camera and reach in the room tests before use. E is approached from the south end of the shelf, clear of the furniture.
-
-| Case and wall | Existing shelf center | Proposed stand | Field copies in binding order | Earliest inspection |
+| Journey (spoken & journal name) | Main road | Seal (`zone_id`, unchanged) | District rows behind the seal | Passage / lock rule & Shard |
 |---|---|---|---|---|
-| A · north, left | (-11073, -5630) | (-11250, -4750) | L01 Ring rail, L02 forge lid, L03 dry drum | Q0.3, Q0.4, Q3.1 settled respectively |
-| B · north, right | (-8427, -5630) | (-8250, -4750) | L04 scale, L05 sill, L06 outer stone | Dole relieved, Prior Ladle relieved, third shoot sighted |
-| C · west, north | (-12260, -2410) | (-11250, -2250) | L07 glacier bell, L08 screen, L09 low window shelf | Nine-Tugs home, Great Roll washed, lantern vote recorded |
-| D · west, middle | (-12260, 245) | (-11250, 250) | L10 cooling rack, L11 stool, L12 press | Old Hob relieved, school tow finished, supper lifted |
-| E · west, south | (-12260, 5220) | (-11250, 6750) | L13 bed rail, L14 table underside, L15 ledge | Len met at the Crown, seventh chair set, handover complete |
+| **1. Dawnbreak Isle** | Lv 1-15 | `dawnbreak` (1-15) | Live districts A to G | Starting isle · Shard I (*Dawn-Clapper*) |
+| **2. Valdoria** | Lv 15-25 | `valdoria` (15-25) | `valdoria_mainland` (15-25) | `Q0.5` *Dawn-Skiff Certification* · Shard I voice in Belfry |
+| **3. Solmere** | Lv 25-35 | `solmere` (25-35) | `solmere_marshes` (25-35) | `Q1.3` *Bridge-Keeper's Oath* · Shard II (*Tide-Rim*) |
+| **4. Aethelwood** | Lv 35-45, Vault III to 50 | `aethelwood` (35-45) | `aethelwood_canopy` (35-45) | `Q1.3` *Bridge-Keeper's Oath* · Shard III (*Root-Crown*) |
+| **5. Frostspire Archipelago** | Lv 45-55 | `rimehold` (65-110) | `frostspire` (45-55) · `rimehold_fjord` (65-110, side road) | `Q4.2` Orra's boat opens `frostspire` only; *The Brass Icebreaker* (*Solar-Core Hull Plate*) still guards `rimehold_fjord` |
+| **6. Four-Lantern Isles** | Lv 55-65 | `vaelen_koi` (30-45) | `vaelen_koi_low` (30-45, early visit) · `four_lantern` (55-65) | `Q4.S1` opens `vaelen_koi_low` early (saves 4 rubbings); `Q4.4` kite opens `four_lantern` |
+| **7. Cinderreach** | Lv 65-75 | `rimehold` (65-110) | `cinderreach` (65-75) | Post-`Q4.5` iron shoe route (Cinderreach's stove keeps Frostspire's harbor mouth open) · Shard V (*Ember-Core*) |
+| **8. Mistveil Atoll** | Lv 75-85 | `coralis` (45-65) | `coralis_canopy` (45-65, charter) · `mistveil` (75-85) | *Resonance Compass* (forged or commissioned) opens `coralis_canopy` (Order Respec) and onward `mistveil` · Shard IV (*Gale-Tongue*) |
+| **9. The Crown Spire** | Lv 85-100 | `chorus_rift` (110-200) | `sunken_foundry` (75-85) · `crown_spire` (85-100) · `chorus_rift_deep` (110-200) | Story approach records separately without opening `chorus_rift_deep` (*Reassembly of the Six Shards*) · Shard VI (*Quiet-Heart*) |
 
-**A visit.** From `guild_library` offer a list of the five cases. Focusing a case names it and its three positions aloud. Select a found title to read, turn or reread it. A vacant position gives the next safe landmark if known. Each case offers the same keyboard and touch actions. Closing restores focus to that case. Use the accessible transcript for the handwriting. Visiting the gallery never triggers a floor interaction.
+**Rules that keep the Atlas clear to players:**
 
-**A discovery.** Confirm the actual character, space, reach, floor and story prerequisite in the room. The current [step helper](../../crates/server-zone/src/quests/steps.rs) infers interior only at (0, 0). Give new steps an explicit space and floor. Define an interaction point on the accessible edge of each case. Test the five approaches with zero network grace, including the end of E, the next case, the far side of the wall and the gallery. Use the existing Library destination (-9750, 1250) as a manual browse fallback. Preserve normal Map Table priority when L14 becomes available.
+1. **Locks belong to districts.** Opening `frostspire` on Orra's sled-boat never clears the deep lock on `rimehold_fjord`. Opening `crown_spire` for Acts IV-V never bypasses *Reassembly of the Six Shards* on `chorus_rift_deep`.
+2. **No raw IDs in the UI.** Add a localized `name` field to every district row and update [encyclopedia.js:77](../../crates/client-web/static/js/ui/encyclopedia.js#L77) to render `d.name` instead of `d.id`.
+3. **Clean spoken shorthand:** Dialogue says **Frostspire** for the ice, **the Lanterns** / **Four-Lantern** for the high isles, and **Cinderreach** / **Mistveil** for their ports; harbor tickets retain *Vaelen-Koi* and *Rimehold*. The Harbor Master handles the paperwork in canon: *"I've eight drawers and nine islands' worth of complaints. // Cinderreach goes in with the ice. They've both been told."*
+4. **Nine crossings for nine journeys:** Crossing 3 (*Living-Root Bridge*) drops its numbered crossing camera and chapter card so players simply walk it and notice a peg moved when they return.
+5. **Existing family rows stay intact:** `gearwolves` (`rimehold`), `ink_spirits` (`vaelen_koi`), and `alchimeras` (`coralis`) already match their outer harbor, high isles, and Mistveil destinations in [discovery.rs:180-182](../../crates/server-zone/src/auth_http/discovery.rs#L180-L182).
 
-**A missed copy.** Place a public carbon slip by the door after a completed dungeon or a one-way departure. Retrieving the slip at a safe location uses the same server evidence and leaf ID. Support older saves through existing receipts, including a veteran's eligible island skip. Keep every page obtainable without repeating a fight, changing factions or replaying a cutscene. Let L14 arrive before L13. Binding order is fixed by case and slot, independent of discovery order.
+---
 
-**Turning the book.** At fifteen leaves, the English titles spell [the instruction on the rail](04_CHRONICLE_OF_THE_SEVEN_TOLLS.md#the-binding-trick). Expose one selectable raised letter per slot, in order, and read the complete localized instruction on request. For other scripts use an engraved phrase across the five rails. Keep the full action available directly. On turning the register, record which face was left up. S15's page-turner can be encountered earlier. Never demand the acrostic, audio, color recognition, a specific keyboard layout or a fast response for a story gate.
+## 3. Five-tab zero-dead-end Encyclopedia
 
-## 4. Carry a voice from the kitchen to the quay
+**Current.** `/api/encyclopedia` powers four tabs in [encyclopedia.js](../../crates/client-web/static/js/ui/encyclopedia.js) and [bestiary.js](../../crates/client-web/static/js/ui/bestiary.js). Drop sources (`encyclopedia.js:46`), recipe ingredients (`encyclopedia.js:67`), monster zones (`bestiary.js:83`), and zone/dungeon cards (`encyclopedia.js:71-84`) are currently static non-clickable `<span>` text. Numbers and membership stay owned by [registry.rs](../../crates/server-db/src/registry.rs), [monsters.toml](../../data/content/monsters.toml), [drops.toml](../../data/content/drops.toml) and [spells.toml](../../data/content/spells.toml); flavor text never grants a stat, spell, weakness or drop.
 
-**Current.** [The voice design](../design/EXPRESSIVE_NEURAL_VOICES_AND_NPC_ACTING.md) and builder use Kokoro-82M offline for English. The first collection has **53 distinct recordings**, six greetings and 47 quest lines. The builder compares the caption table with [Chapter 0](../../crates/server-zone/src/quests/chapter0.rs) and [the mainland](../../crates/server-zone/src/quests/mainland.rs). Its verifier checks an exact file set. Preserve those inputs and the `bridge_keeper` alias of `bellkeeper`. The wax and the brass tender have their own treatment. Leave the existing caption-only performances intact.
+### 3.1 Three mandatory live-code bug fixes
 
-Watch three different identities in a scene. `npc_id` gives the interaction site, `guide_id` links to a guide and `npc_voice_id` hints at the read. The speaking character can change halfway through. Q2.1, for example, has the Ferrymaster at the quay and a merchant hint. [The current matcher](../../crates/client-web/static/js/audio/voices.js) tries the actor's words and then an exact normalized phrase across the cast. Giving another actor the same short line can pick the wrong take.
+1. **Fix `bestiary.js:51` Boss detection (`is_boss: bool`):** [bestiary.js:51](../../crates/client-web/static/js/ui/bestiary.js#L51) currently hardcodes `const boss = m.kind === 12;`, which hides the `♛` Boss crest on **Latchback** (`kind = 11`) and every future boss. Publish an authoritative `is_boss: bool` field from [discovery.rs:300-304](../../crates/server-zone/src/auth_http/discovery.rs#L300-L304) and read `m.is_boss` in `bestiary.js`.
+2. **Fix `monsters.toml` empty `drop_ids` (`10 of 17` live species) and family roster contracts:** Ten of the seventeen live entries in [monsters.toml](../../data/content/monsters.toml) currently ship with `drop_ids = []`, and `sun_meadow`, `salt_reef` and `briar_thorn` carry mono-element weakness collisions. Assign every regular species a useful family or regional drop (ordinary clears also supply boss mats so no panoply is gated behind optional challenges or rare spawns), break mono-element collisions, add a 3rd tactical spell per new regular and 4th per boss, and expand each of the 10 habitat families toward **5 regulars + 1 Boss (~3.05x median regular HP, preserving Bell-Archon's live 5x profile) + 1 Archmonster** (plus The Sunday Hand as the 11th boss). **Canon guard:** Never place **Turncups**, **Moss Voles**, or living **Still Choir nurses** on any monster hunting list.
+3. **Fix `workshop.rs` missing item flavor text (15 bare items):** [workshop.rs:16-41](../../crates/server-zone/src/auth_http/workshop.rs#L16-L41) currently sets `desc: name` on `5` `WORKSHOP_ITEMS` and `2` `CHEST_MATERIALS` and omits `desc` completely on `8` `mat_*` family materials (`mat_meadow_down` through `mat_sap_braid`). Attach the 15 authored 10-20 word sensory lines (`Meadow Down` through `Boss Relic Token`) alongside all `69` item micro-stories and the `7` frontier boss-gift fourth pieces (with 1-to-1 alternate finishing recipes for `Dole`, `Prior Ladle`, and `Trestle` on live Act I panoplies).
 
-**Proposed first new take.** Give Orra a part she can play seated. Use the following record as a production brief. The direction remains private.
+### 3.2 The five linked tabs (`[B]`, 0 WASM bytes)
+
+| Tab | Authoritative join & live contract | Zero-dead-end cross-links & acceptance criteria |
+|---|---|---|
+| **1. Bestiary** | `families[].id`, `monsters[].id`, `is_boss`, `is_archmonster`, `audio_kind_id`, `zone_id` | Clickable **Zone** (-> Tab 4), **Family filter**, **Drop item** (-> Tab 2), **Crafted Panoply reverse-join strip** (`monster.drops -> recipe -> panoply` -> Tab 2), **Family Mastery bar** (-> `[U]` Success row), and **Lore Grimoire link** (-> Tab 5, or safe landmark hint). Keep the `64 px` boss silhouette rules (including `Dole` streaming grain/lit safe wedge and `Len` 15-degree comb tilt + brass rail spark) and show a tiny wedding ring on one shell of `Prior Ladle`. |
+| **2. Items & Panoplies** | `items[].id`, `panoplies[].id`, `pieces`, `choice_groups`, plus Heartstone & Heirloom join table | Turn every drop badge into a clickable jump to Tab 1 Monster and every craft badge into a jump to Tab 3 Recipe. Add dedicated **Panoply Cards** with owned checkmarks, cumulative `2/3/4/5pc` bonuses, and **1-Click Full-Set 3D Paperdoll Preview**. Bind all `10` Heartstones and `2` Heirlooms to actual drop/token/grimoire sources (keeping story associations clearly separated from crafting ingredients). Keep older letter names ([items.rs](../../crates/auth/src/items.rs)) searchable alongside current inventory titles ([registry.rs](../../crates/server-db/src/registry.rs)). |
+| **3. Professions & Recipes** | `workshop_recipes`, `recipes`, `workshops`, Tally Altar prices | Every ingredient chip jumps to Tab 2 Item (or Tab 1 Monster); station chip triggers **Locate Station** (`atlas.locate`); add a **Craftable Now** filter toggle. |
+| **4. Zones & Dungeons** | `zones[].id`, `districts[]` (with localized `name`), `dungeons[].id`, `tiers`, `steles[]` | Display Zone Completion bar, clickable **Resident Families** (-> Tab 1), **Regional Panoplies** (-> Tab 2), **Unlock Quest Jump** (`[J]`), **Dungeon Stele previews** (showing carving, plain rule, and guaranteed body cosmetic without arming anything), and **Lore Grimoire links** (-> Tab 5). |
+| **5. Lore Grimoire** *(NEW)* | Synced 1:1 with Guild Hall West-Wing cases, shelves, drawers, and Stele rubbings | Unifies **15 Late Watch Leaves (`L01..L15`)**, **4 Field Scrolls**, **2 Paginated Witness Tomes**, **4 Chronicle Era Tomes**, **8 Order Codices** (6 open + 2 clasped on-leave covers), **4 Frontier Expedition Scrolls**, **Pell & Merren Kitchen & Yard Notices**, **Comfort Lisle's Wax-Sleeve Case**, and **Stele Rubbings**. **Spoiler guard:** Undiscovered silhouettes never print unread leaf titles, never leak how the 15 initials spell the rail instruction, and stay excluded from search. |
+
+**Mandatory bidirectional route test:** Inspect **Bedtime Loop** (Tab 2) -> **Slack Bell** Stele (Tab 4) -> **Latchback** (`is_boss = true`, Tab 1) -> **Hollow Echo** Panoply (Tab 2, 3D fitting mirror) -> **Crypt Belt** -> actual craft recipe (Tab 3) -> side lore link on the pup in the hammock -> **L01 Third Tooth** & **A Second Occupation** (Tab 5, or Ring rail hint if unread) -> pin in `[U]` Successes -> hit **Back** to return cleanly to the exact unarmed stone with its switch still off.
+
+*(Keep `equip_` fitting-mirror patterns distinct from real quest objects such as Dovei's Tea Astrolabe. Keep proposed Heartstones, frontier sets, and Order relics out of live drop tables until their own content PRs land.)*
+
+---
+
+## 4. Grand Guild Hall: Library, scoreboards, and Tally Rope
+
+**Current.** [ADR-0036](../adr/ADR-0036-grand-guild-hall.md) places the Library west of the Map Table in `ShrineInterior`. [wings.py](../../tools/blender/guild_hall/wings.py) generates five ground-floor `Guild_Archive` fixtures and two smaller upstairs copies. [guild_hall.rs](../../crates/sim-core/src/world/tests/guild_hall.rs) protects the south entrance, stairs, Library approach, Map Table at `(0, 0)`, its **24 accessible perimeter cells**, and its Walk There point at `(250, 1750)`.
+
+### 4.1 West-Wing Library: portable after first touch
+
+Touch any leaf, scroll, or notice **once in the field** -> read calmly in town, at the West-Wing cases, or in `[B]` Tab 5 in any language, with zero repeat clears and zero party stalling. Bind the five ground-floor cases by stable placement ID (millimeters, north is `-z`), never by mesh draw order:
+
+| Case and wall | Existing shelf center | Proposed stand | Bound leaves (`Cases A-E`) | Bound scrolls & witness tomes |
+|---|---|---|---|---|
+| **A · north, left** | `(-11073, -5630)` | `(-11250, -4750)` | `L01` Ring rail (`Q0.3`), `L02` forge lid (`Q0.4`), `L03` dry drum (`Q3.1`) | Scroll 1 *A Second Occupation* (`L01 + L02`, works even if Silent Crypt was skipped); Scroll 2 *The Reverse of the Bill* (`L03`, carbon slip by Kip's rail after `Q3.1`) |
+| **B · north, right** | `(-8427, -5630)` | `(-8250, -4750)` | `L04` scale (Dole), `L05` sill (Prior Ladle), `L06` outer stone (3rd shoot) | Witness Tome 1 *The Length of a Loaf* (4 pages, bound to `L04..L06`) |
+| **C · west, north** | `(-12260, -2410)` | `(-11250, -2250)` | `L07` glacier bell (Nine-Tugs), `L08` screen (Great Roll), `L09` low shelf (vote) | Scroll 3 *Returned to Sender* (`L07`); Scroll 4 *A Correction in Fruit Juice* (`L08`, `L09` filed behind) |
+| **D · west, middle** | `(-12260, 245)` | `(-11250, 250)` | `L10` cooling rack (Old Hob), `L11` stool (Siv's tow), `L12` press (supper lifted) | Witness Tome 2 *The Measurements of a Chair* (Pages 1-3 bound to `L10..L12`; Pages 4-6 bound to `L13..L15`) |
+| **E · west, south** | `(-12260, 5220)` | `(-11250, 6750)` | `L13` bed rail (Len), `L14` table underside (7th chair), `L15` ledge (handover) | Approached from south end of shelf; `L14` may arrive before `L13` without shifting fixed `(case, slot)` order |
+
+**Plaque and tome lock:** [Volume 04](04_CHRONICLE_OF_THE_SEVEN_TOLLS.md) is the single canonical source of truth for all 15 brass plaques (`L01-L15`, spelling `TURN THE PAGE OVER`), all 4 bound scrolls, and both Witness Tomes (*The Length of a Loaf* and *The Measurements of a Chair*). Keep the localized text tables in `data/lore/locales/` synchronized verbatim with Volume 04.
+
+**Adjacent West-Wing fixtures (never cluttering `Cases A-E`):**
+- **Broken Chorus Lectern:** **4 Chronicle Era Tomes** (300-500 words each, unlocked by Act progress, each written as two rival historical hands arguing in the margins).
+- **North Alcove of the Orders:** **6 open Order Codices** (each authored by its Order and annotated by its rival, carrying its Vow, Brag, and Grudge) plus **2 brass-clasped "On Leave" covers** for Chronoseer and Oathbroker (readable covers that never block completion).
+- **South Expedition Table:** **4 Frontier Expedition Scrolls** (100-140 words each) linking to Tab 4 Zones & Crossing Quests.
+- **Kitchen & Yard Notices Drawer:** Collects Pell & Merren's funny working notices from Acts I-III (two of Pell's and one of Merren's per act before the Foundry, planting *"I always keep it hot"* and *"I will always get up and check"* early) plus Merren's *People Who Voted Against Me* list from Act II.
+
+**Edge-case guarantees:**
+- **`L14` before `L13`:** Fixed `(case, slot)` indexing places `L14` in `E2` and Tome Page 5 while `E1` shows bare stitched vellum with a safe landmark clue; `Next`/`Previous` skips unopened sheets and preserves the reader's last page per locale.
+- **Missed copies:** Carbon slips spawn at safe town exits (e.g., Kip's bridge rail and the Library drop-box) using the same `quest_done:*` evidence so no player ever reruns a dungeon or replays a cutscene for a missed leaf.
+- **Turning the book:** At 15 leaves, expose the 15 raised initials (`TUR / NTH / EPA / GEO / VER` in English; engraved phrase across the 5 rails in other scripts) plus the direct **Turn the page over** action, never gating story progress on the acrostic, audio, or speed.
+
+### 4.2 Eggs & Order Rivalry scoreboards (kitchen hatch)
+
+Mount the **Raw vs. Boiled Eggs Tally** and the **5 standing Order rivalry counters** beside the Guild Hall kitchen hatch, well clear of the Map Table and Merren's Tally Rope. Hang a suspiciously clean frying pan between the Raw and Boiled columns so the world's oldest Galeblade-vs-Hearthdruid argument remains visibly unsettled.
+
+### 4.3 East-Gallery / hearth-side Realm Tally Rope
+
+Mount a single **`90 cm` oak belaying rail** on the East Gallery / hearth-side stone pier, explicitly **outside the Map Table's 24 walkable perimeter cells**, stairs, firebox, and all five West-Wing cases (verify exact reach against [ADR-0036](../adr/ADR-0036-grand-guild-hall.md) and `guild_hall.rs` before fixing the stand).
+
+- **Bounded geometry:** One hawser splits into three unlike tails over brass pins: **flat braid / forked root handle** (cut the nursery road), **round laid line / spoon handle** (leave Solmere out), and **square sennit / brake grip** (hold every shore). Never spawn individual rope meshes per voter.
+- **Blind until tied:** Before a character commits a knot, three identical canvas sleeves hide all counters with equal motion and zero public tying animation. Once the server records one knot per character, the sleeves slip back **for that viewer alone**, moving three small brass travelers along ruled tracks and showing anonymous realm percentages, exact text counts, and the character's own knot.
+- **Changeable, optional, zero bias:** On Loose Day a hero may unpick and move their knot in one atomic operation. A passerby can abstain forever. Tying a knot grants **zero Success points, zero titles, zero faction credit, and zero seventh civic bit** (the 6 hearing choices remain 64 rooms).
+
+---
+
+## 5. Carry a voice from the kitchen to the quay
+
+**Current.** [The voice design](../design/EXPRESSIVE_NEURAL_VOICES_AND_NPC_ACTING.md) and [voice builder](../../tools/audio/build_npc_voices.py) synthesize offline English voice clips with Kokoro-82M. The shipped Act I pack contains **53 distinct recordings** (`694` words in `229.1 s`, average **`3.03` words/second**; roughly `1.0 s + 0.25 s/word`) with a hard **`6.0 s` per-clip builder ceiling**. All **53 shipped takes** and the `bridge_keeper` alias stay byte-identical.
+
+### 5.1 Two-clip `//` chaining law and per-voice word caps
+
+Measured across all 53 shipped takes, a flat 18-word rule fails slower voices (`Root-Warden` Bettar needed `5.88 s` for `14` words at `2.49 wps`). Therefore, every new voiced beat obeys **per-voice clip ceilings** and chains longer speeches (`25-33` words) across **two clips separated by `//`** (three clips only for very slow speakers like Bettar):
+
+| Voice group | Measured pace (`wps`) | Hard word cap per clip |
+|---|---:|---:|
+| **Quick voices:** Kip, Dessa, Ild, Crypt Keeper, Tailor | `3.16 - 3.36` | **`<= 18` words** |
+| **Mid / Elder / Solla / Pim:** Solla (`3.07`), Holl (`2.78`), Merchant / Pim (`2.80`) | `2.78 - 3.07` | **`<= 16` words** |
+| **Unmeasured new leads:** Orra, Lio, Siv, Madam All-Here, Issen, Comfort Lisle | unmeasured | **`<= 16` words** until first take is timed |
+| **Slow new leads by direction:** Tebb, Talve, Len | unmeasured | **`<= 15` words** until first take is timed |
+| **Root-Warden:** Bettar | `2.49` | **`<= 14` words** |
+
+**Authoring and playback rules:**
+1. **One clip, one caption, one tap.** Break `//` where the speaker breathes or turns their thought: put the run-up in clip 1 and the closer in clip 2. Keep roughly half of all beats single-clip and crisp.
+2. **Never chain a confession.** After *"I saw."* or *"Oh."*, there is no second clip.
+3. **Volume and choice:** Roughly one spoken line in five may raise its voice across a quay; social conversations offer 3-tone player replies (`sincere / joke / kindness`, `3-10` words, zero reward skew); one plain spoken sentence closes each act's mystery strictly *after* prop evidence.
+4. **Endearment partition:** Dessa owns *love*, Madam All-Here owns *dear*, Comfort Lisle owns *petal*. No crossover.
+5. **Voice read check:** Audition *Trivet* vs. *Trestle* back-to-back in Kokoro-82M before locking Act II takes (Trivet itself uses captioned clacks/rattles, never human speech).
+6. **Production pipeline:** Register new takes in a separate manifest (`voices/<actor>_<key>.m4a`, mono AAC-LC 48 kHz, ~72 kb/s, `1.5-6.0 s`, 30 Hz jaw curve `0..15` with first and last frame closed, `head_tilt_deg` in `-6..6`, explicit speaker + take key per beat so identical short lines never mis-match across actors). Other languages keep localized captions and chimes until matching performances exist. On skip, close, combat start, locale switch, character change, disconnect or departure, stop audio, release ducking, close the jaw and cancel pending playback.
+
+**Proposed reference production brief (Orra):**
 
 | Field | Value |
 |---|---|
-| Scene, voice and take | Second hour, `orra`, `hour_ribbon_01` |
+| Scene, voice and take | Second hour, `orra`, `hour_ribbon_01` (14 words, single clip) |
 | English caption and spoken text | You can put that in your report. I spent forty minutes choosing a ribbon. |
-| Direction | 0.97 speed, -0.35 semitones. Two nail taps against the mug before *forty*. Let *ribbon* take the last of the air. |
-| Pose | `warm_wisdom`, `open_hand`, tilt -2 degrees. Align the accent to a voiced frame on *forty*. Keep the cup in her other hand. |
-| Caption for the sound | [Two taps on a mug.] |
-| What matters without sound | A loose ribbon across the wrist that signed the application. She puts it on, in her own time. |
+| Direction | `0.97` speed, `-0.35` semitones. Two nail taps against the mug before *forty*. Let *ribbon* take the last of the air. |
+| Pose & non-audio cue | `warm_wisdom`, `open_hand`, tilt `-2 deg`, `[Two taps on a mug.]`, loose ribbon across the wrist that signed the application. |
 
-1. Give the new collection a distinct input manifest and output directory for production. Register the actor, language, casting blend, rate, pitch, beat key, final text and one direction per take. Preserve the first collection's exact checks. Either extend the packer to merge the verified sets at publication or explicitly version the loader. Retain the existing `voices/<actor>_<key>.m4a` delivery pattern. Check for duplicate paths, mismatched text and ambiguous phrases.
-2. Synthesize and mix away from the game. Keep each clip within 1.5 to 6 seconds. Split at sentence boundaries if a read needs it. Deliver mono AAC-LC at 48 kHz, target 72 kb/s. Measure the decoded samples. Generate one jaw value from 0 to 15 at 30 Hz, `ceil(samples / 1600)` values, first and last closed. Retain the version, text, file, rate, samples, duration, digest, engine and license. Never send model weights or raw takes to the player.
-3. Derive `acting_cues.accent_frame` from the final audio, zero-based and inside the track. Use the existing emotions `warm_wisdom`, `solemn`, `urgent`, `wonder`, `encouraging` and gestures `nod`, `open_hand`, `lean_in`, `look_skyward`. Bound `head_tilt_deg` to -6 through 6. Keep these line cues separate from [NPC behavior hints](../../data/scripts/act1_quests_and_npcs.luau).
-4. Prefer a new explicit speaker and take key per beat, retaining phrase lookup for old dialogue. Add the clip to the optional asset inventory. Wire through [speech](../../crates/client-web/static/js/ui/speech.js) and [dialogue](../../crates/client-web/static/js/ui/dialogue.js). Test missing files, duplicate lines spoken by different actors, aliases, blocked playback and a late response. A failed voice leaves a readable line and working choices. Other languages retain localized captions and chimes until a matching performance exists.
-5. On skip, close, combat start, locale change, character change, lost connection or departure, stop audio, release ducking, close the jaw and cancel pending playback. Replay cannot settle a quest. No playback clock should choose Orra's answer.
+---
 
-Run `python3 tools/audio/build_npc_voices.py --verify` in the audio workspace with the original clips present. Extend the new collection's checks to timings and licenses. Check both packs with the client fixture. A metadata-only pass cannot certify a missing recording.
+## 6. Take the next boat
 
-## 5. Take the next boat
+### 6.1 Keep Act I readable and resolve the `Q3.1` copy mismatch
 
-### Keep the current journey readable
+- `GET /api/quests` returns `quests`, `npcs`, `workshops`, `story_steps`, `silent_crypt` and `belfry` (`22` quests in [quest_catalog.json](../../crates/client-web/test/quest_catalog.json)). Keep `Q0.5` (`dawnbreak_board_skiff`), `Q1.3` (*Bridge-Keeper's Oath*, distinct from spendable Vault Seals), and `Q2.1` (Aethelwood cove boarding + Solmere landing; add a south-streaming pennant and sheltered-berth sign at Valdoria East Quay reading **Board at Aethelwood cove for Solmere**, plus interactive pearl alignment).
+- **Mandatory `Q3.1` button fix (all 5 locales):** Current live buttons read *Knock twice* / *Lift the bell*. Update the visible copy in all five languages to **`Knock on the rail`** and **`Lift the rope`** while preserving accepted POST values `knock` / `lift`, saved receipts `quest_done:Q3.1`, `belfry_free_answer`, and `belfry_reply` (`1` thumbprint, `2` slack loop). Add a replay test for legacy saves under either label.
+- **Atomic quest-card contract:** Every Act II-V main chapter and `S01..S16` ships with a 1-step card (`ID`, `Prereqs`, `18-30w` stakes written in the requester's voice and never wiser than the player, `3-5` objectives at `5-10w`, `3` distinct verbs). **Critical spoiler lock:** In Ch 15, the tracker objective MUST read **`Find a seat for the hearing.`** rather than *Carry the empty chair to Pim*! If the hero pauses long, Trivet quietly walks over and stands beside the empty chair.
 
-`GET /api/quests` returns `quests`, `npcs`, `workshops`, `story_steps`, `silent_crypt` and `belfry`. The [fixture](../../crates/client-web/test/quest_catalog.json) has 22 quests, including the optional Crypt and eight errands. For later acts put public titles and safe route hints here. Fetch private conversation only after its gate, just like a Library leaf. Keep the four earlier `quest_1_title` through `quest_4_title` objectives separate. The [old performance ledger](ACT_1_STORYLINE_AND_QUESTS.md) also has content IDs. Use the actual durable IDs when checking a save.
+### 6.2 Converged Act I-to-III progression & voyage chain
 
-- **Q0.5** is *The Lantern Below*. The chart calls the passage *Dawn-Skiff Certification*. Keep `dawnbreak_board_skiff` as boarding evidence. Q1.3, *A Bell Underfoot*, serves the chart's *Bridge-Keeper's Oath*. Keep its impression distinct from spendable Vault Seals.
-- **Q2.1** still needs the Aethelwood cove boarding followed by the Solmere landing. A return to the cove leaves that journey open. This test makes a useful model for both new crossings.
-- **Q3.1** closes with `POST /api/quests/complete`. [The handler](../../crates/server-zone/src/auth_http/characters.rs) reads `char_id`, `quest_id` and `answer`. Use `knock` or `lift`. It returns `character`, `quest_id` and `newly_completed`. Read `quest_done:Q3.1` for settlement, `belfry_free_answer` for the milestone and `belfry_reply` for the later prop (1 thumbprint, 2 slack loop).
-- **Copy discrepancy to resolve with the next dialogue pass.** The current buttons say *Knock twice* and *Lift the bell*. The authored actions are *Knock on the rail* and *Lift the rope*. Keep both accepted answer IDs and saved values. Use the authored labels in all five locales when updating the scene. The two knocks come from below. The third, independent answer belongs to the player. Add a replay test for old saves under either label.
-
-For translated labels follow the [existing stem and suffix list](LORE_STYLE_AND_CANON_GLOSSARY.md#quest-text-index). Retain `quest_q3_1_knock`, `quest_q3_1_lift`, `quest_tomorrows_waterline_title` and `quest_tomorrows_waterline_desc`. Distinguish these authored keys from the keys already shipped. Give each new spoken line its own suffix. Keep quantities in complete translated messages. Check 130% text size and the Japanese names for the Elder, the mainland Keeper and Solmere against the existing locale.
-
-### Proposed Act II quest chain
-
-These are proposed identifiers. All locations beyond the currently traversable spaces need their own validated map, collision, arrival point, travel rules and authority before advertising passage. An Atlas level band guides the reader. Any enforced level requirement belongs to a separately approved progression rule.
-
-| ID and title | Offer when | Action and server evidence | What opens |
+| ID and title | Offer when | Action, crossing gate, and server evidence | What opens |
 |---|---|---|---|
-| Q4.1 · Tomorrow's Waterline | Q3.1 settled, either answer | Compare the nail at Solla's quay, sail the three drafts and sight the Tide-Rim. Save `voyage_waterline`. | The rescue letter and a lead to the high orchard |
-| Q4.2 · An Address in Ice | Q4.1, Vaults I and II and the outer Spire shoot witnessed | Fit the harness at Valdoria. Record boarding on the *Crooked Penny*, then arrival in the outer harbor. | `frostspire`, Lv 45-55. A return berth and the Ice Citadel investigation |
-| Q4.3 · The Stone That Came Down | Outer landing and the inside print from Nine-Tugs' glacier bell | Take the print to Bettar, finish Vault III and obtain separate answers at the three sanctuaries. | Sanctuary depth and attunement. The ink trace on the chart |
-| Q4.S1 · Bridge of Four Lanterns | The Tide-Cantor can guide the low crossing from Solmere, even before Q4.1 | Take the mist-bridge into Vaelen-Koi. Retain the receipt on a later visit. | `vaelen_koi`, Lv 30-45. Each shrine supplies one distinct rubbing. |
-| Q4.4 · The Windward Margin | Q4.3, low crossing and all four rubbings, in any shrine order | Fold the kite with Lio. Validate launch at the atoll and landing above the bend. | `four_lantern`, Lv 55-65. Upper landing and the Pagoda Sanctum |
-| Q4.5 · The Great Roll | Upper landing | Clear the three chambers, give the teacher the page and record pooled or individual lanterns. | The corrected chart, L09's source and the iron shoe route to Cinderreach |
+| **Q3.2 / Q3.3 / Q3.4** · Vaults I, II & III approach | `Q3.1` settled | Track Vault I (*Dole*), Vault II (*Prior Ladle*), and Vault III (*Trestle*, Lv 45-50 capstone) independently. | Individual Sanctuary receipts |
+| **Q3.5** · *Three Lines on One Map* | `Q3.2`, `Q3.3`, `Q3.4` | Visible convergence gate (`in-degree = 3`) in `[J]` Six Shards Ledger. | Act II ocean voyages |
+| **Q4.1** · *Tomorrow's Waterline* | `Q3.1` settled, either answer | Compare nail at Solla's quay, sail three drafts, sight Tide-Rim (`voyage_waterline`). | Rescue letter & high orchard lead |
+| **Q4.2** · *An Address in Ice* | `Q3.5` + `Q4.1` | Fit harness at Valdoria, board *Crooked Penny* with Orra, land in outer harbor. | District `frostspire` (45-55), Ice Citadel; does **not** unlock `rimehold_fjord` |
+| **Q4.3** · *The Stone That Came Down* | `Q4.2` + glacier-bell print | Short homecoming visit (no fight!): fit ice print into Bettar's socket, hear 3 separate keepers, share Supper II. | Sanctuary attunement + ink trace on chart |
+| **Q4.S1** · *Bridge of Four Lanterns* | Solla at Solmere quay (even before `Q4.1`!) | Cross mist-bridge into `vaelen_koi_low` (Lv 30-45); complete 4-branch Diamond Hub (`Solar / Tide / Gale / Root` shrines in any order). Save all 4 `lore_rubbing_*` receipts! | Early Waystone + immediate Lv 30-45 rewards; **zero re-grind** when returning for `Q4.4`! |
+| **Q4.4** · *The Windward Margin* | `Q4.3` + all 4 rubbings (early or now) | Fold Lio's kite (existing `Q4.S1` rubbings validate instantly!), soar above the bamboo bend. | District `four_lantern` (55-65), Pagoda Sanctum |
+| **Q4.5** · *The Great Roll* | `Q4.4` landing | Clear 3 Pagoda rooms, give teacher the page, record lantern vote. | Corrected chart, `L09`, iron shoe route to `cinderreach` (65-75) |
+| **Coralis / Mistveil Crossing** | Post-`Q4.5` or charter | **Story never stalls on a profession:** cut the free borrowed demo plate; require the *Resonance Compass*, obtainable either by **forging it yourself** (your maker's mark goes on the hull) or **commissioning it** (the smith signs it larger than the compass). | `coralis_canopy` (45-65, Order Respec) + `mistveil` (75-85) |
+| **Deep Fjord Gate** *(side road)* | Optional frontier | Forge *Solar-Core Hull Plate* (*The Brass Icebreaker*), keeping its hard crafting gate because it guards a side road! | `rimehold_fjord` (65-110) |
 
-Here Q4.4 delivers the expedition, and Q4.5 closes its story. Place the letter of absence only after the outcome. Keep *Charts of the Singing Reef* at Coralis, *The Brass Icebreaker* at Rimehold and *Reassembly of the Six Shards* at the Chorus Rift. The existing four frontier records are `charted_only` and `locked` today. Enable each separately once its route works. A new outer harbor does not clear an inner lock.
+**Durable authority & zero-cutscene readability:**
+- Reserve `voyage_` and `lore_` alongside protected prefixes in [quests.rs](../../crates/server-zone/src/quests.rs). Validate departure, ship, party seat, ownership and prerequisites in the authoritative room; settle destination and return berth once through the writer.
+- **Zero-Cutscene Readability Test (Valdoria Bridge Dog):** Place the **taut rescue sling (with a torn glove pinned to its hook)** and the **sleeping bridge dog gripping the line** directly on the walkable world path between Valdoria Sky-Harbor Pier and Kip's West Bridge span (`act1_before_q3_1` taut teeth vs. `act1_after_q3_1` open jaws over slack rope with optional **Good boy** tail-thump prompt). Even a muted player who skips 100% of crossing cinematics walks right past both props and receives the 1-sentence landing recap in `[J]`.
+- Keep Crossing 9 (*Dawnbreak*) and every earlier crossing skippable on Space, Escape, tap or reduced motion, restoring pose, camera, speech and input cleanly even on asset failure.
 
-**Catalog work.** The current quest builder infers Dawnbreak for chapter zero and Exterior for later chapters. Supply explicit space, site, map coordinates, actual reachable stand and next unresolved evidence for each new trip. Keep existing rows byte-compatible where possible. Add a branch-aware eligibility check. The current dialogue finds the first incomplete numeric ID, which cannot express an early side trip that becomes a later prerequisite. Q4.S1 can be taken early. When it is needed, offer that route directly if outstanding. Avoid a circular dependency between the two islands.
+---
 
-**Durable work.** Reserve `voyage_` and `lore_` alongside the protected prefixes in [the quest service](../../crates/server-zone/src/quests.rs) before any new receipt exists. A generic milestone request must fail to write them. Let the client request an interaction using a typed intent. Validate actual ship, source, party seat, route, ownership, active session and prerequisites in the authoritative room. Bind confirmed departure and arrival to the same crossing. Settle the durable destination, return permission, journal receipt and any approved grant exactly once through the writer. Retry after an interrupted transfer using the same receipt. Reconstruct the landing from the committed state. No synthetic evidence from a camera, cache or click.
+## 7. Trivet visibility and environment memory
 
-**Follow.** Add each step and localized hint to [mainland interactions](../../crates/client-web/static/js/ui/mainland.js), [navigation](../../crates/client-web/static/js/ui/navigation.js), [Chronicles](../../crates/client-web/static/js/ui/codex.js) and [the Atlas](../../crates/client-web/static/js/ui/atlas.js). Before boarding, point to the near pier. Aboard, name the destination. After arrival, point to the person taking the line. Never draw a walkable ribbon across the gap. A chart lock names the missing quest. The server always rechecks travel, including return travel.
+### 7.1 Answering Seat 1: does Trivet's raised foot read at gameplay camera distance?
 
-### Put the clue where skip can find it
+**Yes, cleanly, without pretending a 1-pixel toe carries the silhouette.** At normal walking and town zoom (and down to `960 x 540`), the raised-foot joke and its Act V payoff read reliably through **three layered visual cues working together**:
 
-Build on [the camera controls](../../crates/client-web/static/js/ui/cinematics.js). These are proposed cuts using existing world objects and optional sound. Store the landing sentence in the journal even if every frame was skipped.
+1. **12-degree off-level tripod tilt:** Walking two steps behind the hero in towns, interiors, crossings, and story scenes, Trivet's entire 7 cm egg-cup body leans at a permanent **12-degree diagonal tilt** toward its raised third peg, which sits **outside the body contour**. Animators never flatten all three feet at rest prior to First Watch (`48 px` portraits reserve a clean `5 px` daylight gap under that lifted toe).
+2. **Tipped pearl-lid rim bounce:** The saucer lid catches a bright pale rim bounce against darker stone, grass, or deck planks, opening a dark wedge gap underneath the lifted side that reads immediately in motion and in still frames.
+3. **Hat kick-up amplification:** Any hat equipped in `Socket 11` (Thimble, Acorn Cap, Cork, Teapot Lid, Captain's Mustache, Hammer's Nightcap) kicks up along that tilted axis, turning a tiny cup's lean into an unmistakable jaunty silhouette across the whole quay, so when all three feet finally touch level and the lid clicks horizontal at First Watch, every player feels the shift in their bones.
+4. **Combat grid discipline:** In active tactical combat (`48-64 px` grid tiles), we do **not** render Trivet on the floor. Trivet folds its lid and perches on the hero's swinging Initiate Charm / shoulder clasp (bracing dramatically against the player's turn-portrait rim on heavy hits), keeping every combat floor tile and telegraph 100% spotless.
 
-| Crossing | On departure | At the seam | On confirmed arrival, including reduced motion |
+### 7.2 Give the environment a personal memory (shared physics, local overlays)
+
+A shared landmark carries individual history through a local inspection card or non-colliding visual layer derived from committed server receipts. **Invariant:** Shared walkable ground, collision cells, NPC coordinates, spawns, rewards and combat tells remain **100% identical** for every player in the room.
+
+| Anchor | First look | Return after verified event | Equivalent text / touch |
 |---|---|---|---|
-| Ice | Fasten brass runners over open water. | Keep one horizon while foam becomes a ridge of snow. The runner sounds a floor below. | “Someone knocked from under the bow. Orra answered with a pan. Upstairs, the harbor opened its windows.” |
-| Bamboo | Turn the list so a folded beetle can get out. | Keep the bend of the same stem in view while four doorways rise. | “The fourth lantern shines through the paper from the inside. A name is walking along the gutter.” |
+| **Awakening Dais, 3rd socket** | White speck held in a drop | Opens after charm; Trivet knocks inside `Socket 11` on Act II landing; all 3 feet level after handover | Raised rim + caption describing gap |
+| **Valdoria pier & west rail** | Taut sling with torn glove; dog biting rope; wet step | Dog sleeps open-jawed over slack rope (**Good boy** prompt); `Q1.S1` patch; `Q3.1` thumbprint (`1`) or slack loop (`2`) | Trace rail & sling; name changes independently |
+| **Solmere quay, tide staff** | Old flood mark | After `Q3.1`, nail above today's reading; new wake meets it in `Q4.1` | Read yesterday, today and extra notch |
+| **Aethelwood Watchtower** | Peg disappearing under bark | After rubbing, new ring visibly crosses nail | Compare mark order in relief |
+| **Ice Citadel inn** | Single harness & doorknob in drawer | After Nine-Tugs, warm condensation on knob even in cold | Two distinct track sets on plan |
+| **Pagoda eaves** | Black rain draining onto empty seat | After vote, household lantern or common lamp shelters beetle | Describe light owner without leaking address |
+| **Last Kiln & Mistveil** | Shoe nudges cart; desk light looks like star | After tow, a sock hangs from a desk leg over the dock | Turn freight sketch upside down |
+| **Foundry kitchen & Desk** | Cold wall mark; 3-lever reconstruction desk | Meal press & gate light the same lamp; lifting supper leaves mark on bowl left; `belfry_reply` drives Comfort's wax replay | Compare impressions; read all 3 glass panes |
+| **Sky-Pier post (Dawnbreak)** | Original harbor waterline | **Crossing 9 instanced Under-Keel drop:** shared Dawnbreak collision never moves; post displays a per-character painted **11-Step Waterline Mark** & 11 exposed rungs after Act IV | Read old waterline and Kip's fresh paint mark |
+| **Map Table & Inn** | Six chairs, seven cups; spoon set left | After Hearing, Pim's chair is placed; after Act V, local overlay renders Kitchen-vs-School cost (cold pie + two knives + smoothed hooks vs. grounded desks + Siv's dinghy), remembered spoon (`Left / Right / bare`), and snoozing Trivet on next visit | State seat and offer to change place again |
 
-Return control on Space, Escape, tap, reduced motion or interruption. Reset pose, camera, speech and input in a cleanup path even when an asset fails. A reconnect before acceptance leaves a traveler at the old berth. A committed traveler can dismiss the recap and walk from the new one. Test a party member who stays behind and two who skip at different instants. A leader's decision belongs to the leader.
+**Silent-commit bridge to Volume 06:** Connect all 9 `quiet_scene_hold` beats defined in [Volume 06 §2.2](06_SUCCESSES_PRESTIGE_AND_GAMIFICATION.md#22-the-nine-quiet_scene_hold-silent-commit-beats) directly to the client dialogue/cutscene controller so `#world-success-toast`, `[J]` tracker text, chimes, auras and `#quick-claim-chest` pulses pause cleanly while server receipts commit immediately.
 
-## 6. Give the environment a memory
+---
 
-**Proposed prop list.** A shared landmark can carry an individual detail through a local inspection card or an optional visual layer. Derive it from a confirmed state. Keep shared ground, obstruction, rewards and combat tells identical for everyone.
-
-| Anchor | First look | Return after a verified event | Equivalent text or touch |
-|---|---|---|---|
-| Awakening Dais, third socket | White speck held in a drop | After the charm, the two edges open. After the handover they make room for a third. | A raised rim and a caption describing the gap |
-| West rail at the Valdoria bridge | A glove, an empty hook and a wet lamp | Q1.S1 selects the patch. Q3.1 adds thumbprint or slack loop. | Trace the rail. Name both changes independently. |
-| Solmere quay, tide staff | An old flood mark | After Q3.1, a nail above today's reading. A new wake meets it in Q4.1. | Read yesterday, today and the extra notch aloud. |
-| Aethelwood Watchtower | A peg disappearing under bark | After the rubbing the new ring visibly crosses the nail. | Compare the order of the two marks in relief. |
-| Ice Citadel inn | A single harness and a doorknob in a drawer | After Nine-Tugs, warm condensation appears on the knob even in the cold. | Show two distinct sets of tracks on the plan. |
-| Pagoda eaves | A line of black rain drains onto an empty seat | After the vote, a household lantern or a common lamp shelters the beetle. | Describe the light's owner without exposing a hidden address. |
-| Last Kiln and Mistveil | A shoe nudges a cart. A desk light looks like a star. | After the tow, a sock hangs from a desk leg over the dock. | Let the reader turn the freight sketch upside down. |
-| Foundry kitchen | A pressed mark on a cold wall | On lifting supper the same mark appears on the left of the bowl. | Compare the two impressions with a single action. |
-| Map Table and inn | Six chairs, seven cups. A spoon set on the left. | After the hearing, a chair for Pim. After the ending, the spoon remembers Left, Right or I'll get it. | State the seat and offer to change the place again. |
-
-## 7. Evidence to attach to each change
+## 8. Evidence to attach to each change
 
 | Slice | Test before expanding |
 |---|---|
-| L01 from Ring to case A | Reject an early read and a forged discovery. Exercise a field copy, missed-copy recovery, language switch during load, a second character and reopening offline. Confirm zero module growth and no startup prose request. |
-| Public guide | Extend [the shared catalog test](../../crates/server-zone/src/auth_http/tests/discovery.rs) and [atlas contracts](../../crates/server-zone/src/auth_http/tests/discovery/atlas.rs). Assert every JSON property the UI reads, nullability, IDs and array shapes. Keep public catalog and guide facts equal after content reload. |
-| Library and voices | Visit every stand from the south door and return. Test L14 before L13, all fifteen leaves, every language, keyboard-only reading and a missing clip. Interrupt a line while the character switches. The old jaw must close. |
-| Voyages | Extend [the Chronicle tests](../../crates/server-zone/src/auth_http/tests/chronicle.rs), [room tests](../../crates/server-zone/src/world_room/tests/mainland.rs) and [UI audit](../../crates/client-web/quest_audit_test.mjs). Regenerate and compare the fixture to the server. Cover both Belfry replies, both orders of the low crossing, missed boat, duplicate arrival, reconnect on either side of settlement and a locked return. |
-| Hearing and ending | Exercise all 64 civic combinations with each personal watch. Check the three cutlery choices separately. Two players in the same room must keep distinct letters and props with the same route home. |
+| **L01 from Ring to Case A & external bundles** | Reject early reads and forged discoveries. Exercise field copy, missed-copy carbon slip, language switch mid-load, second character and offline reopen. Confirm **0-byte** `client_web_bg.wasm` growth, `0` startup prose requests, and `crates/i18n` safely under `65,535` bytes. |
+| **Two-tier Atlas & 5-tab Encyclopedia** | Extend [discovery tests](../../crates/server-zone/src/auth_http/tests/discovery.rs) and [atlas contracts](../../crates/server-zone/src/auth_http/tests/discovery/atlas.rs). Assert byte-identical 8 live `zone_id` rows, district `name` rendering, `is_boss: bool` on Latchback & Bell-Archon, non-empty `drop_ids`, 15 populated item `desc` lines, unread Tab 5 spoiler exclusion, and Codex's bidirectional `Bedtime Loop -> L01 -> unarmed stone` route. |
+| **Guild Hall, Library & Tally Rope** | Visit `Cases A-E`, Lectern, North Alcove, Notices Drawer, Eggs Board, and Tally Rope from south spawn while proving all 24 Map Table perimeter cells stay clear. Test `L14` before `L13`, skipped Crypt, blind-until-tied Tally Rope, Loose Day retie, and abstention. |
+| **Voices & `//` chaining** | Run `python3 tools/audio/build_npc_voices.py --verify` preserving all 53 takes. Enforce per-voice word caps (`18/16/15/14`) and `<= 6.0 s` durations on new packs; test `Trivet`/`Trestle` read clarity, missing files, duplicate lines across actors, and jaw closure on interruption. |
+| **Voyages, Zero-Cutscene & Crossing 9** | Extend [chronicle tests](../../crates/server-zone/src/auth_http/tests/chronicle.rs), [mainland tests](../../crates/server-zone/src/world_room/tests/mainland.rs) and [UI audit](../../crates/client-web/quest_audit_test.mjs). Verify `Knock on the rail` / `Lift the rope` in all 5 locales, walkable bridge-dog props after skipping every cinematic, `Q4.S1` early rubbings validating `Q4.4`, Compass forge/commission routes, and unchanged shared Dawnbreak collision after Crossing 9. |
+| **Hearing, Ending, Mixed-Party & Prestige** | Exercise all 64 civic combinations with both watches and all 3 cutlery choices. Verify two players in the same room (one chose School, one chose Kitchen) share identical physics while seeing their own hooks/pie/dinghy/spoon overlays. Verify all 9 `quiet_scene_hold` beats, `90` Successes (`2,650` pts), Trivet tilt readability at `960 x 540`, and matched WebGPU/WebGL2 captures before enabling any mounted aura. |
 
-Run `just pr-ready` for each change. For implementation use `just check` and the affected Node suites, including the following existing fixtures.
+Run `just pr-ready` for each change. For implementation use `just check` and the affected Node suites:
 
 ```sh
 node --test crates/client-web/quest_audit_test.mjs crates/client-web/discovery_test.mjs crates/client-web/atlas_test.mjs crates/client-web/voices_test.mjs
 ```
 
-Rebuild client and server together for interface changes. Keep the frame loop and all exit controls usable during failure. Apply the [project guardrails](../../.agents/skills/solvane-formal-guardrails/SKILL.md) to actual simulation, combat, dungeon, inventory, economy and persistence edits. Update [formal coverage](../../testing/formal-manifest.toml), models, real-code replays and proofs wherever their subject changes. Run the required break-the-fix and mutation checks then. The [tracker](../tracker/tasks.tsv) and [decision log](../tracker/decision-log.tsv) should distinguish a written scene, an implemented interaction and a verified journey.
+Rebuild client and server together for interface changes. Keep the frame loop and all exit controls usable during failure. Apply the [project guardrails](../../.agents/skills/solvane-formal-guardrails/SKILL.md) to actual simulation, combat, dungeon, inventory, economy and persistence edits. Update [formal coverage](../../testing/formal-manifest.toml), models, real-code replays and proofs wherever their subject changes. Distinguish a written scene, an implemented interaction and a verified journey in [tasks.tsv](../tracker/tasks.tsv) and [decision-log.tsv](../tracker/decision-log.tsv).
