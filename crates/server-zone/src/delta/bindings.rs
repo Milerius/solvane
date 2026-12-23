@@ -4,7 +4,12 @@ use super::{
 };
 use crate::aoi::REMOTE;
 use kernel::CharId;
+use sim_core::PACK_SLOTS;
 use std::collections::BTreeMap;
+
+/// First slot of a pack, and the one behind the last.
+#[expect(clippy::cast_possible_truncation, reason = "72 slots")]
+const MOBS: (u8, u8) = (REMOTE as u8 + 1, SLOTS as u8);
 
 #[derive(Default)]
 pub(super) struct Bindings {
@@ -56,6 +61,7 @@ fn identity(p: &Peer, previous: &Peer) -> bool {
         && p.appearance == previous.appearance
         && p.space == previous.space
         && p.ride == previous.ride
+        && p.regalia == previous.regalia
         && p.region == previous.region
         && p.attuned_mask == previous.attuned_mask
 }
@@ -66,7 +72,7 @@ impl Bindings {
     }
 
     pub fn update<'a>(&mut self, players: &'a [Peer], mobs: &[Mob]) -> Result<Update<'a>> {
-        if players.is_empty() || players.len() > REMOTE + 1 || mobs.len() > 16 {
+        if players.is_empty() || players.len() > REMOTE + 1 || mobs.len() > PACK_SLOTS {
             return Err("invalid count");
         }
         let mut update = Update {
@@ -166,7 +172,7 @@ impl Bindings {
                 .mobs
                 .iter()
                 .find_map(|(&s, old)| (old.id == m.id).then_some(s))
-                .or_else(|| (49..=64).find(|s| !self.mobs.contains_key(s)))
+                .or_else(|| (MOBS.0..MOBS.1).find(|s| !self.mobs.contains_key(s)))
                 .ok_or("mob slots exhausted")?;
             if !update.warp
                 && self.mobs.get(&slot).is_none_or(|old| {

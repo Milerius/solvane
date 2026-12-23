@@ -49,17 +49,16 @@ fn malformed_pinned_keyset_fails_before_migrating_the_default_database() -> Resu
 }
 
 #[tokio::test]
-async fn production_world_collision_bytes_remain_compatible_with_the_compiled_map() -> Result {
+async fn production_terrain_bytes_remain_compatible_with_the_compiled_maps() -> Result {
     let fixture = Fixture::new()?;
     let server = fixture.start(true)?;
-    let response = server
-        .http("/api/zone-meta/dawnbreak/collision", "", None)
-        .await?;
-    assert_eq!(response.status(), 200);
-    assert_eq!(
-        response.bytes().await?.as_ref(),
-        sim_core::dawnbreak_map::COLLISION
-    );
+    for map in ["continent", "shrine", "dawnbreak"] {
+        let route = format!("/api/zone-terrain/{map}");
+        let response = server.http(&route, "", None).await?;
+        assert_eq!(response.status(), 200);
+        let expected = sim_core::zone_registry::terrain_stream(map).map(|(_, bytes)| bytes);
+        assert_eq!(Some(response.bytes().await?.as_ref()), expected);
+    }
     Ok(())
 }
 

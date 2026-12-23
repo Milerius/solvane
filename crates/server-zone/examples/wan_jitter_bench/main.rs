@@ -55,7 +55,7 @@ struct Scene {
 fn destination(peer: &Peer, random: &mut Xorshift64) -> (i32, i32) {
     // Every fourth walker can cross regions. The rest tour their local sites.
     let sites = if peer.char_id.0.is_multiple_of(4) {
-        &HARVEST_NODES[..]
+        HARVEST_NODES
     } else {
         let start = 4 * peer.region as usize;
         &HARVEST_NODES[start..start + 4]

@@ -8,6 +8,7 @@ import { asset, rigLoader, stream, streamNature, textured, upload, wardrobe } fr
 import { frontend } from './ui/auth.js?v=32';
 import { createAudioEngine } from './audio/index.js?v=32';
 import { bus, get, loading, tr } from './state.js?v=32';
+import { loadTerrain } from './terrain.js?v=32';
 
 void loadIslandMeta().catch(error=>console.warn('Island chart unavailable',error));
 
@@ -26,22 +27,23 @@ try {
   window.addEventListener('pagehide',event=>{ if(!event.persisted) audio.dispose(); });
   const canvas=get('world-canvas');
   canvas.addEventListener('webglcontextlost',retryRenderer);
-  renderer=init({module_or_path:'./client_web_bg.wasm?v=32'}).then(()=>prepareWebGPU({
+  const engine=init({module_or_path:'./client_web_bg.wasm?v=32'});
+  renderer=engine.then(()=>prepareWebGPU({
     canvas,badge:get('renderer-badge'),supported:supports_webgpu,onUnavailable:retryRenderer
   }));
-  const [gpu,bytes,gear,monsters,locales,meta,icons,collision,portraits,shaders,extraGear]=await Promise.all([
+  const [gpu,bytes,gear,monsters,locales,meta,icons,portraits,shaders,extraGear]=await Promise.all([
     renderer,asset('valdoria_runtime.glb'),
     textured('equipment_sets_pack.glb'),textured('monsters_pack.glb'),asset('locales.tsv'),asset('equipment_sets_meta.json'),
     asset('item_icons_adr27_meta.json').then(data=>JSON.parse(new TextDecoder().decode(data))).catch(()=>({})),
-    fetch('/api/zone-meta/dawnbreak/collision').then(r=>r.arrayBuffer()),
     asset('monster_portraits_meta.json').then(data=>JSON.parse(new TextDecoder().decode(data)))
       .catch(error=>{console.warn('Monster portraits unavailable',error);return {}}),
-    asset('shaders.bin'),wardrobe()
+    // The scene layout samples the mainland, so its map comes before the scene.
+    asset('shaders.bin'),wardrobe(),engine.then(()=>loadTerrain(Game,0))
   ]);
   install_shaders(shaders);
   installPortraits(portraits);
   installItems(JSON.parse(new TextDecoder().decode(meta)),icons);
-  install_catalog(new TextDecoder().decode(locales),new Uint8Array(collision));
+  install_catalog(new TextDecoder().decode(locales));
   reserveDetail(canvas);
   const game=Game.new_backdrop(bytes,gpu);
   bus.on('GraphicsForecast',value=>gpu?.forecast(value));
@@ -56,6 +58,8 @@ try {
   const loadRig=rigLoader(game);
   frontend(game,loadRig,audio);
   void stream(game,loadRig);
+  // The other zones follow at leisure. A crossing retries a failed download.
+  for(const space of [2,1]) void loadTerrain(Game,space).catch(error=>console.warn('Terrain unavailable',error));
   loading.classList.add('ready');
   requestAnimationFrame(()=>void import('./gpu/graphics_ui.js?v=32')
     .then(({installGraphics})=>installGraphics(gpu,{get,bus}))

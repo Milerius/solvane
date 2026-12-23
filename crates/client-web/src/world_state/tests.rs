@@ -14,6 +14,25 @@ pub(crate) fn joined() -> (ClientWorld, Peer) {
     (s, p)
 }
 
+/// The plaza and ferry of the recorded frames, whatever map is exported.
+pub(crate) const PLAZA: WorldPos = WorldPos {
+    x_mm: -3750,
+    y_mm: 69,
+    z_mm: 750,
+};
+
+pub(crate) fn recorded_skiff() -> proto::SkiffSnapshot {
+    proto::SkiffSnapshot {
+        pos: WorldPos {
+            x_mm: 20_000,
+            y_mm: -350,
+            z_mm: -7550,
+        },
+        yaw_mrad: -1571,
+        ..(&sim::SkiffState::default()).into()
+    }
+}
+
 fn welcome(s: &mut ClientWorld, p: &Peer) {
     s.receive(welcome_frame(p), 0);
 }
@@ -45,7 +64,11 @@ fn guild_hall_login_for_the_published_renderer_matches_the_wire()
     peer.space = crate::zone_view::SHRINE;
     peer.pos = sim::SHRINE_SPAWN_POS;
     let mut text = String::new();
-    for byte in proto::encode_world_server(&welcome_frame(&peer))? {
+    let mut frame = welcome_frame(&peer);
+    if let Reply::Welcome { skiff, .. } = &mut frame {
+        *skiff = recorded_skiff();
+    }
+    for byte in proto::encode_world_server(&frame)? {
         write!(text, "{byte:02x}")?;
     }
     assert_eq!(

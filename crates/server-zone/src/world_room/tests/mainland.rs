@@ -101,7 +101,7 @@ impl Journey {
 
     async fn clear(&mut self, mob: u8, tier: u8) -> Result {
         let intent = if mob == sim_core::BELFRY_DUNGEON {
-            self.place(sim_core::WAYSTONES[0].1, SpaceId::Exterior);
+            self.place(sim_core::BELFRY_GATE_POS, SpaceId::Exterior);
             Intent::Descend { mob, tier }
         } else if mob == sim_core::SILENT_CRYPT {
             self.place(sim_core::dawnbreak_map::CRYPT_GATE, SpaceId::Dawnbreak);
@@ -294,7 +294,7 @@ async fn paid_run_persists_the_exact_turn_and_rejects_empty_or_repeated_drinks()
     };
     send(&mut j.room, 1, descent.clone()).await;
     assert!(matches!(j.reader.try_recv()?, Reply::Rejected { .. }));
-    j.place(sim_core::WAYSTONES[0].1, SpaceId::Exterior);
+    j.place(sim_core::BELFRY_GATE_POS, SpaceId::Exterior);
     send(&mut j.room, 1, descent).await;
     assert_eq!(update(&mut j.reader).resonance_tier, 1);
     assert_eq!(

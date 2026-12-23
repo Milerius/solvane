@@ -241,7 +241,8 @@ fn verify_packs(guide: &Value, monsters: &[Value]) -> TestResult {
     require_rows(guide, "districts", "id name zone_id level_range")?;
     require_rows(guide, "families", "id name zone_id lore")?;
     let packs = guide["packs"].as_array().ok_or("packs")?;
-    assert_eq!(packs.len(), 19);
+    // Island and dungeon encounters 6 through 18, then every mainland pack.
+    assert_eq!(packs.len(), 13 + sim_core::ROAMING_MOBS.len());
     for (id, p) in packs.iter().enumerate() {
         assert_eq!(p["id"], id);
         if p["dungeon"] == true {
@@ -268,7 +269,13 @@ fn verify_packs(guide: &Value, monsters: &[Value]) -> TestResult {
                 .all(|u| u["kind"].is_u64())
         );
         assert!(p["x_mm"].is_i64() && p["z_mm"].is_i64());
-        assert!(p["one_time"].is_boolean());
+        let patrol = u8::try_from(id).ok().and_then(sim_core::mainland_mob);
+        assert_eq!(p["one_time"], patrol.is_none(), "{id}");
+        assert_eq!(p["max_stars"], if patrol.is_some() { 3 } else { 0 });
+        if let Some(spec) = patrol {
+            let zone = ["valdoria", "solmere", "aethelwood"][spec.region as usize];
+            assert_eq!(p["zone_id"], zone, "{id}");
+        }
     }
     for m in monsters {
         let eligible = |p: &Value| {

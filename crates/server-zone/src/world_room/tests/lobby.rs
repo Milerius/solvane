@@ -300,7 +300,7 @@ async fn both_dungeon_seats_and_drop_terms_transfer_only_after_final_readiness()
             &mut room.world,
             CharId(id),
             SpaceId::Exterior,
-            sim_core::WAYSTONES[0].1,
+            sim_core::BELFRY_GATE_POS,
             0,
             3,
         )

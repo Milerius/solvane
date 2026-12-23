@@ -109,11 +109,11 @@ fn ack_loss_reordering_wrap_large_warps_and_untrusted_data() -> Result<()> {
     for (i, v) in [
         (0, 0),
         (1, 8),
-        (2, 66),
+        (2, 73),
         (3, 1),
         (4, 7),
         (12, 0),
-        (20, 65),
+        (20, 72),
         (20, 5),
         (21, 0),
         (21, 32),
@@ -178,6 +178,51 @@ fn slot_stability_removal_replacement_and_reliable_rebase() -> Result<()> {
 }
 
 #[test]
+fn new_regalia_or_a_mount_alone_is_told_reliably_and_only_once() -> Result<()> {
+    let mut c = Codec::default();
+    let mut players = vec![peer(1, 0, 0), peer(2, 10, 0)];
+    c.publish(&snapshot(1, players.clone(), vec![]), 0)?;
+    assert!(c.acknowledge(1, 1));
+    let dress: [fn(&mut WorldPeerState); 3] = [
+        |p| p.regalia.ornament = 1,
+        |p| p.regalia.title = 1,
+        |p| p.ride.mount = Some(kernel::mount::Mount::SunStrider),
+    ];
+    for (tick, change) in (2..).step_by(2).zip(dress) {
+        change(&mut players[1]);
+        let told = c.publish(&snapshot(tick, players.clone(), vec![]), 0)?;
+        assert_eq!(told.reliable[0][0], PATCH);
+        assert!(c.acknowledge(tick / 2 + 1, tick));
+        let steady = c.publish(&snapshot(tick + 1, players.clone(), vec![]), 0)?;
+        assert!(steady.datagram.is_some());
+        assert!(
+            steady
+                .reliable
+                .iter()
+                .all(|f| ![PATCH, BASELINE].contains(&f[0]))
+        );
+        assert!(c.acknowledge(tick / 2 + 1, tick + 1));
+    }
+    let slots = c.bindings.baseline(c.content)?;
+    let (_, heroes, _): BindingsAndContent =
+        postcard::from_bytes(&slots).map_err(|_| "invalid bindings")?;
+    assert_eq!(heroes[&1], players[1]);
+    Ok(())
+}
+
+#[test]
+fn every_exported_pack_gets_a_slot_and_one_more_is_refused() {
+    let mut mobs = vec![sim_core::CombatRoom::default().mobs()[0]; sim_core::PACK_SLOTS + 1];
+    for (id, m) in (0..).zip(&mut mobs) {
+        m.id = id;
+    }
+    let full = mobs[..sim_core::PACK_SLOTS].to_vec();
+    let publish = |mobs| Codec::default().publish(&snapshot(1, vec![peer(1, 0, 0)], mobs), 0);
+    assert!(publish(full).is_ok());
+    assert!(publish(mobs).is_err());
+}
+
+#[test]
 fn maximum_frame_and_checked_decode_boundaries() {
     let mut base = Sent {
         tick: 1,
@@ -208,7 +253,7 @@ fn maximum_frame_and_checked_decode_boundaries() {
 
 #[test]
 fn valdoria_plaza_200_clients_10hz_under_15kbps() -> Result<()> {
-    // All actors move in formation. Every quantized field changes, including 16 dynamics.
+    // All actors move in formation. Every quantized field changes, including a full mainland roster.
     let mut peers: Vec<_> = (0..200)
         .map(|i| {
             peer(
@@ -221,7 +266,7 @@ fn valdoria_plaza_200_clients_10hz_under_15kbps() -> Result<()> {
     let mut clients: Vec<_> = (0..200)
         .map(|_| (Visibility::default(), Codec::default()))
         .collect();
-    let mut mobs = vec![sim_core::CombatRoom::default().mobs()[0]; 16];
+    let mut mobs = vec![sim_core::CombatRoom::default().mobs()[0]; sim_core::PACK_SLOTS];
     let mut bytes = [0_usize; 200];
     let mut initial = 0;
     for tick in 0..=10_u32 {
@@ -251,7 +296,7 @@ fn valdoria_plaza_200_clients_10hz_under_15kbps() -> Result<()> {
                 initial = initial.max(reliable);
             } else {
                 let payload = frames.datagram.ok_or("unexpected rebase")?;
-                assert_eq!(payload.len(), 670);
+                assert_eq!(payload.len(), MAX_BYTES);
                 assert!(frames.reliable.iter().all(|p| p.len() <= 4096));
                 bytes[i] += payload.len() + reliable;
             }

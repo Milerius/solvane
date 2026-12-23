@@ -70,7 +70,7 @@ async fn tenth_slot_on_the_wire_uses_frozen_character_deck() -> TestResult {
     let (mut client, listener) = bound_socket(app.clone(), &guest).await?;
     verify_saved_join(&mut client, "Guest", [1, 1, 0, 0]).await?;
     tokio::time::pause();
-    combat::walk_to_patrol(&mut client).await?;
+    combat::walk_to_patrol(&mut client, 2).await?;
     let Frame::BattleUpdate(Some(placement)) =
         combat::action(&mut client, 3, Intent::ChallengeMob(0)).await?
     else {

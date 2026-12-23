@@ -26,6 +26,7 @@ pub(in super::super) struct RemotePeer {
     pub(super) appearance: [u8; 12],
     pub(super) equipment: [u8; 4],
     pub(super) ride: kernel::mount::Ride,
+    pub(super) regalia: kernel::regalia::Regalia,
 }
 
 impl RemotePeer {
@@ -37,6 +38,7 @@ impl RemotePeer {
             appearance: peer.appearance,
             equipment: peer.equipment,
             ride: peer.ride,
+            regalia: peer.regalia,
         }
     }
 

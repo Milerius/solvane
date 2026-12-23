@@ -1,5 +1,6 @@
 //! WASM queries and commands for combat and travel.
-use super::{Game, Intent, JsResult, SpellEffect, effect_code, hud, world_state};
+use super::{Game, Intent, JsResult, SpellEffect, effect_code, hud, plates, world_state};
+use sim_core::zone_registry::{all_zones, install_terrain, terrain_key, terrain_ready};
 use wasm_bindgen::prelude::wasm_bindgen;
 #[wasm_bindgen]
 impl Game {
@@ -116,6 +117,27 @@ impl Game {
         Ok(())
     }
 
+    /// Hydrate one space from its public stream. Damaged bytes and maps baked
+    /// for another build are refused and leave the space unloaded.
+    pub fn load_terrain(space: u8, bytes: &[u8]) -> bool {
+        all_zones()
+            .get(usize::from(space))
+            .is_some_and(|zone| install_terrain(zone.space, bytes))
+    }
+
+    /// Checksum of the map this build expects. It versions the public URL.
+    pub fn terrain_key(space: u8) -> u32 {
+        all_zones()
+            .get(usize::from(space))
+            .map_or(0, |zone| terrain_key(zone.space))
+    }
+
+    /// Registry index of the map the hero still needs to walk here.
+    pub fn missing_terrain(&self) -> Option<u8> {
+        let space = self.app().world.state().zone.space;
+        (!terrain_ready(space)).then(|| crate::zone_view::descriptor(space).space as u8)
+    }
+
     /// Current authoritative space, including Dawnbreak (2).
     pub fn space(&self) -> u8 {
         self.app().world.state().zone.space as u8
@@ -189,10 +211,6 @@ impl Game {
     }
 
     /// Screen coordinates for the ten residents and seven station glyphs.
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "Canvas dimensions fit in 24 bits"
-    )]
     pub fn island_glyphs(&self) -> Vec<i32> {
         let app = self.app();
         let s = app.world.state();
@@ -203,11 +221,7 @@ impl Game {
         {
             return points;
         }
-        let (w, h) = (
-            app.hud.canvas.client_width(),
-            app.hud.canvas.client_height(),
-        );
-        let vp = s.camera.view_proj(w as f32 / h.max(1) as f32);
+        let lens = plates::Lens::new(&s, plates::size(&app.hud.canvas));
         let npcs = s
             .residents()
             .map(|(_, p, _, _)| p + bevy_math::Vec3::Y * 0.68);
@@ -216,7 +230,7 @@ impl Game {
             .map(|w| world_state::position(w.pos));
         for (i, p) in (0..).zip(npcs.chain(stations)) {
             if p.distance_squared(s.hero.local.pos) < 18. * 18.
-                && let Some((x, y)) = hud::head_pixel(vp, p, w, h)
+                && let Some((x, y)) = lens.head(p)
             {
                 points.extend([i, x, y]);
             }

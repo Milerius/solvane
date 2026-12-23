@@ -1,70 +1,8 @@
-"""Generate one lossless terrain stream and typed interaction tables in OUT_DIR."""
+"""Generate the typed island interaction tables in OUT_DIR."""
 
 import json
 import sys
-from itertools import groupby
 from pathlib import Path
-
-
-def encode(data, width):
-    # Three surface bits, five run length bits. Runs may span rows.
-    output = bytearray()
-    for surface, run in groupby(data["surfaces"]):
-        assert 0 <= surface <= 5
-        length = len(list(run))
-        while length:
-            count = min(32, length)
-            output.append((count - 1) << 3 | surface)
-            length -= count
-
-    # Predict from west + north - northwest. Flat planes and ramps have
-    # zero residual. The common singletons take two or three bits each.
-    bits = 0
-    size = 0
-
-    def put(value, count):
-        nonlocal bits, size
-        assert 0 <= value < 1 << count
-        bits |= value << size
-        size += count
-        while size >= 8:
-            output.append(bits & 255)
-            bits >>= 8
-            size -= 8
-
-    heights = data["heights_mm"]
-    residuals = []
-    for i, h in enumerate(heights):
-        west = heights[i - 1] if i % width else 0
-        north = heights[i - width] if i >= width else 0
-        nw = heights[i - width - 1] if i >= width and i % width else 0
-        residuals.append(h - west - north + nw)
-
-    i = 0
-    while i < len(heights):
-        delta = residuals[i]
-        if delta == 0:
-            end = i + 1
-            while end < min(i + 256, len(heights)) and residuals[end] == 0:
-                end += 1
-            if end - i > 5:
-                put(3, 3)
-                put(end - i - 1, 8)
-                i = end
-                continue
-            put(0, 2)
-        elif abs(delta) == 1:
-            put(1, 2)
-            put(int(delta < 0), 1)
-        elif -128 <= delta < 128:
-            put(2, 2)
-            put(delta & 255, 8)
-        else:
-            put(7, 3)
-            put(heights[i] + 512, 14)
-        i += 1
-    put(0, 7)
-    return output
 
 
 def mm(value):
@@ -139,4 +77,3 @@ if __name__ == "__main__":
     source, out = map(Path, sys.argv[1:])
     export = json.loads(source.read_text(encoding="utf-8"))
     (out / "isle.rs").write_text("\n".join(declarations(export)), encoding="utf-8")
-    (out / "isle.bin").write_bytes(encode(export, export["grid_width"]))

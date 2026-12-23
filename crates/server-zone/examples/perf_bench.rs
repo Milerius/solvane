@@ -205,6 +205,7 @@ fn plaza_peer(i: i32) -> sim_core::WorldPeerState {
         surface: SurfaceKind::Bridge,
         moving: true,
         ride: kernel::mount::Ride::default(),
+        regalia: kernel::regalia::Regalia::default(),
     }
 }
 
@@ -337,7 +338,7 @@ fn bench_harvest() -> Result<(), &'static str> {
     sim_core::add_free_player(&mut world, CharId(1), "Mira".into(), ClassId::AEGISWARDEN);
     let mut ledger = world.resource_mut::<sim_core::HarvestLedger>();
     for hero in 2..=512 {
-        for site in &sim_core::HARVEST_NODES {
+        for site in sim_core::HARVEST_NODES {
             ledger.try_harvest(CharId(hero), site.pos, SpaceId::Exterior, site.id, 0)?;
         }
     }

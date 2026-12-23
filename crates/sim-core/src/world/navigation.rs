@@ -2,10 +2,7 @@
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use crate::{
-    continent_map as map,
-    zone_registry::{Grid, grid},
-};
+use crate::{continent_map as map, terrain_codec::TerrainGrid, zone_registry::grid};
 use kernel::{RegionId, SpaceId, SurfaceKind};
 
 type Cell = (u16, u16);
@@ -22,7 +19,7 @@ const NEIGHBORS: [(i16, i16); 8] = [
     (1, -1),
 ];
 
-impl Grid {
+impl TerrainGrid {
     fn index(&self, (x, z): Cell) -> usize {
         usize::from(z) * usize::from(self.width) + usize::from(x)
     }
@@ -35,6 +32,45 @@ impl Grid {
         };
         accessible((nx, nz)) && (x == nx || z == nz || (accessible((x, nz)) && accessible((nx, z))))
     }
+
+    fn cell_at(&self, x_mm: i32, z_mm: i32) -> Option<Cell> {
+        let axis = |v: i32, origin| {
+            u16::try_from(v.checked_sub(origin)?.div_euclid(map::CELL_SIZE_MM)).ok()
+        };
+        let x = axis(x_mm, self.origin.0)?;
+        let z = axis(z_mm, self.origin.1)?;
+        (x < self.width && z < self.depth).then_some((x, z))
+    }
+
+    fn center_mm(&self, (cx, cz): Cell) -> (i32, i32) {
+        (
+            self.origin.0 + i32::from(cx) * map::CELL_SIZE_MM + HALF,
+            self.origin.1 + i32::from(cz) * map::CELL_SIZE_MM + HALF,
+        )
+    }
+
+    pub(crate) fn height_mm(&self, x_mm: i32, z_mm: i32) -> i32 {
+        let Some(cell @ (cx, cz)) = self.cell_at(x_mm, z_mm) else {
+            return 0;
+        };
+        let (x, z) = self.center_mm(cell);
+        // Full weight times the tallest cell does not fit an i32.
+        let mut sum = 0;
+        let mut weight = 0;
+        for (ix, wx) in axis_weights(cx, x_mm - x) {
+            for (iz, wz) in axis_weights(cz, z_mm - z) {
+                if let Some(h) = self.sample((ix, iz)).2 {
+                    let share = i64::from(wx * wz);
+                    sum += share * i64::from(h);
+                    weight += share;
+                }
+            }
+        }
+        (sum + sum.signum() * (weight / 2))
+            .checked_div(weight)
+            .and_then(|h| i32::try_from(h).ok())
+            .unwrap_or(0)
+    }
 }
 
 /// Stateless navigation across all world spaces.
@@ -43,28 +79,30 @@ pub struct FreeWorldMap;
 impl FreeWorldMap {
     /// Converts a position to a cell, excluding the far edge of the grid.
     pub fn world_to_cell(space: SpaceId, x_mm: i32, z_mm: i32) -> Option<Cell> {
-        let g = grid(space);
-        let axis = |v: i32, origin| {
-            u16::try_from(v.checked_sub(origin)?.div_euclid(map::CELL_SIZE_MM)).ok()
-        };
-        let x = axis(x_mm, g.origin.0)?;
-        let z = axis(z_mm, g.origin.1)?;
-        (x < g.width && z < g.depth).then_some((x, z))
+        grid(space).cell_at(x_mm, z_mm)
     }
 
     /// Returns the XZ coordinates of a cell's height sample.
     pub fn cell_center_mm(space: SpaceId, cx: u16, cz: u16) -> (i32, i32) {
-        let (x, z) = grid(space).origin;
-        (
-            x + i32::from(cx) * map::CELL_SIZE_MM + HALF,
-            z + i32::from(cz) * map::CELL_SIZE_MM + HALF,
-        )
+        grid(space).center_mm((cx, cz))
+    }
+
+    /// Heights of the lowest and highest walkable cell.
+    pub fn height_band_mm(space: SpaceId) -> (i16, i16) {
+        grid(space).band
     }
 
     /// Returns the surface underfoot. The map boundary is solid.
     pub fn surface_at_mm(space: SpaceId, x_mm: i32, z_mm: i32) -> SurfaceKind {
         Self::world_to_cell(space, x_mm, z_mm)
             .map_or(SurfaceKind::Blocked, |c| grid(space).sample(c).0)
+    }
+
+    /// Surface level of open water, or nothing on land and under a bridge.
+    pub fn water_level_mm(space: SpaceId, x_mm: i32, z_mm: i32) -> Option<i32> {
+        let cell = Self::world_to_cell(space, x_mm, z_mm)?;
+        let (surface, ..) = grid(space).sample(cell);
+        (surface == SurfaceKind::Water).then(|| i32::from(grid(space).cell(cell).1))
     }
 
     /// Gets the biome at an exterior position, including open water.
@@ -79,23 +117,7 @@ impl FreeWorldMap {
 
     /// Bilinearly blend walkable centers, renormalizing near water and walls.
     pub fn sample_height_mm(space: SpaceId, x_mm: i32, z_mm: i32) -> i32 {
-        let Some((cx, cz)) = Self::world_to_cell(space, x_mm, z_mm) else {
-            return 0;
-        };
-        let (x, z) = Self::cell_center_mm(space, cx, cz);
-        let mut sum = 0;
-        let mut weight = 0;
-        for (ix, wx) in axis_weights(cx, x_mm - x) {
-            for (iz, wz) in axis_weights(cz, z_mm - z) {
-                if let Some(h) = grid(space).sample((ix, iz)).2 {
-                    sum += wx * wz * i32::from(h);
-                    weight += wx * wz;
-                }
-            }
-        }
-        (sum + sum.signum() * (weight / 2))
-            .checked_div(weight)
-            .unwrap_or(0)
+        grid(space).height_mm(x_mm, z_mm)
     }
 
     /// Snaps in-grid clicks to the nearest walkable center. Ties use row-major order.

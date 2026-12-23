@@ -84,7 +84,7 @@ impl App {
     fn stamp_tactics(state: &crate::world_state::State<'_>, intent: Intent) -> Intent {
         use proto::{Deployment, TacticalIntent};
         if let Intent::ChallengeMob(mob) | Intent::JoinBattle(mob) = intent
-            && matches!(mob,0..=5|7..=13|17|18)
+            && sim_core::public_mob(mob)
             && let Some(m) = state.combat.mobs.iter().find(|m| m.id == mob)
         {
             let reservation = if matches!(intent, Intent::JoinBattle(_)) {

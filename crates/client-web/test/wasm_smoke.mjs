@@ -8,7 +8,7 @@ import { replaySpines } from './spine_replay.mjs';
 import { replayHall } from './guild_replay.mjs';
 import { replayMounts } from './mount_replay.mjs';
 import { once } from 'node:events';
-import { output, read, asset, classes, slots, binary, gl, components, checkPiece, upload, bootstrap } from './wasm_host.mjs';
+import { output, read, asset, classes, slots, binary, terrain, gl, components, checkPiece, upload, bootstrap } from './wasm_host.mjs';
 
 async function run(bytes,label) {
   const {game,api}=await bootstrap(bytes,label);
@@ -68,6 +68,32 @@ test('published WASM mounts every signature on all rigs in the Studio, world and
   assert.equal(gl.pinReads,0,'markers compare projected coordinates in Rust');
   console.log(gl.lookups,'WASM HUD lookups,',gl.pinReads,'marker transform reads');
   console.log(result.length,'draw traces,',gl.linked,'shader program pairs,',binary.length,'WASM bytes');
+});
+
+test('the published WASM embeds no map and hydrates each zone from its own exact stream',async()=>{
+  const image=Buffer.from(binary);
+  for(const stream of terrain) {
+    // No 24-byte window of any payload survives in the module, in any segment.
+    for(let i=24;i+24<=stream.length;i+=24) assert.equal(image.indexOf(stream.subarray(i,i+24)),-1);
+  }
+  const {game,api}=await bootstrap(binary,'terrain',undefined,undefined,[0]);
+  const {Game}=api;
+  assert.equal(game.missing_terrain(),undefined,'the backdrop stands on the mainland');
+  for(const [space,stream] of terrain.entries()) {
+    assert.equal(Game.terrain_key(space),stream.readUInt32LE(20));
+    if(!space) continue;
+    const flipped=Buffer.from(stream);
+    flipped[400]^=1;
+    for(const bad of [new Uint8Array(),stream.subarray(0,24),stream.subarray(0,-1),Buffer.concat([stream,Buffer.of(0)]),
+      flipped,terrain[(space+1)%3]]) assert.equal(Game.load_terrain(space,bad),false);
+    assert.ok(Game.load_terrain(space,stream));
+    assert.ok(Game.load_terrain(space,stream),'a repeated download is harmless');
+  }
+  assert.equal(Game.load_terrain(3,terrain[1]),false,'unregistered space');
+  game.enter_world('Mira',new Uint8Array(12),api.starter_equipment(0));
+  game.frame(16);
+  assert.equal(game.missing_terrain(),undefined);
+  game.free();
 });
 
 for(const quality of ['low','cinema4k']) test(quality+' published WASM borrows its own frame, then replays resident gear on GL after device loss',async()=>{

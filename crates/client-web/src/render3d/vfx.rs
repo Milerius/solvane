@@ -5,6 +5,8 @@ use bevy_math::Vec2;
 
 const CAPACITY: usize = 128;
 const COMBAT: usize = 32;
+// Slots that sit still on a flame.
+const HALOS: usize = 12;
 
 // Include both the footprint on the ground and its projection through the
 // camera. A tall particle in front of the board can still obscure a tile.
@@ -64,6 +66,8 @@ pub struct Pool {
     cosine: [f32; CAPACITY],
     cards: [[f32; 4]; CAPACITY],
     count: usize,
+    // Flames nearest to the view, chosen once per frame.
+    lit: [Vec3; HALOS],
 }
 
 impl Default for Pool {
@@ -79,6 +83,7 @@ impl Default for Pool {
             crowns: vec![],
             cards: [[0.; 4]; CAPACITY],
             count: 0,
+            lit: [Vec3::ZERO; HALOS],
         }
     }
 }
@@ -155,6 +160,7 @@ impl Pool {
         if !combat && !s.ui.reduced_motion && s.dungeon().is_none() {
             self.reactions(s, t);
         }
+        self.lit = super::environment::nearest(s.camera.target, s.zone.view.lamps.iter().copied());
         // Interleave the six families for the smaller combat budget.
         'slots: for i in 0..40_u16 {
             for (start, count) in [(0, 40), (40, 24), (64, 24), (88, 24), (112, 8), (120, 8)] {
@@ -181,7 +187,7 @@ impl Pool {
     }
 }
 
-fn fixture(s: &State, i: usize) -> Option<Vec3> {
+fn fixture(s: &State, lit: &[Vec3; HALOS], i: usize) -> Option<Vec3> {
     if s.dungeon().is_some() {
         // Keep the patrol walk and adjacent landings lit from the same sockets.
         let z = s.camera.target.z;
@@ -194,28 +200,19 @@ fn fixture(s: &State, i: usize) -> Option<Vec3> {
         };
         return Some(super::environment::brazier(start + i % 12));
     }
-    let preset = &s.zone.view;
-
-    if !preset.lamps.is_empty() {
-        return Some(preset.lamps[i % preset.lamps.len()]);
-    }
-    let lamps = sim_core::LANTERN_POSITIONS
-        .iter()
-        .enumerate()
-        .filter(|(group, _)| crate::zone_view::has_lamps(s.zone.space, *group))
-        .flat_map(|(_, lamps)| lamps.iter());
-    lamps.cycle().nth(i).copied().map(position)
+    Some(lit[i % lit.len()]).filter(|lamp| lamp.y > super::environment::UNLIT)
 }
 fn lamp_particle(
     s: &State,
+    lit: &[Vec3; HALOS],
     i: usize,
     seed: f32,
     sine: f32,
     phase: f32,
     t: f32,
 ) -> Option<(Vec3, f32, f32)> {
-    let lamp = || fixture(s, i);
-    if i < 12 {
+    let lamp = || fixture(s, lit, i);
+    if i < HALOS {
         return Some((lamp()?, 0., 0.75));
     }
     let age = (seed + 0.55 * t).fract();
@@ -287,7 +284,7 @@ impl Pool {
                 );
                 Some((lip + drift, age, 1.32))
             }
-            88..112 => lamp_particle(s, index - 88, seed, sin, phase, t),
+            88..112 => lamp_particle(s, &self.lit, index - 88, seed, sin, phase, t),
             112..120 if preset.has_cloud_sea => None,
             112..120 => {
                 let a = 2.2 * phase;
@@ -342,6 +339,27 @@ mod tests {
                 .filter(|v| (start..end).contains(&v[3]))
                 .count();
             assert_eq!(f32::from(u16::try_from(count).unwrap()), end - start);
+        }
+    }
+
+    #[test]
+    fn every_province_lights_its_own_nearest_lanterns() {
+        for group in &sim_core::LANTERN_POSITIONS[..3] {
+            let (mut client, _) = joined();
+            let lamp = position(group[group.len() / 2]);
+            client.state_mut().camera.target = lamp;
+            let mut pool = Pool::default();
+            let s = client.state();
+            let cards = pool.fill(&s, s.camera.view_proj(1.6), 1., [0.; 2]);
+            // Slots 88 through 99 hold still on a flame.
+            let halo = |c: &&[f32; 4]| (88. ..100.).contains(&c[3]);
+            assert_eq!(cards.iter().filter(halo).count(), 12);
+            assert!(
+                cards
+                    .iter()
+                    .filter(halo)
+                    .any(|c| Vec3::new(c[0], c[1], c[2]) == lamp)
+            );
         }
     }
 

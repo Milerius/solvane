@@ -48,7 +48,7 @@ async fn rotating_the_dev_leaf_requires_rediscovery_and_never_weakens_ws_authent
     let mut ws = restarted.socket(&token).await?;
     let Frame::Welcome {
         char_id,
-        version: 15,
+        version: proto::WORLD_PROTOCOL_VERSION,
         ..
     } = join(&mut ws).await?
     else {
@@ -87,7 +87,10 @@ async fn an_unreachable_udp_port_can_fall_back_to_the_advertised_world_v8_socket
     let mut ws = app.socket(&token).await?;
     assert!(matches!(
         join(&mut ws).await?,
-        Frame::Welcome { version: 15, .. }
+        Frame::Welcome {
+            version: proto::WORLD_PROTOCOL_VERSION,
+            ..
+        }
     ));
     let elapsed = start.elapsed().as_millis();
     println!("Blocked UDP to world.v8 Welcome in {elapsed} ms including 1500 ms attempt");
@@ -166,7 +169,7 @@ async fn a_datagram_stall_is_forgiven_but_a_flood_ends_the_session_before_any_wa
     let app = fixture.start(false)?;
     let client = Browser::new(&app).await?;
     let (conn, _tx, mut rx) = client.open(&app.guest().await?).await?;
-    assert_eq!(read(&mut rx).await?, [128, 15, 0]);
+    assert_eq!(read(&mut rx).await?, [128, 16, 0]);
     // Nothing else can close this socket yet. Without a Join there is no view
     // to acknowledge, and the join watchdog first looks after five seconds.
     let start = tokio::time::Instant::now();
@@ -210,6 +213,6 @@ async fn both_transports_spend_one_session_budget_per_account() -> Result {
     let (_conn, _tx, mut rx) = client.open(&token).await?;
     assert!(read(&mut rx).await.is_err());
     let (_conn, _tx, mut rx) = client.open(&peer).await?;
-    assert_eq!(read(&mut rx).await?, [128, 15, 0]);
+    assert_eq!(read(&mut rx).await?, [128, 16, 0]);
     Ok(())
 }

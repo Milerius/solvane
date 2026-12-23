@@ -117,6 +117,7 @@ pub(super) enum Event {
     Leave(SocketId),
     Bots(Option<usize>, oneshot::Sender<Crowd>),
     RefreshSatchel(AccountId, CharId),
+    RefreshRegalia(AccountId, CharId),
 }
 
 struct Session {

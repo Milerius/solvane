@@ -1,11 +1,12 @@
-import { actQuests, loadGuide, loadIslandMeta } from '../api.js?v=32';
+import { actQuests, loadGuide, loadIslandMeta, loadMainlandMeta } from '../api.js?v=32';
 import { bus, fighting, get, sessionState } from '../state.js?v=32';
-import { chartLens, charts, finitePoint, project, readPin, spaces } from './cartography.js?v=32';
+import { chartLens, charts, chartScale, finitePoint, project, readPin, spaces } from './cartography.js?v=32';
 import { chartMarks } from './chart_marks.js?v=32';
 import { compass, mapFilters } from './compass.js?v=32';
 import { buildPoints, refreshPositions, travelState } from './poi.js?v=32';
 import { destination, objectiveMarker } from './navigation.js?v=32';
 import { available } from './island.js?v=32';
+import { drawContinent } from './continent.js?v=32';
 import { blockingDialog } from './atelier_wm.js?v=32';
 
 export function survey(game,visible,locate,recipes) {
@@ -19,7 +20,7 @@ export function survey(game,visible,locate,recipes) {
   const lens=chartLens(pin,()=>marks.hide());
   const marks=chartMarks(game,lens,{pin,travel,recipes,local:()=>local,pending:()=>pending,crossing});
   const filters=mapFilters(clearLayers), radar=compass(locateBearing);
-  let local,listener,objective,tracked,waypoint,pending,island,book,loading;
+  let local,listener,objective,tracked,waypoint,pending,island,mainland,book,loading;
   let points=[],dirty=true,ticket=0,refreshAt=0,retryAt=0,routeDirty=false;
   function crossing() {
     if(local==='shrine') return 'Exit the shrine';
@@ -94,13 +95,18 @@ export function survey(game,visible,locate,recipes) {
     }
   }
   function load(now) {
-    if(loading || now<retryAt || book && (island || local!=='dawnbreak')) return;
+    if(loading || now<retryAt) return;
     const jobs=[];
     if(!book) jobs.push(loadGuide().then(data=>{book=data;}));
     if(!island && local==='dawnbreak') jobs.push(loadIslandMeta().then(data=>{island=data;}));
-    loading=Promise.allSettled(jobs).then(()=>{
+    if(!mainland && (local==='continent' || lens.key==='continent')) jobs.push(loadMainlandMeta().then(data=>{
+      mainland=data;
+      if(drawContinent(data)) bus.emit('ChartFitted');
+    }));
+    if(!jobs.length) return;
+    loading=Promise.allSettled(jobs).then(results=>{
       loading=undefined;
-      retryAt=now+15000;
+      if(results.some(r=>r.status==='rejected')) retryAt=now+15000;
       rebuild();
     });
   }
@@ -140,7 +146,7 @@ export function survey(game,visible,locate,recipes) {
     load(time);
     if(routeDirty) resolve();
     if(dirty) {
-      points=buildPoints(island,book,sessionState.character,tracked);
+      points=buildPoints(island,book,sessionState.character,tracked,mainland);
       dirty=false;
       clearLayers();
       document.body.dataset.cartography='ready';
@@ -167,6 +173,8 @@ export function survey(game,visible,locate,recipes) {
 
 export function focusBox(chart,p) {
   const pair=project(chart,p) ?? (chart==='dawnbreak'?[840,740]:[464,611]);
-  const [w,h]=chart==='dawnbreak'?[1320,1163]:[1358,931];
+  // 45 m of coast, or the closest view the lens allows on a larger map.
+  const width=Math.max(606,1358*chartScale('continent')/30);
+  const [w,h]=chart==='dawnbreak'?[1320,1163]:[width,width*931/1358];
   return {pair,box:[pair[0]-w/2,pair[1]-h/2,w,h]};
 }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setImmediate as flush } from 'node:timers/promises';
-import { fixture, hero, helm, herb, read } from './test/fixture.mjs';
+import { fixture, hero, helm, herb, read, stands } from './test/fixture.mjs';
 import { musicId } from './static/js/audio/index.js?v=32';
 import { createLibrary } from './static/js/audio/manifest.js?v=32';
 import { audioKind, monsterCue } from './static/js/audio/foley.js?v=32';
@@ -141,7 +141,7 @@ test('Walk There follows the live Chronicles selection to a stand, harvest, work
   assert.deepEqual(moves.at(-1),[-64.25,38.75]);
   game.space=()=>0;
   await walk('Q0.1');
-  assert.deepEqual(moves.at(-1),[-3.75,.75]);
+  assert.deepEqual(moves.at(-1),[stands.bridge.x_mm/1000,stands.bridge.z_mm/1000]);
   game.space=()=>2;
   const m=state.character.milestones;
   m['quest_done:Q0.1']=1;

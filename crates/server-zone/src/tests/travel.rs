@@ -17,7 +17,7 @@ async fn walk_causeway_attune_solmere_and_warp_back() -> TestResult {
     socket.move_to(4, WAYSTONES[1].1).await?;
     let mut crossed = false;
     let mut attuned = false;
-    for tick in 1..=160 {
+    for tick in 1..=3000 {
         let (_, players) = socket.snapshot(4).await?;
         let p = &players[0];
         if tick == 1 {
@@ -27,7 +27,7 @@ async fn walk_causeway_attune_solmere_and_warp_back() -> TestResult {
             assert!(distance.abs_diff(260) <= 1);
         }
         assert!(p.surface.is_walkable());
-        crossed |= p.surface == SurfaceKind::Bridge && (10_000..13_000).contains(&p.pos.x_mm);
+        crossed |= p.surface == SurfaceKind::Bridge;
         if p.attuned_mask & RegionId::Solmere.bit() != 0 {
             assert_eq!(p.region, RegionId::Solmere);
             let arch = WAYSTONES[1].1;
@@ -67,10 +67,15 @@ async fn shrine_separates_both_views_and_restores_exact_doorstep() -> TestResult
         .await?;
     inside.move_to(3, SHRINE_ENTRANCE_POS).await?;
     // Interrupt the route short of the center so rounding the return anchor fails.
-    for _ in 0..20 {
-        inside.snapshot(3).await?;
-    }
-    let doorstep = inside.snapshot(3).await?.1[0].pos;
+    let doorstep = loop {
+        let pos = inside.snapshot(3).await?.1[0].pos;
+        let gap = |a: i32, b: i32| a.abs_diff(b);
+        if gap(pos.x_mm, SHRINE_ENTRANCE_POS.x_mm).max(gap(pos.z_mm, SHRINE_ENTRANCE_POS.z_mm))
+            < 1500
+        {
+            break pos;
+        }
+    };
     assert_ne!(doorstep, SHRINE_ENTRANCE_POS);
     inside.send(4, Intent::ToggleShrineDoor).await?;
     let (_, hall) = inside.snapshot(4).await?;
@@ -81,6 +86,16 @@ async fn shrine_separates_both_views_and_restores_exact_doorstep() -> TestResult
     let (other, welcome) = outside.join("Lune").await?;
     assert_eq!(welcome.len(), 1);
     assert_eq!(welcome[0].char_id, other);
+    // Wait at the doorstep. On a large map the arrival point is out of sight.
+    outside.move_to(2, SHRINE_ENTRANCE_POS).await?;
+    let waiting = loop {
+        inside.snapshot(4).await?;
+        let players = outside.snapshot(2).await?.1;
+        if !players[0].moving {
+            break players;
+        }
+    };
+    assert_eq!(waiting.len(), 1);
     inside
         .rejected(
             5,
@@ -99,14 +114,14 @@ async fn shrine_separates_both_views_and_restores_exact_doorstep() -> TestResult
         )
         .await?;
     assert_eq!(inside.snapshot(6).await?.1, hall);
-    assert_eq!(outside.snapshot(1).await?.1, welcome);
+    assert_eq!(outside.snapshot(2).await?.1, waiting);
     inside.send(7, Intent::ToggleShrineDoor).await?;
     let (_, joined) = inside.snapshot(7).await?;
     assert_eq!(joined.len(), 2);
     assert_eq!(joined[0].char_id, id);
     assert_eq!(joined[0].space, SpaceId::Exterior);
     assert_eq!(joined[0].pos, doorstep);
-    assert_eq!(outside.snapshot(1).await?.1[1], joined[0]);
+    assert_eq!(outside.snapshot(2).await?.1[1], joined[0]);
     Ok(())
 }
 
@@ -124,21 +139,13 @@ async fn ride_suntide_skiff_between_piers_and_reject_midsea_toggles() -> TestRes
     socket
         .rejected(2, Intent::ToggleSkiff, "travel_too_far")
         .await?;
-    socket.move_to(3, SKIFF_SOLMERE_DOCK).await?;
-    for _ in 0..110 {
-        socket.snapshot(3).await?;
-    }
-    let (player, boat) = socket.ride_snapshot(3).await?;
-    assert_eq!(player.pos, SKIFF_SOLMERE_DOCK);
-    assert_eq!(boat.phase, SkiffPhase::SailingToAethelwood);
+    let players = socket.arrive(3, SKIFF_SOLMERE_DOCK).await?;
+    assert_eq!(players[0].pos, SKIFF_SOLMERE_DOCK);
+    while socket.ride_snapshot(3).await?.1.phase != SkiffPhase::SailingToAethelwood {}
     socket
         .rejected(4, Intent::ToggleSkiff, "skiff_sailing")
         .await?;
-    for _ in 112..320 {
-        socket.snapshot(4).await?;
-    }
-    let (_, boat) = socket.ride_snapshot(4).await?;
-    assert_eq!(boat.phase, SkiffPhase::DockedSolmere);
+    while socket.ride_snapshot(4).await?.1.phase != SkiffPhase::DockedSolmere {}
     socket
         .rejected(4, Intent::ToggleSkiff, "duplicate_seq")
         .await?;
@@ -194,16 +201,29 @@ async fn exterior_peers_remain_visible_across_the_causeway_and_warp() -> TestRes
     let mut traveler = WorldSocket::open(app).await?;
     let (home, _) = stationary.join("Mira").await?;
     let (away, _) = traveler.join("Lune").await?;
-    traveler.move_to(2, sim_core::WAYSTONES[2].1).await?;
+    // Meet where the journey home will end.
+    for socket in [&mut stationary, &mut traveler] {
+        socket.move_to(2, sim_core::WAYSTONES[0].1).await?;
+    }
+    let mut moving = true;
+    while moving {
+        let (_, a) = stationary.snapshot(2).await?;
+        let (_, b) = traveler.snapshot(2).await?;
+        moving = a[0].moving || b[0].moving;
+    }
+    traveler.move_to(3, sim_core::WAYSTONES[2].1).await?;
     let mut arrived = false;
-    for _ in 0..120 {
-        let (tick, a) = stationary.snapshot(1).await?;
-        let (other, b) = traveler.snapshot(2).await?;
+    for _ in 0..3000 {
+        let (tick, a) = stationary.snapshot(2).await?;
+        let (other, b) = traveler.snapshot(3).await?;
         assert_eq!(tick, other);
         assert_eq!((a[0].char_id, b[0].char_id), (home, away));
-        // The entire route is within the 35 m entry radius.
-        assert_eq!(a[1].char_id, away);
-        assert_eq!(b[1].char_id, home);
+        // Seams and decks never hide a peer. Only a distance of six 4 m buckets does.
+        let gap = |axis: fn(kernel::WorldPos) -> i32| axis(a[0].pos).abs_diff(axis(b[0].pos));
+        if gap(|p| p.x_mm).max(gap(|p| p.z_mm)) <= 20_000 {
+            assert_eq!(a[1].char_id, away);
+            assert_eq!(b[1].char_id, home);
+        }
         if b[0].pos == sim_core::WAYSTONES[2].1
             || !b[0].moving && b[0].region == RegionId::Aethelwood
         {
@@ -213,10 +233,10 @@ async fn exterior_peers_remain_visible_across_the_causeway_and_warp() -> TestRes
     }
     assert!(arrived);
     traveler
-        .send(3, Intent::WarpWaystone(RegionId::Valdoria))
+        .send(4, Intent::WarpWaystone(RegionId::Valdoria))
         .await?;
-    assert_eq!(stationary.snapshot(1).await?.1[1].char_id, away);
-    assert_eq!(traveler.snapshot(3).await?.1[1].char_id, home);
+    assert_eq!(stationary.snapshot(2).await?.1[1].char_id, away);
+    assert_eq!(traveler.snapshot(4).await?.1[1].char_id, home);
     Ok(())
 }
 

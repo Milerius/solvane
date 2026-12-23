@@ -6,12 +6,12 @@ import { readFileSync } from 'node:fs';
 import { setImmediate as flush } from 'node:timers/promises';
 import { fixture, hero, catalog } from './test/fixture.mjs';
 
-const live=JSON.parse(readFileSync(new URL('./test/quest_catalog.json',import.meta.url),'utf8'));
-const steps=live.story_steps, step=key=>steps.find(s=>s.key===key);
+const catalogued=JSON.parse(readFileSync(new URL('./test/quest_catalog.json',import.meta.url),'utf8'));
+const live=catalogued, steps=live.story_steps, step=key=>steps.find(s=>s.key===key);
 const story=live.quests.filter(q=>q.chapter>0);
 
 // A small room with the rules of steps.rs and quests.rs.
-async function world(milestones,space=0) {
+async function world(milestones,space=0,live=catalogued) {
   const server=structuredClone({...hero,milestones});
   const room={server,space,at:[0,0],busy:false,ready:[],rejected:[],turned:[],zone:[]};
   const answers={'/api/quests':()=>live,'/api/catalog':()=>catalog,
@@ -209,7 +209,8 @@ test('Walk There goes through the shrine door to the open side of the table',asy
   room.space=1;
   app.bus.emit('ZoneChanged',{from:0,to:1});
   for(let i=0;i<4;i++) await flush();
-  assert.deepEqual(stops,[[0,5.25,-.25],[1,.25,1.75]]);
+  const door=live.stands.shrine_door;
+  assert.deepEqual(stops,[[0,door.x_mm/1000,door.z_mm/1000],[1,.25,1.75]]);
 });
 
 test('a lost crossing routes back to the south end, and herbs route to a ready patch',async()=>{
@@ -222,6 +223,23 @@ test('a lost crossing routes back to the south end, and herbs route to a ready p
   room.ready=[];
   const fallback=await app.destination(game,q('Q1.S1'),'span_patch_count',state.character);
   assert.ok(Number.isFinite(fallback.x+fallback.z));
+});
+
+test('every route to the mainland follows the stands of the running map',async()=>{
+  const moved=structuredClone(catalogued), at=(x,z)=>({x_mm:x,z_mm:z});
+  // The same rows as the server sends today, at the places of another export.
+  assert.deepEqual(Object.keys(catalogued.stands).sort(),['bridge','cove','herbs','shrine_door']);
+  moved.stands={bridge:at(-73750,62250),shrine_door:at(-12750,9250),cove:at(18750,-94750),herbs:[at(-30250,40750)]};
+  Object.assign(moved.belfry,at(7250,-20750));
+  const {app,game,room,state}=await world({...done(),span_patch_accepted:1},0,moved), q=id=>moved.quests.find(q=>q.id===id);
+  const goal=async(id,site)=>{ const p=await app.destination(game,q(id),site,state.character); return [p.x,p.z]; };
+  assert.deepEqual(await goal('Q0.1','elder_bellkeeper'),[-73.75,62.25]);
+  assert.deepEqual(await goal('Q1.1','span_line_seen'),[-12.75,9.25]);
+  assert.deepEqual(await goal('Q2.1','tide_cove_boarded'),[18.75,-94.75]);
+  assert.deepEqual(await goal('Q1.S1','span_patch_count'),[-30.25,40.75]);
+  state.character.milestones.span_patch_count=2;
+  assert.deepEqual(await goal('Q1.S1','span_patch_count'),[-30.25,40.75],'the map may hold fewer patches than the errand asks');
+  assert.deepEqual(await goal('Q3.1','belfry_cleared'),[7.25,-20.75]);
 });
 
 test('the outbound guild route points to the southern threshold',async()=>{

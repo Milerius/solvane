@@ -48,8 +48,8 @@ export default `
    <path d="M-66 490 840 -85 1746 490 840 1065Z" stroke="#53d8c4" stroke-dasharray="3 23" stroke-width="6"/>
    <use href="#cartography" transform="matrix(.51 .32 -.58 .362 841 -48)"/>
    <use id="atlas-player" href="#player" transform="matrix(.51 .32 -.58 .362 841 -48)"/>
-   <g stroke="#e8c26b" stroke-width="5">
-    <path d="M420 211H633L741 285M175 705H385L464 611M1516 727H1194L1112 658"/>
+   <g id="region-callouts" stroke="#e8c26b" stroke-width="5">
+    <path id="region-leaders" d="M420 211H633L741 285M175 705H385L464 611M1516 727H1194L1112 658"/>
     <g fill="#f4f1e6" stroke="#06141d" stroke-width="16" paint-order="stroke" font-family="Georgia,serif" font-size="66" text-anchor="middle">
      <text x="482" y="185" data-key="region_aethelwood"/>
      <text x="258" y="680" data-key="region_valdoria"/>
@@ -136,6 +136,7 @@ export default `
   <g id="cartography">
   <rect x="12" y="12" width="1656" height="1456" rx="131" fill="url(#ocean)" stroke="#6a9c97" stroke-width="12"/>
   <rect width="1680" height="1480" fill="url(#grid)" stroke="none"/>
+  <g id="drawn-lands">
   <use href="#lands" stroke="#10847f" stroke-width="76"/>
   <use href="#lands" stroke="#93f3d9" stroke-width="42"/>
   <use href="#lands" fill="#2b766c" stroke="#50d2b5" stroke-width="12"/>
@@ -145,6 +146,8 @@ export default `
   <use href="#bridges" stroke="#815f3b" stroke-width="55"/>
   <use href="#bridges" stroke="#f7cf82" stroke-width="29" stroke-dasharray="14 26"/>
   <path d="M731 485Q772 796 1140 814" stroke="#9ff5ec" stroke-width="13" stroke-dasharray="20 38"/>
+  </g>
+  <g id="fitted-lands"></g>
   <g stroke="#865d26" stroke-width="11" transform="translate(1440 240)">
    <circle r="86"/><path fill="#fffce1" d="M0-137L36-27 119 0 29 27 0 125-27 29-119 0-30-26Z"/>
    <path fill="#916439" d="M0-134L33-23 0 0Z M-108 0H0L-26 26Z M0 0V119L-28 25Z M0 0L25 25 113 0Z"/>
@@ -199,7 +202,7 @@ export default `
    <path d="M0 9.75l-.65-1h1.3Z" fill="#cfffe4" stroke="none"/>
   </g>
   <g stroke-width="19"><circle id="stone0" r="37"/><circle id="stone1" r="37"/><circle id="stone2" r="37"/></g>
-  <g id="boat" stroke="#63321c" stroke-width="14"><path fill="#f38a32" d="M0-80Q64-34 40 54L0 71-40 54Q-64-34 0-80Z"/><path d="M0-28V33" stroke="#fff6d8"/></g>
+  <g id="boat" stroke="#63321c" stroke-width="14"><g id="boat-hull"><path fill="#f38a32" d="M0-80Q64-34 40 54L0 71-40 54Q-64-34 0-80Z"/><path d="M0-28V33" stroke="#fff6d8"/></g></g>
 
   </g>
   <g id="region-labels" stroke="#03141d" stroke-width="26" paint-order="stroke" fill="#fffbed" font-family="Georgia,serif" font-size="111" text-anchor="middle" font-weight="bold">

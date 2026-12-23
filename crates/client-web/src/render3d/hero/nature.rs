@@ -21,7 +21,7 @@ use Species::{Boulder, Cypress, Grass, Lily, Maple, Oak, Reed, Shrub};
 // Mesh in GLB order, X/Z in mm, uniform scale as a percentage.
 // Large roots occupy blocked cells, leaving the server's walk grid unchanged.
 #[rustfmt::skip]
-const NATURE_INSTANCES: &[(Species, i16, i16, u8)] = &[
+const FOUNDING: &[(Species, i16, i16, u8)] = &[
     // Valdoria meadow, waterfall and the back of the Guild Shrine.
     (Oak, -5960, -4840, 94), (Oak, -4480, -5680, 85),
     (Oak, 640, -6160, 91), (Oak, 4320, -5860, 103),
@@ -63,6 +63,13 @@ const NATURE_INSTANCES: &[(Species, i16, i16, u8)] = &[
     (Reed, -2380, -21320, 87), (Reed, 1710, -21510, 92),
     (Reed, -1410, -25010, 70), (Reed, 1460, -20680, 85),
 ];
+
+/// The list was planted by hand on the 96-cell map. A larger export carries its
+/// own flora in the chunks, and these roots would stand in its streets.
+const fn planted(grid_width: u16) -> &'static [(Species, i16, i16, u8)] {
+    if grid_width == 96 { FOUNDING } else { &[] }
+}
+const NATURE_INSTANCES: &[(Species, i16, i16, u8)] = planted(sim_core::GRID_WIDTH);
 
 pub(crate) fn under_tree(p: Vec3) -> bool {
     NATURE_INSTANCES.iter().any(|&(kind, x, z, size)| {
@@ -182,7 +189,9 @@ mod tests {
     use super::*;
     use crate::{camera::Camera, world_state::position};
     use kernel::SurfaceKind;
-    use sim_core::{GRID_DEPTH, GRID_WIDTH, HARVEST_NODES, ROAMING_MOBS, SHRINE_ENTRANCE_POS};
+    use sim_core::{
+        GRID_DEPTH, GRID_WIDTH, HARVEST_NODES, ROAMING_MOBS, SHRINE_ENTRANCE_POS, TALLY_ALTAR_POS,
+    };
 
     #[test]
     fn regional_plantings_are_grounded_animated_and_culled() -> Result<(), &'static str> {
@@ -217,6 +226,10 @@ mod tests {
                 assert_eq!(plant.pos, ground(MAINLAND, (x, z)));
                 assert!(matches!(surface, SurfaceKind::Grass | SurfaceKind::Blocked));
             }
+        }
+        assert_eq!(planted(480), []);
+        if NATURE_INSTANCES.is_empty() {
+            return Ok(());
         }
         assert_eq!(
             counts,
@@ -264,7 +277,10 @@ mod tests {
                 }
             }
             clear(position(SHRINE_ENTRANCE_POS), 1.5);
-            clear(ground(MAINLAND, crate::world_state::TALLY_ALTAR), 1.5);
+            clear(
+                ground(MAINLAND, (TALLY_ALTAR_POS.x_mm, TALLY_ALTAR_POS.z_mm)),
+                1.5,
+            );
             for site in HARVEST_NODES {
                 clear(position(site.pos), 0.45);
             }

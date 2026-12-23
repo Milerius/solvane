@@ -1,6 +1,7 @@
 import { get, node, prop, set, text, toggle, tr, visible } from '../state.js?v=32';
 import { catalog } from './catalog.js?v=32';
 import { timeline } from './timeline.js?v=32';
+import { floating } from './join_bubbles.js?v=32';
 
 const policies=['Open','Friends','Invite only','Closed'];
 
@@ -149,14 +150,15 @@ export function fightBubble(game) {
     next=now+100;
     const publicData=game.public_round?.() ?? [];
     const [id,,seats,ticks,join,watch,access]=game.pack_status?.(255) ?? [];
-    const key=publicData.length?'watch'+publicData.join():[id,seats,Math.ceil(ticks/10),join,watch,access].join();
+    const seat=join && !floating.has(id);
+    const key=publicData.length?'watch'+publicData.join():[id,seats,Math.ceil(ticks/10),seat,watch,access].join();
     if(key===last) return;
     last=key;
-    box.hidden=id===undefined && !publicData.length;
+    box.hidden=!seat && !watch && !publicData.length;
     if(box.hidden) return;
     if(publicData.length) return spectator(game,box,Array.from(publicData));
     box.replaceChildren(node('strong',policies[access]+' · '+seats+'/4'+(ticks?' · '+Math.ceil(ticks/10)+'s':'')));
-    if(join) box.append(action('Join Fight',()=>game.pack_action(id,false)));
+    if(seat) box.append(action(tr('fight_join'),()=>game.pack_action(id,false)));
     if(watch) box.append(action('Spectate',()=>game.pack_action(id,true)));
   };
 }

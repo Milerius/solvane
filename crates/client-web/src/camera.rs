@@ -9,6 +9,10 @@ use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, TAU};
 pub const FIT_HEIGHT: f32 = 0.86;
 const FIT_PITCH: f32 = 0.19;
 const STUDIO_FAR: f32 = 5.2;
+/// How far the title screen looks from the falls towards the plaza.
+const BACKDROP_M: f32 = 6.75;
+/// Beyond the interest radius the camera cuts instead of flying over the map.
+const CUT_M: f32 = 24.;
 /// Steady fight pitch, about 44.7 degrees.
 const ARENA_PITCH: f32 = 0.78;
 const SHOULDER: f32 = 0.44;
@@ -137,6 +141,9 @@ impl Camera {
             };
             feet + Vec3::Y * eye
         });
+        if self.target.distance(target) > CUT_M {
+            self.target = target;
+        }
         self.target = self.target.lerp(target, k);
         self.ease(k);
         // A high orbit brings the tip of a forward-pointing staff toward the eye.
@@ -157,7 +164,9 @@ impl Camera {
     pub fn backdrop_orbit(&mut self, elapsed: f32) {
         let plaza = crate::world_state::position(sim_core::SPAWN_POS);
         let falls = crate::world_state::position(sim_core::WATERFALL_POS);
-        self.target = (plaza + falls) * 0.5 + Vec3::Y * 0.3;
+        // A distant spawn point only sets the direction.
+        let aside = (plaza - falls).clamp_length_max(BACKDROP_M);
+        self.target = falls + aside * 0.5 + Vec3::Y * 0.3;
         self.yaw = (self.yaw + elapsed.clamp(0., 0.1) * 0.032) % TAU;
         self.pitch = 32_f32.to_radians();
         self.distance = 24.5;
@@ -443,15 +452,9 @@ pub fn pick_terrain(space: SpaceId, origin: Vec3, dir: Vec3) -> Option<(i32, i32
     }
     // Bound the search to the elevation band of the walk grid, then bisect
     // the first crossing. Several samples per cell catch the bridge crest.
-    let ceiling = if crate::zone_view::island(space) {
-        10.
-    } else if crate::zone_view::interior(space) {
-        3.5
-    } else {
-        2.6
-    };
-    let mut low = ((ceiling - origin.y) / dir.y).max(0.0);
-    let end = ((-0.5 - origin.y) / dir.y).min(80.0);
+    let (floor, ceiling) = Map::height_band_mm(space);
+    let mut low = ((meters(ceiling.into()) + 0.1 - origin.y) / dir.y).max(0.0);
+    let end = ((meters(floor.into()).min(0.) - 0.5 - origin.y) / dir.y).min(80.0);
     let point = |t| {
         let p: Vec3 = origin + dir * t;
         let (x, z) = (millimeters(p.x), millimeters(p.z));

@@ -181,12 +181,12 @@ test('a cyan pin remains locatable with quests filtered and a moving target neve
   assert.match(get('radar-bearing').textContent,/★ N · 13 m/);
 });
 
-test('all six filters share per-character state, hide the track, and locate re-enables it',async()=>{
+test('all seven filters share per-character state, hide the track, and locate re-enables it',async()=>{
   const storage=new Map();
   const {get,hud,press,frame,state,app}=await setup(2,{localStorage:{
     getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}});
   const layers=get('chart-layers'), quick=get('radar-filters');
-  assert.deepEqual(layers.children.map(b=>b.dataset.layer),['quest','way','work','npc','monster','dungeon']);
+  assert.deepEqual(layers.children.map(b=>b.dataset.layer),['quest','way','work','npc','monster','dungeon','place']);
   assert.equal(get('territories').children.length,1);
   get('radar-layers').click();
   assert.equal(quick.hidden,false);

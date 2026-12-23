@@ -69,7 +69,14 @@ export function packCard(game,id,tip,expected) {
   if(!chamber) tip.append(node('small','★'.repeat(stars)+'☆'.repeat(3-stars)+'   +'+stars*5+'% XP'));
 }
 
-let chase, limit=0, due=0;
+let chase, joining=false, limit=0, due=0;
+/** Walk up to a pack, then fight it. A join never turns into a private fight. */
+export function approach(id,join=false) {
+  chase=id;
+  joining=join;
+  due=0;
+  limit=performance.now()+20000;
+}
 function shut() {
   const wheel=get('pack-wheel');
   if(wheel.hidden) return false;
@@ -125,9 +132,7 @@ export function packWheel(game,inspect) {
   };
   engage.onclick=()=>{
     shut();
-    chase=id;
-    due=0;
-    limit=performance.now()+20000;
+    approach(id);
   };
   codex.onclick=()=>{
     const [leader]=roster(game.patrol_info(id)).members, champion=game.pack_status?.(id)?.[7];
@@ -142,6 +147,7 @@ export function packWheel(game,inspect) {
     }
     if(chase===undefined || now<due) return;
     due=now+400;
-    if(now>limit || blockingDialog() || !game.online() || game.engage(chase)) chase=undefined;
+    const gone=joining && !game.pack_status(chase)[4];
+    if(gone || now>limit || blockingDialog() || !game.online() || game.engage(chase)) chase=undefined;
   };
 }

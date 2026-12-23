@@ -225,6 +225,7 @@ mod lens;
 mod loadout;
 mod preview;
 mod spine;
+pub mod terrain;
 pub use arena::*;
 pub use battlefield::*;
 pub use combat::*;

@@ -149,6 +149,7 @@ impl FreeWorldActor {
                 );
             }
             Event::RefreshSatchel(owner, saved) => self.refresh_satchel(owner, saved).await,
+            Event::RefreshRegalia(owner, saved) => self.refresh_regalia(owner, saved).await,
             Event::Bots(count, reply) => {
                 let _ = reply.send(self.crowd(count));
             }

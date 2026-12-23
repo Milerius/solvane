@@ -5,15 +5,12 @@
 
 pub mod continent_map;
 pub mod dawnbreak_map;
+pub mod terrain_codec;
 pub mod valdoria_map;
 pub mod world;
 pub mod world_time;
 pub mod zone_registry;
 pub use continent_map::*;
-pub use valdoria_map::{
-    CANOPY_PIVOT_MM, LANTERN_POSITIONS_MM, POND_CENTER, SHRINE_DOOR_POS, WATERFALL_POS,
-    WAYSTONE_ARCH_POS,
-};
 pub use world::*;
 pub use zone_registry::{ZoneDescriptor, ZoneRegistry, all_zones, zone_descriptor};
 

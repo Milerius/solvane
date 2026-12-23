@@ -1,7 +1,7 @@
 // Shared Node host for the published WASM smoke tests and Dawn Metal replay.
 // The default bitmap stub records GL calls. The offscreen tool supplies a
 // decoder for the original PNG pixels when it sends a frame to a real GPU.
-import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { record, reflect } from './gl_trace.mjs';
@@ -14,8 +14,8 @@ const {sections}=await import(new URL('js/templates.js',output));
 const html=String(read('index.html')).replace(/<template id="slot-(\w+)"><\/template>/g,(_,id)=>sections[id]);
 const classes=['aegiswarden','riftweaver','hearthdruid','golemsmith','briarhex',null,'galeblade'];
 const slots=[0,0,3,1,1,2];
-const build=new URL('target/wasm32-unknown-unknown/web/build/',root);
-const candidates=readdirSync(build,{recursive:true}).filter(name=>name.startsWith('sim-core') && name.endsWith('/out/isle.bin'));
+// In registry order. The server owns these files, dist never contains them.
+const terrain=['continent','shrine','dawnbreak'].map(name=>readFileSync(new URL('assets/runtime/terrain/'+name+'.terrain',root)));
 const binary=read('client_web_bg.wasm');
 const noop=()=>{};
 
@@ -126,7 +126,7 @@ function upload(game,index,file,decode) {
     return Object.assign(bitmap,decode(bytes.subarray(start,start+byteLength)));
   }));
 }
-async function bootstrap(bytes,label,makeBridge,decode) {
+async function bootstrap(bytes,label,makeBridge,decode,spaces=[0,1,2]) {
   assert.ok(WebAssembly.validate(bytes));
   host();
   const api=await import(new URL('client_web.js?'+label,output));
@@ -135,10 +135,8 @@ async function bootstrap(bytes,label,makeBridge,decode) {
   assert.throws(()=>api.install_shaders(shaders.subarray(1)));
   api.install_shaders(shaders);
   const locales=String(asset('locales.tsv'));
-  assert.ok(candidates.some(name=>{
-    try {api.install_catalog(locales,readFileSync(new URL(name,build)));return true}
-    catch {return false}
-  }));
+  api.install_catalog(locales);
+  for(const [space,stream] of terrain.entries()) if(spaces.includes(space)) assert.ok(api.Game.load_terrain(space,stream));
   for(const row of locales.trimEnd().split('\n')) {
     const [key,...text]=row.split('\t');
     for(const [i,lang] of ['en','fr','es','pt','ja'].entries()) assert.equal(api.translate(lang,key),text[i]);
@@ -151,4 +149,4 @@ async function bootstrap(bytes,label,makeBridge,decode) {
   return {game,api};
 }
 
-export { output, read, asset, classes, slots, binary, gl, components, checkPiece, upload, bootstrap };
+export { output, read, asset, classes, slots, binary, terrain, gl, components, checkPiece, upload, bootstrap };

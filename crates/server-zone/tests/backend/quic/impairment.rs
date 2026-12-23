@@ -112,7 +112,7 @@ async fn steer(conn: &Connection, tx: &mut SendStream) -> Result<Vec<u128>> {
             result = conn.receive_datagram() => {
                 let bytes = result?;
                 assert_eq!(bytes[0], 0xd1);
-                assert!((20..=670).contains(&bytes.len()));
+                assert!((20..=740).contains(&bytes.len()));
                 samples.push(previous.elapsed().as_millis());
                 previous = Instant::now();
                 applied = applied.max(word(&bytes, 16)?);

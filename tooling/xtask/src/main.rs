@@ -10,6 +10,7 @@ use publish::{copy_runtime_assets, publish_frontend};
 #[cfg(test)]
 mod publish_tests;
 mod rust_source;
+mod web_module;
 
 use std::collections::BTreeMap;
 use std::env;
@@ -337,8 +338,9 @@ fn wasm_build(root: &Path) -> Result<String, String> {
         ],
     )?;
     let bg_wasm = dist.join("client_web_bg.wasm");
+    web_module::seal(&bg_wasm)?;
     shrink_web(root, &bg_wasm)?;
-
+    web_module::rename(&bg_wasm, &dist.join("client_web.js"))?;
     publish_frontend(root, &dist)?;
     copy_runtime_assets(root, &dist)?;
     publish::publish_catalog(root, &dist)?;

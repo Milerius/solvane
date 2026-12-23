@@ -37,7 +37,7 @@ async fn heroes(n: u64) -> Result<(Fixture, Server, Vec<String>)> {
         .await?;
         let point = SavedPosition {
             space: SpaceId::Exterior,
-            pos: sim_core::WAYSTONES[0].1,
+            pos: sim_core::BELFRY_GATE_POS,
             yaw_mrad: 10,
             attuned: 7,
             mounted: false,

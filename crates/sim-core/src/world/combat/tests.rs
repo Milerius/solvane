@@ -20,6 +20,12 @@ fn patrols_and_deployments_stay_on_connected_exterior_ground() -> Result<(), &'s
     let mut room = CombatRoom::default();
     let start = Map::world_to_cell(Exterior, SPAWN_POS.x_mm, SPAWN_POS.z_mm).ok_or("spawn")?;
     let initial = room.mobs();
+    // Newcomers find a first pack in sight without standing in its way.
+    let near = initial
+        .iter()
+        .map(|m| f64::from(m.pos.x_mm - SPAWN_POS.x_mm).hypot((m.pos.z_mm - SPAWN_POS.z_mm).into()))
+        .fold(f64::INFINITY, f64::min);
+    assert!((4000. ..=30_000.).contains(&near), "{near}");
     let mut last = initial.clone();
     for tick in 0..240 {
         for (i, mob) in room.mobs().into_iter().enumerate() {
@@ -29,7 +35,7 @@ fn patrols_and_deployments_stay_on_connected_exterior_ground() -> Result<(), &'s
                 y_mm: y,
                 z_mm: z,
             } = mob.pos;
-            assert_eq!(usize::from(mob.id), i);
+            assert_eq!(mob.id, spec.id);
             assert_eq!(Map::region_at_mm(x, z), spec.region);
             assert!(Map::surface_at_mm(Exterior, x, z).is_walkable(), "{mob:?}");
             assert_eq!(y, Map::sample_height_mm(Exterior, x, z));
@@ -45,10 +51,6 @@ fn patrols_and_deployments_stay_on_connected_exterior_ground() -> Result<(), &'s
                     Some(&goal),
                     "{mob:?}"
                 );
-            }
-            if i == 0 {
-                let d = (x - SPAWN_POS.x_mm).pow(2) + (z - SPAWN_POS.z_mm).pow(2);
-                assert!((6000_i32.pow(2)..=8000_i32.pow(2)).contains(&d));
             }
             let layout = Layout::new(mob.pack.board_id, 0).ok_or("missing layout")?;
             let arena = Arena::instance(mob.pos, Exterior, layout);

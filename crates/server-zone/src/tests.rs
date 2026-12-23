@@ -69,7 +69,7 @@ async fn health_reports_wire_version() -> TestResult {
             "region": "eu-west",
             "partition_status": "active",
             "transport_endpoint": "/ws/world",
-            "protocol_version": 15,
+            "protocol_version": 16,
             "draining": false,
             "content_version": 1,
             "field_shards": 0,
@@ -220,6 +220,18 @@ impl WorldSocket {
     }
 }
 
+/// Where the first mainland pack starts its patrol.
+pub(crate) fn first_pack() -> kernel::WorldPos {
+    sim_core::CombatRoom::default().mobs()[0].pos
+}
+
+/// Ready mask of a hero who has gathered nothing on the mainland.
+pub(crate) fn mainland_sites() -> u64 {
+    sim_core::HARVEST_NODES
+        .iter()
+        .fold(0, |mask, n| mask | 1 << n.id)
+}
+
 fn join_intent(name: &str) -> Intent {
     Intent::Join {
         name: name.into(),
@@ -240,6 +252,22 @@ impl WorldSocket {
             },
         )
         .await
+    }
+
+    /// Walk there and return the snapshot in which the hero stands still.
+    async fn arrive(
+        &mut self,
+        seq: u64,
+        pos: kernel::WorldPos,
+    ) -> Result<Vec<WorldPeerState>, Box<dyn std::error::Error>> {
+        self.move_to(seq, pos).await?;
+        for _ in 0..3000 {
+            let (_, players) = self.snapshot(seq).await?;
+            if !players[0].moving {
+                return Ok(players);
+            }
+        }
+        Err("still walking".into())
     }
 
     async fn rejected(&mut self, seq: u64, intent: Intent, key: &str) -> TestResult {

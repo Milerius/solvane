@@ -83,3 +83,30 @@ fn incomplete_simulation_cannot_emit_success_or_allocate_a_reservation() -> Resu
     assert_eq!(workshop_in_reach(&mut world, ID, 7), Err("combat_busy"));
     Ok(())
 }
+
+#[test]
+fn regalia_belong_to_a_live_human_and_survive_a_new_look() -> Result<(), &'static str> {
+    use kernel::regalia::Regalia;
+    let mut world = populated();
+    let worn = Regalia {
+        ornament: 3,
+        title: 30,
+    };
+    assert!(
+        player_state(&mut world, ID)
+            .ok_or("hero")?
+            .regalia
+            .is_empty()
+    );
+    assert!(!set_regalia(&mut world, CharId(2), worn));
+    assert!(set_regalia(&mut world, ID, worn));
+    let before = player_state(&mut world, ID).ok_or("hero")?;
+    set_player_appearance(&mut world, ID, before.appearance, [0; 4], None)?;
+    assert_eq!(snapshot_free_world(&mut world)[0].regalia, worn);
+    assert!(set_regalia(&mut world, ID, Regalia::default()));
+    assert_eq!(
+        snapshot_free_world(&mut world)[0].regalia,
+        Regalia::default()
+    );
+    Ok(())
+}

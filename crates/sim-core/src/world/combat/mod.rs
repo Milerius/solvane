@@ -36,7 +36,10 @@ mod forecast;
 mod generator;
 mod leases;
 mod patrol;
+mod roaming;
 pub use admission::*;
+pub(crate) use roaming::Anchor;
+pub use roaming::{MobSpec, PACK_SLOTS, ROAMING_MOBS, mainland_mob, public_mob};
 mod packs;
 mod resolution;
 pub use packs::{Pack, PackMember};
@@ -354,7 +357,7 @@ impl ActiveBattle {
             if let Some(loot) = sanctuary_loot(self.mob_id) {
                 return BattleStatus::Victory(loot);
             }
-            let mut loot = ROAMING_MOBS[usize::from(self.mob_id)].loot();
+            let mut loot = mainland_mob(self.mob_id).unwrap_or(&ROAMING_MOBS[0]).loot();
             let extra = u32::from(self.human_count.saturating_sub(1));
             let challenge = u32::from(self.challenge_status() == ChallengeStatus::Completed);
             loot.xp_gained = loot.xp_gained

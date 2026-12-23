@@ -16,6 +16,7 @@ use serde::Serialize;
 use std::sync::{Mutex, OnceLock};
 
 const REVALIDATE: HeaderValue = HeaderValue::from_static("no-cache");
+const VERSIONED: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
 
 fn validator(bytes: &[u8]) -> Option<HeaderValue> {
     // The digest alphabet is always valid inside a quoted entity-tag.
@@ -28,6 +29,7 @@ pub(crate) struct Cached {
     bytes: Bytes,
     tag: Option<HeaderValue>,
     mime: HeaderValue,
+    lifetime: HeaderValue,
 }
 
 impl Cached {
@@ -36,6 +38,15 @@ impl Cached {
             tag: validator(&bytes),
             bytes,
             mime: HeaderValue::from_static(mime),
+            lifetime: REVALIDATE,
+        }
+    }
+
+    /// Only for a URL that names this exact content.
+    pub(crate) fn immutable(self) -> Self {
+        Self {
+            lifetime: VERSIONED,
+            ..self
         }
     }
 
@@ -76,7 +87,7 @@ impl IntoResponse for Cached {
         let mut response = (
             [
                 (header::CONTENT_TYPE, self.mime),
-                (header::CACHE_CONTROL, REVALIDATE),
+                (header::CACHE_CONTROL, self.lifetime),
             ],
             self.bytes,
         )

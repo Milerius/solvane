@@ -11,7 +11,7 @@ pub use sim_core::{
 };
 
 /// Free-World schema negotiated independently of the combat protocol.
-pub const WORLD_PROTOCOL_VERSION: u16 = 15;
+pub const WORLD_PROTOCOL_VERSION: u16 = 16;
 
 /// Browser upgrade token. Envelope schema is negotiated separately in Join.
 pub const WORLD_SUBPROTOCOL: &str = "world.v8";
@@ -371,7 +371,7 @@ pub fn encode_world_server(frame: &WorldServerEnvelope) -> Result<Vec<u8>, WireE
     let capacity = match frame {
         WorldServerEnvelope::Snapshot { players, mobs, .. }
         | WorldServerEnvelope::Welcome { players, mobs, .. } => {
-            128 + players.len().min(49) * 64 + mobs.len().min(16) * 56
+            128 + players.len().min(49) * 64 + mobs.len().min(sim_core::PACK_SLOTS) * 56
         }
         WorldServerEnvelope::BattleUpdate(Some(_)) => 512,
         WorldServerEnvelope::Dungeon(Some(_)) => 192,

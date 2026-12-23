@@ -89,7 +89,7 @@ impl ActiveBattle {
         let paid = self.dungeon.run != 0;
         if !self.rules.valid()
             || !self.valid_invitations()
-            || self.mob_id > 18
+            || self.mob_id > kernel::LAST_ENCOUNTER
             || self.retreated
             || self.placement_ms > RECONNECT_MS
             || !(1..=4).contains(&allies)

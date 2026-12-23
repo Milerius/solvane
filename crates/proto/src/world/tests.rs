@@ -174,6 +174,7 @@ fn combat_and_legacy_world_versions_are_rejected_in_both_directions() -> postcar
         12,
         13,
         14,
+        15,
     ] {
         check_incompatible(version)?;
     }
@@ -231,15 +232,20 @@ fn act_one_postcard_tags_match_the_render_catalog() -> postcard::Result<()> {
 }
 
 #[test]
-fn a_mounted_peer_round_trips_and_a_full_view_stays_within_one_frame() -> Result<(), WireError> {
-    use kernel::mount::{Mount, Ride};
+fn a_dressed_rider_round_trips_and_a_full_view_stays_within_one_frame() -> Result<(), WireError> {
+    use kernel::{
+        mount::{Mount, Ride},
+        regalia::Regalia,
+    };
     let WorldServerEnvelope::Welcome { players, .. } = welcome(WORLD_PROTOCOL_VERSION) else {
         return Err(WireError::InvalidBattle);
     };
-    let row = |ride, i: u64| WorldPeerState {
+    assert!(players[0].regalia.is_empty());
+    let row = |ride, regalia, i: u64| WorldPeerState {
         char_id: CharId(1000 + i),
         name: "Twenty letters long.".into(),
         ride,
+        regalia,
         ..players[0].clone()
     };
     let rides = Mount::ALL.map(|mount| Ride {
@@ -258,13 +264,26 @@ fn a_mounted_peer_round_trips_and_a_full_view_stays_within_one_frame() -> Result
         emotes: vec![],
         mobs: sim_core::CombatRoom::default().mobs(),
     };
-    let mounted = frame((0..49).map(|i| row(rides[(i % 3) as usize], i)).collect());
-    let bytes = encode_world_server(&mounted)?;
-    assert_eq!(decode_world_server(&bytes)?, mounted);
+    let worn = |i: u64| Regalia {
+        ornament: 1 + (i % 14) as u8,
+        title: 1 + (i % 30) as u8,
+    };
+    let dressed = frame(
+        (0..49)
+            .map(|i| row(rides[(i % 3) as usize], worn(i), i))
+            .collect(),
+    );
+    let bytes = encode_world_server(&dressed)?;
+    assert_eq!(decode_world_server(&bytes)?, dressed);
     assert!(bytes.len() <= 4096, "{}", bytes.len());
-    let on_foot = frame((0..49).map(|i| row(Ride::default(), i)).collect());
-    // One byte per rider beyond the empty saddle.
-    assert_eq!(bytes.len(), encode_world_server(&on_foot)?.len() + 49);
+    let plain = frame(
+        (0..49)
+            .map(|i| row(Ride::default(), Regalia::default(), i))
+            .collect(),
+    );
+    // One byte per rider beyond the empty saddle. Regalia always cost two.
+    assert_eq!(bytes.len(), encode_world_server(&plain)?.len() + 49);
+    assert_eq!(postcard::to_allocvec(&worn(1)), Ok(vec![2, 2]));
     assert_eq!(
         postcard::to_allocvec(&WorldClientIntent::ToggleMount)
             .map_err(|_| WireError::InvalidBattle)?,
@@ -277,7 +296,7 @@ fn a_mounted_peer_round_trips_and_a_full_view_stays_within_one_frame() -> Result
 fn signed_dungeon_views_and_court_masks_are_checked_both_ways()
 -> Result<(), Box<dyn std::error::Error>> {
     use WorldServerEnvelope::{BattleUpdate, Dungeon};
-    use sim_core::{BELFRY_DUNGEON, CombatRoom, WAYSTONES, descend, restore_position};
+    use sim_core::{BELFRY_DUNGEON, BELFRY_GATE_POS, CombatRoom, descend, restore_position};
     let mut world = spawn_valdoria_world();
     let host = CharId(1);
     for id in (1..=4).map(CharId) {
@@ -286,7 +305,7 @@ fn signed_dungeon_views_and_court_masks_are_checked_both_ways()
             &mut world,
             id,
             kernel::SpaceId::Exterior,
-            WAYSTONES[0].1,
+            BELFRY_GATE_POS,
             0,
             0,
         )

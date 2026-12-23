@@ -61,13 +61,23 @@ fn watch(seen: &mut Seen, before: Vec3, p: &PatrolPose, what: &str) {
 #[test]
 fn packs_stroll_eat_look_and_stay_together_for_a_minute() {
     let (mut client, mut peer) = joined();
+    let packs = CombatRoom::default().mobs();
     // Out of sight of every pack. A noticed leader stops eating.
-    (peer.pos.x_mm, peer.pos.z_mm) = (8250, 5250);
-    peer.pos.y_mm = Map::sample_height_mm(MAINLAND, 8250, 5250);
+    let (x_mm, z_mm) = (0..sim::GRID_DEPTH)
+        .flat_map(|z| (0..sim::GRID_WIDTH).map(move |x| Map::cell_center_mm(MAINLAND, x, z)))
+        .find(|&(x, z)| {
+            Map::surface_at_mm(MAINLAND, x, z).is_walkable()
+                && packs
+                    .iter()
+                    .all(|m| m.pos.x_mm.abs_diff(x).max(m.pos.z_mm.abs_diff(z)) > 8000)
+        })
+        .unwrap();
+    (peer.pos.x_mm, peer.pos.z_mm) = (x_mm, z_mm);
+    peer.pos.y_mm = Map::sample_height_mm(MAINLAND, x_mm, z_mm);
     let mut clock = sim::spawn_valdoria_world();
-    let mut leads: Vec<Seen> = (0..6).map(|_| Seen::default()).collect();
-    let mut herd: Vec<[Seen; 2]> = (0..6).map(|_| Default::default()).collect();
-    let mut reach = [[f32::INFINITY, 0_f32]; 6];
+    let mut leads: Vec<Seen> = packs.iter().map(|_| Seen::default()).collect();
+    let mut herd: Vec<[Seen; 2]> = packs.iter().map(|_| Default::default()).collect();
+    let mut reach = vec![[f32::INFINITY, 0_f32]; packs.len()];
     for tick in 1..=600 {
         let before = {
             let t = &client.state().combat.tactics;
@@ -102,7 +112,7 @@ fn packs_stroll_eat_look_and_stay_together_for_a_minute() {
     }
     println!("distance to the leader: {reach:.2?}");
     // Never inside the leader, and well short of the 4 m that would snap.
-    for [low, high] in reach {
+    for &[low, high] in &reach {
         assert!(low > 0.6 && high < 3., "{reach:?}");
     }
     for (i, (lead, pack)) in leads.iter().zip(&herd).enumerate() {

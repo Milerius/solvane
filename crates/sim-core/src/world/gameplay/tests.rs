@@ -6,28 +6,37 @@ const A: CharId = CharId(1);
 const B: CharId = CharId(2);
 const SITE: HarvestNodeSpec = HARVEST_NODES[0];
 
+/// Sites per material. The first twelve are shared evenly, an annex adds more.
+fn yields() -> [u16; 3] {
+    let mut counts = [0; 3];
+    for site in HARVEST_NODES {
+        counts[site.kind as usize] += 1;
+    }
+    counts
+}
+
 #[test]
 fn sites_are_grounded_walkable_and_reachable() -> Result<(), &'static str> {
     let start = Map::world_to_cell(Exterior, SPAWN_POS.x_mm, SPAWN_POS.z_mm).ok_or("spawn")?;
-    let mut counts = [0; 3];
     for (index, site) in HARVEST_NODES.iter().enumerate() {
-        assert_eq!(usize::from(site.id), index);
+        let id = if index < 12 { index } else { index + 32 };
+        assert_eq!(usize::from(site.id), id);
         assert!(
             !HARVEST_NODES[..index]
                 .iter()
                 .any(|other| other.pos == site.pos)
         );
-        counts[site.kind as usize] += 1;
         let WorldPos { x_mm, y_mm, z_mm } = site.pos;
         assert_eq!(Map::region_at_mm(x_mm, z_mm), site.region);
         assert!(Map::surface_at_mm(Exterior, x_mm, z_mm).is_walkable());
         assert_eq!(Map::sample_height_mm(Exterior, x_mm, z_mm), y_mm);
         let goal = Map::nearest_walkable_cell(Exterior, x_mm, z_mm).ok_or("site")?;
         let (x, z) = Map::cell_center_mm(Exterior, goal.0, goal.1);
-        assert!((x - x_mm).pow(2) + (z - z_mm).pow(2) <= 1500_i32.pow(2));
+        let offset = i64::from(x - x_mm).pow(2) + i64::from(z - z_mm).pow(2);
+        assert!(offset <= 1500_i64.pow(2));
         assert_eq!(Map::find_path(Exterior, start, goal).last(), Some(&goal));
     }
-    assert_eq!(counts, [4; 3]);
+    assert!(yields().iter().all(|&count| count >= 4));
     Ok(())
 }
 
@@ -89,7 +98,9 @@ fn respawns_are_personal_and_node_specific() -> Result<(), &'static str> {
     );
     assert_eq!(ledger.cooldown_remaining_ticks(A, SITE.id, 307), 0);
     ledger.try_harvest(A, SITE.pos, Exterior, SITE.id, 307)?;
-    assert_eq!(ledger.satchel(A), [5, 4, 4]);
+    let mut satchel = yields();
+    satchel[SITE.kind as usize] += 1;
+    assert_eq!(ledger.satchel(A), satchel);
     assert_eq!(ledger.satchel(B), [1, 0, 0]);
     Ok(())
 }
@@ -129,7 +140,8 @@ fn island_samples_are_personal_space_bound_and_permanent() -> Result<(), &'stati
         ledger.ready_mask_in(A, u64::MAX, isle),
         (1_u64 << 44) - (1 << 15)
     );
-    assert_eq!(ledger.ready_mask_in(A, u64::MAX, Exterior), 4095);
+    let mainland = HARVEST_NODES.iter().fold(0, |mask, n| mask | 1 << n.id);
+    assert_eq!(ledger.ready_mask_in(A, u64::MAX, Exterior), mainland);
     Ok(())
 }
 
@@ -214,6 +226,7 @@ fn shared_plots_resolve_contention_and_recover_on_the_exact_tick() -> Result<(),
         ledger.try_harvest(B, site.pos, space, site.id, 7 + delay)?;
     }
     assert_eq!(ledger.ready_mask_in(B, 7, space) & 0x7000, 0x7000);
-    assert_eq!(ledger.ready_mask(B, 7), 4095);
+    let mainland = HARVEST_NODES.iter().fold(0, |mask, n| mask | 1 << n.id);
+    assert_eq!(ledger.ready_mask(B, 7), mainland);
     Ok(())
 }

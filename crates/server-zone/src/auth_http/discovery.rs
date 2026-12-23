@@ -1,11 +1,14 @@
 //! Public world guide and authenticated personal Success ledger.
 mod atlas;
 mod field_book;
+mod maps;
 mod tactics;
 pub(super) use atlas::dawnbreak;
+pub(super) use maps::{mainland, terrain};
 
 use super::{Auth, Failure, bearer, store_error, workshop};
 use crate::http_cache::{Cached, JsonCache};
+use crate::world_room::{Event, Mailbox};
 use axum::{
     Json,
     extract::{Path, Query, State, rejection::JsonRejection},
@@ -16,17 +19,6 @@ use kernel::CharId;
 use serde_json::{Value, json};
 use sim_core::MobKind;
 use std::{collections::BTreeMap, sync::Arc};
-
-pub(super) async fn collision() -> Cached {
-    static DATA: std::sync::OnceLock<Cached> = std::sync::OnceLock::new();
-    DATA.get_or_init(|| {
-        Cached::new(
-            sim_core::dawnbreak_map::COLLISION.into(),
-            "application/octet-stream",
-        )
-    })
-    .clone()
-}
 
 pub(super) async fn quests() -> Result<Cached, StatusCode> {
     static DATA: JsonCache = JsonCache::new();
@@ -84,7 +76,7 @@ pub(super) async fn achievements(
 }
 
 pub(super) async fn title(
-    State(auth): State<Arc<Auth>>,
+    State((auth, world)): State<(Arc<Auth>, Mailbox)>,
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Value>, Failure> {
@@ -109,6 +101,7 @@ pub(super) async fn title(
             auth::StoreError::InvalidTransaction => (StatusCode::CONFLICT, "title_locked"),
             _ => store_error(err),
         })?;
+    let _ = world.send(Event::RefreshRegalia(account.id, id)).await;
     Ok(Json(json!({"character_id":id, "active_title":active})))
 }
 
@@ -309,15 +302,12 @@ fn monster(k: MobKind, champion: u8, name: &str, packs: &[Value]) -> Value {
 
 fn patrol_profile(m: sim_core::MobSnapshot) -> Option<Value> {
     let p = m.pack;
-    let zone = match m.id {
-        0 | 1 => "valdoria",
-        2 | 3 => "solmere",
-        4 | 5 => "aethelwood",
-        sim_core::SILENT_CRYPT => return None,
-        _ => "dawnbreak",
-    };
-    let grant = sim_core::ROAMING_MOBS
-        .get(usize::from(m.id))
+    if m.id == sim_core::SILENT_CRYPT {
+        return None;
+    }
+    let patrol = sim_core::mainland_mob(m.id);
+    let zone = patrol.map_or("dawnbreak", |spec| atlas::mainland(spec.region));
+    let grant = patrol
         .map(|spec| spec.loot())
         .or_else(|| sim_core::sanctuary_loot(m.id))?;
     let members = p
@@ -336,7 +326,7 @@ fn patrol_profile(m: sim_core::MobSnapshot) -> Option<Value> {
         // Zero means a varied arena, drawn at reservation (ADR-0034).
         "board_id":if m.id==sim_core::HOLLOW_ECHO.id{p.board_id.0}else{0},"recommended_seats":p.count,
         "base_xp":grant.xp_gained,"sunmarks":grant.kamas_gained,
-        "one_time":m.id>=6,"max_stars":if m.id<6{3}else{0}}),
+        "one_time":patrol.is_none(),"max_stars":if patrol.is_some(){3}else{0}}),
     )
 }
 
@@ -344,7 +334,7 @@ fn patrol_profile(m: sim_core::MobSnapshot) -> Option<Value> {
 // actual room roster from sanctuary::open_room and belfry::belfry_room.
 fn gate_profile(id: u8, waves: &[&[MobKind]]) -> Value {
     let (zone, gate, board) = if id == sim_core::BELFRY_DUNGEON {
-        ("valdoria", sim_core::WAYSTONES[0].1, 7)
+        ("valdoria", sim_core::BELFRY_GATE_POS, 7)
     } else {
         ("dawnbreak", sim_core::dawnbreak_map::CRYPT_GATE, 3)
     };

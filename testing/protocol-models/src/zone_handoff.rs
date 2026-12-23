@@ -352,6 +352,15 @@ fn break_the_fix_replayed_craft() {
     );
 }
 
+/// Put a hero beside the marker of the first pack, wherever the map has it now.
+fn meet(world: &mut bevy_ecs::world::World, id: kernel::CharId) {
+    let marker = world.resource::<sim_core::CombatRoom>().mobs()[0].pos;
+    let mut heroes = world.query::<(&sim_core::ActorIdentity, &mut sim_core::WorldTransform)>();
+    for (_, mut hero) in heroes.iter_mut(world).filter(|h| h.0.char_id == id) {
+        hero.pos = marker;
+    }
+}
+
 /// Replay the competing challenges and co-op reconnect on the real patrol clock.
 #[test]
 fn live_room_rejects_second_lease_and_restores_exact_party() -> Result<(), &'static str> {
@@ -359,17 +368,15 @@ fn live_room_rejects_second_lease_and_restores_exact_party() -> Result<(), &'sta
     use sim_core::{
         BattleAction::{CombatEndTurn, CombatReady},
         CombatRoom, add_free_player, challenge_mob, join_battle, remove_free_player,
-        set_player_destination, spawn_valdoria_world, step_free_world,
+        spawn_valdoria_world, step_free_world,
     };
 
     let (leader, ally) = (CharId(1), CharId(2));
     let mut world = spawn_valdoria_world();
     for player in [leader, ally] {
         add_free_player(&mut world, player, "Hero".into(), ClassId::AEGISWARDEN);
-        let route = set_player_destination(&mut world, player, 2750, 750);
-        assert_eq!(route.last(), Some(&(2750, 750)));
+        meet(&mut world, player);
     }
-    step_free_world(&mut world, 1600);
     challenge_mob(&mut world, leader, 0, 1)?;
     assert_eq!(
         challenge_mob(&mut world, ally, 0, 1),
@@ -411,5 +418,6 @@ fn live_room_rejects_second_lease_and_restores_exact_party() -> Result<(), &'sta
     assert!(room.battle(leader).is_none() && room.battle(ally).is_none());
     let mob = room.mobs()[0];
     assert!(mob.alive && !mob.in_combat);
+    meet(&mut world, leader);
     challenge_mob(&mut world, leader, 0, 1)
 }

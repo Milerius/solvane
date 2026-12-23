@@ -158,7 +158,7 @@ async fn timed_ready_requires_a_real_commit_and_expiring_unpaid_descent_never_sp
         &mut room.world,
         id,
         SpaceId::Exterior,
-        sim_core::WAYSTONES[0].1,
+        sim_core::BELFRY_GATE_POS,
         0,
         3,
     )

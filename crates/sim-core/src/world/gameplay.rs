@@ -50,7 +50,7 @@ impl HarvestNodeSpec {
         let dx = pos.x_mm.abs_diff(self.pos.x_mm);
         let dy = pos.y_mm.abs_diff(self.pos.y_mm);
         let dz = pos.z_mm.abs_diff(self.pos.z_mm);
-        let reach = if self.id >= DAWNBREAK_NODES[0].id {
+        let reach = if (12..ANNEX).contains(&self.id) {
             1500
         } else {
             REACH_MM
@@ -77,8 +77,12 @@ const fn node(id: u8, kind: HarvestKind, x_mm: i32, y_mm: i32, z_mm: i32) -> Har
     }
 }
 
-/// Exterior landmarks in the exported continent grid.
-pub const HARVEST_NODES: [HarvestNodeSpec; 12] = [
+/// First wire ID behind the island's block. A ready mask has 64 bits, so one
+/// mainland holds at most 12 + 20 sites.
+const ANNEX: u8 = 44;
+
+/// Sites of a map that exports none.
+const FOUNDING_NODES: [HarvestNodeSpec; 12] = [
     // Ancient oak, two banks of the brook, waystone meadow.
     node(0, HarvestKind::LeyHerb, -6250, 0, -2750),
     node(1, HarvestKind::LeyHerb, -750, 0, -2250),
@@ -96,12 +100,23 @@ pub const HARVEST_NODES: [HarvestNodeSpec; 12] = [
     node(11, HarvestKind::AmberShard, -3250, 2511, -24750),
 ];
 
+/// Mainland sites from the exported map, else the founding twelve.
+pub const HARVEST_NODES: &[HarvestNodeSpec] = mainland_nodes(crate::continent_map::HARVEST_SITES);
+
+const fn mainland_nodes(exported: &'static [HarvestNodeSpec]) -> &'static [HarvestNodeSpec] {
+    if exported.is_empty() {
+        &FOUNDING_NODES
+    } else {
+        exported
+    }
+}
+
 /// Stable wire IDs. Only the original three are permanent personal samples.
 pub const DAWNBREAK_NODES: [HarvestNodeSpec; 32] = island_nodes();
 
 const fn island_nodes() -> [HarvestNodeSpec; 32] {
     use crate::dawnbreak_map::{HARVEST_SITES, MATERIALS};
-    let mut sites = [HARVEST_NODES[0]; HARVEST_SITES.len()];
+    let mut sites = [FOUNDING_NODES[0]; HARVEST_SITES.len()];
     let mut index = 0_u8;
     while (index as usize) < sites.len() {
         let i = index as usize;
@@ -357,12 +372,37 @@ mod tests;
 fn compiled_harvest_ids_match_the_registry_and_protected_receipts_do_not_overlap() {
     let island = island_nodes();
     assert_eq!(island, DAWNBREAK_NODES);
-    for (n, site) in HARVEST_NODES.into_iter().chain(island).enumerate() {
+    for (n, site) in FOUNDING_NODES.into_iter().chain(island).enumerate() {
         let WorldPos { x_mm, y_mm, z_mm } = site.pos;
         assert_eq!(usize::from(site.id), n);
         assert_eq!(node(site.id, site.kind, x_mm, y_mm, z_mm), site);
         assert_eq!(site.region as u8, site.kind as u8);
         assert_eq!(protected_sample(site.id), (12..=14).contains(&n));
         assert_eq!(renewable_island_site(site.id).is_some(), n >= 15);
+    }
+}
+
+#[test]
+fn mainland_sites_fall_back_and_never_share_an_island_id() {
+    use crate::FreeWorldMap as Map;
+    static ONE: [HarvestNodeSpec; 1] = [HarvestNodeSpec {
+        id: ANNEX,
+        ..FOUNDING_NODES[7]
+    }];
+    assert_eq!(mainland_nodes(&[]), FOUNDING_NODES);
+    assert_eq!(mainland_nodes(&ONE), ONE);
+    // Exported sites keep the wide mainland reach and a personal cooldown.
+    let mut near = ONE[0].pos;
+    near.x_mm += 2000;
+    assert_eq!(ONE[0].distance_in_reach(near), Some(4_000_000));
+    assert_eq!(renewable_island_site(ANNEX), None);
+    let mut mask = 0_u64;
+    for site in HARVEST_NODES.iter().chain(&DAWNBREAK_NODES) {
+        assert!(site.id < 64 && mask & (1 << site.id) == 0, "{}", site.id);
+        mask |= 1 << site.id;
+    }
+    for site in HARVEST_NODES {
+        assert!(!(12..ANNEX).contains(&site.id));
+        assert_eq!(Map::region_at_mm(site.pos.x_mm, site.pos.z_mm), site.region);
     }
 }

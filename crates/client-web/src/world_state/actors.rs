@@ -316,6 +316,7 @@ fn extract_peer(
         slot.appearance = peer.appearance;
         slot.equipment = peer.equipment;
         slot.ride = peer.ride;
+        slot.regalia = peer.regalia;
     } else if !pose.is_changed() && !gait.is_changed() {
         return;
     }

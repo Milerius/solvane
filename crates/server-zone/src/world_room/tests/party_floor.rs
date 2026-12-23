@@ -22,7 +22,7 @@ async fn admit(db: &DbReactor) -> Test<(FreeWorldActor, Reader, Reader, RoomView
             &mut room.world,
             CharId(id),
             SpaceId::Exterior,
-            sim_core::WAYSTONES[0].1,
+            sim_core::BELFRY_GATE_POS,
             0,
             3,
         )

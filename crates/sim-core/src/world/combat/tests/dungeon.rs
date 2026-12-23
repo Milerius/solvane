@@ -12,7 +12,7 @@ fn chamber(room: u8, tier: u8) -> Result<ActiveBattle, &'static str> {
 #[test]
 fn exact_hatch_reach_duo_ready_and_resume() -> Result<(), &'static str> {
     let mut world = spawn_valdoria_world();
-    let mut pos = crate::WAYSTONES[0].1;
+    let mut pos = crate::BELFRY_GATE_POS;
     pos.x_mm += 1501;
     for id in [HERO, CharId(2)] {
         add_free_player(&mut world, id, "Mage".into(), ClassId::RIFTWEAVER);
@@ -253,7 +253,7 @@ fn four_dungeon_seats_keep_placements_deadline_identity_and_consent_across_rooms
         let (space, gate) = if mob == SILENT_CRYPT {
             (SpaceId::Dawnbreak, crate::dawnbreak_map::FIXTURES[1].pos)
         } else {
-            (Exterior, crate::WAYSTONES[0].1)
+            (Exterior, crate::BELFRY_GATE_POS)
         };
         let party = [HERO, CharId(2), CharId(3), CharId(4)];
         let mut chosen = None;

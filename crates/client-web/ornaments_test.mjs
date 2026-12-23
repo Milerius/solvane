@@ -71,7 +71,7 @@ test('the wardrobe previews anything, wears only what is unlocked and updates ev
   const posts = () => prestige.calls.filter(c => c.method === 'POST');
   assert.equal(wardrobe.querySelectorAll('.cosmetic').length, 30 + 14 + 5);
   pick('second_leaf').click();
-  assert.equal(wardrobe.querySelector('.nameplate').dataset.ornament, 'second_leaf');
+  assert.equal(wardrobe.querySelector('.worn-plate').dataset.ornament, 'second_leaf');
   assert.equal(wear('ornament').disabled, true);
   assert.equal(posts().length, 0);
   pick('wet_step').click();
@@ -80,7 +80,7 @@ test('the wardrobe previews anything, wears only what is unlocked and updates ev
   assert.deepEqual([posts()[0].url, posts()[0].body], ['/api/prestige/equip', { character_id: 7, slot: 'ornament', id: 'wet_step' }]);
   assert.equal(state.character.active_ornament_id, 'wet_step');
   assert.equal(get('sheet-plate').hidden, false);
-  assert.equal(get('sheet-plate').querySelector('.nameplate').dataset.ornament, 'wet_step');
+  assert.equal(get('sheet-plate').querySelector('.worn-plate').dataset.ornament, 'wet_step');
   pick('skyfarer').click();
   prestige.replies.push(sheet({ open, wear: { ornament: 'wet_step', title: 'skyfarer' } }));
   await wear('title').click();

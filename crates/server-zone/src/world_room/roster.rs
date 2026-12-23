@@ -2,7 +2,7 @@
 
 use super::{FreeWorldActor, SocketId, live_character, saved_character};
 use crate::quests;
-use kernel::{AccountId, CharId, ClassId};
+use kernel::{AccountId, CharId, ClassId, mount::Mount, regalia::Regalia};
 use proto::WorldServerEnvelope as Reply;
 use sim_core::{
     ActiveBattle, CombatRoom, HarvestLedger, add_roster_player, set_player_appearance,
@@ -32,15 +32,28 @@ fn validated_name(name: &str, class: ClassId, appearance: [u8; 12]) -> Result<&s
 }
 
 impl FreeWorldActor {
-    pub(super) async fn refresh_satchel(&mut self, owner: AccountId, saved: CharId) {
-        let Ok(id) = live_character(saved) else {
-            return;
-        };
-        if self
-            .sessions
+    /// The live ID of a saved hero who has a socket in this room.
+    fn connected(&self, saved: CharId) -> Option<CharId> {
+        let id = live_character(saved).ok()?;
+        self.sessions
             .values()
             .any(|session| session.character == Some(id))
-        {
+            .then_some(id)
+    }
+
+    /// Show neighbors what the wardrobe has just saved.
+    pub(super) async fn refresh_regalia(&mut self, owner: AccountId, saved: CharId) {
+        let Some(id) = self.connected(saved) else {
+            return;
+        };
+        let db = self.accounts.db.clone();
+        if let Ok(worn) = self.wait_for_db(Some(id), db.regalia(owner, saved)).await {
+            sim_core::set_regalia(&mut self.world, id, worn);
+        }
+    }
+
+    pub(super) async fn refresh_satchel(&mut self, owner: AccountId, saved: CharId) {
+        if let Some(id) = self.connected(saved) {
             let db = self.accounts.db.clone();
             if let Ok(hero) = self
                 .wait_for_db(Some(id), db.character_sheet(owner, saved))
@@ -157,9 +170,7 @@ impl FreeWorldActor {
         let checkpoint = self
             .return_point(owner, saved.id, char_id, realm.id)
             .await?;
-        let mount = self
-            .wait_for_db(None, accounts.db.mount(owner, saved.id))
-            .await?;
+        let (mount, regalia) = self.wardrobe(owner, saved.id).await?;
         let lease = if let Some(node) = &self.routing.node {
             Some(
                 node.claim(self, socket, owner, saved.id, realm.id, checkpoint)
@@ -174,7 +185,7 @@ impl FreeWorldActor {
                 .iter()
                 .all(|key| saved.milestones.get(*key).copied().unwrap_or_default() == 0);
         let session = self.sessions.get_mut(&socket).ok_or("world_join_first")?;
-        let player = add_roster_player(
+        let mut player = add_roster_player(
             &mut self.world,
             char_id,
             saved.name,
@@ -182,6 +193,8 @@ impl FreeWorldActor {
             Some(saved.equipment_bytes),
             on_isle,
         )?;
+        sim_core::set_regalia(&mut self.world, char_id, regalia);
+        player.regalia = regalia;
         let player = checkpoint
             .and_then(|p| {
                 sim_core::restore_position(
@@ -209,6 +222,18 @@ impl FreeWorldActor {
             .map(ActiveBattle::battle_id);
         self.checkpoint_socket(socket);
         Ok(self.welcome(&player, progression))
+    }
+
+    /// Slot 11 and the cosmetics over the name, as saved at the join boundary.
+    async fn wardrobe(
+        &mut self,
+        owner: AccountId,
+        saved: CharId,
+    ) -> Result<(Option<Mount>, Regalia), &'static str> {
+        let db = self.accounts.db.clone();
+        let mount = self.wait_for_db(None, db.mount(owner, saved)).await?;
+        let regalia = self.wait_for_db(None, db.regalia(owner, saved)).await?;
+        Ok((mount, regalia))
     }
 
     async fn return_point(

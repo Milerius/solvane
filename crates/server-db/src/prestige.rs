@@ -3,7 +3,7 @@
 use crate::sql::CachedSql;
 use crate::{DbReactor, DbResult, gameplay::edit, repository::character};
 use auth::{Character, CharacterSummary, StoreError};
-use kernel::{AccountId, CharId};
+use kernel::{AccountId, CharId, regalia::Regalia};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};

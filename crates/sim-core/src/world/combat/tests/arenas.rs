@@ -3,8 +3,15 @@ use crate::world::combat::generator::{FIRST_GENERATED, GENERATOR, Genesis, check
 use kernel::BoardId;
 use std::collections::BTreeSet;
 
+/// Part of the seed, so the golden digest needs the same spot on every map.
+const PLAZA: WorldPos = WorldPos {
+    x_mm: -3750,
+    y_mm: 69,
+    z_mm: 750,
+};
+
 fn genesis(fight: u64) -> Genesis {
-    Genesis::of(0, u8::try_from(fight % 4).unwrap(), 3, fight, SPAWN_POS)
+    Genesis::of(0, u8::try_from(fight % 4).unwrap(), 3, fight, PLAZA)
 }
 
 fn digest(b: &Layout) -> u64 {
@@ -24,7 +31,7 @@ fn digest(b: &Layout) -> u64 {
 /// A separate reading of ADR-0034 through the public arena rules. It shares no
 /// flood, symmetry or sight code with the generator.
 fn audit(b: &Layout) -> Result<(), &'static str> {
-    let a = Arena::instance(SPAWN_POS, Exterior, *b);
+    let a = Arena::instance(PLAZA, Exterior, *b);
     let turned = |p: Cell| Cell::new(12 - p.x, 12 - p.y);
     let mut kinds = [0; 4];
     for p in arena::cells() {
@@ -130,7 +137,7 @@ fn generator_is_deterministic_and_rematches_vary() {
         "raise GENERATOR when the algorithm changes"
     );
     let boards: Vec<_> = (0..200)
-        .filter_map(|n| Genesis::of(0, 0, 3, n, SPAWN_POS).layout())
+        .filter_map(|n| Genesis::of(0, 0, 3, n, PLAZA).layout())
         .collect();
     assert_eq!(boards.len(), 200);
     let distinct: BTreeSet<_> = boards.iter().map(digest).collect();
@@ -138,13 +145,13 @@ fn generator_is_deterministic_and_rematches_vary() {
     assert_eq!(distinct.len(), 200);
     assert_eq!(kinds, (FIRST_GENERATED..FIRST_GENERATED + 6).collect());
     // Each input to the seed changes the fight.
-    let mut moved = SPAWN_POS;
+    let mut moved = PLAZA;
     moved.z_mm += 1;
-    let base = Genesis::of(0, 0, 3, 1, SPAWN_POS);
+    let base = Genesis::of(0, 0, 3, 1, PLAZA);
     for other in [
-        Genesis::of(2, 0, 3, 1, SPAWN_POS),
-        Genesis::of(0, 0, 4, 1, SPAWN_POS),
-        Genesis::of(0, 0, 3, 2, SPAWN_POS),
+        Genesis::of(2, 0, 3, 1, PLAZA),
+        Genesis::of(0, 0, 4, 1, PLAZA),
+        Genesis::of(0, 0, 3, 2, PLAZA),
         Genesis::of(0, 0, 3, 1, moved),
     ] {
         assert_ne!(base.seed, other.seed);
@@ -278,7 +285,7 @@ fn generated_checkpoints_recover_and_reject_every_edit() -> Result<(), &'static 
     let hero = crate::world::player_state(&mut fresh, HERO);
     assert!(hero.is_none(), "recovery waits for the owner to reconnect");
     let hero = crate::world::player_state(&mut world, HERO).ok_or("hero")?;
-    let mut before = ActiveBattle::from_pack(&hero, 9, 2, SPAWN_POS, ROAMING_MOBS[2].roster())?;
+    let mut before = ActiveBattle::from_pack(&hero, 9, 2, PLAZA, ROAMING_MOBS[2].roster())?;
     before.battle_id = kernel::MatchId(5);
     assert_eq!(before.arena.genesis, None);
     before.validate_checkpoint()

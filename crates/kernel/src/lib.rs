@@ -6,6 +6,7 @@ pub mod dye_catalog;
 pub mod gear;
 pub mod mount;
 pub mod paperdoll;
+pub mod regalia;
 /// Stable workshop recipe code for an equipped item.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GearId(pub u8);
@@ -83,6 +84,10 @@ pub enum Team {
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
 pub struct Kamas(pub u64);
+
+/// Last encounter wire ID. The mainland owns 0 through 5 and everything above
+/// the island and dungeon block, 6 through 18.
+pub const LAST_ENCOUNTER: u8 = 35;
 
 /// Sanctuary identifiers shared by the simulation and region picker.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

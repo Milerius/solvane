@@ -8,6 +8,7 @@ mod discovery;
 mod guests;
 mod inventory;
 mod loadout;
+mod maps;
 mod mounts;
 mod prestige;
 mod social;

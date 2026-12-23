@@ -42,7 +42,7 @@ impl Positions {
 // Reserve the visible party and crowd together. This is a starting capacity,
 // never a cap on additional actors in a larger snapshot.
 pub(super) const HEROES: usize = 64;
-pub(super) const PATROLS: usize = sim_core::dawnbreak_map::MONSTER_PATROL_ANCHORS.len() + 2;
+pub(super) const PATROLS: usize = sim_core::PACK_SLOTS;
 
 #[cfg(test)]
 mod tests;

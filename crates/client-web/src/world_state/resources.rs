@@ -208,7 +208,8 @@ impl ClientWorld {
         let look = kernel::dye_catalog::default_appearance(ClassId::AEGISWARDEN);
         let mut world = Self::new("Solvane".into(), look.to_bytes())?;
         // Start facing the cascade, with the plaza to the left of the title.
-        world.state_mut().camera.yaw = std::f32::consts::FRAC_PI_8;
+        let view = position(sim_core::WATERFALL_POS) - position(sim_core::SPAWN_POS);
+        world.state_mut().camera.yaw = (-view.z).atan2(view.x);
         world.state_mut().camera.backdrop_orbit(0.);
         Ok(world)
     }

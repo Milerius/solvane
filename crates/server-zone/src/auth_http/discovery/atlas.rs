@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use sim_core::{MobSnapshot, dawnbreak_map as isle, zone_registry::MAINLAND_STATIONS};
 use std::{collections::BTreeSet, sync::OnceLock};
 
-fn mainland(region: RegionId) -> &'static str {
+pub(super) fn mainland(region: RegionId) -> &'static str {
     match region {
         RegionId::Valdoria => "valdoria",
         RegionId::Solmere => "solmere",
@@ -35,9 +35,7 @@ fn territories(patrols: &[MobSnapshot]) -> Vec<Value> {
     // Mixed patrols contribute one anchor per distinct family. The Crypt
     // entrance belongs to the dungeon layer, not a roaming boss territory.
     for mob in patrols.iter().filter(|m| m.id != sim_core::SILENT_CRYPT) {
-        let region = sim_core::ROAMING_MOBS
-            .get(usize::from(mob.id))
-            .map(|m| m.region);
+        let region = sim_core::mainland_mob(mob.id).map(|m| m.region);
         let families = mob
             .pack
             .members

@@ -1,6 +1,6 @@
 //! Validate public marker and signed battle admission.
-use super::patrol::{CombatRoom, public};
-use super::{ActiveBattle, HeroStats, ROAMING_MOBS};
+use super::patrol::CombatRoom;
+use super::{ActiveBattle, HeroStats, mainland_mob, public_mob as public};
 use crate::{
     CombatLease,
     world::{human_entity, player_state},
@@ -122,9 +122,8 @@ fn public_battle(
     joining: bool,
 ) -> Result<ActiveBattle, &'static str> {
     let room = world.resource::<CombatRoom>();
-    let index = usize::from(mob);
-    let patrol = &room.patrols[index];
-    let (pose, encounters) = if let Some(spec) = ROAMING_MOBS.get(index) {
+    let patrol = &room.patrols[usize::from(mob)];
+    let (pose, encounters) = if let Some(spec) = mainland_mob(mob) {
         (
             patrol.snapshot(*spec, room.reservation(mob)),
             Encounters::Patrols,

@@ -179,11 +179,19 @@ fn walk_all_three_chambers_and_reveal_per_seat() -> Replay {
                     pose.pos = sim_core::dawnbreak_map::CRYPT_GATE;
                     zone.space = kernel::SpaceId::Dawnbreak;
                 } else {
-                    pose.pos = sim_core::WAYSTONES[0].1;
+                    pose.pos = sim_core::BELFRY_GATE_POS;
                 }
             }
         }
-        let peer = player_state(&mut world, A).ok_or("login")?;
+        let mut peer = player_state(&mut world, A).ok_or("login")?;
+        let mut partner = player_state(&mut world, B).ok_or("partner")?;
+        // The recording keeps the first mainland's gate and ferry.
+        let mut skiff = proto::SkiffSnapshot::from(&sim_core::SkiffState::default());
+        let at = |x_mm, y_mm, z_mm| kernel::WorldPos { x_mm, y_mm, z_mm };
+        (skiff.pos, skiff.yaw_mrad) = (at(20_000, -350, -7550), -1571);
+        if mob != SILENT_CRYPT {
+            (peer.pos, partner.pos) = (at(-1750, 0, -4680), at(-1750, 0, -4680));
+        }
         record(
             &mut frames,
             "welcome",
@@ -200,8 +208,8 @@ fn walk_all_three_chambers_and_reveal_per_seat() -> Replay {
                 equipment: peer.equipment,
                 region: peer.region,
                 tick: 0,
-                skiff: (&sim_core::SkiffState::default()).into(),
-                players: vec![peer, player_state(&mut world, B).ok_or("partner")?],
+                skiff,
+                players: vec![peer, partner],
             },
         )?;
         descend(&mut world, A, mob, 0, None, stats())?;

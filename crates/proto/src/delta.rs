@@ -267,9 +267,11 @@ mod tests {
         let mut state = peer();
         // The axes are independent. Bound both errors to 8 mm, so even the
         // diagonal worst case is less than one 15.625 mm quantization step.
-        for offset in 0..=48_000 {
-            state.pos.x_mm = -14_000 + offset;
-            state.pos.z_mm = -31_000 + offset.min(42_000);
+        let (w, d) = (sim_core::GRID_WIDTH, sim_core::GRID_DEPTH);
+        let span = |cells: u16| i32::from(cells) * sim_core::CELL_SIZE_MM;
+        for offset in 0..=span(w.max(d)) {
+            state.pos.x_mm = ORIGIN_X_MM + offset.min(span(w));
+            state.pos.z_mm = ORIGIN_Z_MM + offset.min(span(d));
             let record = PeerMotionRecord::from_peer(0, &state);
             let (x, z) = PeerMotionRecord::from_bytes(record.to_bytes()).xz_mm();
             assert!(x.abs_diff(state.pos.x_mm) <= 8 && z.abs_diff(state.pos.z_mm) <= 8);
@@ -278,7 +280,8 @@ mod tests {
             }
         }
         let edge = PeerMotionRecord::from_peer(0, &state);
-        assert_eq!((edge.x_q, edge.z_q), (48 * 64, 42 * 64));
+        // One quantum is a 64th of a meter, so half a cell is 32.
+        assert_eq!((edge.x_q, edge.z_q), (w * 32, d * 32));
     }
 
     #[test]

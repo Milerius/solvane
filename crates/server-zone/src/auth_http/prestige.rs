@@ -17,7 +17,10 @@ pub(super) fn routes(auth: &Arc<Auth>, world: &Mailbox) -> Router<Arc<Auth>> {
     Router::new()
         .route("/api/successes", get(successes))
         .route("/api/successes/claim", post(claim))
-        .route("/api/prestige/equip", post(equip))
+        .route(
+            "/api/prestige/equip",
+            post(equip).with_state((auth.clone(), world.clone())),
+        )
         .route(
             "/api/lore/discover",
             post(discover).with_state((auth.clone(), world.clone())),
@@ -38,7 +41,7 @@ pub(super) const SITES: [Site; 16] = [
     ("ring_rail",DAWNBREAK,(1250,-13250),&["L01"]),
     ("forge_lid",DAWNBREAK,(46750,-42250),&["L02"]),
     ("sky_pier",DAWNBREAK,(59750,59250),&["notice_1"]),
-    ("bridge_yard",SpaceId::Exterior,(-1750,-4680),&["L03","notice_3"]),
+    ("bridge_yard",SpaceId::Exterior,sim_core::continent_map::story::ARCH,&["L03","notice_3"]),
     ("map_table",HALL,(0,0),&["notice_2"]),
     ("case_a",HALL,(-11250,-4750),&["L01","L02","L03"]),
     ("case_b",HALL,(-8250,-4750),&["L04","L05","L06"]),
@@ -91,6 +94,9 @@ fn compose(index: usize) -> serde_json::Result<Value> {
         .collect();
     overlay(&mut book, words);
     book["untranslated"] = json!(missing);
+    // Peers send a catalog position. These rows turn it back into an ID.
+    book["title_ids"] = json!(server_db::TITLES.map(|t| t.0));
+    book["ornament_ids"] = json!(server_db::ORNAMENTS.map(|o| o.0));
     book["sites"] = json!(
         SITES
             .iter()
@@ -163,7 +169,7 @@ async fn claim(
 }
 
 async fn equip(
-    State(auth): State<Arc<Auth>>,
+    State((auth, world)): State<(Arc<Auth>, Mailbox)>,
     headers: HeaderMap,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Result<Json<Prestige>, Failure> {
@@ -195,6 +201,10 @@ async fn equip(
             auth::StoreError::InvalidTransaction => (StatusCode::FORBIDDEN, "cosmetic_locked"),
             other => store_error(other),
         })?;
+    // Trivet's hat is not on the wire. Peers see the ornament and the title.
+    if slot != PrestigeSlot::TrivetHat {
+        let _ = world.send(Event::RefreshRegalia(account.id, id)).await;
+    }
     Ok(Json(state))
 }
 

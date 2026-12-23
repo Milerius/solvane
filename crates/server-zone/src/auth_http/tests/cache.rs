@@ -111,7 +111,8 @@ async fn anonymous_public_etags_do_not_validate_private_or_failed_requests() -> 
         "locales/en.json",
         "zone-meta/belfry",
         "zone-meta/dawnbreak",
-        "zone-meta/dawnbreak/collision",
+        "zone-meta/continent",
+        "zone-terrain/dawnbreak",
     ] {
         let route = format!("GET /api/{path}");
         let first = get(&app, &route, "", 200).await?;

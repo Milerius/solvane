@@ -243,7 +243,7 @@ impl Game {
                 &[u32::try_from(quarry(v).count()).unwrap_or_default()],
             );
         } else if let Some(m) = s.combat.mobs.iter().find(|m| m.id == id) {
-            let (name, xp) = match sim_core::ROAMING_MOBS.get(usize::from(id)) {
+            let (name, xp) = match sim_core::mainland_mob(id) {
                 Some(spec) => (
                     crate::locales::translate(s.ui.locale, spec.key),
                     spec.loot().xp_gained,

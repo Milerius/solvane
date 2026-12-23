@@ -68,7 +68,7 @@ fn paid_clock_needs_an_online_ally_and_never_awards_a_free_retreat() -> Result<(
     let ally = CharId(2);
     for id in [HERO, ally] {
         add_free_player(&mut world, id, "Mage".into(), ClassId::RIFTWEAVER);
-        player_mut(&mut world, id).ok_or("hero")?.pose.pos = crate::WAYSTONES[0].1;
+        player_mut(&mut world, id).ok_or("hero")?.pose.pos = crate::BELFRY_GATE_POS;
         descend(
             &mut world,
             id,

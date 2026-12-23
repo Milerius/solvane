@@ -3,7 +3,7 @@ use super::*;
 
 const KEY: &str = "key_bell_belfry";
 const TONIC: &str = "tonic_sundew";
-const GATE: WorldPos = sim_core::WAYSTONES[0].1;
+const GATE: WorldPos = sim_core::BELFRY_GATE_POS;
 
 #[tokio::test(start_paused = true)]
 async fn reconnect_cannot_assert_a_journey_or_a_workshop_lesson_without_evidence() -> Result {
@@ -14,14 +14,9 @@ async fn reconnect_cannot_assert_a_journey_or_a_workshop_lesson_without_evidence
     assert_eq!(j.room.story_step(1, HERO, 0).await, Err("bad_frame"));
     j.place(sim_core::SHRINE_SPAWN_POS, SpaceId::ShrineInterior);
     assert_eq!(j.room.story_step(1, HERO, 1).await, Err("travel_too_far"));
-    j.place(
-        WorldPos {
-            x_mm: -1750,
-            y_mm: 0,
-            z_mm: -14250,
-        },
-        SpaceId::Exterior,
-    );
+    let (x_mm, z_mm) = sim_core::continent_map::story::SPAN_NORTH;
+    let y_mm = sim_core::FreeWorldMap::sample_height_mm(SpaceId::Exterior, x_mm, z_mm);
+    j.place(WorldPos { x_mm, y_mm, z_mm }, SpaceId::Exterior);
     assert_eq!(j.room.story_step(1, HERO, 12).await, Err("quest_objective"));
     let stand = sim_core::zone_descriptor(SpaceId::Dawnbreak).workshops[0];
     j.place(stand.pos, SpaceId::Dawnbreak);
