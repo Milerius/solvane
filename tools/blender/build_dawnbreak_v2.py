@@ -1,7 +1,8 @@
 """Grand Sky Sanctuary | Blender 5.3.1.
 
 blender -b -t 12 --factory-startup --python-exit-code 1 -P tools/blender/build_dawnbreak_v2.py
-Append -- --mesh for geometry alone, -- --draft for a small contact sheet.
+Append -- --mesh for geometry alone. The nursery and its fixed placements
+are owned by build_realistic_botanicals.py. Navigation is compared read-only.
 Coordinates inside this file are east, north, up in metres. Only the JSON
 and glTF writers change basis. The v1 foundry, bronze castings, sail loft
 and indexed vertex codec are retained here to keep both builds independent.
@@ -15,8 +16,10 @@ import struct
 import sys
 from collections import defaultdict
 from functools import lru_cache
+from itertools import pairwise
 from math import atan2, cos, hypot, pi, sin, sqrt, tau
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import bpy
 import blf
@@ -24,6 +27,10 @@ import imbuf
 import numpy as np
 import OpenImageIO as oiio
 from mathutils import Vector
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mainland import terraces
 
 OUT = Path(__file__).resolve().parents[2] / "assets/runtime"
 
@@ -42,7 +49,7 @@ KINDS = ["Blocked", "Grass", "Stone", "Bridge", "Water", "Wood"]
 CHALK = ["f6dfb4", "eacda1", "ffebc5", "efd7ae", "ecd1ac"]
 SAND = ["d39a6f", "dba67b", "c38662", "e2b384"]
 CLIFF = ["998379", "ba9681", "dfb18a", "bf9883", "997974", "cfab90"]
-MOSS = ["83b841", "679d3b", "559944", "86b446", "acce4e"]
+MOSS = ["6c8841", "436845", "376242", "5a7a48", "859649"]
 TEAL, LAGOON, INK = "16777b", "33b6ac", "1e3848"
 CLAY, RED, PALE = "c65b39", "923b2b", "fff0cb"
 OAK, CEDAR, BARK = "98512f", "c77c40", "583135"
@@ -83,7 +90,7 @@ def blend(a, b, k):
     return tuple(round(x + (y - x) * k) for x, y in zip(tone(a), tone(b)))
 
 
-def face(points, color, mat=MAT, *, smooth=False):
+def face(points, color, mat=MAT, *, smooth=False, normals=None):
     colors = list(map(tone, color)) if isinstance(color, list) else [tone(color)] * len(points)
     pts = [tuple(p) for p in points]
     for i in range(1, len(pts) - 1):
@@ -93,7 +100,8 @@ def face(points, color, mat=MAT, *, smooth=False):
         if n.length < 2e-7:
             continue
         normal = tuple(round(v, 5) for v in n.normalized())
-        GEOMETRY[layer][mat].append(([(pts[j], colors[j]) for j in ids], normal, smooth))
+        shading = smooth if normals is None else tuple(normals[j] for j in ids)
+        GEOMETRY[layer][mat].append(([(pts[j], colors[j]) for j in ids], normal, shading))
 
 
 def link(low, high, col, mat=MAT, smooth=False, closed=True, reverse=False):
@@ -124,7 +132,7 @@ def lathe(x, y, profile, n=10, a=0, smooth=False, bottom=False, top=True):
             if bottom:
                 face(ring[::-1], col, mat)
         else:
-            link(prev, ring, col, mat, smooth or n >= 7)
+            link(prev, ring, col, mat, smooth or n >= 6)
         prev = ring
     if top:
         face(prev, col, mat)
@@ -139,18 +147,25 @@ def rect(x, y, h, w, d, chamfer=0, a=0):
     return [(x + dx * cos(a) - dy * sin(a), y + dx * sin(a) + dy * cos(a), h) for dx, dy in corners]
 
 
-def block(x, y, z, w, d, h, col, mat=MAT, bevel=.04, a=0, bottom=False):
-    t = min(bevel, w * .2, d * .2, h * .35)
+def block(x, y, z, w, d, h, col, mat=MAT, bevel=0.04, a=0, bottom=False):
+    t = min(bevel, w * 0.2, d * 0.2, h * 0.35)
     r = rect(x, y, z, w, d, t, a)
     s = rect(x, y, z + h - t, w, d, t, a)
-    link(r, s, tone(col, .85), mat)
+    if not t:
+        link(r, s, tone(col, 0.85), mat)
+        if bottom:
+            face(r[::-1], tone(col, 0.65), mat)
+        face(s, col, mat)
+        return
+    # Share the rounded edge between adjacent courses. The underside retains
+    # its hard normal, and the light rolls continuously across the chamfer.
+    u = rect(x, y, z + h, w - 1.6 * t, d - 1.6 * t, 0.55 * t, a)
+    shade, high = tone(col, 0.68), tone(col, 1.08)
+    link(r, s, [shade, shade, col, col], mat, smooth=True)
+    link(s, u, [col, col, high, high], mat, smooth=True)
     if bottom:
-        face(r[::-1], tone(col, .65), mat)
-    if t:
-        u = rect(x, y, z + h, w - 1.6 * t, d - 1.6 * t, .55 * t, a)
-        link(s, u, tone(col, 1.09), mat)
-        s = u
-    face(s, col, mat)
+        face(r[::-1], shade, mat)
+    face(u, high, mat, smooth=True)
 
 
 def rod(p, q, r, col, mat=MAT, n=6, tip=None, caps=False):
@@ -258,6 +273,33 @@ def dial(x, y, h, radius):
         inner = outer
 
 
+def wall_fern(x, y, z, radii, col, n=5, grade=0):
+    """A low rosette in a joint, with alternating folded leaf tips and shaded ribs."""
+    w, d, h = radii
+    phase = rand(0, tau)
+    root = (x, y, z - h * (0.49 if grade else 1))
+
+    def blade(a, reach, rise):
+        u, v = w * reach * cos(a), d * reach * sin(a)
+        return x + u, y + v, z + h * rise + grade * u
+
+    for i in range(n):
+        a = phase + tau * (i + rand(-0.15, 0.15)) / n
+        reach = rand(0.74, 1.15)
+        tilt = rand(-0.43, 0.45)
+        spread = rand(0.22, 0.44)
+        r = rand(0.43, 0.68)
+        shade = rand(0.91, 1.25)
+        if grade:
+            tilt += 0.39 - 0.62 * smooth((abs(d * reach * sin(a)) - 0.45) / 0.38)
+        rise = 0.62 + tilt * 0.54
+        rib = blade(a, r, rise)
+        tip = blade(a, reach, tilt)
+        left, right = [blade(t, r, rise - 0.23) for t in (a - spread, a + spread)]
+        face([rib, root, left, tip, right, root],
+             [tone(col, 1.37), "12372c", col, tone("94ab5f", shade), "356145", "12372c"], LEAF, smooth=True)
+
+
 def ivy(x, y, z, length):
     for off in (-.09, .12):
         m = int(length * rand(3.2, 5.4))
@@ -266,8 +308,11 @@ def ivy(x, y, z, length):
             a = x + off + sin(i) * .07
             h = z - .20 * i
             k = .25 * (1 - i / (2 * m))
-            face([(a, y, h), (a + s * k, y - .06, h - .13), (a + s * .07, y - .12, h - .37)],
-                 [pick(MOSS), pick(MOSS), "416532"], LEAF)
+            # The diagonal is the midrib. Curl the tip away from the masonry.
+            rib = (a + s * k * 0.61, y - 0.19 + 0.037 * cos(i), h - 1.43 * k)
+            face([(a, y, h), (a + s * k, y - 0.105, h - k * 0.44), rib,
+                  (a - s * k * 0.19, y - 0.16, h - k * 0.71)],
+                 ["1a3e32", pick(MOSS), "91a653", pick(MOSS)], LEAF, smooth=True)
 
 
 def bell(x, y, z, s=1):
@@ -377,7 +422,7 @@ def broken_bell():
             gem(u, v, 3.37 + .21 * (u - x), (.122, .122, .31), TEAL, METAL, 4)
     loop(x + .34, y, 4.47, .37, .09, GOLD, n=12)
     for _ in range(9):
-        boulder(x + rand(-1, 1), y + rand(-.21, .43), 2.44, (.46, .4, .29), pick(MOSS))
+        wall_fern(x + rand(-1, 1), y + rand(-.21, .43), 2.44, (.46, .4, .29), pick(MOSS), 6)
 
 
 def seats(x, y, z, r, start, span, n):
@@ -484,16 +529,20 @@ def sails(x, y):
 def indexed(triangles):
     averaged = defaultdict(lambda: Vector((0, 0, 0)))
     for tri, n, smooth in triangles:
-        if smooth:
+        if smooth is True:
             for p, c in tri:
                 averaged[p] += Vector(n)
     normals = {p: tuple(n.normalized()) for p, n in averaged.items()}
     keys = {}
     indices = []
     for tri, n, smooth in triangles:
-        for p, c in tri:
+        for i, (p, c) in enumerate(tri):
+            if isinstance(smooth, tuple):
+                # Artist-supplied normals on leaf clusters can point through the back face.
+                indices.append(keys.setdefault((p, smooth[i], c), len(keys)))
+                continue
             m = normals[p] if smooth else n
-            if sum(v * v for v in m) < .99 or sum(a * b for a, b in zip(m, n)) < .16:
+            if sum(v * v for v in m) < 0.99 or sum(a * b for a, b in zip(m, n)) < 0.16:
                 m = n
             indices.append(keys.setdefault((p, m, c), len(keys)))
     return list(keys), indices
@@ -512,20 +561,6 @@ def material(i):
     if alpha < 1:
         m.update(alphaMode="BLEND")
     return m
-
-
-def wind_weight(name, mat, height):
-    # Alpha on opaque kit materials is a normalized bend mask. Color RGB
-    # remains linear and the world pack keeps conventional opacity.
-    if name not in GALLERY:
-        return 255
-    if name.startswith("Tree_"):
-        t = smooth((height-.8)/6.7)
-        return round(255*t*(1 if mat==LEAF else .16))
-    if name.startswith("Cluster_"):
-        top = {"WheatStalks":1.1,"ForestFerns":.71,"BrookReeds":1.37}.get(name[8:],.56)
-        return round(255*smooth(height/top))
-    return 0
 
 
 class Sanctuary:
@@ -576,7 +611,7 @@ class Sanctuary:
             self.streams[name, mat] = vs, ids
             positions = [gltf(tuple(a - b for a, b in zip(p, origin))) for p, n, c in vs]
             normals = [gltf(n) for p, n, c in vs]
-            colors = [(*c, wind_weight(name, mat, p[2])) for p, n, c in vs]
+            colors = [(*c, 255) for p, n, c in vs]
             attrs = dict(POSITION=self.stream(np.array(positions, "<f4"), "VEC3", 5126, True),
                          NORMAL=self.stream(np.array(normals, "<f4"), "VEC3", 5126),
                          COLOR_0=self.stream(np.array(colors, "u1"), "VEC4", 5121))
@@ -589,15 +624,12 @@ class Sanctuary:
         self.data["meshes"].append(dict(name=name, primitives=prims))
 
 
-    def export(self, path, layout=None):
+    def export(self, path):
         for name, batches in GEOMETRY.items():
             self.mesh(name, batches)
         while len(self.binary) % 4:
             self.binary.append(0)
-        if layout:
-            self.instance_scene(layout)
-        else:
-            self.data["scenes"] = [dict(name="Grand Sky Sanctuary", nodes=list(range(len(GEOMETRY))))]
+        self.data["scenes"] = [dict(name="Grand Sky Sanctuary", nodes=list(range(len(GEOMETRY))))]
         self.data.update(scene=0, buffers=[dict(byteLength=len(self.binary))])
         if self.flicker["channels"]:
             self.data["animations"] = [self.flicker]
@@ -610,20 +642,6 @@ class Sanctuary:
             file.write(struct.pack("<I4s", len(self.binary), b"BIN\x00"))
             file.write(self.binary)
         print(path.name, length, "bytes", self.count, "unique tris", len(self.sizes), "meshes", flush=True)
-
-    def instance_scene(self, layout):
-        # Scene 0 is the nursery. Scene 1 links the very same local meshes
-        # at their island transforms. Runtime clients can batch by mesh ID.
-        nodes = self.data["nodes"]
-        n = len(nodes)
-        for i, node in enumerate(nodes):
-            node["translation"] = gltf(GALLERY[node["name"]])
-        for name, rows in layout.items():
-            for x, h, z, a, k in rows:
-                nodes.append(dict(mesh=list(GEOMETRY).index(name), translation=[x, h, z],
-                                  rotation=[0, round(sin(a / 2),7), 0, round(cos(a / 2),7)], scale=[k] * 3))
-        self.data["scenes"] = [dict(name="Botanical collection", nodes=list(range(n))),
-                               dict(name="Island plantings", nodes=list(range(n, len(nodes))))]
 
 
 def relocate(names, src, dest, scale):
@@ -641,7 +659,7 @@ def clamp(t):
 def sweep(points, radii, colors, sides=6, bark=False, mat=MAT):
     """Transport a fluted cross section along each bent limb."""
     ps = list(map(Vector, points))
-    prev = None
+    prev = u = None
     for j, (p, r, col) in enumerate(zip(ps, radii, colors)):
         axis = (ps[min(j + 1, len(ps) - 1)] - ps[max(j - 1, 0)]).normalized()
         u = axis.orthogonal().normalized() if prev is None else (u - axis * u.dot(axis)).normalized()
@@ -656,187 +674,6 @@ def sweep(points, radii, colors, sides=6, bark=False, mat=MAT):
             link(prev, row, lambda i: [old[i], old[(i+1)%sides], ink[(i+1)%sides], ink[i]],
                  mat, True)
         prev, old = row, ink
-
-
-def leaf(p, a, length, width, rise, hue, sun, fold=.08):
-    """Fold a blade along its midrib and offset the tip from the stem."""
-    u = Vector((cos(a), sin(a), 0))
-    v = Vector((-sin(a), cos(a), 0))
-    p = Vector(p)
-    q = p + length * .48 * u + Vector((0, 0, rise * .57 + fold))
-    l = q + width * v - Vector((0, 0, fold * .72))
-    r = q - width * v - Vector((0, 0, fold * .96))
-    t = p + u * length + .38 * width * v + Vector((0, 0, rise))
-    face([p, r, t, l], [hue, blend(hue, sun, .54), sun, blend(hue, sun, .76)], LEAF, smooth=True)
-
-
-def spray(p, heading, size, base, tip, bloom=False):
-    """Irregular scalloped fans with staggered leaf tips peeking past the skirt."""
-    p = Vector(p)
-    mid = blend(base, tip, .54)
-    row, edge = [], []
-    for i in range(13):
-        a = heading + tau * i / 13
-        k = (.84 + .27 * cos(a - heading)) * rand(.79, 1.12)
-        row.append(p + size * Vector((.45*k*cos(a), .45*k*sin(a), rand(.03, .31))))
-        edge.append(p + size * Vector((k*cos(a), k*sin(a), rand(-.36, .12))))
-    high = p + Vector((0, 0, .39*size))
-    link([p - Vector((0, 0, .35 * size))] * 13, edge, [base, base, mid, mid], LEAF, True)
-    link(edge, row, [mid, mid, tip, tip], LEAF, True)
-    link(row, [high] * 13, tip, LEAF, True)
-    for i in range(13):
-        a = heading + tau * i / 13
-        for j in range(2):
-            q = edge[i] if j == 0 else row[i]
-            c = mid if j == 0 else tip
-            leaf(q, a + rand(-.64, .64), size*rand(.32, .68), size*rand(.098, .23),
-                 size*rand(-.21, .22), c, tone(tip, rand(.94, 1.3)), .14*size)
-        if i%4!=3:
-            q = edge[i]+Vector(polar(0,0,.081*size,.29*size,a))
-            leaf(q,a+.78,.351*size,.094*size,size*(.152*cos(5*i)),mid,tone(tip,1.32),.072*size)
-        if bloom and i % 3 == 0:
-            q = row[i] + Vector((0, 0, size*.09))
-            for j in range(4):
-                leaf(q, a + 1.57*j, size*.157, size*.079, size*rand(.06, .17),
-                     "f98879", "fff2c8", size*.05)
-
-
-def roots(k):
-    for i in range(9):
-        a = tau * i / 9
-        pts = [polar(0, 0, h*k, r*k, a+b) for h, r, b in
-               [(1.26, .21, -.6), (.63, .42, -.28), (.22, .77, 0),
-                (.14, 1.16, .21), (-.09, rand(1.48, 2), .34)]]
-        sweep(pts, [u*k for u in (.24, .26, .21, .105, .02)],
-              ["785344", "715040", "666137", "847342", "463832"], 7, True)
-        if i % 2:
-            for j in range(6):
-                leaf(pts[2], a + j, .42*k, .09*k, rand(.14, .49)*k, "316237", "acc84c")
-
-
-def broadleaf(bloom):
-    k = 1 if bloom else 1.26
-    roots(k)
-    stem = [(0, 0, -.24), (0, 0, .35), (-.19, .13, 1.26), (-.11, .26, 2.02),
-            (.28, .14, 2.89), (.41, -.18, 3.64), (.17, -.28, 4.64), (.12, .23, 5.86)]
-    stem = [Vector(q) * k for q in stem]
-    sweep(stem, [r*k for r in (.81, .61, .44, .41, .32, .245, .18, .07)],
-          ["50502e", "75723d", "815646", "a45d43", "80523a", "945639", "613331", BARK], 15, True)
-    for i in range(6):
-        a = i * 2.4 + .44
-        p = stem[3 + i//2]
-        def bend(r, dz, da):
-            return p + Vector(polar(0, 0, k*dz, k*r, a+da))
-        reach = (3.3, 2.87, 2.79, 2.57, 2.26, 1.4)[i]
-        fork = [p, bend(.55, .61, -.49), bend(1.07, .93, -.34),
-                bend(reach*.74, 1.28, .08), bend(reach*.92, 1.98, .17), bend(reach, 2.5, .08)]
-        sweep(fork, [r*k for r in (.31, .26, .215, .144, .093, .032)],
-              ["63423b", "8c5c46", "794133", "935c41", "784032", "4d3630"], 8, True)
-        for s in (-1, 1):
-            q = bend(reach + .15, 2.18 - .36*s, .4*s)
-            arm = [fork[2], bend(reach*.68, 1.54, .38*s), q, q + Vector((0, .14, .55))]
-            sweep(arm, [.16*k, .108*k, .061*k, .023*k], [BARK, "764334", "8f5946", BARK], 6, True)
-        for j in range(8):
-            b = j * 2.4 + a
-            dz = 2.08 + j * .147 + .69 * (i == 5)
-            q = bend(reach*.89, dz, .09) + Vector(polar(0, 0, 0, (1.33 - j*.14)*k, b))
-            light = clamp(.075*i + .084*j + rand(-.18, .18))
-            if bloom:
-                base, tip = blend("752336", "e94b60", light), blend("ef5364", "ffccb2", light)
-            else:
-                base, tip = blend("123d32", "20754a", light), blend("13733c", "a6cf35", light)
-            spray(q, b, rand(.8, 1.18)*k, base, tip, bloom)
-
-
-def cypress():
-    sweep([(0, 0, -.24), (0, 0, .7), (.14, 0, 2.8), (-.12, .11, 6), (.28, 0, 9.2)],
-          [.51, .29, .21, .13, .021], ["6b693c", "79563d", BARK, "2c533c", TEAL], 9, True)
-    for j in range(94):
-        a, t = j*2.4, j/94
-        w = (1 - t**1.8)**.76 * rand(.86, 1.21) + .05
-        x, y, z = .17*sin(t*7), .13*cos(t*5), 1.08+8.28*t
-        col = blend("145850", "8ca83c", clamp(t*.65 + rand(-.18, .31)))
-        for i in range(7):
-            b = a + .17*(i - 3)
-            r = w*rand(.81, 1.18)
-            p = polar(x, y, z, r*.13, b)
-            q = polar(x, y, z+rand(.35, .63), r, b)
-            end = polar(x, y, z+rand(1.05, 1.65), r*.83, b+.2)
-            face([p, polar(*q, .26*w, b-pi/2), end, polar(*q, .26*w, b+pi/2)],
-                 ["123b35", tone(col, .76), tone(col, 1.16), col], LEAF, smooth=True)
-            leaf(q, b, .24*w, .14*w, rand(.24, .85), col, tone(col, 1.32))
-
-
-def meadow(kind):
-    grain, reeds = kind == "WheatStalks", kind == "BrookReeds"
-    for j in range(33 if grain else 23):
-        a = j * 2.4
-        x, y, _ = polar(0, 0, 0, rand(.023, .51), a)
-        h = rand(.82, 1.16)*(1.12 if grain else 1.37 if reeds else .57)
-        bend = rand(.04, .31)
-        p = Vector((x, y, -.07))
-        q = Vector((x+bend, y+.05*sin(a), h))
-        green = pick(["527342", "809d34", "5f962b", "537339"])
-        straw = "f8c246" if grain else "c3d754"
-        if grain or reeds or (kind == "Wildflowers" and j % 3 == 0):
-            sweep([p, (p + q)*.5 - Vector((.047, 0, 0)), q], [.017, .014, .009],
-                  [green, straw, straw], 3, mat=LEAF)
-        for i in range(3):
-            leaf(p, a+i*2.21, rand(.11, .42), rand(.018, .046), h*rand(.37, .88),
-                 "ab7124" if grain else green, straw, .13)
-        if grain:
-            for i in range(6):
-                b = a + i*2.55
-                leaf(q+Vector((0, 0, -.22+.036*i)), b, .051, .027, .105, "df8521", "ffec88", .023)
-        elif reeds and j % 3 == 0:
-            sweep([q-Vector((0, 0, .27)), q, q+Vector((.008, 0, .11))], [.05, .044, .006],
-                  [BARK, "9a5134", "f9cb71"], 5, mat=LEAF)
-        elif kind == "Wildflowers" and j % 3 == 0:
-            tip = pick(["fff7c0", "ff5745", "ffe531", "c6a9ff"])
-            for i in range(6):
-                leaf(q, i*tau/6, .108, .047, rand(.01, .08), "ff8c17", tip, .04)
-            gem(*q, (.041, .041, .055), GOLD, LEAF, 5)
-
-
-def fern():
-    for j in range(11):
-        a = j * 2.4
-        def frond(t):
-            return polar(0, 0, -.035 + .57*sin(t*2.3) + .19*t, t*.91, a+t*.48)
-        sweep([frond(t/6) for t in range(7)], [.018-i*.002 for i in range(7)], ["94ac41"]*7, 3, mat=LEAF)
-        for i in range(11):
-            t = .19 + .072*i
-            for s in (-1, 1):
-                leaf(frond(t), a+.5*t+s*1.16, .21*sin(t*3), .043, .081,
-                     "1a5d35", blend("42a946", "cee156", t), .045)
-
-
-def nursery():
-    group("Tree_CoralBlossom")
-    broadleaf(True)
-    group("Tree_DawnOak")
-    broadleaf(False)
-    group("Tree_MediterraneanCypress")
-    cypress()
-    for name in ("WheatStalks", "MeadowGrass", "Wildflowers", "BrookReeds"):
-        group("Cluster_" + name)
-        meadow(name)
-    group("Cluster_ForestFerns")
-    fern()
-    group("Rock_MossyBoulder")
-    boulder(0, 0, .36, (1.34, .94, 1.19), "948579", 9)
-    for i in range(19):
-        x, y, z = polar(0, 0, 1.17, rand(.04, .74), i*2.4)
-        boulder(x, y, z-.41*hypot(x, y), (.38, .32, .27), pick(MOSS), 6, LEAF)
-        leaf((x, y, z), i, .28, .056, .45, "418141", "cccf41")
-    group("Prop_LanternPost")
-    lathe(0, 0, [(-.1, .32, INK), (.3, .32, CHALK[0]), (.43, .23, GOLD, METAL),
-                 (2.76, .115, OAK), (2.87, .21, TEAL), (3.07, .14, BRASS, METAL)], 8)
-    rod((-.36, 0, 2.71), (.97, 0, 2.71), .081, CEDAR, n=6, caps=True)
-    rod((0, 0, 2.16), (.56, 0, 2.7), .069, BRONZE, METAL)
-    loop(.79, 0, 2.56, .133, .031, GOLD, n=10)
-    lamp(.79, 0, 2.02, 1.2)
-    LAMPS.pop()
 
 
 # Half-metre navigation samples share the triangle interpolation used for the art.
@@ -986,22 +823,64 @@ def sample(x, y, field=0):
     return p*(1-v)+q*u+terrain(a,b+1)[field]*(v-u)
 
 
+STEPS = terraces.stair_plan(sample)
+AVENUES = terraces.cuts()
+LAMP_BEDS = {}
+MULCH = {}
+
+
+def beds(layout):
+    """Bake the drip lines and contact dirt into the actual floor, including on grades."""
+    for name, rows in layout.items():
+        if not name.startswith(("Tree_", "Rock_", "Prop_")):
+            continue
+        tree = name.startswith("Tree_")
+        for a, h, z, angle, scale in rows:
+            if name == "Prop_LanternPost":
+                rim = circle(a, -z, 0, 0.428 * scale, 8, angle + pi / 8)
+                if max(abs(h - sample(u, v)) for u, v, _ in rim) > 0.2:
+                    LAMP_BEDS[round(a), round(-z)] = a, -z, h
+            radius = (2.43 if tree else 0.87 if name.startswith("Prop_") else 1.94) * scale
+            for x in range(ceil(a - radius), floor(a + radius) + 1):
+                for y in range(ceil(-z - radius), floor(-z + radius) + 1):
+                    amount = smooth((1 - hypot(x - a, y + z) / radius) * 1.32)
+                    MULCH[x, y] = max(MULCH.get((x, y), 0), amount)
+
+
 def pigment(x, y, data):
     h, d, wet, stone, noise = data
-    shade = .5+.21*noise+.15*sin(.14*x+.26*y)+.09*cos(.61*x+.29*y)
-    meadow = blend("357455", "bad550", clamp(shade))
+    shade = 0.5 + 0.21 * noise + 0.15 * sin(0.14 * x + 0.26 * y) + 0.09 * cos(0.61 * x + 0.29 * y)
+    apron = x == 57 and 32 <= y <= 38
+    if -57 <= x <= -50 and -16 <= y < -11:
+        # Soil under both edges of the cut landing, returning to mortar at the bend.
+        stone = 1.22 + 0.26 * noise
+    if (x, y) in terraces.APRONS and abs(h - round(h)) < 0.001:
+        apron = True
+        stone = -0.87
+    meadow = blend("336454", "aabb63", clamp(shade))
     if x > 22 and y > 24:
-        meadow = blend("877167", "d5b17d", shade)
+        meadow = blend("566545", "939b58", shade)
+        if x >= 57 and y <= 38:
+            # Foot traffic narrows on the approach to the quarry saddle.
+            lane = abs(x - 61.79 + noise * 0.49) - 0.51
+            shoulder = 1.24 + 0.29 * sin(y * 1.12 + x * 0.75) + 0.19 * noise
+            trail = lane + 0.34 * cos(y * 0.71) + max(0, y - 29) * 0.78
+            stone = min(max(stone, shoulder), trail)
+            if apron:
+                stone = -0.97
     if x > 36 and abs(y) < 18:
         meadow = blend("305953", "8ba34c", shade)
     if -70 < x < -53 and 11 < y < 24:
         meadow = blend("a56a26", "f7c641", shade)
-    rock = blend("c1845c", "ffe5ac", clamp(shade+.14))
-    color = blend(meadow, rock, smooth((1.1-stone)/2))
-    color = blend(color, "265d50", .39*smooth((2-d)/2))
+    rock = blend("b98e65", "efd7a7", clamp(shade + 0.12))
+    color = blend(meadow, rock, smooth((1.1 - stone) / 2))
+    if color[0] > color[1] and not apron and terraces.margin(lambda u, v: terrain(u, v)[0], x, y, h):
+        color = blend("7f804e", "96965e", shade)
+    color = blend(color, "265d50", 0.39 * smooth((2 - d) / 2))
     if wet > -1.3:
-        color = blend(color, blend("328e88", "145d74", clamp(wet/4)), smooth((wet+1.3)/2))
-    return tone(color, rand(.94, 1.05))
+        color = blend(color, blend("328e88", "145d74", clamp(wet / 4)), smooth((wet + 1.3) / 2))
+    color = blend(color, "424732", MULCH.get((x, y), 0))
+    return tone(color, rand(0.95, 1.04))
 
 
 def clip(row, value):
@@ -1036,8 +915,8 @@ def strata(x, y, h):
     base = under(x,y)
     u, v = .13*sin(x*3+y), .13*cos(x+y*2)
     patina = 1+.17*sin(x*.72+y*.37)+.112*cos(y*1.52-x*.85)
-    course = [(h,0,"9cb94a"),(h-.55,.67,"658443"),(h-1.04,1.3,"e4c5a1"),
-              (h*.54-1.61,.12,"c59172"), (h*.54-2.24,2.4,"ffe4ac"),
+    course = [(h,0,"748347"),(h-.55,.67,"485a3c"),(h-1.04,1.3,"b6a48b"),
+              (h*.54-1.61,.12,"8e7765"), (h*.54-2.24,2.4,"ddc59f"),
               (h*.24-3.72,1.34,"ab796b"),(-5.3,.5,"78606a"),(base[2],0,"55455c")]
     return [((x+u*k,y+v*k,z),tone(c,patina)) for z,k,c in course]
 
@@ -1050,59 +929,92 @@ def escarpment(a, b):
         face(ps, list(cs), smooth=True)
 
 
-def patch(row):
+def patch(row, cut, coarse):
     if min(p[3] for p in row) < 0:
-        row = clip(row, lambda p:p[3])
+        row = clip(row, lambda p: p[3])
     if len(row) < 3:
         return
-    group("Sanctuary_Ground")
-    face([p[:3] for p in row], [tuple(round(c) for c in p[4:]) for p in row], smooth=True)
+    if cut is not True:
+        group("Sanctuary_Ground")
+        for part in terraces.banks(clip, row, cut) if cut else [row]:
+            face([p[:3] for p in part], [tuple(round(c) for c in p[4:]) for p in part], smooth=True)
     group("Limestone_Strata")
     for i, p in enumerate(row):
-        if abs(p[3]) < .00001 and abs(row[i-1][3]) < .00001:
-            escarpment(row[i-1], p)
-    lower = [under(*p[:2]) for p in row[::-1]]
-    face(lower, [blend("634c59", "353750", clamp(-p[2]/22)) for p in lower], smooth=True)
-    if row[0][0] < -29 and max(stream(*p[:2]) for p in row) > -.42:
-        water = clip(row, lambda p: WATERLINE-p[2])
+        if abs(p[3]) < 0.00001 and abs(row[i - 1][3]) < 0.00001:
+            escarpment(row[i - 1], p)
+    if not coarse:
+        keel([under(*p[:2]) for p in row[::-1]])
+    if row[0][0] < -29 and max(stream(*p[:2]) for p in row) > -0.42:
+        water = clip(row, lambda p: WATERLINE - p[2])
         group("Sun_Dew_Brook")
-        face([(p[0],p[1],WATERLINE) for p in water],
-             [blend("83f8cf","13a9bd", clamp((WATERLINE-p[2])*1.63)) for p in water], RIVER, smooth=True)
+        face(
+            [(p[0], p[1], WATERLINE) for p in water],
+            [blend("83f8cf", "13a9bd", clamp((WATERLINE - p[2]) * 1.63)) for p in water],
+            RIVER,
+            smooth=True,
+        )
+
+
+def keel(lower):
+    face(lower, [blend("634c59", "353750", clamp(-p[2] / 22)) for p in lower], smooth=True)
+
+
+def deep_blocks(size):
+    """Reduce only the submerged interior. The rim still shares every edge vertex."""
+    block = set()
+    for i in range(-80, 80, size):
+        for j in range(-65, 65, size):
+            if all(coast(i + x, j + y) > 0 for x in range(size + 1) for y in range(size + 1)):
+                block.add((i, j))
+    group("Limestone_Strata")
+    for x, y in sorted(block):
+        corners = [(x, y), (x, y + size), (x + size, y + size), (x + size, y)]
+        centre = under(x + size / 2, y + size / 2)
+        for k, (a, b) in enumerate(corners):
+            u, v = corners[(k + 1) % 4]
+            n = 1 if (x + b - v, y + u - a) in block else size
+            edge = [under(a + (u - a) * i / n, b + (v - b) * i / n) for i in range(n + 1)]
+            for p, q in zip(edge, edge[1:]):
+                keel([centre, p, q])
+    return block
 
 
 def limestone():
-    for x in range(-80,80):
-        for y in range(-67,67):
-            a,b,c,d = vertex(x,y), vertex(x+1,y), vertex(x+1,y+1), vertex(x,y+1)
-            if max(p[3] for p in (a,b,c,d)) > 0:
-                patch([a,b,c])
-                patch([a,c,d])
+    size = 5
+    blocks = deep_blocks(size)
+    sockets = {(u + i, v + j) for u, v in LAMP_BEDS for i in (-1, 0) for j in (-1, 0)}
+    for x in range(-80, 80):
+        for y in range(-67, 67):
+            a, b, c, d = vertex(x, y), vertex(x + 1, y), vertex(x + 1, y + 1), vertex(x, y + 1)
+            if max(p[3] for p in (a, b, c, d)) > 0:
+                cut = (x, y) in sockets or (x, y * 2) in STEPS or AVENUES.get((x, y))
+                coarse = (x - x % size, y - y % size) in blocks
+                patch([a, b, c], cut, coarse)
+                patch([a, c, d], cut, coarse)
     group("Fractured_Keels")
-    for x,y,w,d in LOBE:
+    for x, y, w, d in LOBE:
         for j in range(7):
-            a,b = x+rand(-.74,.74)*w, y+rand(-.78,.78)*d
-            if coast(a,b) < 2:
+            a, b = x + rand(-0.74, 0.74) * w, y + rand(-0.78, 0.78) * d
+            if coast(a, b) < 2:
                 continue
-            depth = -under(a,b)[2]
-            k = rand(1.34,4.52)
-            row = circle(a+rand(-2,2),b,-depth-rand(3,12),.23*k,6)
-            face(row[::-1], "423c56")
-            for h,r,col in [(-depth*.83,.81,"5d5364"),(-depth*.68,1,"956d6a"),(-4,.91,"b38b73")]:
-                nxt = circle(a,b,h,k*r,6,.22)
-                link(row,nxt,col,smooth=True)
-                row = nxt
+            depth = -under(a, b)[2]
+            k = rand(1.34, 4.52)
+            row = circle(a + rand(-2, 2), b, -depth - rand(3, 12), 0.23 * k, 6)
+            # Share the lip colour so the submerged courses need only one rim each.
+            lower = "423c56"
+            face(row[::-1], lower)
+            for h, r, col in [
+                (-depth * 0.83, 0.81, "5d5364"),
+                (-depth * 0.68, 1, "956d6a"),
+                (-4, 0.91, "b38b73"),
+            ]:
+                nxt = circle(a, b, h, k * r, 6, 0.22)
+                link(row, nxt, [lower, lower, col, col], smooth=True)
+                row, lower = nxt, col
     for _ in range(94):
-        x,y = rand(-77,77),rand(-60,61)
-        if abs(coast(x,y)) < 10:
-            boulder(x,y,rand(-27,-9),(rand(.4,2),rand(.5,2),rand(1,4)),pick(CLIFF))
-
-
-GALLERY = {
-    "Tree_CoralBlossom": (-6,0,0), "Tree_DawnOak": (6,1,0), "Tree_MediterraneanCypress": (0,0,0),
-    "Cluster_WheatStalks": (-6,-4,0), "Cluster_MeadowGrass": (-4,-4,0),
-    "Cluster_Wildflowers": (-2,-4,0), "Cluster_BrookReeds": (0,-4,0),
-    "Cluster_ForestFerns": (2,-4,0), "Rock_MossyBoulder": (4,-4,0), "Prop_LanternPost": (6,-4,0),
-}
+        x, y = rand(-77, 77), rand(-60, 61)
+        if abs(coast(x, y)) < 10:
+            boulder(x, y, rand(-27, -9), (rand(0.4, 2), rand(0.5, 2), rand(1, 4)), pick(CLIFF))
 
 
 def riverscape():
@@ -1253,6 +1165,7 @@ def porch(x,y,h):
         rod((u,y-1.92,h+2.59),(u-s*.91,y-1.92,h+3.67),.097,CEDAR)
         lamp(u,y-2.24,h+2.82,1.24)
     roof(x,y-1.05,h+3.48,5.63,3.17,.61,TEAL)
+    p = None
     for i in range(10):
         u = x-5.06+i*1.12
         z = h+5.73-1.07*sin(i*pi/9)
@@ -1320,6 +1233,7 @@ def mills():
         face([paddle(2.01,-.78),paddle(2.49,-.78),paddle(2.49,.78),paddle(2.01,.78)],OAK,SILK)
     for j in range(3):
         y = 11.6+4.57*j
+        last = None
         for i in range(9):
             x = -71+i*1.86
             h = sample(x,y)
@@ -1441,7 +1355,7 @@ def hollow(x,y,h,a):
         link(rim(*lo),rim(*hi),c)
     for i in range(9):
         d = rand(-2.87,2.82)
-        boulder(x+cos(a)*d,y+sin(a)*d,h+.54+.05*d,(.49,.32,.26),pick(MOSS),5)
+        wall_fern(x + cos(a) * d, y + sin(a) * d, h + .54 + .05 * d, (.49, .42, .29), pick(MOSS))
     rod((x,y,h),(x+.65,y+.32,h+1.22),.27,OAK,tip=.16,caps=True)
 
 
@@ -1551,8 +1465,13 @@ def cloister():
             pillar(u,y,h-.64,4.53 if j!=3 else 2.06,.56)
             if j<2:
                 arch(u+2.09,y,h+3.85,1.71,.61,.96+.11*j,0,9)
+                # Roots follow the arch extrados. Leave the keystone and its seal exposed.
                 for k in range(6):
-                    boulder(u+rand(.79,3.11),y,h+6.06,(.68,.53,.42),pick(MOSS),5)
+                    offset = (-1)**k * (0.71 + (k // 2) * 0.33 + rand(-0.09, 0.09))
+                    rise = sqrt(2.32**2 - offset**2)
+                    w = min(0.48, (abs(offset) - 0.44) * 0.86)
+                    wall_fern(u + 2.09 + offset, y, h + 3.86 + rise,
+                              (w, 0.77, 0.34), pick(MOSS), grade=-offset / rise)
                 ivy(u,y-.57,h+3.88,2.41)
 
 
@@ -1836,77 +1755,6 @@ def paths():
     return chosen,pins
 
 
-def planting(chosen):
-    # The planting radius covers all low branches, roots and bent blade tips.
-    layout = {key:[] for key in GALLERY}
-    busy = clearance()
-    big = []
-    def place(key,x,y,k,radius,spacing=0):
-        if sample(x,y,1)<.44 or deck(x,y):
-            return False
-        if key!="Cluster_BrookReeds" and stream(x,y)>-.83:
-            return False
-        if any(i in chosen for i in area(x,y,radius)):
-            return False
-        if key not in ("Cluster_BrookReeds","Cluster_WheatStalks") and any(i in busy for i in area(x,y,.27*radius)):
-            return False
-        if spacing and any(hypot(a-x,b-y)<(max(spacing,r) if spacing>=3 else spacing) for a,b,r in big):
-            return False
-        if spacing:
-            big.append((x,y,spacing))
-        h = sample(x,y)
-        angle = rand(0,tau)
-        layout[key].append([round(v,4) for v in (x,h,-y,angle,k)])
-
-        return True
-    for j,(x,y) in enumerate(ORCHARD):
-        place("Tree_DawnOak" if j>3 and j%3==0 else "Tree_CoralBlossom",x,y,1.04,2.14,4.2)
-    for i in range(30):
-        for j in range(23):
-            x,y = -73.3+.66*i,11.07+.64*j
-            if hypot(x+64,y-17)>4 and abs(y-11.6-round((y-11.6)/4.57)*4.57)>.37:
-                place("Cluster_WheatStalks",x,y,rand(.84,1.08),.995)
-    for x,y in [(-55,9),(-36,13),(-53,-10),(-69,-9),(-47,22),(-45,9),(38,-37),
-                (73,-37),(58,-27),(68,-24),(-48,39),(-56,40)]:
-        place("Tree_CoralBlossom",x,y,1.04,2.2,6)
-    for _ in range(5400):
-        x,y = rand(-77,77),rand(-59,63)
-        if -73<x<-52 and 9<y<27 or (x>30 and y>35 and rand(0,1)<.72):
-            continue
-        tree = pick(["Tree_CoralBlossom","Tree_DawnOak","Tree_MediterraneanCypress"])
-        k = rand(.85,1.32)
-        spacing = (4.2 if region(x,y)==2 else 5.94)*k
-        place(tree,x,y,k,(.79 if "Cypress" in tree else 1.94)*k,spacing)
-    for i in range(930):
-        x,y = rand(-73,72),rand(-51,55)
-        k = rand(.41,1.28)
-        place("Rock_MossyBoulder",x,y,k,1.6*k,1.29*k)
-    for _ in range(3400):
-        x,y = rand(-76,-32),rand(-20,11)
-        if -.93<stream(x,y)<.36:
-            place("Cluster_BrookReeds",x,y,rand(.62,1.1),1.22)
-    fringe = sorted({q for i in chosen for q in neighbors(i)}-chosen)
-    RNG.shuffle(fringe)
-    for i in fringe:
-        if len(layout["Prop_LanternPost"])>=42:
-            break
-        x,y = point(i)
-        for q in neighbors(i):
-            if q in chosen:
-                a,b = point(q)
-                place("Prop_LanternPost",3*x-2*a,3*y-2*b,1,1.13,2.67)
-                break
-    for _ in range(3900):
-        x,y = rand(-78,78),rand(-61,65)
-        if sum(map(len,layout.values()))>=1940:
-            break
-        k = rand(.74,1.41)
-        key = pick(["MeadowGrass","MeadowGrass","Wildflowers","ForestFerns"])
-        place("Cluster_"+key,x,y,k,1.14*k)
-
-    return layout
-
-
 def verify(chosen,pins):
     seen = {index(*SPAWN)}
     todo = deque(seen)
@@ -1975,26 +1823,194 @@ def metadata(chosen,pins,layout):
                 instance_counts={k:len(v) for k,v in layout.items()}),**tables)
 
 
-def main():
-    architecture()
-    chosen,pins = paths()
-    layout = planting(chosen)
-    verify(chosen,pins)
-    world = Sanctuary()
-    world.export(GLB)
-    GEOMETRY.clear()
-    RNG.seed(20261219)
-    nursery()
-    trim_to_clearance(layout,chosen)
-    data = metadata(chosen,pins,layout)
-    kit = Sanctuary()
-    kit.export(KIT,layout)
-    assert GLB.stat().st_size<=4.5*1024**2 and KIT.stat().st_size<=1.2*1024**2
-    META.write_text(json.dumps(data,separators=(",",":"))+"\n")
-    print("Grid",data["surface_counts"],flush=True)
-    if "--mesh" not in sys.argv:
-        render_sheet(world.streams,kit.streams,layout,"--draft" in sys.argv)
+def borders(shop, chosen):
+    """Flush frames at walkable margins, raised retaining stones beyond the path."""
+    group("Limestone_Curbs")
+    # Straight runs keyed to the terraces, with openings at street and stair crossings.
+    runs = [
+        ((-53, -43.6), (-46, -43.6)),
+        ((-53, -40.5), (-47, -40.5)),
+        ((-51, -5.56), (-40, -5.56)),
+        ((-51, -2.46), (-40, -2.46)),
+        ((-53.5, 31), (-53.5, 34)),
+        ((-51, 31), (-51, 34)),
+        ((-50, 43), (-50, 47)),
+        ((-46, 43), (-46, 47)),
+        ((42, 38), (53, 38)),
+        ((42, 51), (52, 51)),
+        ((54, 32), (54, 36)),
+        ((56.5, 32), (56.5, 36)),
+        ((46.5, 11), (46.5, 17)),
+        ((49, 11), (49, 17)),
+        ((50, -6), (55, -6)),
+        ((61, -6), (66, -6)),
+        ((50, 2), (56, 2)),
+        ((61, 2), (65, 2)),
+    ]
+    for a, b in runs:
+        n = round(hypot(a[0] - b[0], a[1] - b[1]))
+        strip = [(a[0] + i * (b[0] - a[0]) / n, a[1] + i * (b[1] - a[1]) / n) for i in range(n + 1)]
+        for p, q in pairwise(strip):
+            h = sample(*p)
+            if abs(sample(*q) - h) > 0.001 or abs(h - round(h)) > 0.001 or deck(*p) or deck(*q):
+                continue
+            x, y = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+            levels = [sample(x + u, y + v) for u in (-0.15, 0.15) for v in (-0.15, 0.15)]
+            if any(abs(level - h) > 0.001 for level in levels):
+                continue
+            clear = chosen.isdisjoint(area(x, y, 0.67))
+            terraces.ashlar(shop, p, q, h, 0.245, 0.094 if clear else 0.016)
+            if clear and cos(1.71 * x - 2.45 * y) > -0.35:
+                d = 0.19 if sin(x + y) > 0 else -0.19
+                x += d * (p[0] == q[0])
+                y += d * (p[1] == q[1])
+                terraces.rosette(shop, x, y, sample(x, y), 0.25, round(10 * (x + y)), True)
+    # The unwalkable verge of the lantern walk retains a planted bank.
+    for a, b, h in [
+        ((56.63, 32.13), (57.96, 32.13), 4),
+        ((56.15, 37.87), (60.87, 37.87), 4),
+        ((60.87, 37.74), (60.87, 36.03), 4),
+        ((61, 35.87), (61.99, 35.87), 4),
+        ((62, 35.87), (64.74, 35.87), 3.968),
+    ]:
+        terraces.ashlar(shop, a, b, h, 0.22, 0.016, 0.83)
+    for y, t, h in [
+        (30, 32.5, 4.1422),
+        (32.5, 33, 4.1082),
+        (33, 33.5, 4.0742),
+        (33.5, 35, 4.0403),
+        (35, 35.5, 3.993),
+        (35.5, 36, 3.968),
+    ]:
+        terraces.ashlar(shop, (64.87, y), (64.87, t), h, 0.236, 0.123, 0.78)
+    terraces.ashlar(shop, (63, 30.13), (64.74, 30.13), 4.1422, 0.23, 0.112)
+    planted_edges(shop)
 
+
+def planted_edges(shop):
+    """Soft drifts across the stone to soil junction, leaving the steps clear."""
+    rng = random.Random(39126)
+    group("Bank_Herbarium")
+    for x, y, length, angle, scale in (
+        (65.24, 30.08, 5.87, pi / 2, 1.35),
+        (58.18, 32.78, 2.65, 0, 1.11),
+        (56.24, 38.17, 4.43, 0, 0.93),
+        (60.78, 29.03, 3.54, pi / 2, 1.08),
+        (58.17, 32.1, 0.72, pi / 2, 0.78),
+        (63.18, 29.78, 1.81, 0, 0.89),
+        (61.19, 36.16, 3.47, 0, 1.18),
+        (60.96, 37.9, 0.79, pi / 2, 0.72),
+    ):
+        d = 0.19
+        while d < length - 0.12:
+            seed = rng.randrange(20000)
+            for j in range(rng.randrange(2, 5)):
+                a = rng.uniform(-0.13, 0.13)
+                b = rng.uniform(-0.08, 0.11)
+                u, v = x + a + d * cos(angle), y + b + d * sin(angle)
+                k = scale * rng.uniform(0.14, 0.41) / (1 + j * 0.22)
+                if (floor(u * 2) / 2, floor(v * 2)) in STEPS:
+                    continue
+                if j % 2:
+                    terraces.clover(shop, u, v, sample(u, v), k * 0.71, seed + j)
+                else:
+                    terraces.rosette(shop, u, v, sample(u, v), k, seed + j, j == 0)
+            d += rng.uniform(0.27, 0.61)
+
+
+def rock_gardens(shop, layout, chosen):
+    """Follow the local grade at each pebble and flower, including downhill of the roots."""
+    group("Bank_Herbarium")
+    rng = random.Random(39173)
+    for key in ("Rock_MossyBoulder", "Tree_DawnOak", "Tree_CoralBlossom", "Tree_MediterraneanCypress"):
+        for x, h, z, a, k in layout[key]:
+            stone = key.startswith("Rock_")
+            radius = k * (1.14 if stone else 0.63 if "Cypress" in key else 1.28)
+            for i in range(4 if stone else 2):
+                angle = a + i * 2.39996
+                r = radius * rng.uniform(0.91, 1.23)
+                u, v = x + r * cos(angle), -z + r * sin(angle)
+                if not chosen.isdisjoint(area(u, v, 0.26)) or sample(u, v, 1) < 0.23:
+                    continue
+                floor_h = sample(u, v)
+                if i == 0:
+                    terraces.rosette(shop, u, v, floor_h, 0.31 * k, round(x * 19 - z * 3), not stone)
+                else:
+                    w = rng.uniform(0.071, 0.174) * k
+                    rim = [
+                        polar(u, v, floor_h - w * 0.59, w * rng.uniform(0.69, 1.23), angle + j * tau / 5)
+                        for j in range(5)
+                    ]
+                    cap = (u + w * 0.1, v - w * 0.2, floor_h + w * 0.63)
+                    color = rng.choice(("b4a07c", "9b8973", "817463", "baab92"))
+                    for j in range(5):
+                        face([rim[j - 1], rim[j], cap], ["4a412e", "4a412e", color], smooth=True)
+
+
+def planting():
+    import build_realistic_botanicals as nursery
+
+    scenes, nodes = nursery.read_layout()
+    layout = {key: [] for key in nursery.NAMES}
+    for i in scenes[1]["nodes"]:
+        node = nodes[i]
+        # Rotation in the GLB was quantised after expanding the original four-decimal angle.
+        angle = round(2 * atan2(node["rotation"][1], node["rotation"][3]), 4)
+        layout[nursery.NAMES[node["mesh"]]].append((*node["translation"], angle, node["scale"][0]))
+    return layout
+
+
+def preview_kit():
+    import build_realistic_botanicals as nursery
+
+    streams = {}
+    for name, mesh in zip(nursery.NAMES, nursery.nursery()):
+        for slot, batch in mesh.items():
+            key = name, (MAT, LEAF, MAT, METAL, FIRE)[slot]
+            vertices, indices = streams.setdefault(key, ([], []))
+            offset = len(vertices)
+            vertices.extend((p, n, c[:3]) for p, n, uv, c in batch.vertices)
+            indices.extend(index + offset for tri in batch.faces for index in tri)
+    return streams
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("The island geometry verifier requires assertions")
+    layout = planting()
+    beds(layout)
+    architecture()
+    chosen, pins = paths()
+    verify(chosen, pins)
+    # The static lamps precede the posts in the landmark table.
+    for x, h, z, a, k in layout["Prop_LanternPost"]:
+        LAMPS.append([round(x + 0.79 * cos(a), 3), round(h + 2.02, 3), round(z - 0.79 * sin(a), 3)])
+    data = metadata(chosen, pins, layout)
+    original = json.loads(META.read_text())
+    assert data == original, [k for k in data if data[k] != original.get(k)]
+    print("Grid and fixtures unchanged", data["surface_counts"], flush=True)
+    shop = sys.modules[__name__]
+    terraces.tread_mesh(shop, STEPS)
+    terraces.avenues(shop)
+    for (u, v), bed in LAMP_BEDS.items():
+        terraces.socket(shop, u, v, bed)
+    for x, h, z, angle, k in layout["Prop_LanternPost"]:
+        rim = circle(x, -z, 0, 0.428 * k, 8, angle + pi / 8)
+        if min(sample(a, b, 1) for a, b, _ in rim) < 0:
+            terraces.corbel(shop, x, -z, h)
+    borders(shop, chosen)
+    rock_gardens(shop, layout, chosen)
+    world = Sanctuary()
+    path = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else GLB
+    with TemporaryDirectory(dir=path.parent) as stage:
+        candidate = Path(stage) / path.name
+        world.export(candidate)
+        assert candidate.stat().st_size <= 4.5 * 1024**2
+        terraces.verify_island(candidate, original, layout)
+        candidate.replace(path)
+    if "--mesh" not in sys.argv:
+        GEOMETRY.clear()
+        render_sheet(world.streams, preview_kit(), layout, "--draft" in sys.argv)
 
 
 class Shader:
@@ -2201,7 +2217,9 @@ def folio(image, x, y, w, k, i):
 
 
 def specimens(name):
-    key = list(GALLERY).index(name)
+    from build_realistic_botanicals import NAMES
+
+    key = NAMES.index(name)
     x,y,k = [(-4.52,.13,1.04),(3.76,1.29,.89),(-.39,2.1,1.04),(-6.48,-1.19,1.35),
              (3.3,-1.41,1.29),(-5.41,-2.55,1.54),(6.28,-1.23,1.26),
              (-.54,-2.64,1.28),(2.56,-2,1.17),(-2.39,-1.05,1.22)][key]
@@ -2241,7 +2259,7 @@ def render_sheet(streams,kit,layout,draft):
 
 
 def buttresses():
-    group("Limestone_Spurs")
+    group("Floating_Limestone")
     # Vertical faults break the bedding at irregular intervals along the rim.
     candidates = [(x,y) for x in range(-78,79) for y in range(-63,65)
                   if .24<coast(x,y)<1.17 and stream(x,y)<-3 and not any(l-4<x<r+4 and b-4<y<t+4 for l,r,b,t in DECKS)]
@@ -2260,15 +2278,16 @@ def buttresses():
                   for i in range(7)]
         steps = [(low,.17,"403a54"),(-8,.63,"695565"),(-4.4,.91,"926e6a"),
                  (h-3.74,1,"ad8269"),(h-2.95,1.1,"ebbd8b"),(h-1.11,.94,"deb68d"),
-                 (h-.58,.81,"90a749")]
+                 (h-.58,.81,"667744")]
+        prev = old = None
         for j,(z,k,c) in enumerate(steps):
             row = [(x+u*w*k,y+v*w*k,z+.28*u+.17*v) for u,v in points]
             if j:
                 link(prev,row,[old,old,c,c],smooth=True)
             else:
-                link([(x,y,low-.11)]*7,row,c)
+                link([(x,y,low-.11)]*7,row,c,smooth=True)
             prev,old = row,c
-        link(row,[(x,y,h-.52)]*7,c)
+        link(row,[(x,y,h-.52)]*7,c,smooth=True)
 
 
 def finish(mesh,name,vs,ids,default,mats):
@@ -2329,6 +2348,7 @@ def harborside():
         for j in range(7):
             v = -44.67-j
             face([(x,v+.44,4.52),(x,v-.44,4.52),(x-.19,v-.07,3.54)],(TEAL,CLAY,GOLD)[j%3],SILK)
+    p = None
     for i in range(31):
         u = 41.45+31.13*i/30
         h = 4.93+1.39*(abs((i%15)-7.5)/7.5)**2
@@ -2357,55 +2377,6 @@ def harborside():
 
 
 
-
-
-def fits(tris,row,chosen):
-    """Test transformed plant triangles against headroom over the full cell."""
-    x,h,z,a,k = row
-    c,s = cos(a)*k,sin(a)*k
-    matrix = np.array([[c,s,0],[-s,c,0],[0,0,k]])
-    points = tris@matrix+[x,-z,h]
-    low,high = points.min(1),points.max(1)
-    # Prune only triangles above the highest sampled walk surface in their footprint.
-    radius = np.max(np.abs(points[:,:,:2]-[x,-z]))
-    peak = max((HEIGHT[i] for i in area(x,-z,radius) if i in chosen),default=-10000)
-    candidates = low[:,2]<peak*.001+2.84
-    for (l,b,v),(r,t,w) in zip(low[candidates],high[candidates]):
-        for j in range(max(0,floor((67-t)*2)),min(D,ceil((67-b)*2))):
-            for i in range(j*W+max(0,floor((80+l)*2)),j*W+min(W,ceil((80+r)*2))):
-                if i in chosen and HEIGHT[i]*.001+2.84>v:
-                    return False
-    return True
-
-
-def clear_leaves(tris,row,checker):
-    # Check coplanarity at the final world transform and float32 precision.
-    x,h,z,a,k = row
-    r = [0,round(sin(a/2),7),0,round(cos(a/2),7)]
-    m = checker["node_matrix"](dict(rotation=r,scale=[k]*3,translation=[x,h,z]))
-    matrix = np.array(m).reshape(4,4)
-    packed = tris[:,:,[0,2,1]].astype("<f4")
-    packed[:,:,2] *= -1
-    placed = packed@matrix[:3,:3]+matrix[3,:3]
-    return not checker["scan_triangles"](("leaf",p,q,s) for p,q,s in placed.tolist())
-
-
-def trim_to_clearance(layout,chosen):
-    import runpy
-    checker = runpy.run_path(str(OUT.parents[1]/"tooling/check_coplanar.py"))
-    for name,batches in GEOMETRY.items():
-        tris = np.array([[p for p,c in tri] for batch in batches.values() for tri,_,_ in batch])
-        keep = []
-        for row in layout[name]:
-            for _ in range(8):
-                if fits(tris,row,chosen) and clear_leaves(tris,row,checker):
-                    keep.append(row)
-                    break
-                row[3] = round(row[3]+tau*.381966,4)
-        layout[name] = keep
-    for x,h,z,a,k in layout["Prop_LanternPost"]:
-        LAMPS.append([round(x+.79*cos(a),3),round(h+2.02,3),round(z-.79*sin(a),3)])
-    print("Instances after clearance", {key:len(rows) for key,rows in layout.items()})
 
 
 if __name__=="__main__":

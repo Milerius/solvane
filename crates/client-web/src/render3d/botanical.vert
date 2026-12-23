@@ -16,7 +16,8 @@ out vec2 uv;
 void main(){
     atmosphere();
     pos=(instance*vec4(vertex,1.)).xyz;
-    normal=mat3(instance)*outward;
+    // The inverse transpose keeps bent normals radial under non-uniform scales.
+    normal=normalize(outward*inverse(mat3(instance)));
     uv=texcoord;
     tint=color.rgb;
     if(color.a>0.){

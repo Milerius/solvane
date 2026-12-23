@@ -1,18 +1,21 @@
 """Dawnbreak Isle | Botanical nursery, in metres, Z up.
 
-Run with Blender 5.3.1 in background mode. The authoritative instance table
-comes from the existing kit produced by build_dawnbreak_v2.py. Metadata gives
-the counts only. Rebuilding this file preserves both original scenes verbatim.
-Optional arguments after -- are --atlas, --mesh, --draft and --reuse-atlas.
+Run with Blender 5.3.1 in background mode. The shipped kit holds the fixed
+instance table shared with build_dawnbreak_v2.py. Metadata gives the counts
+only. Rebuilding this file preserves both original scenes verbatim.
+Use -- --mesh --reuse-atlas for the island or -- --nature for the rigid garden kit.
+Both accept --out path.glb for a staged build. --draft renders the studio.
 """
 from collections import Counter, defaultdict
 from hashlib import sha256
+from itertools import pairwise
 import json
 from math import cos, sin, tau, pi, sqrt, hypot
 from pathlib import Path
 import random
 import struct
 import sys
+from tempfile import TemporaryDirectory
 import zlib
 
 import blf
@@ -21,6 +24,10 @@ import imbuf
 from mathutils import Vector
 import numpy as np
 import OpenImageIO as oiio
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mainland import limestone
 
 OUT = Path(__file__).resolve().parents[2] / "assets/runtime"
 KIT = OUT / "dawnbreak_v2_foliage.glb"
@@ -498,44 +505,39 @@ def tube(batch, points, radii, sides, dye=WHITE, flutes=.055, static=False):
             ridge = flutes*(sin(angle*5+i*.32)+.44*sin(angle*3-i*.55))
             root = 0 if static else 1-smooth(p.z/1.26)
             color = tint(dye, (.93+ridge)*(.79+.21*smooth(p.z/3)))
-            color = point(color, (.45, .68, .21), root*(.55+.25*sin(3*angle)))
+            color = point(color, (.18, .23, .13), root*(.38+.17*sin(3*angle)))
+            color = tint(color, 1 - .41*root)
             k = batch.vertex(p+d*r*(1+ridge), d+axis*slope, (j/sides, v), color, weight)
             if i and j:
                 batch.quad(k-sides-2, k-sides-1, k, k-1)
 
 
-def card(batch, cell, path, width, span, dye=WHITE, rect=FULL, center=None, flip=False,
-         fixed=False, sway=1., twist=.14):
-    """Build a curved ribbon. The crown uses an ellipsoid field shared across crossed cards."""
+def card(batch, cell, path, width, span, dye=WHITE, rect=FULL, flip=False, fixed=False, sway=1.0, twist=0.14):
+    """Build a curved ribbon for ground cover and hanging vines."""
     x0, y0, x1, y1 = rect
     x0, x1 = (x1, x0) if flip else (x0, x1)
     if cell == 7:
         y0, y1 = y1, y0
     batch.cells[cell] += 1
     for i, p in enumerate(path):
-        t = i/(len(path)-1)
+        t = i / (len(path) - 1)
         axis = tangent(path, i)
-        side = (span+axis.cross(span)*t*twist).normalized()
+        side = (span + axis.cross(span) * t * twist).normalized()
         for sign in (-1, 1):
-            q = p+side*(sign*.5*width)
-            if center is not None:
-                d = q-center
-                normal = Vector((d.x, d.y, d.z*1.22)) + UP*.13
-                ao = .51+.38*smooth(d.length/(width*1.3))+.11*t
-                h = smooth((q.z-.75)/6.4)
-                wind = .15*h + (1.-.15*h)*smooth(t)
-            else:
-                normal = side.cross(axis).normalized()
-                if normal.z < 0:
-                    normal = -normal
-                normal += UP*.63 + side*(sign*.27)
-                ao = .56+.44*smooth(t)
-                wind = 0 if fixed else smooth(t)*sway
-            uv = ((256*(cell%4)+(x1 if sign == 1 else x0))/1024,
-                  (512*(cell//4+1)-y0-(y1-y0)*t)/1024)
+            q = p + side * (sign * 0.5 * width)
+            normal = side.cross(axis).normalized()
+            if normal.z < 0:
+                normal = -normal
+            normal += UP * 0.63 + side * (sign * 0.27)
+            ao = 0.51 + 0.49 * smooth(t)
+            wind = 0 if fixed else smooth(t) * sway
+            uv = (
+                (256 * (cell % 4) + (x1 if sign == 1 else x0)) / 1024,
+                (512 * (cell // 4 + 1) - y0 - (y1 - y0) * t) / 1024,
+            )
             k = batch.vertex(q, normal, uv, tint(dye, ao), wind)
         if i:
-            batch.quad(k-3, k-2, k, k-1)
+            batch.quad(k - 3, k - 2, k, k - 1)
 
 
 def garland(batch, p, angle, height, fixed=False):
@@ -571,40 +573,116 @@ def trunk(tree, k, slender):
     return points
 
 
+def crown_normal(q, center, cell):
+    """Wrap the lit edge across neighbouring shoots, even on the back of a leaf."""
+    k = (1, 1.245, 1)[cell]
+    centerline = UP * (5.28 * k if cell < 2 else q.z - 0.39)
+    local = q - center
+    mass = q - centerline
+    mass.z *= 1.23 if cell < 2 else 1.84
+    local.z *= 1.44
+    return (mass.normalized() * 0.58 + local.normalized() * 0.42 + UP * 0.087).normalized()
+
+
+def tuft(batch, cell, center, k, aspect, yaw, pigment):
+    """Layer scalloped cores beneath the terminal sprays, sharing normals at every seam."""
+
+    def vertex(d, u, v):
+        q = center + Vector((d.x, d.y, d.z * aspect)) * k
+        n = crown_normal(q, center, cell)
+        openness = smooth((q.z - 1.8) / 5.2) if cell < 2 else smooth(q.z / 9)
+        value = 0.29 + 0.36 * openness + 0.23 * d.z + 0.09 * n.z
+        shade = point((0.31, 0.72, 0.88), pigment, smooth(value)) if cell else pigment
+        uv = ((256 * cell + u) / 1024, v / 1024)
+        return batch.vertex(q, n, uv, tint(shade, value), 0.17 * openness)
+
+    # Each cap is mapped radially and each side gets one upright branch.
+    # An XZ projection across the whole tuft would stretch its rim to streaks.
+    tiers = []
+    sides = 8
+    for level in range(2):
+        rim, ids = [], []
+        for j in range(sides):
+            a = yaw + (j + 0.37 * level) * tau / sides
+            length = (0.95 - level * 0.18) * rand(0.82, 1.13)
+            d = unit(a, length, -0.22 + 0.72 * level + rand(-0.15, 0.13))
+            rim.append(d)
+            ids.append(vertex(d, 128 + 111 * d.x, 206 + 184 * d.y))
+        pole = vertex(UP if level else -UP * 0.83, 128, 206)
+        for j, p in enumerate(ids):
+            batch.faces.append((ids[j - 1], p, pole) if level else (p, ids[j - 1], pole))
+        tiers.append(rim)
+    low, high = tiers
+    for i in range(sides):
+        u, v = (24, 232) if i % 2 else (232, 24)
+        floor = 351 + 39 * sin(yaw + 1.45 * i)
+        top = 72 + 39 * cos(yaw + 2.77 * i)
+        batch.quad(
+            vertex(low[i - 1], u, floor),
+            vertex(low[i], v, floor),
+            vertex(high[i], v, top),
+            vertex(high[i - 1], u, top),
+        )
+
+
 def fan(tree, cell, origin, aim, angle, length, width, pivot, count, tint_rgb):
-    """Fork a spray into two planes with independent tilt, curl, handedness and roll."""
-    lateral = unit(angle+pi/2)
-    aim = aim.normalized()
-    side = (lateral-aim*aim.dot(lateral)).normalized()
-    other = aim.cross(side)
-    roll = rand(-1.35, 1.35) + (1.5*sin(angle*3.1+origin.z*1.72) if cell == 2 else 0)
+    """Cup sprays along their midribs and curl them over the underlying canopy."""
+    batch = tree[CARD]
     for j in range(count):
-        phase = roll+j*rand(1.17, 1.73)
-        span = side*cos(phase)+other*sin(phase)
-        direction = (aim+span*rand(-.28, .28)).normalized()
-        curl = rand(-.22, .22)
-        reach = length*rand(.86, 1.14)
-        path = [origin+direction*t*reach + (UP*curl+other*.063)*sin(pi*t)*reach
-                for t in (0, .5, 1)]
-        dye = tint(tint_rgb, rand(.77, 1.13))
-        card(tree[CARD], cell, path, width*rand(.86, 1.13), span, dye, center=pivot,
-             flip=rand(0, 1) < .5, twist=rand(-.38, .38))
+        a = angle + (j - 0.5 * (count - 1)) * rand(0.68, 0.95)
+        axis = (aim.normalized() + unit(a, 0.53, rand(-0.15, 0.39))).normalized()
+        span = unit(a + pi / 2)
+        span = (span - axis * axis.dot(span)).normalized()
+        roll = rand(-0.79, 0.79)
+        span = span * cos(roll) + axis.cross(span) * sin(roll)
+        reach = length * rand(0.81, 1.07)
+        wide = width * rand(0.79, 1.05)
+        shade = tint(tint_rgb, rand(0.81, 1.13))
+        offset = origin + span * (j - 0.5 * (count - 1)) * wide * 0.29
+        curl = rand(0.12, 0.29) * reach
+        twist = rand(-0.42, 0.42)
+        flip = pick((-1, 1))
+        batch.cells[cell] += 1
+        for t in (0, 0.51, 1):
+            rib = offset + axis * (t * reach) + UP * (sin(pi * t) * curl)
+            side = (span + axis.cross(span) * t * twist).normalized()
+            for sign in (-1, 0, 1):
+                q = rib + wide * (side * (sign * 0.5) - UP * (0.15 * abs(sign)))
+                normal = crown_normal(q, pivot, cell)
+                ao = 0.49 + 0.42 * smooth(t) + 0.085 * normal.z
+                uv = ((256 * cell + 128 + flip * sign * 119) / 1024, (504 - 496 * t) / 1024)
+                wind = 0.14 * smooth((q.z - 0.68) / 6.7)
+                i = batch.vertex(q, normal, uv, tint(shade, ao), wind + (1 - wind) * smooth(t))
+                if t and sign != -1:
+                    batch.quad(i - 4, i - 3, i, i - 1)
 
 
 def crown(tree, cell, p, a, k, rise, count):
-    # The low skirt sweeps down and out. Terminal branches reach for the light.
-    pigment = pick([(.99, .82, .78), (1, .99, .97), (1, .68, .66)]) if cell == 0 else pick(
-        [(.78, 1, .84), (1, .96, .68), (.7, .87, .78), (1, 1, .97)])
-    pivot = p-unit(a, .34*k, .32*k)
+    pigment = (
+        pick([(1, 0.84, 0.82), (1, 0.97, 0.97), (1, 0.69, 0.76)])
+        if cell == 0
+        else pick([(0.8, 1, 0.87), (0.97, 0.88, 0.72), (0.71, 0.92, 0.84)])
+    )
+    pivot = p + unit(a, 0.31 * k, (0.18 + rise * 0.27) * k)
+    tuft(tree[CARD], cell, pivot, k * rand(1.02, 1.39), rand(0.61, 0.83), a, pigment)
     for j in range(4):
-        b = a+(-1.38, -.36, .66, 1.58)[j]+rand(-.26, .26)
-        elevation = rise+(-.34, .41, -.58, .73)[j]+rand(-.26, .26)
+        b = a + (-1.38, -0.36, 0.66, 1.58)[j] + rand(-0.26, 0.26)
+        elevation = rise + (-0.37, 0.41, -0.55, 0.73)[j] + rand(-0.23, 0.23)
         aim = unit(b, 1, elevation)
-        origin = p+aim.normalized()*rand(.1, .28)*k
-        tube(tree[TIMBER], [p, origin], [.037*k, .012*k], 5)
-        length = rand(1.64, 2.12)*k
-        fan(tree, cell, origin, aim, b, length, length*rand(.59, .77), pivot,
-            1 if j == 3 and count == 7 else 2, pigment)
+        origin = p + aim.normalized() * rand(0.13, 0.32) * k
+        length = rand(1.57, 2.09) * k
+        fan(
+            tree,
+            cell,
+            origin,
+            aim,
+            b,
+            length,
+            length * rand(0.64, 0.83),
+            pivot,
+            1 if j == 3 and count == 7 else 2,
+            pigment,
+        )
 
 
 def broadleaf(tree, cell):
@@ -649,28 +727,40 @@ def broadleaf(tree, cell):
 
 
 def cypress(tree):
-    stem = trunk(tree, 1., True)
+    stem = trunk(tree, 1.0, True)
     for i in range(21):
-        t = i/20
-        a = 2.4*i+rand(-.16, .16)
-        z = .94+7.86*t
-        p, q = next((p, q) for p, q in zip(stem, stem[1:]) if q.z >= z)
-        base = p.lerp(q, (z-p.z)/(q.z-p.z))
-        w = (1-.96*t**1.95)**.82
-        elbow = base+unit(a-.23, .44*w, .29)
-        tip = base+unit(a, .76*w, .65)
-        tube(tree[TIMBER], [base, elbow, tip], [.108*w, .068*w, .019*w], 9)
+        t = i / 20
+        a = 2.4 * i + rand(-0.16, 0.16)
+        z = 0.94 + 7.86 * t
+        p, q = next((p, q) for p, q in pairwise(stem) if q.z >= z)
+        base = p.lerp(q, (z - p.z) / (q.z - p.z))
+        w = (1 - 0.96 * t**1.95) ** 0.82
+        if i % 2 == 0:
+            tuft(tree[CARD], 2, base + unit(a, 0.16 * w, 0.91), 0.94 * w + 0.16, 1.31, a, (0.71, 0.91, 0.86))
+        elbow = base + unit(a - 0.23, 0.44 * w, 0.29)
+        tip = base + unit(a, 0.76 * w, 0.65)
+        tube(tree[TIMBER], [base, elbow, tip], [0.108 * w, 0.068 * w, 0.019 * w], 9)
         for offset in (-1, 0, 1):
-            b = a+offset*.84
-            origin = base+unit(b, .64*w, rand(.37, .71)) if offset else tip
+            b = a + offset * 0.84
+            origin = base + unit(b, 0.64 * w, rand(0.37, 0.71)) if offset else tip
             if offset:
-                tube(tree[TIMBER], [elbow, origin], [.054*w, .018*w], 6)
+                tube(tree[TIMBER], [elbow, origin], [0.054 * w, 0.018 * w], 6)
             for j in (-1, 1):
-                u = b+j*rand(.21, .74)
-                aim = unit(u, w*rand(.14, .37), 1)
-                length = rand(1.76, 2.47)*(1-.36*t**4)
-                fan(tree, 2, origin, aim, u, length, (.21+.83*w), base+UP*.93, 2,
-                    (.85+.15*t, .94, .94-.22*t))
+                u = b + j * rand(0.36, 0.86)
+                aim = unit(u, w * rand(0.24, 0.45), 1 + 0.11 * j)
+                length = rand(1.67, 2.34) * (1 - 0.39 * t**4)
+                fan(
+                    tree,
+                    2,
+                    origin,
+                    aim,
+                    u + 0.13 * j,
+                    length,
+                    (0.18 + 0.74 * w),
+                    base + UP * 0.93,
+                    1 if w < 0.59 and j < 0 else 2,
+                    (0.85 + 0.15 * t, 0.94, 0.94 - 0.22 * t),
+                )
 
 
 def tufts(plant, i):
@@ -715,125 +805,215 @@ def ferns(plant):
         card(plant[CARD], 4, path, rand(.28, .45), unit(a-pi/2), twist=rand(-.42, .42))
 
 
-def crag(rock, center, size, cap):
-    """Tilted bedding planes and a broken shoulder, with a lichen crust on the crown."""
-    n = 21 if cap else 10
-    rings = [(-.59, .72), (-.23, .96), (.15, 1.), (.39, .87), (.63, .78), (.84, .43)]
-    dents = [rand(.78, 1.19) for _ in range(n)]
-    slope = unit(rand(0, tau), .14)
+def crag(rock, center, size, seed, small=False):
+    """Hard fracture normals on the cut faces. Store the bedding in the local chart."""
     batch = rock[STONE]
-    start = len(batch.vertices)
-    for i, (z, r) in enumerate(rings):
-        for j in range(n+1):
-            a = tau*j/n
-            d = unit(a, dents[j % n]*r*rand(.96, 1.04))
-            h = z+slope.dot(d)+rand(-.08, .08)
-            if j == n:
-                d, h = first
-            elif j == 0:
-                first = d, h
-            pos = center+Vector(((d.x-.13*z)*size[0], d.y*size[1], h*size[2]))
-            normal = unit(a, r, [-.62, -.17, .18, .48, .82, 1.4][i])
-            shade = (.46, .71, 1.)
-            if cap and i >= 4:
-                shade = pick([(.31, .87, .096), (.46, 1, .075), (.49, .81, .087)])
-            # Compress the longitudinal grain into mineral flecks along tilted strata.
-            uv = (h*1.04+.095*sin(a*3+2*h), j/n*16+1.82*h)
-            k = batch.vertex(pos, normal, uv, tint(shade, rand(.61, 1.2)))
-            if i and j:
-                batch.quad(k-n-2, k-n-1, k, k-1)
-            if cap and i == 4 and j in (2, 6, 9, 11, 14, 17, 19):
-                garland(rock[CARD], pos+UP*.06+unit(a, .073), a, rand(.56, 1.19), True)
-    top = batch.vertex(center+UP*size[2]*.94, UP, (.77, 1.3), shade)
-    for j in range(n):
-        batch.faces.append((top-n-1+j, top-n+j, top))
-        if 0 < j < n-1:
-            batch.faces.append((start+j+1, start+j, start))
+    for surface in limestone.faces(seed, 6 if small else 9, small):
+        points = [center + Vector((x * size[0], y * size[1], h * size[2])) for (x, y, h), color in surface]
+        for j in range(1, len(points) - 1):
+            a, b, c = points[0], points[j], points[j + 1]
+            n = (b - a).cross(c - a).normalized()
+            ids = []
+            for i in (0, j, j + 1):
+                p, rgb = points[i], surface[i][1]
+                # Sun-bleached faces stay warm. Moss cannot colonise the underside.
+                if rgb[1] > rgb[0]:
+                    rgb = point((0.244, 0.223, 0.183), rgb, smooth((n.z + 0.08) / 0.69))
+                uv = (p.x + 0.43 * p.y, -p.z + 0.12 * p.x - 0.24 * p.y)
+                ids.append(batch.vertex(p, n, uv, rgb))
+            batch.faces.append(tuple(ids))
 
 
-def moss_cushion(batch, p, normal, r):
-    # Small irregular pillows interrupt the ridge line and shade the rock below.
-    u = normal.cross(X).normalized()
-    v = normal.cross(u)
-    top = batch.vertex(p+normal*r*.51, normal, (.6, .35), (.55, 1, .074))
-    sides = 7
-    for i, (h, w) in enumerate(((.26, .72), (-.36, .91))):
-        for j in range(sides+1):
-            a = tau*j/sides+p.x+p.y
-            radius = u*cos(a)+v*sin(a)
-            pos = p+radius*r*w+normal*r*(h+.089*cos(a*3))
-            d = radius*w+normal*(h+.5)
-            k = batch.vertex(pos, d, (.6+.37*w*cos(a), .35+2.7*w*sin(a)),
-                             tint((.48, .98, .075), .79+h*.54))
-            if j and not i:
-                batch.faces.append((top, k-1, k))
-            elif j:
-                batch.quad(k-1, k, k-sides-1, k-sides-2)
+def undergrowth(prop, radius, count, bloom=True):
+    """Low rosettes with folded fern fronds and fine flower stems among the roots."""
+    for j in range(count):
+        a = j * 2.39996 + 0.53
+        p = unit(a, radius * rand(0.72, 0.99), -0.102)
+        flower = bloom and j % 4 == 2
+        for i in range(3 if not flower else 2):
+            b = a - 0.71 + i * 0.76
+            height = rand(0.28, 0.52) * (1.34 if flower else 1)
+            reach = rand(0.13, 0.29) if not flower else 0.11
+            path = [
+                p + unit(b, reach * t, height * sin(t * (1.49 if flower else 2.14))) for t in (0, 0.31, 0.69, 1)
+            ]
+            card(
+                prop[CARD],
+                3 if flower else 4,
+                path,
+                height * 0.59,
+                unit(b + pi / 2),
+                (0.87, 0.96, 0.94) if flower else (0.56, 0.78, 0.82),
+                sway=0.16,
+                twist=0.43,
+                flip=bool(i % 2),
+            )
+
+
+def clover(prop, centre, angle, reach):
+    """Cup three leaflets from the round green patch in the aquatic chart."""
+    stem = prop[CARD]
+    root = centre - UP * 0.32 - unit(angle, reach * 0.47)
+    for sign in (-1, 1):
+        side = unit(angle + pi / 2, sign * 0.009)
+        k = stem.vertex(root + side, UP, (0.684, 0.59), (0.21, 0.46, 0.32))
+        stem.vertex(centre + side * 0.58, UP, (0.688, 0.58), (0.61, 0.8, 0.68))
+    stem.quad(k - 2, k, k + 1, k - 1)
+    for i in range(3):
+        a = angle + i * tau / 3
+        out = unit(a)
+        side = unit(a + pi / 2)
+        along = reach * (1 + 0.21 * cos(a * 3.71))
+        normal = UP + out * 0.68
+        for u, v in [(0, 0), (1, 0.61), (0.29, 1), (-0.29, 1), (-1, 0.61)]:
+            p = centre + along * (v * out + 0.53 * u * side + UP * (1.46 * v - 0.62 * v * v + 0.14 * abs(u)))
+            uv = (0.685 + 0.042 * u, 0.596 - 0.071 * v)
+            shade = tint((0.64, 0.79, 0.69), 0.47 + 0.53 * v)
+            k = prop[CARD].vertex(p, normal + 0.34 * u * side, uv, shade, 0.047 * v)
+        prop[CARD].faces.extend((k - 4, k - j, k - j + 1) for j in (3, 2, 1))
 
 
 def boulder(rock):
-    crag(rock, UP*.36, (1.15, .81, 1.18), True)
-    stone = rock[STONE]
-    # Sample actual sloping triangles, keeping the soft edges buried in the rock.
-    samples = random.Random(159)
-    faces = [f for f in stone.faces if min(stone.vertices[j][0][2] for j in f) > .84]
-    for face in samples.sample(faces, min(len(faces), 32)):
-        a, b, c = [Vector(stone.vertices[j][0]) for j in face]
-        normal = (b-a).cross(c-a).normalized()
-        if normal.z > .19:
-            center = (a+b+c)/3
-            moss_cushion(stone, center, normal, samples.uniform(.12, .226))
-    for i in range(5):
-        a = 1.256*i
-        crag(rock, unit(a, .76, .08), (rand(.29, .47), .32, rand(.31, .62)), False)
-    for i in range(7):
-        a = i*2.4
-        p = unit(a, rand(.08, .39), 1.24)
-        path = [p, p+unit(a, .063, .21), p+unit(a, .24, .32)]
-        card(rock[CARD], 4, path, .15, unit(a-pi/2), fixed=True)
+    crag(rock, Vector((-0.15, 0.04, 0)), (0.97, 0.76, 1.31), 258)
+    crag(rock, Vector((0.59, 0.17, 0)), (0.54, 0.67, 0.92), 519)
+    crag(rock, Vector((0.23, -0.52, 0)), (0.61, 0.42, 0.52), 212, True)
+    for i, a in enumerate((0.12, 1.37, 2.54, 3.75, 4.86, 5.79)):
+        r = rand(0.12, 0.29)
+        p = unit(a, rand(0.82, 1.04))
+        crag(rock, p, (r, r * 0.72, r * 1.18), 901 + i, True)
+    undergrowth(rock, 1.06, 9)
+    for i in range(21):
+        a = 2.4 * i + 0.17 * sin(i)
+        centre = unit(a, 1.061 + 0.16 * sin(1.71 * i), 0.051 + 0.03 * cos(i))
+        clover(rock, centre, a, 0.104 + 0.083 * cos(i * 1.65) ** 2)
+    # Grow the ivy on exposed clefts. Follow the actual upper ledge and
+    # turn over the lip before hanging clear of the lower bedding.
+    shoulder, cap = list(limestone.courses(258, 9))[-3:-1]
+
+    def ledge(row, corner):
+        (x, y, z), _ = row[corner]
+        return Vector((-0.15 + 0.97 * x, 0.04 + 0.76 * y, 1.31 * z))
+
+    for i, a in enumerate((1.42, 2.66, 3.68, 5.37)):
+        j = max(range(9), key=lambda k: Vector(cap[k][0]).dot(unit(a)))
+        start = ledge(cap, j) + UP * 0.027
+        lip = ledge(shoulder, j) + unit(a, 0.048, 0.022)
+        tip = lip + unit(a, 0.118, -0.39 - 0.078 * i)
+        path = [start, lip, lip.lerp(tip, 0.41) + unit(a, 0.067), tip]
+        card(rock[CARD], 7, path, 0.264 + 0.063 * i, unit(a - pi / 2), fixed=True, twist=0.34)
 
 
-def turned(batch, center, levels, n, dye):
-    """Bevels keep separate faces on the brasswork and chamfered timber."""
-    for (z, r), (h, s) in zip(levels, levels[1:]):
+def turned(batch, center, levels, n, dye, *, grain=False):
+    """True face normals and equal texel density around and along the post."""
+    circumference = n * 2 * sin(pi / n) * levels[0][1]
+    for (z, r), (h, s) in pairwise(levels):
         for j in range(n):
-            angle = tau*j/n
-            normal = unit(angle, h-z, (r-s)*cos(pi/n))
-            for phi, radius, height in [(-pi/n, r, z), (pi/n, r, z), (pi/n, s, h), (-pi/n, s, h)]:
-                p = center+unit(angle+phi, radius, height)
-                k = batch.vertex(p, normal, ((angle+phi)/tau, -height*.54), dye)
-            batch.quad(k-3, k-2, k-1, k)
+            angle = tau * j / n
+            normal = unit(angle, h - z, (r - s) * cos(pi / n))
+            shade = 0.94 + 0.06 * sin(13.52 * j + center.x * 17)
+            for phi, radius, height in [(-pi / n, r, z), (pi / n, r, z), (pi / n, s, h), (-pi / n, s, h)]:
+                p = center + unit(angle + phi, radius, height)
+                # Exactly one wrap at the seam. Straight oak is quarter-sawn at the base.
+                uv = ((angle + phi) / tau, -height / circumference)
+                ao = 0.48 + 0.52 * smooth((height - 0.58) / 0.27) if grain else 1
+                k = batch.vertex(p, normal, uv, tint(dye, shade * ao))
+            batch.quad(k - 3, k - 2, k - 1, k)
+
+
+def plinth(prop, base):
+    """Flared ashlar shoe, recessed bed joints, chisel bevels and a rain-shedding drip."""
+    courses = [
+        (-0.23, 0.428, (0.057, 0.054, 0.043)),
+        (0.036, 0.428, (0.091, 0.099, 0.066)),
+        (0.099, 0.405, (0.27, 0.237, 0.173)),
+        (0.138, 0.364, (0.48, 0.41, 0.303)),
+        (0.146, 0.307, (0.15, 0.133, 0.096)),
+        (0.173, 0.314, (0.28, 0.252, 0.193)),
+        (0.352, 0.307, (0.415, 0.356, 0.27)),
+        (0.378, 0.286, (0.193, 0.169, 0.138)),
+        (0.39, 0.321, (0.127, 0.115, 0.095)),
+        (0.437, 0.358, (0.41, 0.369, 0.298)),
+        (0.497, 0.353, (0.43, 0.377, 0.283)),
+        (0.543, 0.302, (0.55, 0.473, 0.382)),
+        (0.553, 0.163, (0.211, 0.174, 0.135)),
+    ]
+    batch = prop[STONE]
+    for (z, r, c0), (h, s, c1) in pairwise(courses):
+        for j in range(8):
+            a = tau * j / 8
+            n = unit(a, h - z, (r - s) * cos(pi / 8))
+            for phi, radius, height, ink in [(-1, r, z, c0), (1, r, z, c0), (1, s, h, c1), (-1, s, h, c1)]:
+                p = base + unit(a + phi * pi / 8, radius, height)
+                stain = 0.86 + 0.08 * sin(a * 3.21 + 9 * height) + 0.06 * cos(13 * p.x - p.y)
+                k = batch.vertex(p, n, (p.x + 0.47 * p.y, -height), tint(ink, stain))
+            batch.quad(k - 3, k - 2, k - 1, k)
 
 
 def lantern(prop):
     base = Vector((0, 0, 0))
-    hub = Vector((.79, 0, 2.02))
-    bronze = (.23, .12, .048)
-    gold = (.94, .55, .144)
-    turquoise = (.034, .245, .213)
-    turned(prop[STONE], base, [(-.11, .33), (.09, .33), (.12, .29), (.27, .29),
-                               (.39, .207), (.4, .115)], 8, (.87, .87, .96))
-    turned(prop[TIMBER], base, [(.35, .164), (2.79, .121), (2.89, .081)], 8, WHITE)
-    for z, r in [(.42, .22), (.63, .18), (2.15, .15), (2.78, .17)]:
-        turned(prop[METAL], base, [(z-.05, r*.8), (z-.03, r), (z+.04, r), (z+.062, r*.71)], 8, gold)
-    turned(prop[METAL], base, [(2.83, .194), (2.91, .15), (2.96, .07), (3.12, .004)], 8, turquoise)
-    tube(prop[TIMBER], [Vector((x, 0, 2.71)) for x in (-.34, -.25, .93, 1.06)],
-         [.026, .104, .093, .015], 8, WHITE, 0, True)
-    tube(prop[METAL], [UP*2.09, Vector((.31, 0, 2.48)), Vector((.69, 0, 2.71))],
-         [.052, .034, .051], 8, gold, 0, True)
-    ring = [hub+Vector((.124*cos(i*pi/8), 0, .523+.124*sin(i*pi/8))) for i in range(17)]
-    tube(prop[METAL], ring, [.023]*17, 7, gold, 0, True)
-    turned(prop[GLASS], hub, [(-.265, .142), (.209, .225)], 6, (1, .49, .09))
-    turned(prop[METAL], hub, [(-.49, .004), (-.36, .06), (-.32, .15), (-.26, .197),
-                              (-.235, .137)], 6, bronze)
-    turned(prop[METAL], hub, [(.173, .19), (.212, .33), (.251, .343), (.304, .193),
-                              (.43, .06), (.455, .008)], 6, turquoise)
-    for offset, r in [(-.28, .193), (.18, .259), (.262, .317), (.408, .089)]:
-        turned(prop[METAL], hub, [(offset-.012, r*.89), (offset, r), (offset+.017, r*.82)], 6, gold)
+    hub = Vector((0.79, 0, 2.02))
+    bronze = (0.258, 0.118, 0.046)
+    gold = (0.729, 0.399, 0.109)
+    iron = (0.059, 0.072, 0.073)
+    turquoise = (0.043, 0.193, 0.17)
+    metal = prop[METAL]
+    plinth(prop, base)
+    turned(
+        prop[TIMBER],
+        base,
+        [(0.539, 0.163), (0.748, 0.154), (2.79, 0.127), (2.87, 0.093)],
+        8,
+        (0.841, 0.56, 0.337),
+        grain=True,
+    )
+    turned(metal, base, [(0.54, 0.253), (0.592, 0.253), (0.64, 0.194), (0.722, 0.183)], 8, bronze)
+    for z, r in [(0.564, 0.259), (0.708, 0.19), (2.155, 0.154), (2.802, 0.163)]:
+        turned(
+            metal, base, [(z - 0.038, r * 0.84), (z - 0.016, r), (z + 0.023, r), (z + 0.041, r * 0.76)], 8, gold
+        )
+    for i in range(8):
+        p = unit(i * pi / 4, 0.176, 0.649)
+        d = unit(i * pi / 4)
+        tube(metal, [p - d * 0.014, p + d * 0.021, p + d * 0.029], [0.026, 0.021, 0.003], 5, gold, 0, True)
+    turned(metal, base, [(2.83, 0.194), (2.91, 0.15), (2.96, 0.07), (3.12, 0.004)], 8, turquoise)
+    arm = [Vector((x, 0, 2.71)) for x in (-0.34, -0.25, 0.93, 1.06)]
+    tube(prop[TIMBER], arm, [0.026, 0.104, 0.093, 0.015], 8, (0.706, 0.515, 0.329), 0, True)
+    shoe = [UP * 2.09, Vector((0.218, 0, 2.34)), Vector((0.346, 0, 2.54)), Vector((0.73, 0, 2.69))]
+    tube(metal, shoe, [0.073, 0.049, 0.043, 0.058], 7, iron, 0, True)
+    scroll = [Vector((0.213 + 0.129 * cos(a), 0, 2.512 + 0.126 * sin(a))) for a in (i * 0.49 for i in range(11))]
+    tube(metal, scroll, [0.029] * 11, 6, bronze, 0, True)
+    ring = [hub + Vector((0.124 * cos(i * pi / 8), 0, 0.523 + 0.124 * sin(i * pi / 8))) for i in range(17)]
+    tube(metal, ring, [0.023] * 17, 7, iron, 0, True)
+    turned(prop[GLASS], hub, [(-0.265, 0.142), (0.209, 0.225)], 6, (1, 0.49, 0.09))
+    turned(metal, hub, [(-0.49, 0.004), (-0.36, 0.06), (-0.32, 0.15), (-0.26, 0.197), (-0.235, 0.137)], 6, bronze)
+    turned(
+        metal,
+        hub,
+        [(0.173, 0.19), (0.212, 0.33), (0.251, 0.343), (0.304, 0.193), (0.43, 0.06), (0.455, 0.008)],
+        6,
+        turquoise,
+    )
+    for offset, r in [(-0.28, 0.193), (0.18, 0.259), (0.262, 0.317), (0.408, 0.089)]:
+        turned(metal, hub, [(offset - 0.012, r * 0.89), (offset, r), (offset + 0.017, r * 0.82)], 6, gold)
     for i in range(6):
-        a = tau*(i+.5)/6
-        tube(prop[METAL], [hub+unit(a, .156, -.269), hub+unit(a, .238, .215)],
-             [.019, .019], 7, bronze, 0, True)
+        a = tau * (i + 0.5) / 6
+        tube(
+            metal, [hub + unit(a, 0.156, -0.269), hub + unit(a, 0.238, 0.215)], [0.019, 0.019], 7, bronze, 0, True
+        )
+
+
+def prune(tree, species):
+    """Raise the lowest boughs over the path and taper the narrow cypress skirts."""
+    for batch in tree.values():
+        for i, ((x, y, z), n, uv, rgba) in enumerate(batch.vertices):
+            if species == 2:
+                width = 0.63 + 0.34 * smooth((z - 2.85) / 2.6)
+                height = z + 0.36 * smooth((z - 0.46) / 1.6)
+            else:
+                width = 1 - 0.064 * smooth((z - 1.9) / 1.8)
+                lift = (1.29, 0.95)[species] * smooth((z - 0.83) / 1.86)
+                height = z + lift * (1 - 0.74 * smooth((z - 4.2) / 4.3))
+            batch.vertices[i] = ((x * width, y * width, height), n, uv, rgba)
 
 
 def nursery():
@@ -850,12 +1030,14 @@ def nursery():
         else:
             (ferns, boulder, lantern)[i-7](mesh)
         if i < 3:
-            print(NAMES[i], "canopy cards", mesh[CARD].cells[i], flush=True)
+            undergrowth(mesh, (1.14, 1.38, .69)[i], 11)
+            prune(mesh, i)
+            print(NAMES[i], "terminal sprays", mesh[CARD].cells[i], flush=True)
     return meshes
 
 
-def read_layout():
-    with KIT.open("rb") as stream:
+def read_layout(source=KIT):
+    with source.open("rb") as stream:
         magic, version, _, length, kind = struct.unpack("<4sIII4s", stream.read(20))
         assert (magic, version, kind) == (b"glTF", 2, b"JSON")
         old = json.loads(stream.read(length))
@@ -934,35 +1116,48 @@ class Bundle:
             prims.append(prim)
         self.doc["meshes"].append(dict(name=name, primitives=prims))
 
-    def save(self):
+    def save(self, output=KIT):
         self.doc["buffers"] = [dict(byteLength=len(self.binary))]
         data = json.dumps(self.doc, separators=(",", ":")).encode()
-        data += b" "*(-len(data) % 4)
-        size = len(data)+len(self.binary)+28
+        data += b" " * (-len(data) % 4)
+        size = len(data) + len(self.binary) + 28
         print(KIT.name, size, "bytes", flush=True)
-        assert size <= 2.2*1024**2
+        assert size <= 2.2 * 1024**2
         header = struct.pack("<4sIII4s", b"glTF", 2, size, len(data), b"JSON")
-        KIT.write_bytes(header+data+struct.pack("<I4s", len(self.binary), b"BIN\0")+self.binary)
-        read_layout()
+        with TemporaryDirectory(dir=output.parent) as stage:
+            candidate = Path(stage) / output.name
+            candidate.write_bytes(header + data + struct.pack("<I4s", len(self.binary), b"BIN\0") + self.binary)
+            read_layout(candidate)
+            candidate.replace(output)
 
 
 def main():
+    if not __debug__:
+        raise RuntimeError("The nursery geometry verifier requires assertions")
+    if "--nature" in sys.argv:
+        from mainland import nursery as garden
+
+        source = OUT / "nature_foliage_pack.glb"
+        target = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else source
+        with TemporaryDirectory(dir=target.parent) as stage:
+            candidate = Path(stage) / target.name
+            garden.export(source, candidate)
+            candidate.replace(target)
+        return
     layout = read_layout()
     if "--reuse-atlas" not in sys.argv:
         foliage()
         bark()
-    assert LEAVES.stat().st_size+BARK.stat().st_size <= 1.2*1024**2
+    assert LEAVES.stat().st_size + BARK.stat().st_size <= 1.2 * 1024**2
     if "--atlas" in sys.argv:
         return
     meshes = nursery()
     bundle = Bundle(layout)
     for name, batches in zip(NAMES, meshes):
         bundle.mesh(name, batches)
-    bundle.save()
+    bundle.save(Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else KIT)
     if "--mesh" not in sys.argv:
         showcase(meshes, "--draft" in sys.argv)
-
-
 
 
 # Cycles study. The studio consumes the same vertex streams as the two GLB scenes.

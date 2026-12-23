@@ -1,6 +1,7 @@
 """Audit runtime batches, reachability, hinges and coplanarity without Blender."""
 
 import gzip
+from hashlib import sha256
 import json
 from math import cos, radians, sin
 from pathlib import Path
@@ -10,6 +11,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tooling"))
 from check_coplanar import parse_glb_triangles, scan_triangles
+from mainland.layout import PORTAL, YAW
 from spines.layout import BELFRY, CRYPT, EXIT, GATES, OUT, PORTALS, metadata
 
 
@@ -145,17 +147,41 @@ def check_spine(root, theme):
     print(theme.name, "3 door pairs x 12 angles, 0 overlaps", flush=True)
 
 
+def check_crypt_bytes(path):
+    """Undo just the placement token and GLB padding, then check every original byte."""
+    raw = path.read_bytes()
+    end = 20 + struct.unpack_from("<I", raw, 12)[0]
+
+    def position_token(pos):
+        return b'"translation":' + json.dumps(pos, separators=(",", ":")).encode()
+
+    current = position_token(PORTAL)
+    assert raw[20:end].count(current) == 1
+    original = raw[20:end].replace(current, position_token(PORTALS[0][1])).ljust(end - 20, b" ")
+    digest = sha256(raw[:20] + original + raw[end:]).hexdigest()
+    assert digest == "51b30a8ec0b22edb2e186a9e171d8d73e775bfdf4a3130048eab107adb5a5b68", digest
+    print("Entrance_SilentCrypt byte-exact, only the Belfry translation changed")
+
+
 def main(root):
     for theme in (BELFRY, CRYPT):
         check_spine(root, theme)
     path = root / "dungeon_entrances.glb"
     doors = gltf(path)
     tris = parse_glb_triangles(path)
-    for (name, pos), world in zip(PORTALS, ("valdoria_runtime", "world_dawnbreak_v2")):
+    check_crypt_bytes(path)
+    meta = root / "continent_meta.json"
+    entrance = json.loads((meta if meta.exists() else OUT / meta.name).read_text())["sunken_belfry_entrance"]
+    assert tuple(entrance["portal_pos"][axis] for axis in "xyz") == PORTAL
+    angle = radians(entrance["yaw_deg"]) / 2
+    assert entrance["yaw_deg"] == YAW and doors[0].get("rotation", [0, 0, 0, 1]) == [0, sin(angle), 0, cos(angle)]
+    placements = [(PORTALS[0][0], PORTAL), PORTALS[1]]
+    for (name, pos), world in zip(placements, ("valdoria_runtime", "world_dawnbreak_v2")):
         assert any(n["name"] == name and n["translation"] == list(pos) for n in doors)
         approach = [t for t in tris if t[0].startswith(name)]
         assert approach
-        cross_check(approach, parse_glb_triangles(OUT / (world + ".glb")), name)
+        surface = root / (world + ".glb")
+        cross_check(approach, parse_glb_triangles(surface if surface.exists() else OUT / surface.name), name)
         print(name, "on", world, "0 overlaps", flush=True)
 
 
