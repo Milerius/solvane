@@ -6,8 +6,8 @@
 
 [![Solvane CI](https://github.com/Milerius/solvane/actions/workflows/ci.yml/badge.svg)](https://github.com/Milerius/solvane/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-d4af37.svg)](LICENSE-MIT)
-[![Raw WASM <= 768 KiB](https://img.shields.io/badge/raw%20WASM-766%20KiB%20%2F%20768%20KiB-2aa198.svg)](ratchets.toml)
-[![Formal Verification](https://img.shields.io/badge/verified-Stateright%20458k%20%7C%20Kani%2047%2F47%20%7C%20Lean%204%20(43)-8b5cf6.svg)](testing/formal-manifest.toml)
+[![Raw WASM <= 768 KiB](https://img.shields.io/badge/raw%20WASM-767%20KiB%20%2F%20768%20KiB-2aa198.svg)](ratchets.toml)
+[![Formal Verification](https://img.shields.io/badge/verified-Stateright%20458k%20%7C%20Kani%2047%2F47%20%7C%20Lean%204%20(45)-8b5cf6.svg)](testing/formal-manifest.toml)
 
 *Sun-drenched 4K sky sanctuaries, living 13x13 procedural tactical combat, rideable mounts & Sky-Drakes, neural-voiced NPCs, composable Gilded Atelier windows, 4-player co-op dungeons, WebTransport/QUIC networking, and machine-checked Rust invariants.*
 
@@ -21,7 +21,12 @@
 
 ## Live Visual Showcase: Sun-Ink Cinema 4K, Tactical Combat & Mounts
 
-Solvane runs natively in the browser at **60-120 FPS** from a **`784,633 B` (`766.2 KiB`) raw Rust/Bevy WASM binary** (`0` engine JS bloat, `0` `wgpu`/`naga` WASM overhead), streaming custom Blender 5.3.1 3D worlds, **Native WebGPU "Sun-Ink Cinema" 4K** HDR rendering (with automatic WebGL2 fallback), BC7/ASTC + WebP Full-World 4K PBR materials (terrain, characters, buildings & trees), Beer-Lambert optical water, Kokoro-82M neural NPC voices, Cycles-rendered equipment/spell/monster atlases, and original Opus spatial audio.
+Solvane runs natively in the browser at **60-120 FPS** from a **`785,173 B` (`766.8 KiB`) raw Rust/Bevy WASM binary** (`0` engine JS bloat, `0` `wgpu`/`naga` WASM overhead), streaming custom Blender 5.3.1 3D worlds, **Native WebGPU "Sun-Ink Cinema" 4K** HDR rendering (with automatic WebGL2 fallback), BC7/ASTC + WebP Full-World 4K PBR materials (terrain, characters, buildings & trees), Beer-Lambert optical water, Kokoro-82M neural NPC voices, Cycles-rendered equipment/spell/monster atlases, and original Opus spatial audio.
+
+### Signature 3D Elemental Spell VFX & Procedural Combat SFX (Wave 36 Track 1)
+<p align="center">
+  <img src="docs/media/wave36_elemental_vfx_showcase.png" alt="Wave 36 Signature 3D Elemental Spell VFX in WebGPU Cinema 4K and Low: Solar Sun Pillar, Gale Wind Crescent, Root Bramble Crown, Tide Wave Crest, Shield Chime Barrier, Heal Rising Wisps, Heavy Backstab Impact Flare and Blink Departure Echo" width="98%" />
+</p>
 
 ### Sun-Ink Cinema 4K & Full-World PBR (Wave 31.5)
 <p align="center">
@@ -74,7 +79,7 @@ Solvane runs natively in the browser at **60-120 FPS** from a **`784,633 B` (`76
 ## Key Features
 
 ### Native WebGPU "Sun-Ink Cinema" 4K & Living Immersion (`ADR-0031`, `ADR-0032`)
-- **Zero-Bloat Native WebGPU + Automatic WebGL2 Fallback:** Thin `web-sys` bridge executing `19` Naga 30.0.2-validated external `.wgsl` shaders (`0` `wgpu`/`naga` in WASM) with instant `device.lost` recovery back to WebGL2.
+- **Zero-Bloat Native WebGPU + Automatic WebGL2 Fallback:** Thin `web-sys` bridge executing `20` Naga 30.0.2-validated external `.wgsl` shaders (`0` `wgpu`/`naga` in WASM) with instant `device.lost` recovery back to WebGL2.
 - **8 "Sun-Ink Cinema" 4K Visual Pillars:** Progressive off-thread `1K / 2K / 4K` PBR streaming (`BC7`/`ASTC` + WebP fallback, packed `ORMH` + 2-texture `pigment_xy`), Steep Parallax Occlusion Mapping (POM), rain-driven wet limestone SSR puddles, `rgba16float` HDR + 5-level Dual Kawase Bloom, 2-3 Cascade CSM + PCSS soft shadows, half-res Hi-Z + GTAO + contact shadows, Rayleigh/Mie atmospheric scattering + volumetric cloud sea, backlit SSS + `@compute` bendable grass & pollen, Blender-calibrated `33x33x33` AgX filmic LUT, dialogue DoF bokeh, dynamic resolution scaling, and live `Low / Balanced 2K / Cinema 4K` presets in `ESC` Settings and `[F3]`.
 - **Day/Night Cycle, Weather & Expressive Neural NPC Voices:** Server-synced 48-minute `Dawn -> Noon -> Sunset -> Twilight -> Lantern Night` cycle, dynamic weather (`Sunlit Breeze`, `Petal Gusts`, `Alpine Rain`, `Morning Mist`), skippable Arrival Flyover cinematic, and `53/53` Skyrim-style voiced NPC lines generated locally via **Kokoro-82M v1.0** (`6,898` waveform-correlated 30 Hz lip-sync jaw visemes + `53` acting cues).
 
@@ -84,7 +89,9 @@ Solvane runs natively in the browser at **60-120 FPS** from a **`784,633 B` (`76
 - **Fight Camera That Never Takes Control Away ([ADR-0037](docs/adr/ADR-0037-wakfu-fight-camera-and-dungeon-ux.md)):** The first frame shows every tile and fighter between the HUD panels. The lens then follows the weighted centre of all living fighters on one Kani-proved spring (`14..36 m`). Right-drag or middle-drag pans, and the view stays put until `C`. `T` cycles Scenic, Semi-Tactical and Full-Tactical boards, `O` cycles ghost, hidden and solid walls, `V` the follow profile.
 - **Living Dungeon Packs:** Chambers stage `4`, `5`, then `6` breathing and napping bodies. A hover card lists levels, crowns, roles and elements, a click opens an `Engage` / `Inspect Bestiary` wheel, a tower badge shows Resonance `I..IV` and progress, and a compact result card floats over the live room.
 - **Rideable Mounts & Winged Sky-Drakes (`ADR-0033`):** Three Blender 5.3.1 mounts in Paperdoll slot 11 (`Sun Strider` `+40%`, `Reef Skimmer` `+45%`, `Winged Sky-Drake` `+55%`, `3.81 m` wingspan) with `[H]` / HUD toggle, Mount Stables drawer, server-authoritative speed & auto-dismount in combat/interiors, peer replication, and live animated 32-bone saddle riding on WebGPU and WebGL2.
+- **Signature 3D Elemental Spell VFX & Procedural Combat SFX ([ADR-0041](docs/adr/ADR-0041-signature-3d-elemental-spell-vfx-and-sfx.md)):** Distinct shader-generated 3D flight and landing languages for **Solar** (sun pillar & carved brass mandala), **Gale** (crescent wind blade & slipstream), **Root** (erupting bramble crown & sap spores), and **Tide** (cresting wave slash & caustic ripples), plus **Shield** chime domes, **Heal** wisps, **Heavy/Backstab** flares, **Blink** echoes, reduced-motion floor pulses, and layered procedural WebAudio cues across WebGPU Cinema 4K, WebGPU Low, and WebGL2 (`spell_fx.wgsl`, `+540 B` raw WASM).
 - **Live Hover Preview, MP Path Breadcrumbs & Combat Juice ([ADR-0039](docs/adr/ADR-0039-tactical-hover-preview-breadcrumbs-and-combat-juice.md)):** Hovering any spell executes the authoritative room resolver on a local copy (`7` Kani parity proofs), painting exact damage, shield drain, heal, push/pull, collision, status chips, and `KO!` right on every affected plate alongside a crimson LoS-blocker highlight, numbered MP path pips with tackle costs, `850 ms` non-blocking turn banners, separated elemental popups, and `55 ms` hit-stop + damped `0.14 m` camera lift on heavy blows.
+- **Quick-Claim Success Chest, Nameplate Ornaments & 5-Tab Zero-Dead-End Encyclopedia ([ADR-0040](docs/adr/ADR-0040-success-chest-ornaments-and-zero-dead-end-encyclopedia.md)):** Docked `#quick-claim-chest` with Trivet propping the lid ajar in your equipped hat, quiet-beat toast notifications, idempotent Claim All (`9`-state Stateright chest model replayed on SQLite), `90` Successes (`2,650` pts across a `13`-rung ladder), `30` Neighborly Titles (`Off Duty`, etc.), `14` five-piece SVG Nameplate Ornaments, `5` Trivet Hats, and a **5-Tab Zero-Dead-End `[B]` Encyclopedia & Lore Grimoire** (`212` linked records with `0` dead ends and `0` `undefined%`, served from 5-locale on-demand packs in `data/lore/locales/` at `0` WASM bytes).
 - **Continuous 3-Chamber 3D Dungeons & Grand Guild Hall ([ADR-0036](docs/adr/ADR-0036-grand-guild-hall.md), [ADR-0038](docs/adr/ADR-0038-continuous-multi-room-dungeons-and-occlusion-shaders.md)):** Walk continuously through sculpted overworld dungeon entrances (*Silent Crypt* & *Sunken Belfry*) across three elevated chambers joined by walkable stairs and animated wrought-iron gates, see glowing next-room packs ahead, explore the 26x22 m Grand Multi-Room Guild Hall (Hearth Hall, War Room Map Table, West Library, East Armory, twin 21-step stairs to the elevated Guildmaster gallery), and dive into the 7-Volume **Solvane Lore & Gamification Canon** ([docs/lore/](docs/lore/00_SOLVANE_UNIVERSE_BIBLE.md)).
 - **12-Slot Paperdoll, 7 Rarities & Gilded Atelier UI:** Full 12-socket loadout (`Head`, `Cloak`, `Main Hand`, `Offhand`, `Amulet`, `Breastplate`, `Belt`, `Boots`, `Ring 1`, `Ring 2`, `Charm`, `Mount`), 7 rarity tiers (max-1 Relic & max-1 Epic), 2H offhand lock, 8 Regional Panoplies, 4 SQLite WAL Professions, atomic savepoint crafting, and simultaneous draggable windows (`[C]`, `[I]`, `[J]`, `[K]`, `[B]` Bestiary, `[U]` Gilded Successes & Titles, `[M]` Cartographic Atlas).
 
@@ -123,7 +130,7 @@ flowchart LR
 | Crate | Purpose | Constraints (Mechanically Enforced) |
 |---|---|---|
 | `crates/kernel` | Branded IDs, grid coords, 12-slot paperdoll, mounts & 10-slot deck rules | Zero Bevy, zero IO |
-| `crates/sim-math` | Pure combat, facing, resist, mount speed, procedural battlefield, fight camera & preview math | Zero external deps; Kani (`47/47`) + Lean 4 (`43`) + Mutants verified |
+| `crates/sim-math` | Pure combat, facing, resist, mount speed, procedural battlefield, fight camera & preview math | Zero external deps; Kani (`47/47`) + Lean 4 (`45`) + Mutants verified |
 | `crates/sim-core` | Shared deterministic Bevy 0.20 ECS simulation (world, combat, dungeons, mounts) | Zero `tokio`/`axum`/`web-sys`/wall-clock time |
 | `crates/proto` | Versioned `postcard` binary wire protocol (`world.v8`, v15) | Strict `<= 4096 B` frame bounds & schema validation |
 | `crates/i18n` | Externalized 5-locale catalog (`EN`, `FR`, `ES`, `PT`, `JA`, `509` keys) | `0` missing keys across all 5 locales |
@@ -131,7 +138,7 @@ flowchart LR
 | `crates/server-db` | SQLite WAL Group-Commit DB Reactor & idempotent receipts | Savepoint isolation per command |
 | `crates/server-zone` | Sharded zone server, WebTransport/WS, SoA AOI, Anti-Bot, TOML & Luau | Rate-limited, bounded outboxes, `SIGTERM` drain |
 | `crates/client-web` | Native WebGPU Cinema 4K + WebGL2 renderer, Bevy 0.20 WASM & Gilded Atelier UI | Raw WASM `<= 768 KiB`; zero `server-zone` deps |
-| `testing/protocol-models` | Exhaustive Stateright models, Mermaid statecharts & real-code replays | Break-the-fix verified + `299`-file SHA-256 manifest |
+| `testing/protocol-models` | Exhaustive Stateright models, Mermaid statecharts & real-code replays | Break-the-fix verified + `346`-file SHA-256 manifest |
 | `testing/lean-spec` | Machine-checked Lean 4 theorems (`GamingProofs`) | `0` `sorry`, `0` custom axioms |
 | `testing/sim-vopr` | Deterministic network fault-injection simulation harness (`100` seeds) | Drops, reordering, duplicates, reconnect leases |
 | `tooling/xtask` | Fast mechanical gate runner (`pr-ready`, `wasm-build`, ratchets) | One-way ceilings (`ratchets.toml`) |
@@ -143,12 +150,12 @@ flowchart LR
 | Gate / Proof | Verified Result | Command |
 |---|---:|---|
 | Pre-PR Ratchets & Workspace Laws | **PASS** (`0` prod `unwrap`, `0` bare `allow`, `0` zone leaks, `509` keys x `5` locales) | `just pr-ready` |
-| Workspace Rust + Node + xtask Tests | **`1,008+` Rust + `302` Node JS (incl. WASM & preview replays) PASS** | `just check` |
-| Raw Optimized WASM Bundle | **`784,633 B` (`766.2 KiB`)** (`1,799 B` below `768 KiB` ceiling) | `just wasm-build` |
-| WGSL Shader Validation (`Naga 30.0.2`) | **`19/19` PASS (`100%`)** across `23` WGSL files & `12` Cinema modules | `python3 tools/wgsl/validate_wgsl.py` |
-| Stateright Exhaustive Models | **`458,213` unique states** across 5 models (`0` violations) + `34` replays | `just statechart-all` |
+| Workspace Rust + Node + xtask Tests | **`1,040+` Rust + `337` Node JS (incl. WASM, VFX, audio & encyclopedia replays) PASS** | `just check` |
+| Raw Optimized WASM Bundle | **`785,173 B` (`766.8 KiB`)** (`1,259 B` below `768 KiB` ceiling) | `just wasm-build` |
+| WGSL Shader Validation (`Naga 30.0.2`) | **`20/20` PASS (`100%`)** across `24` WGSL files & `12` Cinema modules | `python3 tools/wgsl/validate_wgsl.py` |
+| Stateright Exhaustive Models | **`458,213` unique states** (+ `9` chest states) across 6 models (`0` violations) + `34` replays | `just statechart-all` |
 | Kani Bounded Model Checking | **`47/47` harnesses PASS** (`cargo-kani`, incl. `11` arena, `4` lens & `7` preview parity proofs) | `just kani` |
-| Lean 4 Machine-Checked Proofs | **`43` theorems PASS** (`0` `sorry`, `0` axioms) | `just lean-check` |
+| Lean 4 Machine-Checked Proofs | **`45` theorems PASS** (`0` `sorry`, `0` axioms, incl. `ElementalContact` bit-vector proofs) | `just lean-check` |
 | Mutation Testing (`sim-math`) | **`452/452` viable mutants caught (`100%`)**, `0` non-equivalent missed | `just mutants-sim` |
 | 200 Live QUIC Clients (`10 Hz`) | **`5.273 KB/s`** peak downlink per client (`< 15 KB/s` target) | `cargo test -p server-zone` |
 | Live Cinema 4K Native WebGPU | **`60-120 FPS`** (`13.63 ms` @ `2880x1620`, `0` console/HTTP errors) | `http://127.0.0.1:4200/?quality=cinema4k` |
