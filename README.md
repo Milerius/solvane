@@ -6,14 +6,14 @@
 
 [![Solvane CI](https://github.com/Milerius/solvane/actions/workflows/ci.yml/badge.svg)](https://github.com/Milerius/solvane/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-d4af37.svg)](LICENSE-MIT)
-[![Raw WASM <= 768 KiB](https://img.shields.io/badge/raw%20WASM-767%20KiB%20%2F%20768%20KiB-2aa198.svg)](ratchets.toml)
-[![Formal Verification](https://img.shields.io/badge/verified-Stateright%20458k%20%7C%20Kani%2047%2F47%20%7C%20Lean%204%20(45)-8b5cf6.svg)](testing/formal-manifest.toml)
+[![Raw WASM <= 768 KiB](https://img.shields.io/badge/raw%20WASM-729%20KiB%20%2F%20768%20KiB-2aa198.svg)](ratchets.toml)
+[![Formal Verification](https://img.shields.io/badge/verified-Stateright%20458k%20%7C%20Kani%2051%2F51%20%7C%20Lean%204%20(45)-8b5cf6.svg)](testing/formal-manifest.toml)
 
 *Sun-drenched 4K sky sanctuaries, living 13x13 procedural tactical combat, rideable mounts & Sky-Drakes, neural-voiced NPCs, composable Gilded Atelier windows, 4-player co-op dungeons, WebTransport/QUIC networking, and machine-checked Rust invariants.*
 
 <br />
 
-<img src="docs/media/cinema_4k_live.png" alt="Solvane Sun-Ink Cinema 4K Native WebGPU Live in Browser with Wet Limestone SSR Puddles, Rain, and Gilded Atelier HUD" width="960" />
+<img src="docs/media/wave39b_dawnbreak_live.png" alt="Solvane Wave 39B Live in Browser: Dead-Flat Terraced Stone Plazas, Bevelled Stairs, Fractured Limestone Boulders, Ashlar Lamp Plinths and Sculpted Painterly Foliage" width="960" />
 
 </div>
 
@@ -21,7 +21,16 @@
 
 ## Live Visual Showcase: Sun-Ink Cinema 4K, Tactical Combat & Mounts
 
-Solvane runs natively in the browser at **60-120 FPS** from a **`785,173 B` (`766.8 KiB`) raw Rust/Bevy WASM binary** (`0` engine JS bloat, `0` `wgpu`/`naga` WASM overhead), streaming custom Blender 5.3.1 3D worlds, **Native WebGPU "Sun-Ink Cinema" 4K** HDR rendering (with automatic WebGL2 fallback), BC7/ASTC + WebP Full-World 4K PBR materials (terrain, characters, buildings & trees), Beer-Lambert optical water, Kokoro-82M neural NPC voices, Cycles-rendered equipment/spell/monster atlases, and original Opus spatial audio.
+Solvane runs natively in the browser at **60-120 FPS** from a **`746,616 B` (`729.1 KiB`) raw Rust/Bevy WASM binary** (`38.9 KiB` free headroom under `768 KiB`, `0` engine JS bloat, `0` `wgpu`/`naga` WASM overhead, `0` embedded map bytes), streaming checksummed terrain binaries (`480 x 420` Grand Mainland in `67.6 KiB`), custom Blender 5.3.1 3D worlds, **Native WebGPU "Sun-Ink Cinema" 4K** HDR rendering (with automatic WebGL2 fallback), BC7/ASTC + WebP Full-World 4K PBR materials (terrain, characters, buildings & trees), Beer-Lambert optical water, Kokoro-82M neural NPC voices, Cycles-rendered equipment/spell/monster atlases, and original Opus spatial audio.
+
+### 59x Larger Grand Mainland (Wave 38) & Terraced Landscape Realism (Wave 39B)
+<p align="center">
+  <img src="docs/media/wave38_grand_mainland_live.png" alt="Wave 38 Live 1080p Valdoria Sun Court Plaza, Grand Guild Hall, Waystone Ring and Towering Dawn Oak on the 59x Larger Grand Mainland" width="49%" />
+  <img src="docs/media/wave38_mainland_cycles_preview.png" alt="Wave 38 59x Larger 240x210 m Three-Province Grand Mainland: Valdoria Cascades, Solmere Bell-Abbey & Quay, Aethelwood Canopy" width="49%" />
+</p>
+<p align="center">
+  <img src="docs/media/wave39b_realism_before_after.png" alt="Wave 39B Native 4K Dawn Metal Before and After: Terraced Flagstones, Triplanar Limestone Cliffs, Fractured Moss Boulders, Carved Ashlar Lamp Plinths and Painterly Multi-Tier Tree Crowns" width="98%" />
+</p>
 
 ### Signature 3D Elemental Spell VFX & Procedural Combat SFX (Wave 36 Track 1)
 <p align="center">
@@ -81,6 +90,8 @@ Solvane runs natively in the browser at **60-120 FPS** from a **`785,173 B` (`76
 ### Native WebGPU "Sun-Ink Cinema" 4K & Living Immersion (`ADR-0031`, `ADR-0032`)
 - **Zero-Bloat Native WebGPU + Automatic WebGL2 Fallback:** Thin `web-sys` bridge executing `20` Naga 30.0.2-validated external `.wgsl` shaders (`0` `wgpu`/`naga` in WASM) with instant `device.lost` recovery back to WebGL2.
 - **8 "Sun-Ink Cinema" 4K Visual Pillars:** Progressive off-thread `1K / 2K / 4K` PBR streaming (`BC7`/`ASTC` + WebP fallback, packed `ORMH` + 2-texture `pigment_xy`), Steep Parallax Occlusion Mapping (POM), rain-driven wet limestone SSR puddles, `rgba16float` HDR + 5-level Dual Kawase Bloom, 2-3 Cascade CSM + PCSS soft shadows, half-res Hi-Z + GTAO + contact shadows, Rayleigh/Mie atmospheric scattering + volumetric cloud sea, backlit SSS + `@compute` bendable grass & pollen, Blender-calibrated `33x33x33` AgX filmic LUT, dialogue DoF bokeh, dynamic resolution scaling, and live `Low / Balanced 2K / Cinema 4K` presets in `ESC` Settings and `[F3]`.
+- **59x Larger Grand Mainland, Streamed Terrain, Group Fight Bubbles & Peer Ornaments ([ADR-0042](docs/adr/ADR-0042-streamable-terrain-group-fight-bubbles-and-peer-ornaments.md), [ADR-0043](docs/adr/ADR-0043-grand-mainland-3d-world-expansion.md)):** Explore `18,399 m^2` (`73,597` walkable cells across `480 x 420` tiles) spanning **Valdoria** (twin waterfalls, Kip's Bridge, Sun Court, Sunken Belfry), **Solmere** (Bell-Abbey, stone quay, tidal causeway, `91.59 m` bay skiff crossing), and **Aethelwood** (Crystal Spring, elevated canopy stairs, hovering monoliths), with `9` districts, `18` combat clearings, `24` harvest sites, `98` warm lanterns, auto-scaled `[M]` Atlas + Waystone warps, live **Join Fight** bubbles over public encounters, peer ornaments & titles overhead, and checksummed HTTP `.terrain` streaming (`0` WASM bytes per continent; raw WASM dropped to `729.1 KiB`).
+- **Terraced Plazas, Triplanar Cliffs, Limestone & Painterly Foliage ([ADR-0044](docs/adr/ADR-0044-terraced-plazas-triplanar-cliffs-and-painterly-nature.md)):** Dead-flat paved stone plazas with carved curbs and bevelled stairways (`0` sloped paving leaks across `65,536` shader samples), slope-aware triplanar limestone cliff strata, fractured stratified limestone boulders with muted velvet moss & clover skirts, fluted oak & bronze-collared ashlar lamp plinths, and sculpted multi-tier crowns on `Tree_DawnOak`, `Tree_CoralBlossom`, and `Tree_MediterraneanCypress` across both Dawnbreak Isle and the Grand Mainland.
 - **Day/Night Cycle, Weather & Expressive Neural NPC Voices:** Server-synced 48-minute `Dawn -> Noon -> Sunset -> Twilight -> Lantern Night` cycle, dynamic weather (`Sunlit Breeze`, `Petal Gusts`, `Alpine Rain`, `Morning Mist`), skippable Arrival Flyover cinematic, and `53/53` Skyrim-style voiced NPC lines generated locally via **Kokoro-82M v1.0** (`6,898` waveform-correlated 30 Hz lip-sync jaw visemes + `53` acting cues).
 
 ### Living Tactical Combat & Deep RPG Systems (`ADR-0026`, `ADR-0027`, `ADR-0033`, `ADR-0034`)
@@ -108,9 +119,9 @@ Solvane runs natively in the browser at **60-120 FPS** from a **`785,173 B` (`76
 
 ```mermaid
 flowchart LR
-    Browser["Browser Client<br/>Rust/Bevy 0.20 WASM (767 KiB)<br/>Native WebGPU Cinema 4K + WebGL2"]
+    Browser["Browser Client<br/>Rust/Bevy 0.20 WASM (729 KiB)<br/>Native WebGPU Cinema 4K + WebGL2"]
     WT["WebTransport / QUIC<br/>Datagrams + Streams"]
-    WS["WebSocket Fallback<br/>world.v8 (postcard v14)"]
+    WS["WebSocket Fallback<br/>world.v8 (postcard v16)"]
     HTTP["Axum HTTP API<br/>ETag/304 Cache, Auth, Craft, Quests"]
     Router["Zone & Dungeon Shard Router<br/>SoA AOI + i16 Deltas + Anti-Bot"]
     Sim["sim-core + sim-math<br/>Deterministic Bevy 0.20 ECS"]
@@ -130,15 +141,15 @@ flowchart LR
 | Crate | Purpose | Constraints (Mechanically Enforced) |
 |---|---|---|
 | `crates/kernel` | Branded IDs, grid coords, 12-slot paperdoll, mounts & 10-slot deck rules | Zero Bevy, zero IO |
-| `crates/sim-math` | Pure combat, facing, resist, mount speed, procedural battlefield, fight camera & preview math | Zero external deps; Kani (`47/47`) + Lean 4 (`45`) + Mutants verified |
+| `crates/sim-math` | Pure combat, facing, resist, mount speed, terrain codec, battlefield, fight camera & preview math | Zero external deps; Kani (`51/51`) + Lean 4 (`45`) + Mutants verified |
 | `crates/sim-core` | Shared deterministic Bevy 0.20 ECS simulation (world, combat, dungeons, mounts) | Zero `tokio`/`axum`/`web-sys`/wall-clock time |
-| `crates/proto` | Versioned `postcard` binary wire protocol (`world.v8`, v15) | Strict `<= 4096 B` frame bounds & schema validation |
-| `crates/i18n` | Externalized 5-locale catalog (`EN`, `FR`, `ES`, `PT`, `JA`, `509` keys) | `0` missing keys across all 5 locales |
+| `crates/proto` | Versioned `postcard` binary wire protocol (`world.v8`, v16) | Strict `<= 4096 B` frame bounds & schema validation |
+| `crates/i18n` | Externalized 5-locale catalog (`EN`, `FR`, `ES`, `PT`, `JA`, `523` keys) | `0` missing keys across all 5 locales |
 | `crates/auth` | `Ed25519` sessions, `PBKDF2`, Privy `ES256` JWKS, social identities | Zero dev-key fallback in `SOLVANE_ENV=prod` |
 | `crates/server-db` | SQLite WAL Group-Commit DB Reactor & idempotent receipts | Savepoint isolation per command |
 | `crates/server-zone` | Sharded zone server, WebTransport/WS, SoA AOI, Anti-Bot, TOML & Luau | Rate-limited, bounded outboxes, `SIGTERM` drain |
 | `crates/client-web` | Native WebGPU Cinema 4K + WebGL2 renderer, Bevy 0.20 WASM & Gilded Atelier UI | Raw WASM `<= 768 KiB`; zero `server-zone` deps |
-| `testing/protocol-models` | Exhaustive Stateright models, Mermaid statecharts & real-code replays | Break-the-fix verified + `346`-file SHA-256 manifest |
+| `testing/protocol-models` | Exhaustive Stateright models, Mermaid statecharts & real-code replays | Break-the-fix verified + `380`-file SHA-256 manifest |
 | `testing/lean-spec` | Machine-checked Lean 4 theorems (`GamingProofs`) | `0` `sorry`, `0` custom axioms |
 | `testing/sim-vopr` | Deterministic network fault-injection simulation harness (`100` seeds) | Drops, reordering, duplicates, reconnect leases |
 | `tooling/xtask` | Fast mechanical gate runner (`pr-ready`, `wasm-build`, ratchets) | One-way ceilings (`ratchets.toml`) |
@@ -149,13 +160,14 @@ flowchart LR
 
 | Gate / Proof | Verified Result | Command |
 |---|---:|---|
-| Pre-PR Ratchets & Workspace Laws | **PASS** (`0` prod `unwrap`, `0` bare `allow`, `0` zone leaks, `509` keys x `5` locales) | `just pr-ready` |
-| Workspace Rust + Node + xtask Tests | **`1,040+` Rust + `337` Node JS (incl. WASM, VFX, audio & encyclopedia replays) PASS** | `just check` |
-| Raw Optimized WASM Bundle | **`785,173 B` (`766.8 KiB`)** (`1,259 B` below `768 KiB` ceiling) | `just wasm-build` |
+| Pre-PR Ratchets & Workspace Laws | **PASS** (`0` prod `unwrap`, `0` bare `allow`, `0` zone leaks, `523` keys x `5` locales) | `just pr-ready` |
+| Workspace Rust + Node + xtask Tests | **`1,087+` Rust + `358` Node JS (incl. WASM, terrain stream, VFX, audio & encyclopedia) PASS** | `just check` |
+| Raw Optimized WASM Bundle | **`746,616 B` (`729.1 KiB`)** (`39,816 B` / `38.9 KiB` below `768 KiB` ceiling) | `just wasm-build` |
 | WGSL Shader Validation (`Naga 30.0.2`) | **`20/20` PASS (`100%`)** across `24` WGSL files & `12` Cinema modules | `python3 tools/wgsl/validate_wgsl.py` |
 | Stateright Exhaustive Models | **`458,213` unique states** (+ `9` chest states) across 6 models (`0` violations) + `34` replays | `just statechart-all` |
-| Kani Bounded Model Checking | **`47/47` harnesses PASS** (`cargo-kani`, incl. `11` arena, `4` lens & `7` preview parity proofs) | `just kani` |
+| Kani Bounded Model Checking | **`51/51` harnesses PASS** (`cargo-kani`, incl. `4` terrain codec, `11` arena, `4` lens & `7` preview proofs) | `just kani` |
 | Lean 4 Machine-Checked Proofs | **`45` theorems PASS** (`0` `sorry`, `0` axioms, incl. `ElementalContact` bit-vector proofs) | `just lean-check` |
+| Geometry & Coplanar Audit | **`0` coplanar overlaps across all `28` GLBs**; `73,597/73,597` Grand Mainland cells within `1 mm` | `just check-assets` |
 | Mutation Testing (`sim-math`) | **`452/452` viable mutants caught (`100%`)**, `0` non-equivalent missed | `just mutants-sim` |
 | 200 Live QUIC Clients (`10 Hz`) | **`5.273 KB/s`** peak downlink per client (`< 15 KB/s` target) | `cargo test -p server-zone` |
 | Live Cinema 4K Native WebGPU | **`60-120 FPS`** (`13.63 ms` @ `2880x1620`, `0` console/HTTP errors) | `http://127.0.0.1:4200/?quality=cinema4k` |
@@ -185,7 +197,7 @@ Open **http://127.0.0.1:4200/** (or **http://127.0.0.1:4200/?quality=cinema4k** 
 just pr-ready        # Fast (< 5s) ratchets, workspace laws, i18n, fmt
 just check           # Format, strict Clippy (-D warnings) & full workspace tests
 just wasm-build      # Compile WASM, run wasm-opt -Oz, verify <= 768 KiB ceiling
-just verify-formal   # Stateright (5 models), Kani (40/40) & Lean 4 (43 theorems)
+just verify-formal   # Stateright (6 models), Kani (51/51), Lean 4 (45 theorems) & 380-file manifest
 just mutants-sim     # Run cargo-mutants against crates/sim-math
 ```
 
@@ -195,7 +207,7 @@ For production deployment flags (`SOLVANE_ENV=prod`, `SESSION_SECRET`, `SOLVANE_
 
 ## Roadmap & Contributing
 
-- Live milestone tracking lives in [ROADMAP.md](ROADMAP.md), and architecture decisions live under [docs/adr/](docs/adr/) (`ADR-0001` through `ADR-0034`).
+- Live milestone tracking lives in [ROADMAP.md](ROADMAP.md), and architecture decisions live under [docs/adr/](docs/adr/) (`ADR-0001` through `ADR-0044`).
 - Contributions are warmly welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) before opening a pull request.
 
 ## Clean-Room & License
