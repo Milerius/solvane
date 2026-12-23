@@ -235,6 +235,12 @@ pub struct Build {
     /// Selected achievement title. Legacy equipment receipts predate titles.
     #[serde(default)]
     pub active_title: Option<String>,
+    /// Worn nameplate ornament.
+    #[serde(default)]
+    pub active_ornament_id: Option<String>,
+    /// Hat on the traveler's Trivet.
+    #[serde(default)]
+    pub active_trivet_hat_id: Option<String>,
     /// Displaced secondary item for this operation.
     pub auto_removed: Option<String>,
     /// IDs grandfathered by migration.
@@ -319,8 +325,11 @@ fn project_slots(db: &Connection, h: &Character, slots: Slots) -> DbResult<Build
         )?
         .query_map([h.id.0], |r| r.get(0))?
         .collect::<Result<Vec<_>, _>>()?;
+    let (active_ornament_id, active_trivet_hat_id) = crate::prestige::worn(db, h.id)?;
     Ok(Build {
         active_title,
+        active_ornament_id,
+        active_trivet_hat_id,
         auto_removed: None,
         read_only: false,
         legacy_access,

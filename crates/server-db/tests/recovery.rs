@@ -297,7 +297,7 @@ async fn corrupted_content_heads_and_private_rolls_never_fall_back_to_current_te
         mob: 0,
         version: 1,
         digest: auth::crypto::sha256(b"test"),
-        rates: [10000; 11],
+        rates: [10_000; server_db::SOURCES.len()],
     };
     db.record_content(1, terms.digest, b"test".to_vec()).await?;
     db.admit_battle(row.clone(), terms).await?;
@@ -324,7 +324,7 @@ async fn pinned_draw(files: &Database) -> Result<(BattleWrite, DropTerms, String
         mob: 0,
         version: 5,
         digest: [42; 32],
-        rates: [10_000; 11],
+        rates: [10_000; server_db::SOURCES.len()],
     };
     terms.rates[4] = 230;
     assert!(

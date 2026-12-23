@@ -197,7 +197,7 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
     }
     if(!blockingDialog() && wheelKey(e)) return;
     if(fighting() && !escape && combatKey(game,e)) return;
-    if(!fighting() && !blockingDialog() && !mapOpen() && (hud.story?.key?.(e) || hud.deck?.keyboard?.(e))) return;
+    if(!fighting() && !blockingDialog() && !mapOpen() && (hud.library?.key(e) || hud.story?.key?.(e) || hud.deck?.keyboard?.(e))) return;
     if(!fighting() && !blockingDialog() && hud.stables?.key(e)) return;
     const code=e.code || 'Key'+(e.key || '').toUpperCase(), id=shortcuts[code];
     if(id && (e.altKey || e.ctrlKey || e.metaKey)) return;
@@ -218,7 +218,7 @@ function worldKeys(game,shortcuts,toggle,closeOverlays,closeFitting,hud) {
     if(upgrade.open) return upgrade.close();
     if(menu.open) return menu.close();
     if(!get('fitting').hidden) return closeFitting();
-    if(!blockingDialog() && hud.atlas?.escape?.()) return;
+    if(!blockingDialog() && (hud.chest?.escape() || hud.atlas?.escape?.())) return;
     if(blockingDialog() || mapOpen()) return closeOverlays();
     if(hud.atelier?.escape()) return;
     if(text) return focusWorld();

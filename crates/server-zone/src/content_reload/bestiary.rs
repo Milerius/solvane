@@ -7,18 +7,18 @@ pub(super) fn rates(guide: &Value) -> Result<server_db::DropRates> {
     let rows = guide["equipment_sources"]
         .as_array()
         .ok_or("missing sources")?;
-    let mut rates = [0; server_db::SOURCES.len()];
-    if rows.len() != rates.len() {
-        return Err("invalid source count");
-    }
-    for (row, rate) in rows.iter().zip(&mut rates) {
-        *rate = row["chance_bp"]
-            .as_u64()
-            .filter(|n| (1..=10_000).contains(n))
-            .and_then(|n| u16::try_from(n).ok())
-            .ok_or("invalid drop probability")?;
-    }
-    Ok(rates)
+    let saved = rows
+        .iter()
+        .map(|row| {
+            row["chance_bp"]
+                .as_u64()
+                .filter(|n| (1..=10_000).contains(n))
+                .and_then(|n| u16::try_from(n).ok())
+                .ok_or("invalid drop probability")
+        })
+        .collect::<Result<Vec<_>>>()?;
+    // An archive written before the table grew pins the shorter one.
+    server_db::widen(&saved).ok_or("invalid source count")
 }
 
 #[derive(Deserialize)]

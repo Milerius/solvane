@@ -17,6 +17,7 @@ pub(super) fn character(event: &Event) -> Option<CharId> {
         Event::Build(_, _, id, ..)
         | Event::ChatPermission { saved: id, .. }
         | Event::Craft { saved: id, .. }
+        | Event::Reach { saved: id, .. }
         | Event::RefreshSatchel(_, id) => Some(*id),
         _ => None,
     }

@@ -124,3 +124,13 @@ export function loadGuide() {
     throw error;
   });
 }
+
+const books=new Map();
+/** Grimoire and prestige copy for one language. A failed read can be retried. */
+export function loadLore(code) {
+  if(!books.has(code)) books.set(code,publicData('lore/pack/'+code).catch(error=>{
+    books.delete(code);
+    throw error;
+  }));
+  return books.get(code);
+}

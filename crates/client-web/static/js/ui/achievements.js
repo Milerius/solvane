@@ -9,7 +9,8 @@ const amount = n=>Number.isSafeInteger(n) && n>=0;
 const title = text=>text===null || typeof text==='string' && text.length>0;
 const invalid = ()=>new Error('Unconfirmed success ledger');
 
-export function readLedger(data,id) {
+// A road title is worn in the wardrobe and has no row in this register.
+export function readLedger(data,id,road=[]) {
   const rows=data?.achievements;
   if (data?.character_id!==id || !Array.isArray(rows) || !Array.isArray(data.titles)
     || !amount(data.points) || !title(data.active_title) || new Set(rows.map(a=>a.id)).size!==rows.length
@@ -22,7 +23,8 @@ export function readLedger(data,id) {
   const paid=rows.filter(a=>a.claimed);
   if (sum(paid,'points')!==data.points || data.titles.some(t=>!t || !paid.some(a=>a.title===t))
     || paid.some(a=>a.title && !data.titles.includes(a.title))
-    || data.active_title!==null && !data.titles.includes(data.active_title)) throw invalid();
+    || data.active_title!==null && !data.titles.includes(data.active_title)
+      && (rows.some(a=>a.title===data.active_title) || !road.includes(data.active_title))) throw invalid();
   return data;
 }
 
@@ -35,16 +37,18 @@ function readReceipt(receipt,id,key) {
   return sheet;
 }
 
-function score(data) {
-  const ring=get('achievement-ring'), total=sum(data.achievements,'points');
-  const percent=total ? Math.round(1000*data.points/total)/10 : 0;
-  attr(ring,'aria-valuenow',data.points);
+function score(data,book) {
+  // The ladder counts the whole road. Show that total once it is known.
+  const ring=get('achievement-ring'), points=book?.points ?? data.points;
+  const total=book?sum(book.successes,'points'):sum(data.achievements,'points');
+  const percent=total ? Math.round(1000*points/total)/10 : 0;
+  attr(ring,'aria-valuenow',points);
   attr(ring,'aria-valuemax',total || 1);
   attr(get('success-arc'),'stroke-dasharray',percent+' 100');
-  set('score-current',data.points);
+  set('score-current',points);
   set('score-cap',total?'/ '+total+' pts':'Unavailable');
   set('score-percent',percent+'%');
-  set('success-points',data.points+' Success Points');
+  set('success-points',points+' Success Points');
 }
 
 function titleOptions(data) {
@@ -57,6 +61,7 @@ function titleOptions(data) {
   select.replaceChildren();
   option('No title','');
   for(const name of data.titles) option(name,name);
+  if(data.active_title!==null && !data.titles.includes(data.active_title)) option(data.active_title,data.active_title);
   for(const row of data.achievements) {
     if(row.title && !data.titles.includes(row.title)) option('Locked · '+row.title+' ('+row.name+')','show:'+row.id);
   }
@@ -64,13 +69,24 @@ function titleOptions(data) {
   set('title-list','Titles · '+(data.titles.join(' · ') || 'None unlocked'));
 }
 
-export function achievements(game,requests,inspect) {
+export function achievements(game,requests,inspect,store) {
   const dialog=get('achievements-modal'), list=get('success-results'), tabs=get('success-tabs');
   const toast=get('success-toast'), select=get('title-choice'), all=get('claim-all'), filters=get('success-states');
   const disclosed=new Set(), positions=new Map(), claims=[];
   let category='all', state='all', view, guide, pending, timer, owner;
   const live=v=>v && view===v && dialog.open && inWorld() && requests.visit()===v.visit
     && v.id===sessionState.character?.char_id;
+  const road=()=>store?.book?.titles.map(row=>row.name) ?? [sessionState.character.active_title].filter(Boolean);
+  bus.on('Prestige',()=>{
+    const v=view, book=store?.book;
+    if(!book || !live(v) || v.busy || !v.data) return;
+    const worn=book.titles.find(row=>row.id===book.active_title_id)?.name ?? null;
+    if(worn!==v.data.active_title) {
+      v.data.active_title=worn;
+      titleOptions(v.data);
+    }
+    score(v.data,book);
+  });
   const key=()=>category+'/'+state;
   const remember=()=>positions.set(key(),list.scrollTop || 0);
   dialog.addEventListener('close',()=>{ if(!dialog.open) {remember(); view=undefined;} });
@@ -156,7 +172,7 @@ export function achievements(game,requests,inspect) {
     if(!live(v) || !v.data) return;
     const rows=v.data.achievements, available=v.available;
     if(v.painted!==v.data) {
-      score(v.data);
+      score(v.data,store?.book);
       titleOptions(v.data);
       v.selectRows=buildTree(rows);
       v.painted=v.data;
@@ -196,7 +212,7 @@ export function achievements(game,requests,inspect) {
   async function reconcile(v) {
     const result=await timedRequest('achievements?character_id='+v.id);
     if(!live(v)) return;
-    v.data=readLedger(result,v.id);
+    v.data=readLedger(result,v.id,road());
     v.available=v.data.achievements.filter(ready);
     if((sessionState.character.active_title ?? null)!==v.data.active_title) {
       await requests.sync(async()=>({...sessionState.character,active_title:v.data.active_title}));

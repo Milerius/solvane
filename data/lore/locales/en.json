@@ -1,0 +1,1668 @@
+{
+ "locale": "en",
+ "ui": {
+  "chest": "Success chest",
+  "chest_waiting": "Success chest. Waiting: {n}",
+  "chest_empty": "Nothing waiting. The lid is down.",
+  "claim": "Claim",
+  "claim_one": "Claim {name}",
+  "claim_all": "Claim All",
+  "claiming": "Settling up…",
+  "claimed": "Claimed",
+  "close": "Close",
+  "retry": "Try again",
+  "claim_failed": "The chest could not be settled. Nothing was lost.",
+  "offline": "Reconnect to update your Successes.",
+  "paid": "{names} · +{xp} XP · +{sunmarks} Sunmarks",
+  "count": "{n} confirmed",
+  "open_ledger": "Open Successes",
+  "new_success": "Success earned",
+  "points": "{n} pts",
+  "xp": "+{n} XP",
+  "sunmarks": "+{n} Sunmarks",
+  "title": "Title",
+  "ornament": "Ornament",
+  "hat": "Hat",
+  "keepsake": "Set aside for you",
+  "milestone": "{n} point milestone",
+  "successes": "Successes",
+  "total": "{n} Success Points",
+  "ladder": "Success Points ladder",
+  "next_rung": "{n} points to the next milestone",
+  "top_rung": "Every milestone reached",
+  "unclaimed": "Unclaimed",
+  "locked": "In progress",
+  "later": "Farther along the road",
+  "later_note": "This part of the road has not opened yet.",
+  "category": "Success categories",
+  "filter": "Filter by progress",
+  "no_match": "Nothing here. Try another name or clear the filters.",
+  "loading": "Opening the ledger…",
+  "unavailable": "Progress unavailable. Refresh before claiming.",
+  "refresh": "Refresh Successes",
+  "wardrobe": "Prestige Wardrobe",
+  "wear": "Wear",
+  "take_off": "Take off",
+  "worn": "Worn",
+  "wear_name": "Wear {name}",
+  "none_worn": "Nothing worn",
+  "source": "From {name}",
+  "source_errand": "From a finished errand",
+  "wardrobe_failed": "That could not be changed.",
+  "wardrobe_done": "Worn: {name}",
+  "wardrobe_off": "Taken off",
+  "preview": "Your nameplate",
+  "titles": "Titles",
+  "ornaments": "Ornaments",
+  "hats": "Trivet's hats",
+  "grimoire": "Lore & Grimoire",
+  "shelves": "Shelves",
+  "cases": "West Wing cases",
+  "chronicles": "Chronicles",
+  "orders": "The Orders",
+  "notices": "Notices drawer",
+  "cast": "Cast dossiers",
+  "case": "Case {name}",
+  "found": "{n} of {total} found",
+  "unread": "Not found yet",
+  "file": "File this page",
+  "filed": "Filed in the Grimoire",
+  "lore_locked": "Your road has not reached this page yet.",
+  "lore_too_far": "Stand at its place to file this page.",
+  "lore_failed": "The page could not be filed. Try again.",
+  "turn_over": "Turn the page over",
+  "turn_back": "Turn it back",
+  "rail": "TURN THE PAGE OVER",
+  "rail_label": "Gilt letters on the shelf rail",
+  "rail_blank": "Fifteen gilt hooks. The letters come with the leaves.",
+  "register": "The Guild Register",
+  "reverse": "On the reverse is a time sheet. A square is worn almost through at the bottom, where someone kept trying to sign from underneath. Lower the sheet onto the desk. A small ridge rises and makes a perfectly legible impression of a knee. Put the chair on the other side. The knee shifts over to give you room.",
+  "scrolls": "Field scrolls",
+  "tomes": "Witness tomes",
+  "missing_page": "Bare stitching. This sheet has not come in.",
+  "eras": "Era Tomes",
+  "frontier": "Expedition scrolls",
+  "page": "Page {n}",
+  "next": "Next page",
+  "previous": "Previous page",
+  "english_only": "This page is still in English.",
+  "vow": "Vow",
+  "brag": "Brag",
+  "grudge": "Grudge",
+  "on_leave": "Clasped. This Order is on leave.",
+  "signed": "Signed",
+  "where": "Found at",
+  "unrecorded": "Unrecorded Hand",
+  "experts": "Expert opinions",
+  "expert_blank": "Not asked yet.",
+  "holds": "Holding up: {name}",
+  "read": "Read",
+  "read_at": "Read · {name}",
+  "reading": "Reading",
+  "scoreboard": "Order rivalry scoreboard",
+  "scoreboard_note": "Hang your peg on either side. Nothing is paid. Your pegs stay on this device.",
+  "your_peg": "Your peg",
+  "pan": "A very clean frying pan hangs on its own nail between the two columns. Both Orders consider it proof.",
+  "go_to": "Open {name}"
+ },
+ "places": {
+  "ring_rail": "Ring rail",
+  "forge_lid": "Forge lid",
+  "sky_pier": "Sky-Harbor Pier",
+  "bridge_yard": "Bridge yard rail",
+  "map_table": "Map Table",
+  "case_a": "Library, Case A",
+  "case_b": "Library, Case B",
+  "case_c": "Library, Case C",
+  "case_d": "Library, Case D",
+  "case_e": "Library, Case E",
+  "lectern": "Broken Chorus Lectern",
+  "order_alcove": "Orders alcove",
+  "expedition_table": "South Expedition Table",
+  "wax_case": "Wax-sleeve case",
+  "notices_drawer": "Notices drawer",
+  "kitchen_hatch": "Kitchen hatch"
+ },
+ "categories": {
+  "all": "All",
+  "dungeons": "Dungeons & Carved Steles",
+  "chronicles": "Chronicles & Suppers",
+  "bestiary": "Families & Archmonsters",
+  "library": "Library & Exploration",
+  "professions": "Professions & Panoplies",
+  "civic": "Civic & Everyday Grace"
+ },
+ "successes": {
+  "crypt": {
+   "name": "Silent Crypt",
+   "description": "Clear all three Crypt chambers."
+  },
+  "belfry": {
+   "name": "Belfry Archon",
+   "description": "Defeat the Bell-Archon."
+  },
+  "resonance": {
+   "name": "Perfect Resonance",
+   "description": "Clear a tier 3 descent."
+  },
+  "vault1_dole": {
+   "name": "Fair Measure",
+   "description": "Clear the Root-Cellar and set the scale straight."
+  },
+  "vault2_ladle": {
+   "name": "Six Ladles, Level",
+   "description": "Clear the Drowned Bell-Crypt."
+  },
+  "vault3_trestle": {
+   "name": "Mind the Shoots",
+   "description": "Clear the vault under the Outer Spire."
+  },
+  "frontier_dungeons_clear": {
+   "name": "Six Doors Further",
+   "description": "Clear the six great halls of the far routes once each."
+  },
+  "tactical_clean_sweeps": {
+   "name": "Not a Mark on the Floor",
+   "description": "Clear the Belfry and the Crypt without taking a warned hit."
+  },
+  "stele_crypt_1": {
+   "name": "Silt Steps",
+   "description": "Accept the carving in the Crypt's first room and win."
+  },
+  "stele_crypt_2": {
+   "name": "Counterweight Hall",
+   "description": "Accept the carving in the Crypt's second room and win."
+  },
+  "stele_crypt_3": {
+   "name": "Slack Bell",
+   "description": "Accept the carving in the Crypt's third room and win."
+  },
+  "stele_belfry_1": {
+   "name": "Navigators' Nave",
+   "description": "Accept the carving in the Belfry's first room and win."
+  },
+  "stele_belfry_2": {
+   "name": "Pendulum Gallery",
+   "description": "Accept the carving in the Belfry's second room and win."
+  },
+  "stele_belfry_3": {
+   "name": "Spire Crown",
+   "description": "Accept the carving in the Belfry's third room and win."
+  },
+  "stele_citadel_1": {
+   "name": "House on Runners",
+   "description": "Accept the carving in the Ice Citadel's first room and win."
+  },
+  "stele_citadel_2": {
+   "name": "Upside-Down Bell",
+   "description": "Accept the carving in the Ice Citadel's second room and win."
+  },
+  "stele_citadel_3": {
+   "name": "Nine-Tugs' Yard",
+   "description": "Accept the carving in the Ice Citadel's third room and win."
+  },
+  "stele_pagoda_1": {
+   "name": "Eaves of Four Weathers",
+   "description": "Accept the carving in the Pagoda's first room and win."
+  },
+  "stele_pagoda_2": {
+   "name": "Room Written Sideways",
+   "description": "Accept the carving in the Pagoda's second room and win."
+  },
+  "stele_pagoda_3": {
+   "name": "The Great Roll",
+   "description": "Accept the carving in the Pagoda's third room and win."
+  },
+  "meta_crypt_steles": {
+   "name": "Quiet Handwriting",
+   "description": "Finish all three Crypt carvings."
+  },
+  "meta_belfry_steles": {
+   "name": "Every Seam Accounted For",
+   "description": "Clear a tier 3 Belfry and finish its three carvings."
+  },
+  "meta_vault3_steles": {
+   "name": "Read by Firefly",
+   "description": "Finish the three carvings under the Outer Spire."
+  },
+  "meta_school_steles": {
+   "name": "Marked Present, Eventually",
+   "description": "Finish the three carvings of the Drifting School."
+  },
+  "meta_pagoda_steles": {
+   "name": "Lamp in the Window",
+   "description": "Finish all three Pagoda carvings."
+  },
+  "meta_citadel_steles": {
+   "name": "Cold Hands, Good Copy",
+   "description": "Finish the three Ice Citadel carvings and the Shoe Yard wager."
+  },
+  "prologue": {
+   "name": "Dawn-Skiff Certification",
+   "description": "Finish the Dawnbreak prologue."
+  },
+  "errands": {
+   "name": "Helping Hands",
+   "description": "Complete five side errands."
+  },
+  "act1": {
+   "name": "Third Knock",
+   "description": "Finish the mainland Chronicle through Q3.1."
+  },
+  "initiate_charm": {
+   "name": "A Beat of Your Own",
+   "description": "Forge the Initiate Charm in Your Own Answer."
+  },
+  "valdoria_careful": {
+   "name": "Handle With Care",
+   "description": "Finish the first side story of the Valdorian road."
+  },
+  "waterline_sailed": {
+   "name": "Above the Line",
+   "description": "Sail the Waterline."
+  },
+  "low_ring_rubbings": {
+   "name": "Four Lamps, Any Order",
+   "description": "Take a rubbing at each shrine of the Low Ring."
+  },
+  "ice_print_home": {
+   "name": "Return Address",
+   "description": "Carry the ice print to the house it belongs to."
+  },
+  "great_roll_settled": {
+   "name": "Roll Call",
+   "description": "Settle the Great Roll."
+  },
+  "five_suppers_1_to_4": {
+   "name": "Pass the Bread",
+   "description": "Share the first four suppers at the trestle table."
+  },
+  "five_suppers_5": {
+   "name": "One Last Setting",
+   "description": "Share the fifth supper."
+  },
+  "comfort_lifted_needle": {
+   "name": "Let It Rest",
+   "description": "Make the ninth crossing."
+  },
+  "sunday_hand_supper": {
+   "name": "Off the Heat",
+   "description": "Finish the thirteenth chapter of the Chronicle."
+  },
+  "six_shards_cast_order": {
+   "name": "In the Right Order",
+   "description": "Cast all six shards."
+  },
+  "first_watch_complete": {
+   "name": "First Watch",
+   "description": "Finish the Chronicle and take a watch."
+  },
+  "meta_valdoria": {
+   "name": "Valdoria, Both Ends",
+   "description": "Finish the Valdorian road and every side story along it."
+  },
+  "meta_solmere_aethelwood": {
+   "name": "Tide and Timber",
+   "description": "Finish the side stories and vaults of Solmere and Aethelwood."
+  },
+  "meta_frostspire_cinderreach": {
+   "name": "Ice and Ember",
+   "description": "Finish the side stories and halls of Frostspire and Cinderreach."
+  },
+  "meta_four_lantern_mistveil": {
+   "name": "Lamp and Cloud",
+   "description": "Finish the side stories and halls of the Four-Lantern Isles and Mistveil."
+  },
+  "meta_seven_tolls": {
+   "name": "The Long Way Home",
+   "description": "Finish all five Acts and all five suppers."
+  },
+  "group": {
+   "name": "In Concert",
+   "description": "Win with another hero."
+  },
+  "backstab": {
+   "name": "Backstabber",
+   "description": "Land a rear strike and win the encounter."
+  },
+  "challenges": {
+   "name": "Three Challenges",
+   "description": "Win three fights with their objectives complete."
+  },
+  "archmonster": {
+   "name": "Archmonster Hunter",
+   "description": "Defeat a named golden champion."
+  },
+  "sun_meadow": {
+   "name": "Family Completion: Sun-Meadow Kin",
+   "description": "Defeat every Sun-Meadow species."
+  },
+  "briar_thorn": {
+   "name": "Family Completion: Briar-Thorn Brood",
+   "description": "Defeat every Briar-Thorn species."
+  },
+  "hollow": {
+   "name": "Family Completion: Hollow Bell-Echoes",
+   "description": "Defeat every Hollow Bell-Echo species."
+  },
+  "clockwork": {
+   "name": "Family Completion: Clockwork Belfry Wardens",
+   "description": "Defeat every Clockwork species."
+  },
+  "salt_reef": {
+   "name": "Family Completion: Salt-Reef Lurkers",
+   "description": "Defeat every Salt-Reef species."
+  },
+  "gearwolves": {
+   "name": "Family Completion: Frost-Bound Gearwolves",
+   "description": "Defeat every Gearwolf species."
+  },
+  "ink_spirits": {
+   "name": "Family Completion: Four-Lantern Ink-Spirits",
+   "description": "Defeat every Ink-Spirit species."
+  },
+  "alchimeras": {
+   "name": "Family Completion: Singing-Reef Alchimeras",
+   "description": "Defeat every Alchimera species."
+  },
+  "kiln_and_shift": {
+   "name": "Family Completion: Kiln and Night Shift",
+   "description": "Defeat every species of the Cinderreach Strays and the Night Shift."
+  },
+  "meta_trivet_experts": {
+   "name": "A Second Opinion, Nine Times",
+   "description": "Ask nine experts what Trivet is."
+  },
+  "meta_all_families": {
+   "name": "Ten Households",
+   "description": "Complete all ten families of the field book."
+  },
+  "meta_all_archmonsters": {
+   "name": "Ten Late Shadows",
+   "description": "Defeat all ten named golden champions."
+  },
+  "districts": {
+   "name": "Seven Bells",
+   "description": "Visit a landmark in every Dawnbreak district."
+  },
+  "valdoria": {
+   "name": "First Footing",
+   "description": "Reach Valdoria."
+  },
+  "solmere": {
+   "name": "Salt on the Wind",
+   "description": "Reach Solmere."
+  },
+  "aethelwood": {
+   "name": "Under the Canopy",
+   "description": "Reach Aethelwood."
+  },
+  "skiff": {
+   "name": "Skyfarer",
+   "description": "Ride the Dawn-Skiff to the mainland."
+  },
+  "frontier_landings": {
+   "name": "Five Harbors",
+   "description": "Land once on each of the five far routes."
+  },
+  "kitchen_yard_notices": {
+   "name": "Kitchen and Yard",
+   "description": "Collect all nine notices for the drawer."
+  },
+  "field_scrolls_and_tomes": {
+   "name": "Somebody Else Saw It",
+   "description": "Collect four field scrolls and both witness tomes."
+  },
+  "chronicle_tomes_read": {
+   "name": "Two Hands, Four Books",
+   "description": "Open all four Era Tomes at the Broken Chorus Lectern."
+  },
+  "meta_order_codices": {
+   "name": "Eight Rival Margins",
+   "description": "Open six Order codices and inspect both clasped covers."
+  },
+  "meta_fifteen_leaves": {
+   "name": "Fifteen Leaves",
+   "description": "Collect every leaf of the late watch and look at both sides."
+  },
+  "meta_library_complete": {
+   "name": "The Whole Shelf",
+   "description": "Complete the leaves, the Era Tomes and the codices."
+  },
+  "harvester": {
+   "name": "Seasoned Harvester",
+   "description": "Reach Harvester level five."
+  },
+  "crafts": {
+   "name": "Workshop Regular",
+   "description": "Complete five workshop orders."
+  },
+  "panoply": {
+   "name": "3pc Panoply",
+   "description": "Equip three distinct pieces of one set."
+  },
+  "compass_commissioned_or_forged": {
+   "name": "Which Way Is Down",
+   "description": "Forge or commission a Resonance Compass."
+  },
+  "hull_plate_forged": {
+   "name": "Warm Hull",
+   "description": "Forge a Solar-Core Hull Plate."
+  },
+  "full_panoply_equipped": {
+   "name": "Dressed to the Last Buckle",
+   "description": "Wear a complete Panoply."
+  },
+  "workshop_artisan": {
+   "name": "Known at Every Bench",
+   "description": "Craft at every workshop station."
+  },
+  "meta_panoply_wardrobe": {
+   "name": "Four Good Coats",
+   "description": "Complete four regional Panoplies."
+  },
+  "dry_sling_home": {
+   "name": "Returned Dry",
+   "description": "Bring the bridge crew's rescue sling home in good condition."
+  },
+  "desk_three_panes": {
+   "name": "Three Panes, No Fourth Lever",
+   "description": "Try each setting of the old desk."
+  },
+  "cabbage_test_five": {
+   "name": "Sound Advice",
+   "description": "Test five old fittings the way a bellwright would."
+  },
+  "hearing_empty_chair": {
+   "name": "Find a Seat for the Hearing",
+   "description": "See that everyone at the hearing can sit down."
+  },
+  "comfort_no_answer": {
+   "name": "What Would You Like?",
+   "description": "Ask a helpful person a simple question."
+  },
+  "all_three_feet_down": {
+   "name": "A Level Surface",
+   "description": "Stay for the whole of a quiet watch."
+  },
+  "meta_less_comb": {
+   "name": "An Evening of Music",
+   "description": "Finish four side stories the critics did not enjoy."
+  },
+  "meta_everyday_grace": {
+   "name": "Small Repairs",
+   "description": "Complete four of the everyday kindnesses in this ledger."
+  }
+ },
+ "titles": {
+  "isle_cartographer": "Isle Cartographer",
+  "skyfarer": "Skyfarer",
+  "good_neighbor": "Good Neighbor",
+  "hand_under_the_bell": "Hand Under the Bell",
+  "shadowstep": "Shadowstep",
+  "gilded_hunter": "Gilded Hunter",
+  "keeper_of_silence": "Keeper of Silence",
+  "chimebreaker": "Chimebreaker",
+  "resonant": "Resonant",
+  "outfitter": "Outfitter",
+  "road_sleeper": "Road Sleeper",
+  "half_a_beat_late": "Half a Beat Late",
+  "found_the_other_glove": "Found the Other Glove",
+  "four_tacks_one_cabbage": "Four Tacks, One Cabbage",
+  "half_the_bridge": "Half the Bridge",
+  "in_time_to_dry_the_spoons": "In Time to Dry the Spoons",
+  "left_a_gap_for_the_goat": "Left a Gap for the Goat",
+  "known_in_three_kitchens": "Known in Three Kitchens",
+  "up_for_the_small_cracks": "Up for the Small Cracks",
+  "absent_with_permission": "Absent, With Permission",
+  "walks_the_stove": "Walks the Stove",
+  "population_one": "Population One",
+  "load_bearing": "Load-Bearing",
+  "mind_the_other_shadow": "Mind the Other Shadow",
+  "three_centuries_overdue": "Three Centuries Overdue",
+  "kept_it_hot": "Kept It Hot",
+  "brought_a_chair": "Brought a Chair",
+  "takes_the_late_watch": "Takes the Late Watch",
+  "could_do_with_less_comb": "Could Do With Less Comb",
+  "off_duty": "Off Duty"
+ },
+ "ornaments": {
+  "second_leaf": {
+   "name": "The Second Leaf",
+   "subtitle": "Dawnbreak Brass Laurel",
+   "description": "Two sunrise sprouts over limestone parchment. The second opens a beat late."
+  },
+  "wet_step": {
+   "name": "Mind the Wet Step",
+   "subtitle": "Valdoria Span Crest",
+   "description": "A sunlit keystone, two crossed mallets and a drop that is always about to fall."
+  },
+  "six_seams": {
+   "name": "Six Seams",
+   "subtitle": "Belfry Resonance Crest",
+   "description": "A split bell in a toothed bezel, between two pendulums. A tuning fork hangs below."
+  },
+  "one_more_place": {
+   "name": "One More Place",
+   "subtitle": "Solmere Coral Arch",
+   "description": "A drowned gable, scalloped coral and a small bowl kept for whoever comes in late."
+  },
+  "goats_share": {
+   "name": "The Goat's Share",
+   "subtitle": "Aethelwood Graft Crown",
+   "description": "Three apple shoots on heartwood bark. Something has already eaten the third."
+  },
+  "room_to_sign": {
+   "name": "Room to Sign",
+   "subtitle": "Four-Lantern Ink Filigree",
+   "description": "Two square lamps and an open brush stroke. Your name goes in the gap."
+  },
+  "ninth_tooth": {
+   "name": "The Ninth Tooth",
+   "subtitle": "Frostspire Ice Crest",
+   "description": "An upside-down bell of clear ice on sled runners, and one warm brass milk tooth."
+  },
+  "somebodys_laundry": {
+   "name": "Somebody's Laundry",
+   "subtitle": "Cinderreach Basalt Ribbon",
+   "description": "Dark basalt, a steaming chimney and one dry white shirt. It is not yours."
+  },
+  "harbor_dues": {
+   "name": "Harbor Dues",
+   "subtitle": "Mistveil Observatory Crest",
+   "description": "A very small stool, two flying pennants and a pair of socks clipped up to dry."
+  },
+  "fine_outstanding": {
+   "name": "Fine Outstanding",
+   "subtitle": "Overleaf Wax-Seal Folio",
+   "description": "An open register, two briar quills, a cracked seal and a date slip nobody has dealt with."
+  },
+  "half_a_step_behind": {
+   "name": "Half a Step Behind",
+   "subtitle": "Gilded Overtone Wreath",
+   "description": "Two halos on obsidian and gold. The second arrives a moment after the first."
+  },
+  "cup_under_the_table": {
+   "name": "The Cup Under the Table",
+   "subtitle": "Seventh Toll Sovereign",
+   "description": "A nacre arch on coral hinges, with one cracked cup hanging upside down below it."
+  },
+  "trivet_three_foot": {
+   "name": "Trivet's Three-Foot Crest",
+   "subtitle": "Dossier crest",
+   "description": "Cup-shell ribbon, a tilted pearl lid, forged papers for wings and one foot in the air."
+  },
+  "comfort_wax_seal": {
+   "name": "Lifted Wax Seal",
+   "subtitle": "Dossier crest",
+   "description": "Slate and crimson wax with a crescent bite, under a needle somebody has lifted."
+  }
+ },
+ "trivet_hats": {
+  "thimble": {
+   "name": "Thimble",
+   "card": "Far too small for a hat. You cannot think of anyone with a head that size."
+  },
+  "acorn_cap": {
+   "name": "Acorn Cap",
+   "card": "Fits like it grew there. The squirrel has lodged an appeal and is attending in person."
+  },
+  "cork": {
+   "name": "Cork",
+   "card": "Keeps the rain out. Also keeps Trivet in, so leave a gap if it looks worried."
+  },
+  "teapot_lid": {
+   "name": "Teapot Lid",
+   "card": "Somewhere in Sky-Harbor an innkeeper is holding a teapot and looking at you very hard."
+  },
+  "captains_mustache": {
+   "name": "The Captain's Second-Best Mustache",
+   "card": "The Captain says it's only a loan. He says it quietly, and through a scarf."
+  }
+ },
+ "keepsakes": {
+  "apprentice_shawl": "Sun-Ink Apprentice Shawl",
+  "your_own_answer": "Your Own Answer",
+  "six_seam_skins": "Six-Seam Bellwright Weapon Skins",
+  "boatful_of_stars": "A Boatful of Stars",
+  "loose_day_coat": "The Keeper's Loose-Day Coat & Twin-Lantern Saddle"
+ },
+ "docs": {
+  "L01": {
+   "title": "Third Tooth",
+   "place": "Ring rail, under brass bell",
+   "pages": [
+    {
+     "text": "A Bell Pup paid his third tooth for a Warden Cape. Before I could enter the sale he came back for the tooth. We settled on a print of his paw."
+    }
+   ],
+   "hint": "Dawnbreak. Run a hand along the Ring rail."
+  },
+  "L02": {
+   "title": "Under the Apron",
+   "place": "Forge lid, polished back",
+   "pages": [
+    {
+     "text": "For a lost needle, sweep the floor with a magnet. For a lost apprentice, lift the apron on its peg. If she's crying, put it back and sit down beside her."
+    }
+   ],
+   "hint": "Dawnbreak. Look at the back of the forge lid."
+  },
+  "L03": {
+   "title": "Receipts for Rain",
+   "place": "Belfry dry drum",
+   "pages": [
+    {
+     "text": "Issued one square of sailcloth to keep the man under the wheel dry. Returned unused. Issued again for his dog. Returned hairy on both sides. Next winter send two squares down."
+    }
+   ],
+   "hint": "Valdoria. Beside Kip's rail, after the Belfry has its relief."
+  },
+  "L04": {
+   "title": "Names Left in Chalk",
+   "place": "Root-Cellar scale back",
+   "pages": [
+    {
+     "text": "They want a clean copy of the names of everyone who ate the last seed. The damp wall has put them all on my sleeve. I'll walk home in the rain."
+    }
+   ],
+   "hint": "Valdoria. Somewhere cool, where seed is kept."
+  },
+  "L05": {
+   "title": "The Kitchen Measure",
+   "place": "Drowned Bell-Crypt sill",
+   "pages": [
+    {
+     "text": "Six ladles for a pilot who walked the shallows. Five if she rode. If her mother comes too, seat them in separate rooms and tell each woman the other ate six."
+    }
+   ],
+   "hint": "Solmere. Below the tide line."
+  },
+  "L06": {
+   "title": "Half a Stair",
+   "place": "Outer Spire stone",
+   "pages": [
+    {
+     "text": "Father grew the lower stair. My sister grew the upper. He was six feet tall. She had a bad knee. Going down in the dark you'll know exactly where they met."
+    }
+   ],
+   "hint": "Aethelwood. High up and out of doors."
+  },
+  "L07": {
+   "title": "Empty Winter",
+   "place": "Inside glacier bell",
+   "pages": [
+    {
+     "text": "Twelve winters we dried the harnesses on the door. The thirteenth winter the door went to sea. Letters come back with a little round hole where the postman tried the knob."
+    }
+   ],
+   "hint": "Wherever the ice rings."
+  },
+  "L08": {
+   "title": "Permission to Come In",
+   "place": "Attendance screen back",
+   "pages": [
+    {
+     "text": "I was inside the word present when she shut the book. I've walked round the letter twice looking for a door. Would you mind taking your thumb off the page now?"
+    }
+   ],
+   "hint": "Among the lanterns, on paper."
+  },
+  "L09": {
+   "title": "A Letter of Absence",
+   "place": "Low Library window shelf",
+   "pages": [
+    {
+     "text": "Dear Clerk, we are well. There are four of us in this sentence because we could afford one stamp. Please send no directions to our old house. It remembers us well."
+    }
+   ],
+   "hint": "On a low shelf by a window."
+  },
+  "L10": {
+   "title": "Grit Sample",
+   "place": "Shoe Yard rack underside",
+   "pages": [
+    {
+     "text": "White powder in every joint. Left a pinch in a shallow dish of water on the sill overnight. By morning it had built a little stair leading out of the dish."
+    }
+   ],
+   "hint": "Where the shoes are mended."
+  },
+  "L11": {
+   "title": "Each Leg Pays",
+   "place": "Observatory seat underside",
+   "pages": [
+    {
+     "text": "The Census recognizes each household living underneath this stool. The stool is therefore entitled to a harbor. The harbor is entitled to a chair. Kindly stand while we settle the matter."
+    }
+   ],
+   "hint": "Under a seat with a view."
+  },
+  "L12": {
+   "title": "One More Bowl",
+   "place": "Below Sunday Hand press",
+   "pages": [
+    {
+     "text": "Merren, the wire's off your spoon for washing. Put it back on the left. Nobody needs both hands on the brake through supper. Slide along and give me the heavy end."
+    }
+   ],
+   "hint": "Near a very late supper."
+  },
+  "L13": {
+   "title": "Visiting Hours",
+   "place": "Crown bed rail",
+   "pages": [
+    {
+     "text": "They asked what I wanted with my hour. I said I'd like to sit here and feel the sun on my feet. Then it clouded over. I had a lovely time."
+    }
+   ],
+   "hint": "Beside a bed, high above the sea."
+  },
+  "L14": {
+   "title": "Eight Hands",
+   "place": "Map Table underside",
+   "pages": [
+    {
+     "text": "Eight hands signed the road free. Seven put down the pen. The eighth folded the treaty into a hat and put it on the head of the person under the table."
+    }
+   ],
+   "hint": "In the Grand Guild Hall. You have walked past it."
+  },
+  "L15": {
+   "title": "Relief",
+   "place": "First Watch ledge beside stool",
+   "pages": [
+    {
+     "text": "I thought the little hollow fitted my thumb so well because it knew my hand. I came back next morning with the thumb in a bandage. The hollow had grown wider."
+    }
+   ],
+   "hint": "Somewhere with room to sit."
+  },
+  "notice_1": {
+   "title": "Good Pot, One Crab",
+   "place": "Sky-Harbor Pier, wrapped round the bread",
+   "signed": "Pell Sill, Lower Abbey Kitchen",
+   "hint": "Dawnbreak. Something at the pier is wrapped in paper.",
+   "pages": [
+    {
+     "text": "To whoever returned my good pot with a crab in it. Crab fine. Pot furious."
+    }
+   ]
+  },
+  "notice_2": {
+   "title": "Supper at Seven",
+   "place": "Supper I, on the back of the service bill",
+   "signed": "Pell Sill, Lower Abbey Kitchen",
+   "hint": "The Map Table, after the first supper.",
+   "pages": [
+    {
+     "text": "Supper's at seven. Come late, I'll keep it hot. I always keep it hot."
+    }
+   ]
+  },
+  "notice_3": {
+   "title": "Two Knocks for a Joke",
+   "place": "The bridge yard door, under the flap",
+   "signed": "Merren Sill, Bridge Yard",
+   "hint": "The bridge yard door in Valdoria. Lift the flap.",
+   "pages": [
+    {
+     "text": "To whoever keeps knocking twice on my door for a joke. I do get up and check. I will always get up and check. So kindly knock only when you mean it."
+    }
+   ]
+  },
+  "notice_4": {
+   "title": "Six Wet Inches",
+   "place": "The Crooked Penny",
+   "signed": "Pell Sill, Lower Abbey Kitchen",
+   "hint": "A page from farther along the road.",
+   "pages": [
+    {
+     "text": "Pilot, one bowl of soup, six wet inches up the wall. Charged for three. We were pitching."
+    }
+   ]
+  },
+  "notice_5": {
+   "title": "One Cold Ladle",
+   "place": "The ladle book",
+   "signed": "Pell Sill, Lower Abbey Kitchen",
+   "hint": "A page from farther along the road.",
+   "pages": [
+    {
+     "text": "Pell Sill, one cold ladle. Fined one hot lunch. Appeal heard by Pell Sill and most unkindly dismissed."
+    }
+   ]
+  },
+  "notice_6": {
+   "title": "The Whole List",
+   "place": "The chart tube",
+   "signed": "Merren Sill, Bridge Yard",
+   "hint": "A page from farther along the road.",
+   "pages": [
+    {
+     "text": "People Who Voted Against Me. Please send the whole list. I've a brake to staff and I know how the others feel about my judgment."
+    }
+   ]
+  },
+  "notice_7": {
+   "title": "One Spoon Hook",
+   "place": "The ironmonger's shed",
+   "signed": "Pell Sill, Lower Abbey Kitchen",
+   "hint": "A page from farther along the road.",
+   "pages": [
+    {
+     "text": "One spoon hook for my sister's left hand. If the drawing looks backwards to you, excellent."
+    }
+   ]
+  },
+  "notice_8": {
+   "title": "Twelve Right Hooks",
+   "place": "The ironmonger's shed",
+   "signed": "Pell Sill, Lower Abbey Kitchen",
+   "hint": "A page from farther along the road.",
+   "pages": [
+    {
+     "text": "Twelve right hooks returned bent round. Kindly deduct the cost of the bending. I did it."
+    }
+   ]
+  },
+  "notice_9": {
+   "title": "Light the Stove",
+   "place": "Behind the school stove",
+   "signed": "Merren Sill, Bridge Yard",
+   "hint": "A page from farther along the road.",
+   "pages": [
+    {
+     "text": "Light the stove. Everybody ask me things while I work. Last Sunday we saved the abbey beautifully in an empty room."
+    }
+   ]
+  },
+  "era_1": {
+   "title": "The Age of Twin Mallets",
+   "place": "Era Tome I · before the first public tally",
+   "hint": "On the lectern in the west wing. It is always open.",
+   "pages": [
+    {
+     "title": "Two people and a bridge",
+     "text": "Before there was a book there was a bridge, and before there was a bridge there were two people holding a plank. The first crews worked in pairs because the water worked all night. One slept in the straw while the other listened to the pegs. At midwatch they changed over. The worker coming on struck the rail twice. Two knocks meant Are you there? and nobody has improved on it since.\nThe answer was struck by the other hand. It had its own meaning. This page has been turned at that line so often that the ink is gone, and a hole has been worn where the words were."
+    },
+    {
+     "title": "The washout",
+     "text": "In the winter of the washout the ice took the plank, the pegs and the straw. Three settlements woke up on the same side of the river. They had one dry kitchen between them. The Valdorians brought the rope. The Solmere boats brought fish that had come in through the window. The Aethelwood people brought a sapling, apologized for it and planted it in the doorway to hold up the wall. Breakfast lasted nine days.\nNobody was in charge. It is the first thing the old accounts agree on and the last."
+    },
+    {
+     "title": "The stained bill",
+     "text": "In the first year everyone could eat at home again, somebody asked who owed what for the breakfast. The answer was signed on the bill itself. Valdoria would keep the crossings. Solmere would keep the water marks. Aethelwood would keep the living banks. You can still see the ring from the teapot through all three names.\nThat summer the worn heads of the bridge mallets were carried to the falls and cast into the Great Bell. The basket mould cracked six times and was mended six times. A bell remembers its mould. It came out with six seams, and the founders would not file them down. They said a thing that had been mended that often ought to be allowed to say so."
+    }
+   ],
+   "margins": [
+    {
+     "hand": "In the margin, in a Span clerk's hand",
+     "text": "The rope came first. It is in the name. Rope, then breakfast."
+    },
+    {
+     "hand": "In the margin, in an abbey reader's hand",
+     "text": "You cannot eat a rope. We have the frying pan. It is dated."
+    },
+    {
+     "hand": "In the margin, in a Span clerk's hand",
+     "text": "It is dated in your handwriting."
+    }
+   ]
+  },
+  "era_2": {
+   "title": "The Chorus of Eight",
+   "place": "Era Tome II · before the blight",
+   "hint": "On the lectern in the west wing, once you have knocked for the Bellkeeper.",
+   "pages": [
+    {
+     "title": "Eight on one road",
+     "text": "They did not set out to meet. A sentinel was walking home to have a shield tuned. A cartographer had folded the wrong corner of a map. A cook was following a pot. A smith was being followed. A scribe had a letter to deliver to a tree, a runner had three hours in hand, a washer wanted to see where a shadow went, and a witness had been asked to look at the back of something. Eight bells rang the hour from eight directions, and for once they all rang it together. The travelers stopped on the road to find out who had done it.\nThe place where they stopped is the Guild Shrine. The table came later. For the first year they used a door."
+    },
+    {
+     "title": "What the treaties say",
+     "text": "The Sun-Ink treaties are short, because eight Orders had to agree on every word. A rescue is free. A debt must be written so that both parties can read it. A repair made on one side of a border is paid for on the other. There is a fourth line about whose turn it is to wash up. It is the only one with corrections.\nThe first Tally Altars and the first Waystone Arches were raised on the strength of those lines. An arch will remember anyone who walks up to it. It has never once remembered to charge them."
+    },
+    {
+     "title": "The leaves",
+     "text": "In the last autumn, nursery keepers in Aethelwood opened a bud and found a leaf inside the leaf. It was the same leaf. The beetle holes matched. They opened another. By evening they had a table covered in pairs and nobody was talking.\nThey sent a runner to ask for one more day. The plea is copied here because the original was never filed. It says: We do not know what this is. We are not asking you to stop. We are asking you to wait until we have looked. The clerk's stamp on the back is very neat, and it is a day late."
+    }
+   ],
+   "margins": [
+    {
+     "hand": "In the margin, in an abbey reader's hand",
+     "text": "All eight rang together because the abbey keeps proper time and the others finally listened."
+    },
+    {
+     "hand": "In the margin, in a Span clerk's hand",
+     "text": "All eight rang together because the Span clerk went round the night before with a ladder."
+    },
+    {
+     "hand": "In the margin, in an abbey reader's hand",
+     "text": "I have asked to see the ladder."
+    }
+   ]
+  },
+  "era_3": {
+   "title": "The Stillness",
+   "place": "Era Tome III · winter zero",
+   "hint": "On the lectern in the west wing, after your first supper below the tide.",
+   "pages": [
+    {
+     "title": "One breath",
+     "text": "The office of Archon was elected, and the work was dull. Whoever held it stood by the Great Bell and kept the note even. In the last winter one healthy note was left, and the Archon held it. We do not know how long a person can hold a note. We know how long this one did, because the kitchen clock stopped with it.\nThen it was over. The runes in the west bridge cracked from one end to the other. Both abbey gates let in the tide. The monoliths rose out of the wood with their roots still on. The Great Bell split along its seams, all six, and the three Sanctuary Bells that used to answer one another stopped."
+    },
+    {
+     "title": "What it sounded like",
+     "text": "Every account mentions the silence. Look closer and they do not agree about it. The miller says it lasted a week. The ferry children say it was over before they had finished falling down. A baker, who had her hands in dough, says it was not silent at all. She could hear everyone on the street putting down what they were carrying.\nThis was the Shattering. People date everything from it. It is a poor habit. Somebody had to make supper that night, and somebody did."
+    },
+    {
+     "title": "Salvage winters",
+     "text": "The upper cloisters took in whoever could climb. Beds were counted, then shared, then not counted. The first ropes went up to Dawnbreak that spring, and the first people went up the ropes with a goat, a stove and a box of spoons.\nA committee was formed to cast a new Great Bell. It was hung on a Thursday. It rang twice before anyone had touched it. There was a short discussion, and it was made into a very fine set of soup pots. They are still in use. If you set two of them down on the same shelf at night, put a cloth between them."
+    }
+   ],
+   "margins": [
+    {
+     "hand": "In the margin, in a Span clerk's hand",
+     "text": "The bridge went first. Our clerk wrote down the minute."
+    },
+    {
+     "hand": "In the margin, in an abbey reader's hand",
+     "text": "The gates went first. Our clerk was in the water at the time and did not have a pencil."
+    },
+    {
+     "hand": "In the margin, in a Span clerk's hand",
+     "text": "I am sorry. I did not know that. I will leave the order open."
+    }
+   ]
+  },
+  "era_4": {
+   "title": "The Waking Tide",
+   "place": "Era Tome IV · winter 300, unfinished",
+   "hint": "On the lectern in the west wing, after the Belfry has had its relief.",
+   "pages": [
+    {
+     "title": "People asleep on roads",
+     "text": "They were found on the terraces above the falls, one or two a week, and then a dozen. They were asleep and quite well. Not one of them could say how they had come. When the healers took a pulse, they checked their own bells and took it again. Every sleeper's heart falls half a beat behind the nearest bell, and it does not catch up.\nThe Elders of Dawnbreak wrote it in the book as an illness. Then they wrote it as a tide. In the end they crossed out both and wrote a list of names and what each person liked for breakfast."
+    },
+    {
+     "title": "Two knocks",
+     "text": "Around the same time, water that had gone out three centuries ago began to come round again. Wells rose. A drowned stair dried for an hour each evening. And two knocks came up through the limestone, evenly, once a watch, as though somebody below were tapping a rail.\nEvery house has a story about them now. The children answer them with spoons. The old bridge crews go quiet and count under their breath, and then look annoyed to have been seen counting."
+    },
+    {
+     "title": "This page",
+     "text": "The rest of this volume is blank on purpose. The binder left forty leaves. Earlier historians waited until everyone concerned was dead, which made for tidy margins. We have been asked to do it the other way about.\nIf you were at the west bridge when the wheel stopped, write down what you heard. If you were in the kitchen, write that down. Sign it or do not. Leave the pencil on its string. It is the fourth pencil."
+    }
+   ],
+   "margins": [
+    {
+     "hand": "In the margin, in an abbey reader's hand",
+     "text": "I propose we both write this one."
+    },
+    {
+     "hand": "In the margin, in a Span clerk's hand",
+     "text": "Agreed. You start."
+    },
+    {
+     "hand": "In the margin, in an abbey reader's hand",
+     "text": "No, please."
+    }
+   ]
+  },
+  "frontier_frostspire": {
+   "title": "Boots at the Upstairs Door",
+   "place": "Frostspire Archipelago · from a harbor pilot",
+   "hint": "On the South Expedition Table in the west wing.",
+   "pages": [
+    {
+     "text": "When the harbor freezes, the inn becomes the customs house and nobody tells you. Your boat will be wedged in the street up to the second floor. Do not climb down. There is a spare door in the gable, put there for the purpose, and supper is on the other side of it.\nIf you are offered white fish, stay with the pan. It is buried in the snow under pepper paste and somebody has to guard it from the Gearwolves. The guard gets the skin. It is the best part, so do not look too willing.\nWatch the flour on the bakery sill. When it quivers, a sound is coming through the ice. Step to one side of the street. I would tell you which side, but it depends on the sound."
+    }
+   ]
+  },
+  "frontier_four_lantern": {
+   "title": "Four Lamps and a Basket",
+   "place": "Four-Lantern Isles · from a paper seller",
+   "hint": "On the South Expedition Table in the west wing.",
+   "pages": [
+    {
+     "text": "There are two of us. The low islands sit in the mist with four shrines on them. The high islands hang above, on bamboo that grows sideways out of the cliff until it remembers where the light is. Our kitchens are in the bends.\nThe four lamps are easy to read once somebody has told you. One means the stove is lit. One means there is a bed. One means a neighbor would know your face. One means somebody is waiting by the door. Learn them before you shout up at a window.\nA basket will come down with a paper beetle in it. Take the beetle. Somebody will lean out and say they have never met you and that your boots are lovely. This is good manners. Say the same."
+    }
+   ]
+  },
+  "frontier_cinderreach": {
+   "title": "Which Way the Street Went",
+   "place": "Cinderreach · from a street sweeper",
+   "hint": "On the South Expedition Table in the west wing.",
+   "pages": [
+    {
+     "text": "If you cannot find the address, wait. The oldest foundries here get up after dark and walk a few handspans on iron shoes. A whole street can take all night to go past one window. I work in front of the feet and tap the road, so the little lizards have time to get out from under.\nA chimney belongs to the house beneath it until sunset. After that it belongs to whoever can walk beside it with a wet sheet. The children will carry your laundry for a coin and it comes back dry and slightly singed.\nThe first music you will hear is one loose nail. Then the steam pipes come in, and then the women, singing the distance from house to house. When the beat lands there is a puff of white ash. Shut your mouth for that part."
+    }
+   ]
+  },
+  "frontier_mistveil": {
+   "title": "Let Go at the Bottom First",
+   "place": "Mistveil Atoll · printed inside every rental boat",
+   "hint": "On the South Expedition Table in the west wing.",
+   "pages": [
+    {
+     "text": "There are two horizons. The first reef gives its light to the sea. The second goes over your head. In low cloud you may tie your mast to one and your keel to the other, and many visitors do, because the view is very fine. When the islands begin to part, let go at the bottom first. We print this because of the visitors who let go at the top.\nAn observatory is anything with a chair and a view of one star. Do not sit in a chair until you have asked whose star it is. The surveyors sew their corrections into the tails of kites. If a kite lands on your deck, read it, then send it back up.\nWhen the wind fails, listen for a chair being dragged across a floor. Walk towards that."
+    }
+   ]
+  },
+  "codex_aegiswarden": {
+   "title": "Aegiswarden",
+   "place": "Runic Sentinel",
+   "vow": "“Before I turn a blow, I will look where it goes.”",
+   "brag": "“Hit me. I'll tell you what note you are.”",
+   "grudge": "Galeblades. They think the gate opened by itself.",
+   "margin": {
+    "hand": "In the margin of the codex, in a Galeblade's hand",
+    "text": "Page four. Still standing there."
+   },
+   "pages": [
+    {
+     "text": "The axle in the lesson comes from a cart that lost its wheel on the Valdoria bridge. A woman wedged a dinner plate under the axle and sent the loose wheel into the millrace. It turned the mill until lunch. Every account gives her a grander shield. The miller's bill for one chipped plate still hangs in Lowrail House."
+    },
+    {
+     "text": "Here the windows are at ankle height. You spend your first year underneath, seeing the feet of the people you keep safe. On graduation day you bank a rolling stone past six cups. The sixth is hidden under the platform. Break it and you spend another season learning the names of the people who work below."
+    },
+    {
+     "title": "Read them across a field",
+     "text": "The shield is a bell. Every block rings, and light runs once round the rim. No two shields share a note, so veterans can recognize a friend in fog by the sound of them being hit. Above the shield, a squared helm and a porcelain half-mask worn off center, so one ear can lie flat against stone. Recruits keep their orchid scarf inside the tabard until the first time they have to tie it round a stranger's load."
+    },
+    {
+     "title": "In the west rail",
+     "text": "A brass brace on the Dais catches a crack before it crosses the tile. Sound the rail wakes the carved fish under the span if a friend supplies the clap."
+    },
+    {
+     "title": "The respectable heresy",
+     "text": "The guarded road is the only safe road. During the Shattering this belief saved the flour carts. It has since put a guard between more than one village and its only exit. A Warden can sincerely offer to protect someone from the consequences of leaving and never once ask why they are leaving."
+    },
+    {
+     "text": "Marga Hinge is still on the roster. Her famous stand lasted the time it took to walk sideways and let a stampede into her own pottery. She wears the Turnplate, a shield faced with the shards of her wedding service. On the back is the address of every shop she could have turned the herd into instead."
+    },
+    {
+     "text": "Galeblade · “What does a Warden do for fun?”\n\nMarga · “I let a Galeblade go first.”\n\nShe waits.\n\nMarga · “Then I close the gate.”"
+    },
+    {
+     "title": "Why I main Warden",
+     "text": "My friend tells everyone about that impossible backstab. Fine. I moved the entire fight one step to the left so it could happen, I took four hits doing it, and I was in tune."
+    }
+   ],
+   "hint": "In the Orders alcove in the west wing."
+  },
+  "codex_riftweaver": {
+   "title": "Riftweaver",
+   "place": "Astral Cartographer",
+   "vow": "“I will draw the way home first.”",
+   "brag": "“You didn't miss. I moved the floor.”",
+   "grudge": "Golemsmiths. Every door in Solvane is too narrow for Cairn, and they say this is on purpose.",
+   "margin": {
+    "hand": "In the margin of the codex, in a Golemsmith's hand",
+    "text": "Page nine is also page two. Fix your door."
+   },
+   "pages": [
+    {
+     "text": "A waystone cutter in Valdoria and a Solmere navigator claimed the same star. To settle the dispute they punched holes in opposite ends of a chart and folded the parchment. A bead of seawater fell into the cutter's tea. The navigator, several days' sail away, tasted honey."
+    },
+    {
+     "text": "The Paired Courts have opposite skies and one shared kettle. A candidate enters a door on one bank and comes back by a different door with a description of the sky seen from a child's height. The examiner on the other bank is usually a child. Examiners have been known to move the moon with a saucer."
+    },
+    {
+     "title": "Read them across a field",
+     "text": "An indigo hood leans away from three open rings. The constellations are sewn on the inside of the coat, legible only to whoever is facing you. When you open a door, one star goes dark. When everyone is through, it comes back. A cracked halo frames a bronze and porcelain star mask above a high orchid collar."
+    },
+    {
+     "title": "In the west rail",
+     "text": "A bead wells up two seams from where it entered the Dais. Send a star through a flooded abbey window and a friend's clap gathers the reflections into a heron."
+    },
+    {
+     "title": "The missing direction",
+     "text": "In the abbey evacuation, a gifted cartographer doubled the number of people who could get through a cloister door by drawing both ends as entrances. The last rescue crew had no road out. The school still calls an unusually fast evacuation a beautiful chart. Among divers that phrase means someone is missing."
+    },
+    {
+     "text": "Dovei Salt, the cartographer, left an unfinished chart in each court. Every expedition adds a way out. One star on Dovei's coat never relit. The Tea Astrolabe carries a shallow ring of salt at the level where the tide stood when the doors closed. One handle is polished on the inside."
+    },
+    {
+     "text": "Golemsmith · “Where's Cairn?”\n\nRiftweaver · “Which half?”"
+    },
+    {
+     "title": "Why I main Weaver",
+     "text": "They spent three turns building a perfect line to hit us. I looked at it and thought, that's the best door I've ever seen. Then I walked the healer through it."
+    }
+   ],
+   "hint": "In the Orders alcove in the west wing."
+  },
+  "codex_hearthdruid": {
+   "title": "Hearthdruid",
+   "place": "Sylvan Alchemist",
+   "vow": "“I will leave enough for the pot to want another spring.”",
+   "brag": "“Nobody dies on an empty stomach.”",
+   "grudge": "Briarhex, who keep putting things in the pot. Also Galeblades. The eggs were boiled.",
+   "margin": {
+    "hand": "In the margin of the codex, in a Briarhex's hand",
+    "text": "Seasoning is not a diagnosis."
+   },
+   "pages": [
+    {
+     "text": "An Aethelwood apple root curled around a kitchen pot on a Valdorian hearthstone. At dusk the cook picked it up to go home. The handle hauled the cook to the hungriest household on the lane. Children put cake beside a living pot to see which way it leans. Cooks know the pot goes where people are too busy feeding someone else to sit down."
+    },
+    {
+     "title": "The pot has opinions",
+     "text": "It leans toward whoever needs it. It rattles its lid at whoever deserves it. It has bitten a duke. You are the only person it respects, on Tuesdays. Everyone who calls this the gentle Order has only ever met the ladle."
+    },
+    {
+     "text": "The Low Window is an academy with an oven in the middle and a hatch on the road. At examinations a guest can turn the bowl upside down. You pass if the guest feels welcome to come back tomorrow. There is a quiet shelf of overturned bowls belonging to the examiners."
+    },
+    {
+     "title": "Read them across a field",
+     "text": "A copper cauldron swings on its chain and points. Three seed pods on the handle show how many servings are left. A brass crescent grows oak shoots around the brow above a broad botanical mantle and a bandolier of little vials. A soot mark on the apron is traditionally the handprint of the last person who carried the pot."
+    },
+    {
+     "title": "In the west rail",
+     "text": "Moss draws a torn stitch together on the Dais. With Share the steam, a companion's clap divides the steam into two little bowls."
+    },
+    {
+     "title": "The last serving",
+     "text": "Some houses have quietly stopped asking guests before feeding them. During the blight a spoonful of graft broth could carry a whole orchard. It could also put a family under a pruning order for the next ten years. The Briarhex require both signatures on a cut. The druids were slower to require them on a cure."
+    },
+    {
+     "text": "Grandmother Pev kept a different apple seed alive in every kitchen on the western road. Her Ladle of the Last House has a thumb's width of the bowl cut out. The last household declined her seed. She cut the notch so the next apprentice would remember to stop there anyway and ask how they were."
+    },
+    {
+     "text": "Hearthdruid · “Is that poison?”\n\nBriarhex · “It's a strongly worded letter.”"
+    },
+    {
+     "title": "Why I main Druid",
+     "text": "Two turns ago I got her back on her feet. Now I'm the one on the floor, and here she comes across the whole arena carrying supper. Also my pot bit the boss."
+    }
+   ],
+   "hint": "In the Orders alcove in the west wing."
+  },
+  "codex_golemsmith": {
+   "title": "Golemsmith",
+   "place": "Runebound Sculptor",
+   "vow": "“I will give the weight somewhere to go.”",
+   "brag": "“There are two of us, and he's the nice one.”",
+   "grudge": "Riftweavers, who have returned Cairn in two deliveries. Twice.",
+   "margin": {
+    "hand": "In the margin of the codex, in no hand at all",
+    "text": "One large thumbprint in the corner of every page. It turns them a beat after you do."
+   },
+   "pages": [
+    {
+     "text": "A quarry apprentice who had lost the plumb line carved feet for the stone and asked it to stand straight. It lifted one foot. The ground was crooked. Smiths still leave the second foot unfinished."
+    },
+    {
+     "text": "At Two Walks, high among the Aethelwood monoliths, two chalk lanes run through every workshop. One is for the smith. One belongs to Cairn, the little floating companion with fists too large for its body. The lanes encounter different obstacles. Students get very good at walking into cupboards while watching somebody else miss a chair."
+    },
+    {
+     "title": "Cairn is one beat behind you, forever",
+     "text": "Bow, and Cairn bows. Laugh, and just as everyone has stopped laughing, Cairn laughs. Walk out of a room dramatically and Cairn walks out dramatically after you, into the door. Nobody has ever been able to stay angry at a Golemsmith for a full beat and a half."
+    },
+    {
+     "title": "Read them across a field",
+     "text": "Fists too big for the body, waving late. A stone yoke frames the smith's head like a doorway. Brass filings gather beneath furnace goggles and in the seams of a riveted lacquer apron. The most precious part of a cairn is the light between its stones."
+    },
+    {
+     "title": "In the west rail",
+     "text": "Three pebbles stack into a listening cairn under the recruit's hand. Two sets of feet at the standing stones ends with Cairn bowing to a much older face in the moss."
+    },
+    {
+     "title": "The tender's makers",
+     "text": "Even before they built the first monolith cradles, success meant a device that could work forever without bothering its owner. The Bell-Archon is their masterpiece. Every year someone proposes striking that sentence from the prize book. Every year the apprentices vote to leave it."
+    },
+    {
+     "text": "Haddel Rung carved the tender's open palm. The surviving Half Rule is jointed in the middle. Fold it and the figures read how far it moved. Open it and they read how far it could still move. A smith found a third scale under the hinge, marked out in the width of a tired hand."
+    },
+    {
+     "text": "Aegiswarden · “Your rock is blocking the only safe way through.”\n\nGolemsmith · “Yes. He's learned your job.”"
+    },
+    {
+     "text": "Cairn belongs to the Golemsmith alone. Trivet belongs to everybody. When they meet, Cairn lifts Trivet onto one fist. Trivet braces with all its might, convinced it is carrying Cairn."
+    },
+    {
+     "title": "Why I main Smith",
+     "text": "I left one stone in one square and walked off. A whole turn later the archer put a foot there, looked back at me and understood. Cairn waved. I didn't. We'd agreed he'd get that one."
+    }
+   ],
+   "hint": "In the Orders alcove in the west wing."
+  },
+  "codex_briarhex": {
+   "title": "Briarhex",
+   "place": "Thorn Scribe",
+   "vow": "“I will read the wound from the living side.”",
+   "brag": "“I wrote this turn three turns ago.”",
+   "grudge": "Hearthdruids, who cure things before anyone has finished reading them.",
+   "margin": {
+    "hand": "In the margin of the codex, in a Hearthdruid's hand",
+    "text": "I read this chapter to the tree. It has asked for the goat back. The bottom corner is missing."
+   },
+   "pages": [
+    {
+     "text": "Think of the most frightening correspondent in the world. You never see them angry. You just notice, some time after they have left the room, that the ink is still moving."
+    },
+    {
+     "text": "A scribe took a rubbing of a sick tree. On the back of the paper was a sentence written from inside the trunk. The school has spent generations translating it. The tree has requested a taller fence, considerably less ink and the removal of one particular goat."
+    },
+    {
+     "title": "The goat stayed",
+     "text": "At the Overleaf Scriptorium you are given a pot of thorn ink, a goat and two blank pages. The first page is for the tree's complaint. The second belongs to the goat. More candidates fail by leaving it blank than by getting eaten out of their clothes. The goat is the only living thing on any Order banner. It is shown mid-chew, and what it is chewing is the corner of the banner. New banners are sewn with a spare corner."
+    },
+    {
+     "title": "Read them across a field",
+     "text": "One antler tine lights for every condition on the board. A horizontal scroll projects beyond the sleeves, one end forked like a bramble, and its living ink curls toward whoever is going to fall next. When a scribe wants a line to stay wet, they hold the page away from their heart. The porcelain Stag-Mask has no mouth. Its maker had an opinion about that."
+    },
+    {
+     "title": "In the west rail",
+     "text": "A thorn draws black stain out of the Dais a drop at a time. Finish the border at the Guild Shrine and a second hand's stroke brings out a tiny gold fox. Scribes put it on the backs of letters they would like answered honestly."
+    },
+    {
+     "title": "In the field book",
+     "text": "Cinder Tax returns a point on the first qualifying damaging cast of the turn that consumes two states on the same enemy. An Ash Harvest through both burn and venom leaves the scribe with something still to spend."
+    },
+    {
+     "title": "A page kept wet for three hundred years",
+     "text": "The scribe Rillet Sorn documented the first doubled beetle holes and wrote the petition for one more day. Her Underleaf has been handed from reader to reader through every winter since. A novice cools it at the spring each morning. Drying the ink would fix which side of a folded leaf the holes appeared on first. It would also destroy the impression on the other side."
+    },
+    {
+     "text": "The respectable scribes fear the experiment will lose half the evidence. The frightened ones know their Order's seal appears on both sides. A splinter school teaches that with enough symptom charts they can write a person's next decision for them."
+    },
+    {
+     "text": "Hearthdruid · “When will you be finished?”\n\nThe scribe turns the sheet over.\n\nBriarhex · “When it is.”"
+    },
+    {
+     "title": "Why I main Briarhex",
+     "text": "They laughed at one little thorn. Then I closed the line. I put my pen away before they fell over, because it was already in the letter."
+    }
+   ],
+   "hint": "In the Orders alcove in the west wing."
+  },
+  "codex_galeblade": {
+   "title": "Galeblade",
+   "place": "Sylvan Duelist",
+   "vow": "“I will keep a way out for the slower traveler.”",
+   "brag": "“By the time you finish reading this, I'm behind you.”",
+   "grudge": "Wardens, for standing still. Hearthdruids, for lying about the eggs. They were raw.",
+   "margin": {
+    "hand": "In the margin of the codex, in a Hearthdruid's hand, on every single page",
+    "text": "Boiled."
+   },
+   "pages": [
+    {
+     "text": "Six eggs reached the far side of the canopy intact. This is the one fact on which the cook and the courier agree. The courier swore that both bridges had blown away and a ribbon wound around the trunk had caught the wind on the opposite bank. The cook's grandchildren claim the eggs were boiled. To this day the kitchen has declined to comment. The courier and the cook married in the middle of the argument."
+    },
+    {
+     "text": "The House at the Elbow has a roof, a kitchen and no end walls. The runners' race goes round three living trunks. The finish is the kitchen door. Your time is taken when the slowest person you overtook gets there. Most veterans perform the last stretch at an extraordinary sideways saunter. The record holder ran it twice and carried the slowest runner home on the second lap, waving. There is a plaque. The record holder dusts it daily."
+    },
+    {
+     "title": "Read them across a field",
+     "text": "The red pennant arrives half a beat after they do. A low lacquer hood, two crescent blades and a red scarf-mask cut a dark wedge in the leaves. An orchid lining makes the afterturn visible to the person behind."
+    },
+    {
+     "title": "In the west rail",
+     "text": "A ribbon flicks behind a peg on the Dais. Cut the breeze at the canopy lookout, and a clap sends two spinning seeds sailing together. The old drill marks an unwalked fourth corner and asks whether to spend the thread on a bite or a way out."
+    },
+    {
+     "title": "The courier who finished first",
+     "text": "On the day the stones went up, Enne Quick delivered the plea from the nursery. She found twenty-three undelivered wrappers in her bag, including one with her own handwriting on it, all stamped at the same instant as the receipt in her hand. She spent the rest of her life running the route again. The Span Watch still accuses the couriers of arriving late."
+    },
+    {
+     "text": "Her Red Wrong-Way is a split pennant sewn from the wrappers. The House likes to display the face with the fast times. On the reverse are the names of people who waited at the slower crossings. The heresy here is easy to love. If a message gets through, the runner is free of it."
+    },
+    {
+     "text": "Galeblade · “You stood still the entire fight!”\n\nAegiswarden · “Yes. Look around. Who else is standing?”"
+    },
+    {
+     "title": "Why I main Galeblade",
+     "text": "I know exactly how good I look from behind, because by then I'm behind you. And when the last runner limped in, I was at the door holding it open. Leaning. Attractively."
+    }
+   ],
+   "hint": "In the Orders alcove in the west wing."
+  },
+  "codex_chronoseer": {
+   "title": "Chronoseer",
+   "place": "Sun-Dial Astromancer",
+   "vow": "“I will tell you where the shadow falls. I will leave you free to move.”",
+   "brag": "“I'm not dodging. I've seen this one.”",
+   "grudge": "Oathbrokers, who keep suing them for things they have not done yet.",
+   "margin": {
+    "hand": "In the margin of the clasped codex, in an Oathbroker's hand",
+    "text": "You signed this before you wrote it."
+   },
+   "pages": [
+    {
+     "text": "Empty teaching place. A triangular mark appears in its dust whenever the abbey roof goes under."
+    },
+    {
+     "text": "On a crowded Solmere stair, a washer pinned a brass plate to the last dry step and drew the edge of the roof's shadow. At noon she found two lines. One belonged to the sun. The other lay exactly where the last child would have to put a foot to get clear of the evening tide. The washer sent the children home a different way. The second line faded. The school calls this its first successful prediction."
+    },
+    {
+     "title": "Read them across a field",
+     "text": "Two shadows. The second one moves first. A brass half-sun rises over one shoulder, the shadow pin above the hood. The rim of a blue sash shows one gold tick."
+    },
+    {
+     "text": "In the Court of the Second Shadow each lecture is given twice. The second time the benches are empty. Students listen from the roof and watch visitors sit where they had sat. On the water, Hold the sun briefly restores the roof in reflection. An answering clap rings the bell in that roof."
+    },
+    {
+     "title": "The teeth",
+     "text": "They charge you for a wound you have not had yet, and they are always very nice about the receipt. Eclipse echo records a spell's place. At its return the second Dawn Shelter can find someone quite different waiting to be healed, and the second blade can find you exactly where you were sure you'd be safe. No teacher on Dawnbreak currently offers that lesson."
+    },
+    {
+     "text": "Issen Tallow, alive and very much behind on her rent, is trying to date Enne's wrappers with the Noon Plate. Three trials have put them in the wrong order. Her students have started quietly moving the witnesses' chairs to make the prediction come out right. One has begun to do it before the first reading."
+    },
+    {
+     "text": "Oathbroker · “You broke our contract.”\n\nChronoseer · “Not until Thursday.”"
+    },
+    {
+     "title": "Why I'm waiting for this one",
+     "text": "I want to leave a kindness on a patch of ground and spend a whole turn watching a stranger work out it was for them. I also want to say told you before anything has happened."
+    }
+   ],
+   "hint": "In the Orders alcove in the west wing."
+  },
+  "codex_oathbroker": {
+   "title": "Oathbroker",
+   "place": "Covenant Inquisitor",
+   "vow": "“The way out of a promise will be written as large as the promise.”",
+   "brag": "“You agreed to this. Twice. Look at the back.”",
+   "grudge": "Chronoseers. Clause nine was perfectly good until somebody looked at Thursday.",
+   "margin": {
+    "hand": "In the margin of the clasped codex, in a Chronoseer's hand",
+    "text": "Clause nine will not survive Thursday."
+   },
+   "pages": [
+    {
+     "text": "Empty teaching place. The glass is clear enough to see where someone removed the second signature."
+    },
+    {
+     "text": "Solmere used to settle a loan by floating two halves of a wax seal in a cup. The first witness noticed that the lender kept a thumb against the borrower's half. She broke the bottom out of the cup. Every covenant lantern since has had clear glass underneath."
+    },
+    {
+     "title": "Read them across a field",
+     "text": "The contract unrolls, hits the floor and keeps going. A tall split collar keeps hot wax off the neck. A square lantern swings below a fan of seals. Boot and double quill advertise two different conditions."
+    },
+    {
+     "title": "The trick, stated plainly",
+     "text": "This Order wins fights by making you want to walk into them. Every trap is labeled, in large letters, with the way out beside it. You read it. You nod. You step in anyway, because the terms were excellent."
+    },
+    {
+     "text": "The Lower Cloister of Terms meets upstairs now. The novices hang bargains where both parties can see them and try to get out of one another's contracts before supper. A novice who cannot afford to refuse an offer may put an empty plate on the table. Proceedings stop until the plate is filled. Witness a wish by a resin seam and fireflies take the empty sockets in turn."
+    },
+    {
+     "title": "The craft in the old accounts",
+     "text": "A rival may decline the walk, withhold the second spell or spend the last action point before a collection. No payment is also an answer. Neither lantern seals nor the broker's lesson can open the Belfry."
+    },
+    {
+     "text": "Osa Dun, last witness sworn in the lower room before the tide covered its floor, set a seal under the rim of the Bottomless Cup. Today her successor Talve Roon is looking for the other signature on Merren Sill's order. He suspects the witness was paid in advance. His most distinguished colleagues hold that anything plainly displayed has been freely agreed. The poorest students always know where the plates are."
+    },
+    {
+     "text": "A Galeblade signs a road contract without reading it.\n\nTalve · “You owe me six eggs. Read the last line.”\n\nGaleblade · “Raw or boiled?”"
+    },
+    {
+     "title": "Why I'm waiting for this one",
+     "text": "Imagine winning the argument so thoroughly that they leave the exact square you hoped they'd leave, and thank you. Imagine their face when they turn the page over."
+    }
+   ],
+   "hint": "In the Orders alcove in the west wing."
+  },
+  "dossier_trivet": {
+   "title": "Trivet",
+   "place": "The one holding everything up",
+   "hint": "Something small has started following you. The wax-sleeve case has a card.",
+   "pages": [
+    {
+     "text": "Trivet is an egg cup with feet. It believes it is personally responsible for every building it has ever stood in.\nIt plants itself under a lintel, braces and trembles with effort. When you leave, it looks back, worried about who is holding the inn now."
+    },
+    {
+     "text": "Pim · “It thinks it's holding up the inn, bless it. Don't laugh! It's been there since supper. I told it the wall's stood two centuries. It looked at me like I was simple.”"
+    },
+    {
+     "title": "To look at",
+     "text": "Seven centimeters high, wider at the lip than the heel. Pearl-white shell. A tipped saucer lid worn like a hat, with a black wedge of shadow under it and two wet glints looking out. Three stubby feet like the cut ends of pegs."
+    },
+    {
+     "title": "To listen to",
+     "text": "One clack means mine. A rattle is a laugh. Lid shut and turned to the wall is a sulk."
+    },
+    {
+     "title": "How it arrived",
+     "text": "It climbed out of a white speck the first time your charm chimed, and set off to find something heavy. Pim put an egg in it. It guarded the egg for nine hours. He gave it a sardine tin to sleep in. It got underneath and held the bed up."
+    },
+    {
+     "title": "What it is for",
+     "text": "No stats, ever. It is off the floor, off the grid and never a target. Outside a fight it walks two steps behind you. When rewards are waiting it wedges itself under the lid of the chest and shakes until you have collected them. When a Golemsmith's Cairn lifts it onto one fist, Trivet braces, convinced it is carrying Cairn."
+    }
+   ],
+   "experts": [
+    {
+     "shore": "Dawnbreak",
+     "expert": "Pim",
+     "verdict": "“It's an egg cup. Watch. There, that's an egg in it. Proved!”",
+     "holds": "The inn door"
+    },
+    {
+     "shore": "Valdoria",
+     "expert": "Kip",
+     "verdict": "“That's come off my bridge. Loose fitting. Hand it in, please, and mind the step.”",
+     "holds": "The sleeping dog's end of the rope. Somebody has to"
+    },
+    {
+     "shore": "Solmere",
+     "expert": "Solla, then Dessa",
+     "verdict": "“Barnacle. Juvenile. Disappointing.” / “Half fare, then.” A passing Tide-Sentinel salutes it.",
+     "holds": "A drowned chimney, and so the abbey"
+    },
+    {
+     "shore": "Aethelwood",
+     "expert": "Ild",
+     "verdict": "“Oh, it's a very young nut! Hold it steady while I find a trowel.”",
+     "holds": "A monolith that is already floating"
+    },
+    {
+     "shore": "Frostspire",
+     "expert": "The Captain",
+     "verdict": "“That's a button. That is my button.”",
+     "holds": "An icicle"
+    },
+    {
+     "shore": "The Lanterns",
+     "expert": "Lio, forging papers",
+     "verdict": "T. Rivet, age nine, load-bearing.",
+     "holds": "The fourth lantern"
+    },
+    {
+     "shore": "Cinderreach",
+     "expert": "Tebb, reading the papers",
+     "verdict": "“Says here it's a rivet. Fine. Payroll's on Thursday.”",
+     "holds": "Old Hob's descending shoe. Old Hob changes stride"
+    },
+    {
+     "shore": "Mistveil",
+     "expert": "Siv",
+     "verdict": "“A resident! Somebody fetch the paint!” The pennant now reads Population, two.",
+     "holds": "The missing leg of Siv's stool"
+    },
+    {
+     "shore": "The Crown Spire",
+     "expert": "Len",
+     "verdict": "“A patient. One hour, lying down.”",
+     "holds": "The bed, for the full hour"
+    }
+   ]
+  },
+  "dossier_comfort": {
+   "title": "Comfort Lisle",
+   "place": "Underwriter, crossings and delays",
+   "hint": "Somebody at the pier has dried your boots. The wax-sleeve case has a card.",
+   "pages": [
+    {
+     "text": "Finishes your sentences, correctly. Has always just done it."
+    },
+    {
+     "text": "Comfort can pack a stranger's bag and leave out exactly the thing they were about to leave out. She pays small fares for people who look tired and writes them down as weather. She sells a line of wax answers for busy stations, and every one of them is accurate."
+    },
+    {
+     "text": "She is senior underwriter for the Tally Syndicate. She insures crossings against delay. Her office is a folding table on the pier, a kettle and a tray of wax. A boat kept waiting for a witness can lose the tide. A passenger on that boat can lose a day's wages. She is right about both."
+    },
+    {
+     "text": "“Your fare's paid, your boots are drying and they know you don't care for onions. No need to thank me, petal. You were about to, so I've put it down.”"
+    },
+    {
+     "title": "To look at",
+     "text": "A short, square oilskin cape over a long skirt split for boarding. One enormous round cork fare reel high on the left shoulder. A straight brass copying arm folded down the right forearm. Sour yellow outside, quilted blue inside, and she turns the dry side out for a wet child. Bare hands, very quick."
+    },
+    {
+     "title": "At the rail",
+     "text": "As the gangplank rocks she traps a rolling coin under one heel, tears a ticket against the reel and catches the next dripping cuff in a rag. When the queue runs out she dries the rail."
+    },
+    {
+     "title": "In this sleeve",
+     "text": "One fare slip stamped PAID, found in the toe of a boot somebody had dried for you. A crescent bite in the reel prints a gap in every wax rim. Find it once, then keep finding it."
+    }
+   ]
+  }
+ },
+ "scrolls": {
+  "scroll_1": {
+   "title": "A second occupation",
+   "place": "Silt Steps",
+   "note": "The Cloister Archivist's pattern, on linen. Fold the corner to put two ears on the hood.",
+   "needs": [
+    "L01",
+    "L02"
+   ],
+   "text": "Whoever has been issuing capes to dogs will please come down to the drying room and show me how to get one back. I have tried a piece of cheese. I have tried the little magnet from the forge, on the chance that the buckle was iron. I am now sitting on the floor beside an apprentice who says she made the cape and the buckle is bone. She has been here since breakfast. We can see four feet under the wet blue hem. From time to time a fifth comes out. The apprentice has started another cape. I have struck one very old mallet from the funeral list. We need something heavy to hold down the pattern while the puppies learn to walk."
+  },
+  "scroll_2": {
+   "title": "The reverse of the bill",
+   "place": "Sunken Belfry",
+   "note": "Kip's oilskin. Lift the square of sailcloth to see where rain failed to fall.",
+   "needs": [
+    "L03"
+   ],
+   "text": "I owe the Guild a square of cloth. The dog and I have discussed which of us should pay. On the first night I tied it over him and went down to grease the wheel. When I came up he had pulled the whole arrangement across the hole. On the second night I put a stone on each corner. He brought the stones down separately. This morning the clerk came out to measure the damage. She stood in my usual place under the wheel. Look at the dry patch in the drawing. You can make out her shoulders quite plainly. You can even see the ridiculous feather in her hat. Send the next piece with a hole for the feather, if you would, please."
+  },
+  "scroll_3": {
+   "title": "Returned to sender",
+   "place": "Frostspire Ice Citadel",
+   "note": "Orra's dispatch, rolled inside a mitten. Two sets of tracks cross the seam without meeting.",
+   "needs": [
+    "L07"
+   ],
+   "text": "Mother, the harbor office has sent back your parcel on the grounds that the house is moving too fast to accept delivery. The dog has had better luck. She took the parcel out to the edge of the ice and stood there with it until the tide turned. A door came past. She let that one go. Another came along with a patch of green paint low down where the old man used to kick it open with his hands full of fish. She put the parcel through the flap. I thought you might like to know that he has moved upstairs over the inn. He would like another parcel of those pepper biscuits. The first is doing six knots and gaining on us."
+  },
+  "scroll_4": {
+   "title": "A correction in fruit juice",
+   "place": "Four-Lantern Pagoda Sanctum",
+   "note": "The former teacher's market wrapper. The blank side faces out. The address never appears.",
+   "needs": [
+    "L08"
+   ],
+   "text": "Lio, you have sent me a list of the children who missed their dinner while I was away. I have sold a plum to every one of them this morning. One needed a ladder to reach my stall when I knew him last. Today he put the awning up for me without getting off his heels. I have wrapped your change in the list. Hold it over a warm bowl and you will see where somebody has been trying to get out through the bottom of my name. Please give her the small yellow plum from my garden. She has been keeping my place for years and I believe the only thing she has ever tasted is the gum on the backs of stamps."
+  }
+ },
+ "tomes": {
+  "tome_1": {
+   "title": "The length of a loaf",
+   "place": "Case B, a baker's road book",
+   "note": "Flour paste over blue sailcloth. A bread knife cut through all four sheets. Follow the slit with a finger to compare the drawings.",
+   "pages": [
+    {
+     "leaf": "L04",
+     "title": "Valdoria",
+     "text": "The first thing my mother taught me was how to steal a loaf from a locked bakery. Push a thin knife under the door and draw the mat towards you. In winter the baker puts a little loaf on the mat before he locks up. In summer he hangs it high because of the ants. I asked how I was to get it down in summer. She said if I was still stealing bread in summer she would have a word with the baker."
+    },
+    {
+     "leaf": "L04",
+     "title": "The scale",
+     "text": "I am the baker now. This winter a clerk brought me a list of houses that had eaten their seed. He wanted to know which doorsteps I had been leaving bread on. I asked him to put his arm through the hatch. He did. I rolled his sleeve up to the elbow, put it on the flour board and took a print. There was my mother's name, backwards, between his wrist and the first place his wife had mended his shirt."
+    },
+    {
+     "leaf": "L05",
+     "title": "Solmere",
+     "text": "At the abbey a wet pilot bought the whole tray before I could get my boots off. I followed her down to the kitchen to see how many people she meant to feed. She was there alone. She cut each loaf into six thick slices and put the heels in a basket by the door. In came a file of children with fishing lines. Each took a heel. By dusk the cook had a pan of fish and I had my boots off."
+    },
+    {
+     "leaf": "L06",
+     "title": "Aethelwood",
+     "text": "A girl with a bad knee ordered a loaf the length of a stair. I cut it to the size of the bottom step and carried it up myself. Halfway up I began arriving at the next step sooner than I expected. By the time I reached her door I had enough bread for two stairs and a landing. She took the landing in payment for showing me where to put the rest. The mat was hanging from a branch. It was summer."
+    }
+   ]
+  },
+  "tome_2": {
+   "title": "The measurements of a chair",
+   "place": "Cases D and E, Pim's order book",
+   "note": "Six sheets pinned to a chairmaker's full-size drawing. Open the fold and each speaker has drawn the same stool from a different height.",
+   "pages": [
+    {
+     "leaf": "L10",
+     "title": "A furnace sweeper",
+     "text": "Make the feet of iron, please. Wood catches here. Leave a little hollow in the bottom of each foot for the white stuff to get out. We have pulled up a stool after a long shift and found the whole street under it in white, down to the chipped stone outside the laundry. The laundress asked for a look. She bent right down and blew. All the little sheets stood out straight. She has asked me to put my stool somewhere else."
+    },
+    {
+     "leaf": "L11",
+     "title": "Siv",
+     "text": "I require a chair that can be seen from below. A pilot coming up through cloud has about one breath to decide whether to put the mast through my floor or go round. Paint a large eye on the bottom. Put the pupil a little to the left. There is a family living in the knot on the right and every time I paint over their front door they go out the back. The back is in the middle of my seat."
+    },
+    {
+     "leaf": "L12",
+     "title": "A cook's measurements, copied by Dessa",
+     "text": "Sit at the brake with your right hand on the lever. Now try to reach the bread. If you got it you are sitting where I sit. Move across one place and try again. That is where my sister sits. I should like a long seat on runners with a stop at either end. Give the left stop an extra inch for the wire on her spoon. Give the right one two inches. I have been trying the bread all morning."
+    },
+    {
+     "leaf": "L13",
+     "title": "A patient",
+     "text": "I had a chair like that once. My son made it at school and one leg was short. If I wanted to look out of the window I had to keep one heel on the floor. If I wanted to look at my son I let go. He used to come in very quietly to see how long it would take me to notice him. I could keep my heel down through most of a song. He was a terrible singer."
+    },
+    {
+     "leaf": "L14",
+     "title": "The joiner",
+     "text": "Sir, your order was for six chairs to go round a table. I made seven. You returned the seventh with a note about the width of the room. I have been to the room. I have drawn the table from the position in which I found myself after looking for a dropped screw. You will see that there is ample room for another chair. I should be obliged if you would ask the gentleman taking the minutes to move his knees."
+    },
+    {
+     "leaf": "L15",
+     "title": "Pim",
+     "text": "I have your bill for the seventh chair. I am paying it twice. The second payment is for advice. A traveler has brought me a drawing of a stool that came up out of the floor when they were tired. I would like to know how much of a person you have to measure to do a thing like that. I have had a carpenter here all week. So far we have managed a bench that gets longer when the door opens."
+    }
+   ]
+  }
+ },
+ "boards": {
+  "eggs": {
+   "name": "The Eggs",
+   "orders": "Galeblade and Hearthdruid",
+   "question": "Six eggs crossed the canopy. State their condition.",
+   "left": "Raw",
+   "right": "Boiled"
+  },
+  "gate": {
+   "name": "The Gate",
+   "orders": "Aegiswarden and Galeblade",
+   "question": "Who actually won that fight?",
+   "left": "The one standing",
+   "right": "The one behind them"
+  },
+  "door": {
+   "name": "The Door",
+   "orders": "Riftweaver and Golemsmith",
+   "question": "Where is Cairn?",
+   "left": "This half",
+   "right": "The other half"
+  },
+  "lid": {
+   "name": "The Lid",
+   "orders": "Briarhex and Hearthdruid",
+   "question": "What is in the pot?",
+   "left": "A letter",
+   "right": "Lunch"
+  },
+  "lawsuit": {
+   "name": "The Lawsuit",
+   "orders": "Chronoseer and Oathbroker",
+   "question": "When was the contract broken?",
+   "left": "Thursday",
+   "right": "It isn't Thursday yet"
+  }
+ }
+}

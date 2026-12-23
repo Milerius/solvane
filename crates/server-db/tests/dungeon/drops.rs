@@ -25,7 +25,7 @@ async fn start(
         },
         DropTerms {
             mob: BELFRY_DUNGEON,
-            rates: [10_000; 11],
+            rates: [10_000; server_db::SOURCES.len()],
             version: 5,
             digest: [42; 32],
         },

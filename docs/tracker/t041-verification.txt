@@ -1,0 +1,99 @@
+T-041   Wave 37   Success chest, nameplate ornaments and zero-dead-end Encyclopedia
+2026-12-23   feat/wave37-lore-gamification   ADR-0040
+Production baseline 9b7cd0c2abeea8dd08c8e6ec02d975c6709fd372
+
+python3 is blocked on this host, so recipes that call it ran under
+"uv run --no-project", as in Wave 35. No browser was opened and nothing was
+pushed.
+
+Required gates
+
+$ just pr-ready
+pr-ready PASS. 5 x 506 i18n keys, forbidden dashes 0, bare_allow 0,
+prod_unwrap 0, test_sleep 0, long_just 0, Rust 500 of 500 lines,
+frontend 450 of 450, fmt OK
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+Exit 0. No warnings.
+$ just wasm-build
+wasm-build OK (dist/client_web_bg.wasm = 785097 bytes <= 768 KiB)
+SHA-256 1de540bf8c83c5fd5dc28ca237507ad3d8c7f41dfa6e8eb967e2a8ea8f3f4d94
+Same size as the baseline, 1335 bytes below 786432. crates/client-web/src and
+crates/i18n have no change.
+$ cargo clippy --workspace --all-targets -- -D warnings
+Exit 0. No warnings.
+$ cargo test -p server-db -p server-zone -p sim-core -p client-web
+863 passed, 0 failed, 2 ignored. One server-db test was added afterwards.
+$ cargo test --workspace --no-fail-fast -- --test-threads=4
+1029 passed, 0 failed, 2 ignored, counting the xtask package from its rerun.
+See "Failures seen" for both runs that were not clean.
+$ node --test crates/client-web/*_test.mjs crates/client-web/static/js/*_test.mjs
+308 tests, 308 pass, 0 fail. 27 are new: success_chest 6, ornaments 5,
+encyclopedia_links 6, lore_pack 10.
+
+Further checks
+
+$ node --test crates/client-web/test/wasm_smoke.mjs
+10 of 10 on the published binary.
+$ LIVE_ZONE=1 node --test crates/client-web/test/{prestige_live,live_contracts}.mjs
+8 of 8 against a throwaway server. The client reader accepts the served ledger:
+90 Successes, 2650 points, 13 rungs, 30 titles, 14 ornaments, 5 hats. All five
+packs name each of them. The crawl opened 212 records (31 bestiary, 73 item,
+56 recipe, 10 zone, 42 lore) and found no dead end, no undefined and only
+numeric drop rates. The served bosses are Latchback and Bell-Archon.
+$ just statechart-all
+149 + 337824 + 5464 + 45738 + 69038 = 458213 states, 0 violations.
+$ just replay-formal
+PASS, 9 + 5 + 15 + 5 = 34.
+$ just kani
+40 of 40 harnesses, 0 failures.
+$ just lean-check
+17 jobs, 0 sorry.
+$ just formal-sync
+Formal snapshot matches all 303 recorded files. It rejected 20 before the audit.
+just mutants-sim was not repeated. crates/sim-math has no change.
+
+Negative controls
+
+The chest model lost its single payout, its point threshold and its paid check
+in turn. Each gave a counterexample. Its 9 states replay on SQLite.
+Eight defects were planted in a scratch copy of server-db, one at a time.
+  second claim pays again                caught
+  locked cosmetic can be worn            caught
+  locked Success can be claimed          caught
+  page files without its evidence        caught
+  room guest also pays in the fight      missed, then caught
+  Ring lesson keepsake pays every win    caught
+  room guest pays in the Crypt           caught
+  signed plan of any length accepted     caught
+The miss led to a_lesson_pays_once_and_a_room_guest_never_pays_in_the_fight.
+The scratch copy passed again after the last restore and was deleted.
+
+Failures seen
+
+- replay-formal did not compile at first. Its scratch tree lacked data/lore,
+  which the server now embeds. replay/zone.py links the data folder.
+- One default parallel run of the workspace lost
+  reconnect_and_retry_a_failed_victory_commit_exactly_once with Elapsed(()) at
+  a load of 38. The Wave 35 receipt lists the same test and cause. It passed 20
+  of 20 alone and the zone binary passed 3 of 3 with four threads.
+- The run with four threads lost
+  pbr_release_publishes_only_versioned_objects_without_a_transcoder because
+  that shell had no python3. The xtask package passed 14 of 14 with one.
+- [U] ignored the page it was asked to open on its first use by a character.
+  The wardrobe test found it. Fixed.
+
+Artwork
+
+All 14 ornaments, 5 hats and the chest in each state were rendered from
+ui/ornaments.js to one sheet with WebKit and inspected.
+
+Known limits
+
+- Layout, motion and the world nameplate need a review in the running game on
+  both renderers. This wave was not allowed to open a browser.
+- The nameplate mirrors the exploration camera and can drift by a few pixels
+  while it eases. Other players do not see it yet.
+- 63 Successes and 18 pages wait for chapters which have not shipped.
+- One of the nine quiet beats has shipped. The others need their scenes to
+  emit QuietScene.

@@ -109,6 +109,9 @@ export function startFrames(game,hud,updateCombat,updateCrowd) {
       if(hud.deck?.frame) run('rehearsal',hud.deck.frame,time);
       run('glyphs',glyphs);
       if(hud.stables) run('stables',hud.stables.frame,time);
+      if(hud.chest) run('chest',hud.chest.frame);
+      if(hud.plates) run('nameplate',hud.plates.frame);
+      if(hud.library) run('library',hud.library.frame,time);
       run('combat',updateCombat);
     }
     run('crowd',updateCrowd,time);

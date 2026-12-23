@@ -11,17 +11,41 @@ use kernel::CharId;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
 
+/// Counter labels, verbatim from Volume 03 of the lore canon.
+#[rustfmt::skip]
+const LABELS: [(&str, &str); 15] = [
+    ("Meadow Down", "The mother bird wants it back. She has been very clear about this."),
+    ("Bridge Bell", "Fitted to a seed cart so the farmer could count his rows from bed."),
+    ("Dew Filament", "Wind it round your finger. By lunch it has gone, and your finger is clean."),
+    ("Echo Shell", "Hold it to your ear. Be polite. It is doing the same to you."),
+    ("Tally Brass", "Off a retired Warden. One family used it as a doorbell for a hundred years."),
+    ("Muted Bronze", "Strike it as hard as you like. Somebody finally told it to rest."),
+    ("Reef Thread", "Hang it wet between two fingers. The sag will tell you where to step."),
+    ("Sap Braid", "Still sticky. The branch it came from has sent someone to ask how it's doing."),
+    ("Resonant Pearl", "It remembers the sound of the chest lid closing, and jumps a little every time."),
+    ("Chiming Amber", "There is an ant inside, mid-step. When it chimes, you would swear the foot moves."),
+    ("Silent Crypt Key", "Smells of old tool oil. Turns without a sound, which is frankly showing off."),
+    ("Bell Belfry Key", "Whichever pocket you put it in, that was the wrong pocket. Try your boot."),
+    ("Sun-Dew Field Tonic", "Stains the cork amber, then your tongue, then your reputation for sensible drinking."),
+    ("Saltleaf Tonic", "Leaves a tide line in the bottle. High water was about when you made that face."),
+    ("Boss Relic Token", "The notch is deep enough to count in mittens. Somebody counted in mittens."),
+];
+
+fn label(name: &str) -> &'static str {
+    LABELS.iter().find(|l| l.0 == name).map_or("", |l| l.1)
+}
+
 fn catalog_items() -> Vec<Value> {
     let mut items: Vec<_> = auth::ITEM_CATALOG.iter().map(|item| json!(item)).collect();
     items.extend(server_db::WORKSHOP_ITEMS.map(|(id, name, kind)| {
         json!({
             "id":id,"name":name,"kind":kind,"slot":null,"piece_index":0,"rarity":"common",
-            "stats":auth::StatBlock::default(),"drop_region":null,"desc":name
+            "stats":auth::StatBlock::default(),"drop_region":null,"desc":label(name)
         })
     }));
     items.extend(server_db::CHEST_MATERIALS.map(|(id,name,rarity,substitute)| {
         json!({"id":id,"name":name,"kind":"material","slot":null,"piece_index":0,"rarity":rarity,
-            "stats":auth::StatBlock::default(),"drop_region":null,"desc":name,"substitute_for":substitute})
+            "stats":auth::StatBlock::default(),"drop_region":null,"desc":label(name),"substitute_for":substitute})
     }));
     items.retain(|v| v["kind"] != "gear");
     items.extend(super::equipment::gear());
@@ -36,7 +60,7 @@ fn catalog_items() -> Vec<Value> {
         ("sap_braid", "Sap Braid"),
     ] {
         items.push(
-            json!({"id":format!("mat_{id}"),"name":name,"kind":"material","rarity":"common"}),
+            json!({"id":format!("mat_{id}"),"name":name,"kind":"material","rarity":"common","desc":label(name)}),
         );
     }
     items
@@ -89,7 +113,10 @@ pub(super) async fn recipes() -> Result<Cached, StatusCode> {
     RECIPES.get(|| auth::CRAFT_RECIPES)
 }
 
-fn selected_id(account: &auth::Account, params: &BTreeMap<String, u64>) -> Result<CharId, Failure> {
+pub(super) fn selected_id(
+    account: &auth::Account,
+    params: &BTreeMap<String, u64>,
+) -> Result<CharId, Failure> {
     params
         .get("character_id")
         .copied()

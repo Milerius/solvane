@@ -38,6 +38,47 @@ const RIDERS: [(&str, &str); 4] = [
     ("Barkskin", "Gain 6 shield beside an ally."),
 ];
 
+/// One line per panoply piece, verbatim from Volume 03 of the lore canon.
+#[rustfmt::skip]
+const LINES: [(&str, &str); 36] = [
+    ("Thistledown Cap", "The nest came down with the cap. Its owner followed, scolding, all the way to breakfast."),
+    ("Hopstep Boots", "One sole wore smooth climbing the same tree. The mother kept throwing the cap back down."),
+    ("Pollen Sash", "Four hungry beaks appeared in the lining just as the judge called for a quiet room."),
+    ("First Chime", "We fitted four little leg bands. The pebble in the nest has started asking for one."),
+    ("Helm Sun Crest", "The guard bent the crest to point at the inn. It works until he turns round."),
+    ("Crescent Blades", "In fog the left blade whistles. The pup at the inn joins in, with no technique."),
+    ("Warden Cape", "A dog drew this map in mud. Every street in the village goes under a table."),
+    ("Dawnbreak Boots", "Four paw prints end beside the little bed. The boots stayed on guard until morning."),
+    ("Astral Crown", "A pearl slipped below the other stars. The apprentice asked the jeweler to leave it there."),
+    ("Spirit Orb", "Breathe on it and it warms. The nursery has drawn a face in it every morning."),
+    ("Guild Mantle", "A child chalked a sum across the hem. Six sailors kept it dry in a gale."),
+    ("Sun-Dew Amulet", "The divers paid their youngest surveyor in cake. She missed the abbey floor by one spoon."),
+    ("Crypt Belt", "Twenty notches, one for every rung, and a daughter counting aloud until he answered."),
+    ("Echo Ring", "The old mender tapped every rung twice. One tap came back from inside his own pocket."),
+    ("Mender Boots", "For thirty years the toes faced the shaft. Tonight he pointed them at the kitchen."),
+    ("Resonance Breastplate", "When he hung it up for good, somebody downstairs unlaced a very heavy pair of boots."),
+    ("Ranger Hood", "Six months of flour dust hid the forest. A shower brought back every path but one."),
+    ("Vanguard Belt", "The smallest buckle in the Watch came off the flour sack she carried to her interview."),
+    ("Vanguard Greaves", "She polished one knee crawling under the span. The other still bears the mill cat's scratches."),
+    ("Watch Knot", "Her fingers stopped halfway down the gloves. She tied the empty ends together around the line."),
+    ("Bell Hammer", "She rang until both palms bled. At the mill they danced to the change of shift."),
+    ("Sun Buckler", "She flashed sunlight into the bakery. Nine streets came running with buckets and found the rope."),
+    ("Astral Staff", "They sawed a tide reader's staff short to fit the wheel. The offcut came up waving."),
+    ("Aegis Tower", "Nine names chalked on the back. She held the door until she had rubbed out nine."),
+    ("Rune Pack", "The pack came up light. Inside, a child's drawing showed exactly where the last man lay."),
+    ("Carillon Breastplate", "Some careful hand scratched an upward arrow beside his name. He wore it against his skin."),
+    ("Eddy Crook", "She hooked the roof beam to steady herself. The whole abbey leaned in for the question."),
+    ("Salt-Skip Boots", "The groom planted both feet on the ceiling to keep the bouquet inside the last bubble."),
+    ("Foam Seal", "One wedding ring arrived in a cup of air. The smallest guest swallowed it by mistake."),
+    ("Ebb Loop", "Three divers offered the crab a better ring. It held out for a piece of cake."),
+    ("Wake Silk", "Two names run the length of the train. Twenty-seven fish signed as witnesses in tiny bites."),
+    ("Amber Bough", "We left the postman an arrow cut into a branch. By spring it pointed straight up."),
+    ("Heartwood Cuirass", "They took the lintel when they moved. The children can still stand against their father's chest."),
+    ("Sun-Graft Belt", "Once this strap went round the kitchen. Then the kitchen put out a breakfast room."),
+    ("Canopy Maul", "Half the village hung from the handle. The last peg came loose when somebody sneezed."),
+    ("Resonance Shard", "Set the little doorstone down anywhere. By supper the ants will have found the new pantry."),
+];
+
 pub(super) fn extend(v: &mut Value) {
     v["catalog_rev"] = json!(REV);
     v["slots"] = json!(
@@ -109,8 +150,8 @@ pub(super) fn gear() -> Vec<Value> {
             let s = g.stats;
             let desc = if s.riders > 0 {
                 RIDERS[s.riders.trailing_zeros() as usize].1
-            } else if let Some(i) = g.set {
-                PANOPLIES[i].name
+            } else if let Some(line) = LINES.iter().find(|l| l.0 == g.name) {
+                line.1
             } else if slot == 11 {
                 "Rideable mount"
             } else {
@@ -145,6 +186,8 @@ pub(super) fn sources() -> Vec<Value> {
             let (condition, chance_bp) = match (key, mode) {
                 ("amulet_unrung_heart", _) => ("Tier 3 Unowned", 200_u16),
                 (_, "replay") => ("Final Chest", 10000),
+                (_, "room") => ("Final Chest", 5000),
+                (_, "lesson") => ("First Victory", 10000),
                 _ => ("Victory", 10000),
             };
             json!({"zone_id":zone,"family_id":family,"encounter_ids":mobs,"kind":kind,

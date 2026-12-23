@@ -3,6 +3,7 @@
 /dist
 /data/*
 !/data/content/
+!/data/lore/
 !/data/scripts/
 /assets/blender/
 /assets/runtime/audio/voices/*.m4a

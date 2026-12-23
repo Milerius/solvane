@@ -125,6 +125,15 @@ impl FreeWorldActor {
                 });
                 let _ = reply.send(live && !self.accounts.runtime.draining.load(Ordering::Acquire));
             }
+            Event::Reach {
+                owner,
+                epoch,
+                saved,
+                sites,
+                reply,
+            } => {
+                let _ = reply.send(self.stands_at(owner, epoch, saved, &sites));
+            }
             Event::Craft {
                 owner,
                 epoch,

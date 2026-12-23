@@ -29,6 +29,8 @@
 <link rel="stylesheet" href="./css/spellbook.css?v=32">
 <link rel="stylesheet" href="./css/timeline.css?v=32">
 <link rel="stylesheet" href="./css/plates.css?v=32">
+<link rel="stylesheet" href="./css/prestige.css?v=32">
+<link rel="stylesheet" href="./css/grimoire.css?v=32">
 </head>
 <body data-screen="auth">
 <template id="slot-symbols"></template>
@@ -40,6 +42,7 @@
  <span>Skip <kbd>Space</kbd> <kbd>Esc</kbd></span>
 </button>
 <div id="zone-arrival" role="status" hidden></div>
+<div id="hero-plate" aria-hidden="true" hidden></div>
 <template id="slot-dialogs"></template>
 <header>
  <section id="location" class="row">
@@ -91,6 +94,7 @@
  <div id="prompts">
  <div id="toast" role="status" hidden></div>
  <div id="story-steps" hidden></div>
+ <button id="lore-read" hidden><kbd>R</kbd><span id="lore-read-label"></span></button>
  <button id="interact" hidden><kbd>E / F</kbd><span id="action-label"></span></button>
   <div id="spell-inspect">
  <div id="spell-tip" role="tooltip" hidden>
@@ -251,6 +255,18 @@
  </button>
 </nav>
  <div id="hero-xp" class="gauge" role="progressbar" data-label="hud_xp"><i></i><span data-key="hud_xp"></span><b></b></div>
+ </div>
+ <button id="quick-claim-chest" aria-controls="quick-claim-drawer" aria-expanded="false" hidden>
+  <span id="chest-art"></span><b id="chest-count" hidden></b>
+ </button>
+ <aside id="quick-claim-drawer" role="dialog" aria-labelledby="drawer-title" hidden>
+  <div class="row"><h2 id="drawer-title"></h2><button id="drawer-close">×</button></div>
+  <div id="drawer-list"></div>
+  <div id="drawer-note" role="status"></div>
+  <div class="row"><button id="drawer-claim"></button><button id="drawer-ledger"></button></div>
+ </aside>
+ <div id="world-success-toast" hidden>
+  <div id="success-news" role="status"></div><button id="success-news-claim"></button>
  </div>
 </footer>
 <div id="stream-error" class="plate" data-key="stream_error" role="alert" hidden></div>

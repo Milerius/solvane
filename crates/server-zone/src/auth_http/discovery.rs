@@ -1,5 +1,6 @@
 //! Public world guide and authenticated personal Success ledger.
 mod atlas;
+mod field_book;
 mod tactics;
 pub(super) use atlas::dawnbreak;
 
@@ -248,7 +249,7 @@ fn drops(kind: MobKind, champion: bool, packs: &[Value]) -> Vec<Value> {
         list.push(json!({"condition":condition,"region":name,"pack_ids":ids,"percent":100,"rotation":rotation,
             "rule":"One personal drop. Start at prior wins modulo four and skip owned pieces.","fallback":fallback}));
     }
-    if matches!(kind, MobKind::Latchback | MobKind::BellArchon) {
+    if field_book::is_boss(kind) {
         let crypt = kind == MobKind::Latchback;
         list.push(json!({"condition":"Resonance final chest","percent":100,
             "items":[{"id":"mat_ley_herb","base_count":if crypt{2}else{4}}],
@@ -297,11 +298,13 @@ fn monster(k: MobKind, champion: u8, name: &str, packs: &[Value]) -> Value {
         _ => id,
     };
     let [solar, tide, gale, root] = k.resistances();
+    let (blurb, habit) = field_book::notes(k, champion);
     json!({"id":if champion==0{id}else{16+usize::from(champion)},"kind":id,"family_id":key,
         "is_archmonster":champion!=0,"archmonster":champion,"name":name,"name_key":k.name_key(255,true),
         "level_range":band,"zone_id":zone,"hp":k.stats(true).0,"follower_hp":k.stats(false).0,
         "resists":{"solar":solar,"tide":tide,"gale":gale,"root":root},"ai_archetype":format!("{:?}",k.archetype()),
-        "spells":tactics::kit(k),"audio_kind_id":audio_kind,"audio_family":audio,"lore":lore,"drops":drops(k,champion!=0,packs)})
+        "spells":tactics::kit(k),"audio_kind_id":audio_kind,"audio_family":audio,"lore":lore,
+        "is_boss":field_book::is_boss(k),"lore_blurb":blurb,"behavior_note":habit,"drops":drops(k,champion!=0,packs)})
 }
 
 fn patrol_profile(m: sim_core::MobSnapshot) -> Option<Value> {
@@ -403,15 +406,17 @@ pub(crate) fn base_guide() -> (Value, Value) {
     let packs = profiles(&patrols);
     guide["districts"] = json!(
         [
-            ("A", [1, 5]),
-            ("B", [1, 5]),
-            ("C", [5, 9]),
-            ("D", [5, 9]),
-            ("E", [5, 9]),
-            ("F", [8, 12]),
-            ("G", [12, 15])
+            ("A", "Sun-Bell Citadel & Awakening Dais", [1, 5]),
+            ("B", "Windmill Terraces & Sun-Dew Brook", [1, 5]),
+            ("C", "Whispering Blossom Grove", [5, 9]),
+            ("D", "Limestone Quarry & Forge Terrace", [5, 9]),
+            ("E", "Resonance Amphitheater & Training Yard", [5, 9]),
+            ("F", "Sunken Cloister & Silent Crypt Courtyard", [8, 12]),
+            ("G", "Sky-Harbor Village, Inn & Dawn-Skiff Docks", [12, 15])
         ]
-        .map(|(id, band)| json!({"zone_id":"dawnbreak","id":id,"level_range":band}))
+        .map(|(id, name, band)| {
+            json!({"zone_id":"dawnbreak","id":id,"name":name,"level_range":band})
+        })
     );
     guide["families"] = json!(FAMILIES.map(|(id, name, zone, panoply, lore)| {
         let live = server_db::PANOPLIES.iter().any(|set| set.id == panoply);

@@ -29,7 +29,9 @@ const hooks = registerHooks({
 after(() => hooks.deregister());
 
 const originalGlobals = new Map();
-afterEach(() => {
+afterEach(async () => {
+  // Let background reads settle while their document still exists.
+  for (let i = 0; i < 3; i++) await flush();
   for (const [key, descriptor] of originalGlobals) {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
     else delete globalThis[key];
@@ -47,7 +49,7 @@ async function loadFrontend(env) {
   fixtureId++;
   const modules = ['state', 'mounts', 'ui/stables', 'api', 'assets', 'session', 'ui/bestiary', 'ui/hud', 'ui/character', 'ui/combat',
     'ui/order_profile', 'ui/spell_rules', 'ui/spell_grid', 'ui/spell_art', 'ui/spell_rehearsal',
-    'ui/compass', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/packs', 'ui/timeline', 'ui/plates', 'ui/states', 'ui/inspection', 'ui/fight_controls', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
+    'ui/compass', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/packs', 'ui/timeline', 'ui/plates', 'ui/states', 'ui/inspection', 'ui/fight_controls', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/ornaments', 'ui/prestige', 'ui/success_chest', 'ui/wardrobe', 'ui/nameplate', 'ui/grimoire', 'ui/library', 'ui/links', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
   const loaded = await Promise.all(modules.map(file => import(staticRoot + file + '.js?v=32')));
   return Object.assign({}, ...loaded);
 }
@@ -157,6 +159,13 @@ function parseElements(root, content, ids = new Map()) {
   }
 }
 
+// Panels mount ids of their own after boot and replace them on every paint.
+function mounted(body, id) {
+  const el = [...body.descendants()].find(el => el.id === id);
+  if (el) Object.defineProperty(el, 'isConnected', { configurable: true, get: () => [...body.descendants()].includes(el) });
+  return el;
+}
+
 function markup() {
   const ids = new Map(), body = new Element('body');
   parseElements(body, html.split('<body data-screen="auth">')[1].split('<script')[0], ids);
@@ -164,7 +173,7 @@ function markup() {
   ids.get('language').value = 'en';
   return { body, querySelector: selector => selector.startsWith('dialog[open]') ?
     [...ids.values()].find(el => el.tag === 'dialog' && el.open && (!selector.includes(':not') || !el.classList.contains('atelier-panel'))) : body.querySelector(selector),
-    getElementById: id => ids.get(id), createElement: tag => new Element(tag),
+    getElementById: id => ids.get(id) ?? mounted(body, id), createElement: tag => new Element(tag),
     createElementNS: (_, tag) => new Element(tag),
     querySelectorAll: selector => selector.startsWith('#mmorpg-dock') ? ids.get('mmorpg-dock').children : body.querySelectorAll(selector) };
 }
@@ -226,9 +235,30 @@ for(const q of quests.filter(q=>q.chapter===0)) {
     S4:['lift_weight','lift_pin'],S5:['echo_wisp'],S6:['lamp_wick','lamp_oil']}[part]??[]).map(k=>['dawnbreak_'+k,1]);
 }
 
+// The served pack: a language laid over English, plus where each page is kept.
+const overlay = (base, over) => {
+  if (over === undefined) return base;
+  if (!base || typeof base !== 'object') return over;
+  return Array.isArray(base) ? base.map((row, i) => overlay(row, over[i])) :
+    Object.fromEntries(Object.keys(base).map(key => [key, overlay(base[key], over[key])]));
+};
+const sites = [
+  { id: 'ring_rail', space: 'Dawnbreak', x: 1.25, z: -13.25, reach: 3, docs: ['L01'] },
+  { id: 'case_a', space: 'ShrineInterior', x: -11.25, z: -4.75, reach: 3, docs: ['L01', 'L02', 'L03'] },
+  { id: 'lectern', space: 'ShrineInterior', x: -7.75, z: 1.25, reach: 3, docs: ['era_1', 'era_2', 'era_3', 'era_4'] },
+  { id: 'wax_case', space: 'ShrineInterior', x: -7.75, z: -1.25, reach: 3, docs: ['dossier_trivet', 'dossier_comfort'] },
+  { id: 'kitchen_hatch', space: 'ShrineInterior', x: -3.25, z: 8.25, reach: 3, docs: [] }
+];
+function lorePack(code) {
+  const file = lang => JSON.parse(read('../../data/lore/locales/' + lang + '.json'));
+  return { ...overlay(file('en'), file(code)), untranslated: code === 'en' ? [] : ['era_1'], sites };
+}
+
 async function fixture(initial = hero, space = 0, items = catalog, spellbook, overrides = {}) {
   const document = markup(), calls = [], saves = [], observers = [], replies = [];
   const get = document.getElementById;
+  // Prestige has its own queue, so the chest never eats another panel's reply.
+  const prestige = { calls: [], replies: [], book: null };
   const travel = [], uploads = [], textures=[], zoneRequests=[], crypt=[];
   const game = { space: () => space,
     local_map_id: () => ['continent', 'shrine', 'dawnbreak'][game.space()],
@@ -252,6 +282,14 @@ async function fixture(initial = hero, space = 0, items = catalog, spellbook, ov
       const file = url.slice(8).split('?')[0];
       const bytes = readFileSync(new URL('../../../assets/runtime/' + file, import.meta.url));
       return { ok: true, arrayBuffer: () => Uint8Array.from(bytes).buffer };
+    }
+    if (url.startsWith('/api/lore/pack/')) return { ok: true, json: () => lorePack(url.split('/').at(-1)) };
+    if (/^\/api\/(successes|prestige|lore)\b/.test(url)) {
+      prestige.calls.push({ url, method, auth: headers.Authorization, body: body && JSON.parse(body) });
+      const reply = await (prestige.replies.shift() ?? prestige.book);
+      if (reply instanceof Error) throw reply;
+      if (!reply || reply.refused) return { ok: false, status: reply?.refused ?? 503, text: () => reply?.reason ?? 'accounts_unavailable' };
+      return { ok: true, json: () => structuredClone(reply) };
     }
     calls.push({ url, method, auth: headers.Authorization, body: body && JSON.parse(body) });
     const data = await (url === '/api/catalog' ? items : url === '/api/spells' ? spellbook : url === '/api/quests' ? { quests, workshops, npcs, silent_crypt:{level:4,rehearsal_level:2} } : replies.shift());
@@ -279,7 +317,7 @@ async function fixture(initial = hero, space = 0, items = catalog, spellbook, ov
   hud.enter();
   await flush();
   get('char-modal').show();
-  return { get, hud, game, state, saves, startup, calls, observers, app, replies, env, travel, uploads, textures, zoneRequests, crypt };
+  return { get, hud, game, state, saves, startup, calls, observers, app, replies, env, travel, uploads, textures, zoneRequests, crypt, prestige };
 }
 
-export { fixture, hero, helm, herb, crown, recipe, catalog, quests, read, html, css };
+export { fixture, lorePack, hero, helm, herb, crown, recipe, catalog, quests, read, html, css };

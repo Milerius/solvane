@@ -96,6 +96,14 @@ pub(super) enum Event {
         Option<auth::SessionClaims>,
     ),
     RevokeAccount(AccountId, u64),
+    /// Is this live hero standing at any of these places?
+    Reach {
+        owner: AccountId,
+        epoch: u64,
+        saved: CharId,
+        sites: Vec<(SpaceId, (i32, i32))>,
+        reply: oneshot::Sender<bool>,
+    },
     ChatPermission {
         owner: AccountId,
         epoch: u64,

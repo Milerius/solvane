@@ -2,6 +2,11 @@ import { atelierWindows, blockingDialog } from './atelier_wm.js?v=32';
 import { audioKind } from '../audio/foley.js?v=32';
 import { encyclopedia } from './encyclopedia.js?v=32';
 import { achievements } from './achievements.js?v=32';
+import { prestige } from './prestige.js?v=32';
+import { successChest } from './success_chest.js?v=32';
+import { prestigePages } from './wardrobe.js?v=32';
+import { heroPlates } from './nameplate.js?v=32';
+import { library } from './library.js?v=32';
 import { speechPlayer } from './speech.js?v=32';
 import { environment } from './environment.js?v=32';
 import { arrivalCamera, dialogueCamera } from './cinematics.js?v=32';
@@ -31,6 +36,7 @@ function worldHud(game,record,audio) {
     if(event.target.closest('button[aria-controls]')) bus.emit('AudioCue','ui_parchment');
   });
   const requests=characterRequests(game,render,record), actions=sheetActions(game,requests);
+  const store=prestige(game,requests), plates=heroPlates(game,store);
   const speech=speechPlayer(game,audio,requests.visit);
   const preview=itemPreview(game), focus=dialogueCamera(game,speech);
   const atelier=atelierWindows({
@@ -84,6 +90,8 @@ function worldHud(game,record,audio) {
     heroSheet(hero,actions.allocate,actions.busy);
     equipment.render(hero);
     stables.render();
+    store.sheet();
+    plates.paint();
     quests.paint();
     if(!fighting()) void deck();
   }
@@ -114,6 +122,10 @@ function worldHud(game,record,audio) {
   }
   function enter() {
     requests.enter();
+    store.enter();
+    chest.enter();
+    shelves.enter();
+    plates.enter();
     rewards.resetRewards();
     actions.reset();
     equipment.reset();
@@ -132,13 +144,23 @@ function worldHud(game,record,audio) {
     void ensureCatalog();
   }
   get('language').addEventListener('change',render);
-  const guide=encyclopedia(preview,atlas);
+  const guide=encyclopedia(preview,atlas,store);
+  const register=achievements(game,requests,openMonster,store), pages=prestigePages(store,register);
+  const shelves=library(game,store,guide.target);
+  function openSuccesses(page) {
+    pages.open(page);
+    return register();
+  }
+  const chest=successChest(store,()=>{
+    get('achievements-modal').showModal();
+    return openSuccesses(0);
+  });
   function openMonster(monster) {
     get('achievements-modal').close();
     get('encyclopedia-modal').showModal();
     return guide(monster);
   }
-  return {deck,atelier,sky,arrival,speech,accept:quests.accept,encyclopedia:guide,achievements:achievements(game,requests,openMonster),
+  return {deck,atelier,sky,arrival,speech,accept:quests.accept,encyclopedia:guide,achievements:openSuccesses,prestige:store,chest,plates,library:shelves,
     inspect:openMonster,...requests,...rewards,dungeon,focus,preview,story,workshop,atlas,glyphs,stables,enter,render,record,ensureCatalog,talk:quests.talk,equipment,busy:actions.busy};
 }
 function worldOverlays(game,hud,chat) {

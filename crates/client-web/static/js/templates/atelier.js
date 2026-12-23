@@ -102,6 +102,7 @@ const codex=`<div class="book" id="journal">
  <article class="folio" id="chapter"></article>
 </div>`;
 const inventory=`<div id="paperdoll">
+ <div id="sheet-plate" hidden></div>
  <div class="line identity">
   <span class="order-seal" id="sheet-crest"></span>
   <div class="fill"><strong id="sheet-name"></strong><small id="sheet-title" hidden></small><small id="sheet-order"></small><small id="gear-delta" hidden></small></div>

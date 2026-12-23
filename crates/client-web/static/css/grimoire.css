@@ -1,0 +1,60 @@
+/* Cross-references of all five Encyclopedia tabs */
+.link-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px}
+.link-row>small{color:#79ded0;font:650 11px/1.35 system-ui;letter-spacing:.04em;margin-right:3px}
+body[data-screen="world"] :is(#guide-results,#lore-pages) .link-chip{width:auto;min-height:26px;margin:0;padding:3px 9px;border-radius:14px;
+ font:600 12px/1.3 system-ui;white-space:normal;text-align:left;color:#ffe2a6;background:#0a2630;border:1px solid #8b734b}
+body[data-screen="world"] :is(#guide-results,#lore-pages) .link-chip:hover{border-color:#ffd98b;background:#1c4248}
+#guide-results .link-chip:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.folio-card .preview-gear{order:9}
+.beast-bio .link-row{margin:4px 0;color:var(--muted)}
+.beast-dossier>.link-row{margin-top:14px}
+.beast-note{margin:7px 0 0;color:#c9d8d6;line-height:1.45}
+.boss-star{font-size:16px;margin-left:auto;color:#ff8a6c;text-shadow:0 0 10px #e74b4eaa}
+.dungeon-entry{display:grid;gap:7px;width:100%;padding:10px;border:1px solid var(--hair);border-radius:7px;background:#04172155}
+.dungeon-entry h3{margin:0}
+#guide-back{flex:none;width:34px;font-size:20px}
+@media(prefers-reduced-motion:no-preference){
+ #guide-results .located{animation:found-pulse 1.1s ease-out 2}
+ @keyframes found-pulse{0%,100%{outline-color:var(--bronze)}35%{outline:3px solid #ffdf93;box-shadow:inset 0 0 40px #ffd17f55,0 0 22px #ffd17f66}}
+}
+
+/* Tab 5 and the shelves in the west wing */
+.wide{grid-column:1/-1}
+#guide-results .lore-heading{margin:14px 0 2px;padding-bottom:6px;border-bottom:1px solid #b9996155;font:600 20px var(--serif);color:#ffe4af}
+.lore-card[data-state=unread]{background:linear-gradient(145deg,#10272f,#081921 75%);border-style:dashed;border-color:#4a6266}
+.lore-card[data-state=unread]>p{font-style:italic;color:#b7c9c6}
+.lore-card>.link-row{margin-top:auto;padding-top:6px}
+.lore-leaf{display:grid;gap:9px;width:100%}
+.lore-body p,.lore-oath,.lore-reverse p{margin:0 0 8px;font:17px/1.48 var(--serif);color:#efe9d6;user-select:text}
+.lore-body h4,.lore-experts h4,.lore-reverse h4{margin:0 0 6px;font:600 17px/1.25 var(--serif);color:#f6d79a}
+.lore-oath small{display:block;margin-bottom:2px}
+.lore-leaf blockquote{margin:0;padding:7px 12px;border-left:2px solid #c98f3f;font:italic 16px/1.4 var(--serif);color:#f0d9ac}
+.lore-leaf blockquote small{display:block;margin-top:4px;font-style:normal;color:#9cc7bf}
+.lore-leaf>.trivet{width:74px;height:86px;justify-self:center}
+.lore-leaf>.ornament{width:min(260px,100%);height:auto;justify-self:center}
+.lore-turn{display:flex;align-items:center;justify-content:center;gap:12px;font-size:12px}
+body[data-screen="world"] .lore-turn button{width:38px;min-height:32px;margin:0;padding:0;font-size:20px}
+.lore-experts{display:grid;gap:7px}
+.lore-experts>div{padding:7px 10px;border:1px solid var(--hair);border-radius:6px;background:#04172166}
+.lore-experts strong,.lore-experts small{display:block}
+.lore-experts p{margin:3px 0;font:16px/1.4 var(--serif)}
+.lore-rail{display:grid;gap:9px;justify-items:center;padding:14px;border:1px solid #9f7b45;border-radius:9px;
+ background:linear-gradient(#4b2f1a,#2a1a0f);box-shadow:inset 0 2px 8px #0008}
+.lore-hooks{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.lore-hooks .hook{display:grid;place-items:center;min-width:32px;height:40px;padding:0 5px;border-radius:4px;color:#8d6f49;font:600 22px var(--serif);background:#1c110a}
+.lore-hooks .gilt{color:#ffe09a;text-shadow:0 0 9px #ffb84c88}
+.lore-rail small{color:#eed9ae}
+.lore-reverse{max-width:760px;padding:16px 20px;border-radius:6px;background:#efe3c4}
+.lore-reverse p,.lore-reverse h4{color:#33230f}
+body[data-screen="world"] #lore-modal{width:min(760px,94vw);max-height:min(760px,90dvh);display:none;grid-template-rows:auto auto minmax(0,1fr);gap:10px}
+body[data-screen="world"] #lore-modal[open]{display:grid}
+#lore-pages{display:grid;gap:12px;overflow:auto;align-content:start;padding:2px 6px 8px 2px;scrollbar-width:thin}
+.shelf-page,.rivalry{display:grid;gap:9px;justify-items:start;padding:15px;border:1px solid #477076;border-radius:8px;background:linear-gradient(145deg,#193c44,#0b202c 75%)}
+.shelf-page>small,.rivalry>small{color:#79ded0;font:650 12px/1.35 system-ui}
+.shelf-page h3,.rivalry h3{margin:0;font:600 21px var(--serif);color:#ffe4af}
+.shelf-page>p,.rivalry>p{margin:0;font:italic 17px/1.4 var(--serif)}
+.rivalry-sides{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;width:100%;align-items:center}
+.rivalry-sides:has(.frying-pan){grid-template-columns:1fr 72px 1fr;grid-auto-columns:auto}
+.rivalry-sides button{display:grid;justify-items:center;min-height:56px;white-space:normal;font:600 16px var(--serif)}
+.rivalry-sides button[aria-pressed=true]{border-color:#ffd98b;background:linear-gradient(#2c5052,#102630)}
+.frying-pan{width:70px;height:34px;stroke:none}

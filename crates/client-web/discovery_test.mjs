@@ -42,7 +42,7 @@ test('B filters canonical families, champions and frontier records, searches lor
   await press('KeyB');
   const results=get('guide-results'), tabs=get('guide-tabs'), query=get('guide-query');
   assert.equal(get('encyclopedia-modal').open,true);
-  assert.equal(tabs.children.length,4);
+  assert.equal(tabs.children.length,5);
   assert.match(results.textContent,/25%.*Sun-Crested Helm/);
   assert.match(results.textContent,/Gale -5%/);
   const select=i=>{
@@ -324,7 +324,7 @@ test('B uses all 22 atlas cells, sound IDs, preview lifecycle, exact rates and i
   app.bus.on('MonsterSound',cue=>cries.push(cue));
   const monsters=Array.from({length:22},(_,id)=>({
     ...hound,id,kind:id<17?id:[7,2,4,0,1][id-17],name:meta[id].name,
-    is_archmonster:meta[id].is_archmonster,audio_kind_id:audioKind(id),
+    is_archmonster:meta[id].is_archmonster,is_boss:id===11 || id===12,audio_kind_id:audioKind(id),
     spells:[{name:'Chime Cleave',ap_cost:0,range:'Lane',element:'Neutral',power:28,effect_summary:'A marked lane.'}],
     drops:[{chance_bp:10000,condition:'win',item_id:helm.id},{percent:2,condition:'Tier 3 Unowned',item_id:herb.id}]
   }));
@@ -348,6 +348,8 @@ test('B uses all 22 atlas cells, sound IDs, preview lifecycle, exact rates and i
   }
   assert.equal(cells.size,22);
   assert.equal(pane.querySelector('.beast-frame').dataset.rank,'champion');
+  rows[11].click();
+  assert.equal(pane.querySelector('.beast-frame').dataset.rank,'boss');
   rows[12].click();
   assert.equal(pane.querySelector('.beast-frame').dataset.rank,'boss');
   assert.match(pane.textContent,/Chime Cleave.*Power 28.*marked lane/);

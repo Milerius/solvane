@@ -133,3 +133,123 @@ qty = 1
 chance_bp = 200
 percent = 2.0
 no_drop_bp = 9800
+
+[[drop]]
+id = 12
+item_id = "mat_dew_filament"
+kind = 3
+encounter_ids = [6]
+mode = "lesson"
+condition = "First Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 13
+item_id = "mat_sap_braid"
+kind = 5
+encounter_ids = [8]
+mode = "practice"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 14
+item_id = "mat_sap_braid"
+kind = 6
+encounter_ids = [9]
+mode = "practice"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 15
+item_id = "mat_bridge_bell"
+kind = 8
+encounter_ids = [11]
+mode = "practice"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 16
+item_id = "mat_meadow_down"
+kind = 9
+encounter_ids = [12]
+mode = "practice"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 17
+item_id = "mat_ley_herb"
+kind = 10
+encounter_ids = [13]
+mode = "practice"
+condition = "Victory"
+qty = 1
+chance_bp = 10000
+percent = 100.0
+no_drop_bp = 0
+
+[[drop]]
+id = 18
+item_id = "mat_tally_brass"
+kind = 13
+encounter_ids = [16]
+mode = "room"
+condition = "Final Chest"
+qty = 1
+chance_bp = 5000
+percent = 50.0
+no_drop_bp = 5000
+
+[[drop]]
+id = 19
+item_id = "mat_reef_thread"
+kind = 14
+encounter_ids = [16]
+mode = "room"
+condition = "Final Chest"
+qty = 1
+chance_bp = 5000
+percent = 50.0
+no_drop_bp = 5000
+
+[[drop]]
+id = 20
+item_id = "mat_amber_shard"
+kind = 15
+encounter_ids = [16]
+mode = "room"
+condition = "Final Chest"
+qty = 1
+chance_bp = 5000
+percent = 50.0
+no_drop_bp = 5000
+
+[[drop]]
+id = 21
+item_id = "mat_amber_shard"
+kind = 16
+encounter_ids = [16]
+mode = "room"
+condition = "Final Chest"
+qty = 1
+chance_bp = 5000
+percent = 50.0
+no_drop_bp = 5000

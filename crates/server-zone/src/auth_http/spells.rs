@@ -93,6 +93,8 @@ pub(crate) fn spell_passives() -> Value {
 pub(super) fn build_json(b: &server_db::Build) -> Value {
     let mut v = summary_json(&b.sheet);
     v["active_title"] = json!(b.active_title);
+    v["active_ornament_id"] = json!(b.active_ornament_id);
+    v["active_trivet_hat_id"] = json!(b.active_trivet_hat_id);
     v["deck"] = json!(b.deck);
     v["worn"] = json!(b.slots);
     v["legacy_access"] = json!(b.legacy_access);

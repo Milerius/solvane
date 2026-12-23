@@ -247,7 +247,7 @@ impl Replay {
             mob: self.mob,
             version: pin,
             digest: auth::crypto::sha256(&pin.to_be_bytes()),
-            rates: [10_000; 11],
+            rates: [10_000; server_db::SOURCES.len()],
         }
     }
 
