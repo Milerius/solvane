@@ -105,12 +105,12 @@ mod tests {
 
     #[test]
     fn handshake_requires_version_unreliable_support_and_one_bearer() {
-        let mut msg = vec![0, 15, 0, 158, 2, b'X'];
+        let mut msg = vec![0, 16, 0, 228, 2, b'X'];
         assert_eq!(hello(&msg), Ok("X"));
         for len in 0..6 {
             assert!(hello(&msg[..len]).is_err());
         }
-        for (i, v) in [(0, 2), (1, 13), (2, 1), (3, 157), (5, b' '), (5, 0xff)] {
+        for (i, v) in [(0, 2), (1, 15), (2, 1), (3, 227), (5, b' '), (5, 0xff)] {
             let mut bad = msg.clone();
             bad[i] = v;
             assert!(hello(&bad).is_err());

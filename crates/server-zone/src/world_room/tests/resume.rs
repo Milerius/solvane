@@ -14,7 +14,7 @@ async fn paid(dir: &TestDir) -> Result<serde_json::Value> {
         &mut room.world,
         CharId(1),
         SpaceId::Exterior,
-        sim_core::WAYSTONES[0].1,
+        sim_core::BELFRY_GATE_POS,
         0,
         3,
     )

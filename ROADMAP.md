@@ -1,7 +1,7 @@
 # ROADMAP.md - Solvane Tactical MMORPG (Rust + Bevy 0.20 WASM + IT Hare Architecture)
 
 > **Orchestrator:** Antigravity | **Coding, UI/UX, Formal Verification & 3D Asset Workers:** Codex (`gpt-6.3-astra`) + Claude Code (`Opus 5.6`, `prompting-claude-opus-5-6` skill, `pdd-kit`, `opengame-gui` MCP)
-> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs, `303/303` synced) | `docs/adr/` (`ADR-0001`..`ADR-0038`)
+> **Tracking:** `ROADMAP.md` (milestones) | `docs/tracker/tasks.tsv` (tasks) | `docs/tracker/decision-log.tsv` (receipts) | `testing/formal-manifest.toml` (formal proofs, `380/380` synced) | `docs/adr/` (`ADR-0001`..`ADR-0042`)
 > **Last Updated:** 2026-12-23
 > **Open-Source Repo & CI:** `https://github.com/Milerius/solvane` (`<= 5m` Push/PR CI + `<= 30m` Nightly Formal CI)
 
@@ -11,19 +11,19 @@
 
 | Metric | Current Verified Value | Ceiling / Target |
 |---|---:|---:|
-| Raw WASM bundle (`dist/client_web_bg.wasm`) | `785,097 B` (`766.70 KiB`, `1,335 B` headroom, Waves 29 to 35 and 37 with both tracks and 31.5 unified) | `<= 768 KiB` (user-approved) |
-| Workspace test suite (`cargo test --workspace`) | `1,029 passed, 0 failed, 2 ignored` including `14` xtask tests. Node JS passed `308`. | `0` failures |
+| Raw WASM bundle (`dist/client_web_bg.wasm`) | `748,016 B` (`730.48 KiB`, `38,416 B` headroom, Waves 29 to 37 and Wave 38 Track 2). No terrain grid inside. | `<= 768 KiB` (user-approved) |
+| Workspace test suite (`cargo test --workspace`) | `1,087 passed, 0 failed, 2 ignored` including `19` xtask tests. Node JS passed `347`, WASM smoke `11/11`. | `0` failures |
 | GitHub Actions CI (`Solvane CI` + `Nightly`) | Push/PR `4m20s` warm (`4/4` PASS); Nightly Stateright + Lean 4 + Kani + Mutants | `<= 5m` PR / `<= 30m` Nightly |
 | Tier-3 Stateright Models (`just statechart-all`) | `458,213` unique states (`5` models, `0` violations) + `34/34` real-code replays | `0` violations |
-| Kani Bounded Proofs (`just kani`) | `40/40` harnesses PASS (`cargo-kani 0.67.0`, `0` failures) | `100%` PASS |
-| Lean 4 Machine-Checked Proofs (`just lean-check`) | `43` theorems (`0` `sorry`, `0` custom axioms). Anneal verified the selected `arena_row_mask` MIR unit on Linux. | `0` `sorry` |
-| Mutation Testing (`cargo mutants -p sim-math`) | `452/452` viable caught (`100%`, `3` unviable, `0` timeouts) | `100%` non-equivalent |
+| Kani Bounded Proofs (`just kani`) | `51/51` harnesses PASS (`cargo-kani 0.67.0`, `0` failures) | `100%` PASS |
+| Lean 4 Machine-Checked Proofs (`just lean-check`) | `45` theorems (`0` `sorry`, `0` custom axioms). Anneal verified the selected `arena_row_mask` MIR unit on Linux. | `0` `sorry` |
+| Mutation Testing (`cargo mutants -p sim-math`) | `671` of `758` caught, `2` timeouts, `9` unviable. The `76` missed are `72` changes to proof files and `4` equivalent ones. | `100%` non-equivalent |
 | Architectural & ECS Guardrails (`just pr-ready`) | Rust `<= 500/500`, Frontend `<= 450/450`, ECS fields `<= 14/14`, `0` zone leaks, `0` forbidden dashes | Strict one-way ratchets |
 | Server Hot-Path Benchmarks (Wave 28.5 release) | AOI 200p `856.72 us` (`2.17x` med), turn+AI `6.59 us` (`2.80x`), BFS `1.37 us` (`3.19x`), room p99 `93.91 us` (`1.65x`), DB read `30.24 us` (`1.27x`) | `<= 16 ms` tick |
 | Client Shader & Frame Opts (Wave 28.5) | `0` GLSL `pow()`, `12 sin/frame`, uniforms `70,296->37,524`, culling `12.9->3.6 us`, idle DOM ops `0` | `>= 60 FPS` |
 | Live World Telemetry (`http://127.0.0.1:4200/`) | `92 FPS` Native WebGPU (`1920x1080`) / `106 FPS` Daylight WebGL2, `1 ms` RTT, `0.0 ms` Srv tick, `5.44 KB/s` @ 200 QUIC | `<= 16 ms` tick |
 | 3D Asset, Icon & Voice Libraries | `28` runtime GLBs (`0` overlaps, incl. 3 rideable mounts), `44/44` item icons, `22/22` monster portraits, `72/72` Cycles spell medallions, `57` Opus streams, `53` Kokoro-82M neural NPC voices (`6,898` visemes, `53` acting cues) | `0` overlaps |
-| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `506` keys per locale (`16` deferred, `0` missing) | `0` missing keys |
+| i18n Locales (`EN`, `FR`, `ES`, `PT`, `JA`) | `523` keys per locale (`16` deferred, `0` missing) | `0` missing keys |
 
 ---
 
@@ -150,6 +150,7 @@ Scale horizontally across `us-east`, `eu-west`, and `ap-northeast`, harden secur
   - [x] **Foundation COMPLETE:** `ADR-0031` (`464 B` Group 0 UBO, Group 1 textures, Group 2 SoA SSBOs, Phase A/B/C budgets `740/760/765 KiB`), `7/7` Naga-validated external WGSL shaders (`assets/shaders_wgsl/*.wgsl`, `20` entry points, max gamma error `0.000447`), and `tools/wgsl/validate_wgsl.py` (`23` defects rejected)
   - [x] **Phase A + Wave 30-Parity COMPLETE (`785,760 B` raw WASM, `672 B` headroom, `0` `wgpu`/`naga` deps):** `RenderBackend` trait, `464 B` aligned `FrameUniforms`, SoA instance packing, thin JS WebGPU bridge compiling all `7/7` Naga-validated `.wgsl` shaders (`dist/assets/shaders_wgsl/`), `?renderer=webgpu|webgl2|auto` + live `[F3]` badge, automatic `device.lost` WebGL2 recovery, and full visual/gameplay parity (Dawnbreak & mainland NPC walk + jaw/nod speech animation in `hero.wgsl`, foliage wind sway, cloud sea + overhead tree-crown clearance, depth-occluded `13x13` tactical combat tiles/rings/spell VFX/butterflies/contact shadows, and clean top HUD spacing; verified live at **`1920x1080` @ `92 FPS`**, `0` console/HTTP errors)
   - [ ] Phase B-C: Full `GPURenderBundle` static world replay, SSBO 200-hero skinning, `@compute` frustum culling & particles, and cross-browser parity diff
+- [x] **Wave 38 Track 2 - Streamed Terrain, a Mainland of Any Size, Group Fight Bubbles & Peer Ornaments ([ADR-0042](docs/adr/ADR-0042-streamable-terrain-group-fight-bubbles-and-peer-ornaments.md), T-043, [verification](docs/tracker/t043-verification.txt), browser review pending):** maps up to `1024 x 1024` cells ship as checksummed `.terrain` streams from `/api/zone-terrain/{zone}` and take `0` bytes of WASM (`748,016 B`, `-37,719 B`). `just bake-terrain` derives lamps, packs (up to `23`), harvest sites, story stands, guide walks, crowd stops and the Belfry hatch from the export. The atlas fits any grid and warps between attuned Waystones. **Join Fight** bubbles stand over fights with a free seat, and neighbors wear their ornament and title (world protocol `16`). `4` new Kani harnesses. Track 1's real `480 x 420` map passed the same suites in a scratch copy.
 
 ---
 

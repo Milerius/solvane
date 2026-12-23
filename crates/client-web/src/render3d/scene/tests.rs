@@ -150,13 +150,11 @@ fn chambers_and_cast_load_the_runtime_glbs() -> Result<(), &'static str> {
         "../../../../../assets/runtime/dungeon_entrances.glb"
     ))?;
     chambers::prepare(&mut facades, FACADES)?;
-    for (&r, p) in facades
-        .roots
-        .iter()
-        .zip([[-1.75, 0., -4.68], [59., 2., -4.78]])
-    {
+    // A door frame stands at its gate, or up to one approach behind it.
+    let gate = crate::world_state::position(sim_core::BELFRY_GATE_POS);
+    for (&r, p) in facades.roots.iter().zip([gate, Vec3::new(59., 2., -4.78)]) {
         let n = &facades.nodes[r];
-        assert_eq!(n.transform.w_axis.truncate(), Vec3::from_array(p));
+        assert!(n.transform.w_axis.truncate().distance(p) < 2.6);
         assert_eq!(n.children.len(), 2);
     }
     let mut actors = glb::parse(include_bytes!(

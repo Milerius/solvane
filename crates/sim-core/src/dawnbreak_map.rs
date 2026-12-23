@@ -1,7 +1,6 @@
 //! Half-meter terrain and interactions generated from the same v2 export.
 
 use kernel::{SurfaceKind, WorldPos};
-use std::sync::OnceLock;
 
 /// A grounded approach point. IDs are indices into the corresponding export table.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -49,107 +48,20 @@ pub fn npc_name(key: &'static str) -> &'static str {
     }
 }
 
-type Sample = (SurfaceKind, i16);
-const WIDTH: usize = GRID_WIDTH as usize;
-const COUNT: usize = WIDTH * GRID_DEPTH as usize;
-
-/// Shared collision wire payload. The browser only links its length and checksum.
-pub const COLLISION: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/isle.bin"));
-
-#[cfg(target_arch = "wasm32")]
-static PAYLOAD: OnceLock<Vec<u8>> = OnceLock::new();
-
-#[cfg(target_arch = "wasm32")]
-const fn checksum(bytes: &[u8]) -> u32 {
-    let mut h = 2_166_136_261_u32;
-    let mut i = 0;
-    while i < bytes.len() {
-        h = (h ^ bytes[i] as u32).wrapping_mul(16_777_619);
-        i += 1;
-    }
-    h
-}
-
-/// Reject a map baked for a different simulation before prediction begins.
-#[cfg(target_arch = "wasm32")]
-pub fn install_collision(data: Vec<u8>) -> bool {
-    const EXPECTED: u32 = checksum(COLLISION);
-    data.len() == COLLISION.len() && checksum(&data) == EXPECTED && PAYLOAD.set(data).is_ok()
-}
-
-fn decode() -> Box<[Sample]> {
-    #[cfg(not(target_arch = "wasm32"))]
-    let stream = COLLISION;
-    #[cfg(target_arch = "wasm32")]
-    let stream = PAYLOAD.get().map_or(&[][..], Vec::as_slice);
-    let mut bytes = stream.iter().copied();
-    let mut grid = Vec::with_capacity(COUNT);
-    while grid.len() < COUNT {
-        let code = bytes.next().unwrap_or_default();
-        let count = usize::from(code >> 3) + 1;
-        grid.resize(grid.len() + count, (SurfaceKind::from_u8(code & 7), 0_i16));
-    }
-    // Little-endian residuals after the surface runs. Prefixes 00, 01 and
-    // 10 encode zero, signed one and signed byte. 11 adds a run/absolute tag.
-    let (mut buffer, mut pending) = (0_u32, 0);
-    let mut read = |bits: u32| {
-        while pending < bits {
-            buffer |= u32::from(bytes.next().unwrap_or_default()) << pending;
-            pending += 8;
-        }
-        let value = buffer & ((1 << bits) - 1);
-        pending -= bits;
-        buffer >>= bits;
-        value.cast_signed()
-    };
-    let mut run = 0;
-    for i in 0..COUNT {
-        let delta = if run > 0 {
-            run -= 1;
-            0
-        } else {
-            match read(2) {
-                0 => 0,
-                1 => 1 - 2 * read(1),
-                2 => (read(8) ^ 128) - 128,
-                _ if read(1) == 0 => {
-                    run = read(8);
-                    0
-                }
-                _ => {
-                    grid[i].1 = i16::try_from(read(14) - 512).unwrap_or_default();
-                    continue;
-                }
-            }
-        };
-        let mut h = delta;
-        if i >= WIDTH {
-            h += i32::from(grid[i - WIDTH].1);
-        }
-        if !i.is_multiple_of(WIDTH) {
-            h += i32::from(grid[i - 1].1);
-            if i >= WIDTH {
-                h -= i32::from(grid[i - WIDTH - 1].1);
-            }
-        }
-        grid[i].1 = i16::try_from(h).unwrap_or_default();
-    }
-    grid.into_boxed_slice()
-}
-
 /// Exact raw samples including water, cliffs and occluded ground.
-pub fn sample(c: u16, r: u16) -> Sample {
-    static GRID: OnceLock<Box<[Sample]>> = OnceLock::new();
-    if c >= GRID_WIDTH || r >= GRID_DEPTH {
-        return (SurfaceKind::Blocked, 0);
-    }
-    GRID.get_or_init(decode)[usize::from(r) * WIDTH + usize::from(c)]
+pub fn sample(c: u16, r: u16) -> (SurfaceKind, i16) {
+    let map = crate::zone_registry::starting_zone(true).space;
+    let (surface, height) = crate::zone_registry::grid(map).cell((c, r));
+    (SurfaceKind::from_u8(surface), height)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{FreeWorldMap as Map, zone_registry::starting_zone};
+
+    const WIDTH: usize = GRID_WIDTH as usize;
+    const COUNT: usize = WIDTH * GRID_DEPTH as usize;
 
     #[test]
     fn one_connected_landmass() {

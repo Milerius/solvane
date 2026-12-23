@@ -169,7 +169,7 @@ export function chestArt({open,companion,hat}) {
 
 /** Name and title inside the ribbon. Unknown or absent ornaments keep plain text. */
 export function nameplate({ornament:id,name,title,hat}) {
-  const plate=node('span','','nameplate'), frame=ornament(id);
+  const plate=node('span','','worn-plate'), frame=ornament(id);
   if(frame) {
     plate.dataset.ornament=id;
     plate.style.setProperty('--plate-ink',art[id].text);

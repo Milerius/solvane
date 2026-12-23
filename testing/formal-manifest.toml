@@ -1,11 +1,16 @@
-sync_commit = "0b7d7e5"
-snapshot = "Unified Wave 36 Track 1 (Elemental Spell VFX & SFX) + Wave 36 Track 2 (Live Hover Preview) + Wave 37 (Success Chest, Ornaments & 5-Tab Encyclopedia), 2026-12-23. SHA-256 covers the merged tree."
+sync_commit = "6e3edd1"
+snapshot = "Wave 38 Track 2 (streamed terrain, fight bubbles, peer ornaments and titles) on top of the merged Waves 36 and 37, 2026-12-23. SHA-256 covers the working tree of the Wave 38 Track 2 commit."
 command = "just verify-formal"
 drift_check = "just formal-sync"
 maintenance = "Review changed symbols, rerun affected suites, repeat negative controls and refresh receipts before replacing digests. See rust-maintain-proofs."
 charts = "See rust-statechart. No cross-label transitions suppressed. Same-label moves are merged only in the rendering."
 
 [gates]
+formal = "Five statecharts with 149 + 337824 + 5464 + 45738 + 69038 = 458213 states, unchanged, + 9 Success chest states. 34 real replays + prestige SQLite replay. 51 Kani harnesses, 4 of them new for the terrain stream. 45 Lean theorems, unchanged. See docs/tracker/t043-verification.txt."
+audit = "Reviewed the 55 drifted inputs of Wave 38 Track 2. No guard of the five models changed. patrol.rs, packs.rs, admission.rs and mod.rs read the mainland packs from the generated map through mainland_mob, and the roaming table moved to roaming.rs. recovery.rs and drops.rs accept encounter IDs up to kernel::LAST_ENCOUNTER (35) instead of 18. descent.rs reads the Belfry hatch from the map export. roster.rs, driver.rs, gateway.rs and world_room.rs carry the saved ornament and title, after the same owner check as the mount. The world protocol is version 16, so the two recorded spine packets and the browser fixtures were recorded again."
+drift_negative = "Before this refresh just formal-sync exited 1 on 55 drifted digests."
+
+[history_wave36_merge]
 formal = "Five statecharts with 149 + 337824 + 5464 + 45738 + 69038 = 458213 states + 9 Success chest states. 34 real replays + prestige SQLite replay. 47 Kani harnesses, 45 Lean theorems (including 2 ElementalContact bit-vector proofs). See docs/tracker/t039-verification.txt, t041-verification.txt and t042-verification.txt."
 audit = "Merged Wave 36 Track 1 (Elemental Spell VFX & procedural SFX, presentation-only) cleanly onto Wave 37 (prestige receipts, drop rows, 5-tab encyclopedia) and Wave 36 Track 2. Zero code conflicts; disjoint proof inputs across all suites."
 drift_negative = "Before this refresh the merged tree combined Wave 37 and Wave 36 Track 1 disjoint formal suites."
@@ -338,7 +343,7 @@ passed = 4
 [[suite]]
 tool = "cargo-kani 0.67.0"
 command = "cargo kani -p sim-math"
-bounds = "u32 base, u16 mastery capped at 150, i16 resistance, all coordinate/facing bits, all u16 slot and row masks, u8 slots/grades/levels/ring IDs/costs/cooldowns, metric on 0..12, LOS step for every prefix in a valid rectangle. Signed i16 dungeon coordinates, risers and seals. Saturating AP banking, lock and dodge costs, permille scaling, interpolation, and exact hover preview parity."
+bounds = "u32 base, u16 mastery capped at 150, i16 resistance, all coordinate/facing bits, all u16 slot and row masks, u8 slots/grades/levels/ring IDs/costs/cooldowns, metric on 0..12, LOS step for every prefix in a valid rectangle. Signed i16 dungeon coordinates, risers and seals. Saturating AP banking, lock and dodge costs, permille scaling, interpolation, and exact hover preview parity. Terrain stream: every byte string up to 26 bytes as a header, every payload up to 5 bytes on a 2 x 2 grid, every run up to 1048576 cells, every i16 height on any three i16 neighbors from any bit position."
 covered_files = [
   "crates/sim-math/Cargo.toml",
   "crates/sim-math/src/lib.rs",
@@ -353,6 +358,8 @@ covered_files = [
   "crates/sim-math/src/lens_proofs.rs",
   "crates/sim-math/src/preview.rs",
   "crates/sim-math/src/preview_proofs.rs",
+  "crates/sim-math/src/terrain.rs",
+  "crates/sim-math/src/terrain_proofs.rs",
   "crates/sim-core/src/board.rs",
   "crates/sim-core/src/world/combat/arena.rs",
   "crates/sim-core/src/world/combat/effects.rs",
@@ -361,11 +368,13 @@ covered_files = [
   "crates/sim-core/src/world/combat/units.rs",
   "docs/adr/ADR-0027-full-paperdoll-rarities-relics-and-regional-panoplies.md",
 ]
-exclusions = ["Bounds on scalar rules do not prove full ECS behavior or render parity.", "LOS bounds exclude visibility through individual blockers."]
+exclusions = ["Bounds on scalar rules do not prove full ECS behavior or render parity.", "LOS bounds exclude visibility through individual blockers.", "The checksum and whole grids larger than 2 x 2 are covered by host tests, not by a proof."]
 mapping = "board::line_blocker maintains error = (2*x+1)*dy - (2*y+1)*dx for completed step counts x,y. Its two sign tests match arena::ray_step. The new arena/search.rs FIFO and occupied mask are exercised by replays, outside that scalar proof. sim_math::dungeon_height_mm and dungeon_clears implement the server and client spine elevation and lock thresholds."
-harnesses = 47
+harnesses = 51
 failures = 0
-receipt = "Complete - 47 successfully verified harnesses, 0 failures, 47 total."
+receipt = "Complete - 51 successfully verified harnesses, 0 failures, 51 total."
+terrain = "Four harnesses. A header is rejected or bounds the grid to 1024 x 1024 cells, which bounds the allocation to 3 MiB. A truncated or arbitrary payload returns without a panic, an overflow or an access out of bounds, and an accepted grid has only valid cells. Every run and every height survives encoding and decoding. The two token proofs compose into the round trip of a whole grid by induction over cells. The host tests run that round trip on the 320x268, 96x84, 52x44 and 480x420 grids."
+negative_wave38 = "Four faults in isolated copies, one per harness, each failed verification: a side of 1025 accepted, a payload split at the cell count without a check, run limits of 0, 7 and 14 bits, and a height without the signed cast. The production source verified again."
 lens = "Four harnesses cover FightCamera::step for any bit pattern of position, velocity, goal and spring, NaN and infinity included. The box is ordered and within 1e6 m. Finite numbers, target inside the padded box, distance in 14..=36 m, plus one negative control. The value of exp and the choice of the goal are not proved."
 preview = "Seven harnesses. preview_strike equals the staged rule for u16 health and guard, u8 power, any i16 resistance and each of three facings, and for any u32 blow without facing or resistance. preview_push equals the tile walk for any u16 masks up to 12 steps. preview_aid fills up to its cap for any u32. One negative control forgets the guard and must panic. Power above 255 is enumerated by a unit test up to 4095, because two symbolic divisions in a row did not finish."
 board = "Eleven harnesses prove the steps used by combat/generator.rs: exact half turn, partition, distance, bounded flood, component closure, commutation with the half turn, paired cuts, separation of 7 with disjoint teams and bounded draws. Two are negative controls that must fail. Connection and equal path lengths follow by a paper induction."
@@ -417,7 +426,7 @@ negative_wave35 = "Changing the mask from 13 columns to 12 in the isolated sourc
 [[suite]]
 tool = "cargo-mutants 27.1.0"
 command = "cargo mutants -p sim-math --timeout 60"
-bounds = "Full sim-math sweep in an isolated workspace copy, without filters. Includes preview_proofs.rs under cfg(kani). The previous run is retained under history_wave35."
+bounds = "Full sim-math sweep in an isolated workspace copy, without filters. Includes the proof files under cfg(kani). The previous runs are retained as receipt_wave36 and history_wave35."
 covered_files = [
   "crates/sim-math/src/lib.rs",
   "crates/sim-math/src/arena.rs",
@@ -431,19 +440,25 @@ covered_files = [
   "crates/sim-math/src/lens_tests.rs",
   "crates/sim-math/src/preview.rs",
   "crates/sim-math/src/preview_proofs.rs",
+  "crates/sim-math/src/terrain.rs",
+  "crates/sim-math/src/terrain_tests.rs",
+  "crates/sim-math/src/terrain_proofs.rs",
 ]
 exclusions = ["Ordinary cargo tests cannot observe changes to cfg(kani) assertions."]
 receipt_wave36 = "just mutants-sim exited 2 with 514 tested, 468 caught, 5 unviable and 41 missed. Of these, 40 change only preview_proofs.rs. The remaining preview_aid mutation is cap_equality_mutant with room and amount."
-receipt = "514 mutants tested in 9m: 41 missed, 468 caught, 5 unviable"
-total = 514
-caught = 468
-missed = 41
-unviable = 5
-timeout = 0
+receipt = "758 mutants tested in 17m: 76 missed, 671 caught, 9 unviable, 2 timeouts"
+total = 758
+caught = 671
+missed = 76
+unviable = 9
+timeout = 2
 exit_code = 2
-viable_kill_rate_pct = 91.94
-proof_only_missed = 40
-equivalent = ["crates/sim-math/src/preview.rs:79:15 replace < with <= in preview_aid"]
+viable_kill_rate_pct = 89.59
+proof_only_missed = 72
+timeouts = "Both replace Reader::run with an empty run. The decoder then never advances, so the tests cannot end. Not counted as caught."
+follow_up = "The first sweep of Wave 38 missed 11 changes in terrain.rs. New tests cover flat planes, a one-byte region run, buffers of the wrong length and the stream bound. One redundant length check was removed."
+equivalent = ["crates/sim-math/src/preview.rs:79:15 replace < with <= in preview_aid", "crates/sim-math/src/terrain.rs:64:48 replace | with ^ in open", "crates/sim-math/src/terrain.rs:224:39 replace | with ^ in Writer<'_>::run", "crates/sim-math/src/terrain.rs:226:34 replace | with ^ in Writer<'_>::run"]
+equivalent_reason = "The three terrain operators join bits that never overlap, where OR and XOR agree."
 runtime_non_equivalent_missed = 0
 
 [suite.history_wave35]
@@ -688,6 +703,46 @@ covered_files = [
   "tools/wgsl/vfx_stage.mjs",
 ]
 
+[[suite]]
+tool = "Wave 38 streamed terrain, fight bubbles and peer plates"
+command = "just bake-terrain && python3 tooling/test_bake_terrain.py && cargo test -p kernel -p sim-core -p server-zone -p client-web && cargo test --manifest-path tooling/xtask/Cargo.toml && just wasm-build && node --test crates/client-web/terrain_stream_test.mjs crates/client-web/continent_atlas_test.mjs crates/client-web/fight_bubble_test.mjs crates/client-web/peer_ornaments_test.mjs crates/client-web/test/wasm_smoke.mjs"
+bounds = "Cell by cell round trips of 320x268, 96x84, 52x44 and a synthetic 480x420 map of three regions, in Python and in Rust. The largest accepted side is 1024. Every prefix of the shrine stream and one flipped bit in each of its bytes is refused. Up to 23 packs, 24 harvest sites and 18 anchors from the export. One revision and one checksum per map route. One ornament and one title per neighbor."
+exclusions = ["The generated files continent_map.rs and assets/runtime/terrain/*.terrain are left out on purpose. just bake-terrain writes them again for every new map export and compares every cell.", "The 480x420 test map is synthetic. The real export of Track 1 was baked and tested in a scratch copy, see docs/tracker/t043-verification.txt.", "Live GPU review in a browser."]
+negative_wave38 = "Defects planted in scratch copies: 18 in the client, 10 in the baker and the generator, 18 in the Rust crates and in xtask. Three were missed at first and led to stronger tests: a stream of another zone, neighbors shown in a fight, and a change of regalia without an identity patch. A crowd that ignores a moved spawn was noticed only by the comparison of generated files and now has its own test."
+covered_files = [
+  "crates/client-web/continent_atlas_test.mjs",
+  "crates/client-web/fight_bubble_test.mjs",
+  "crates/client-web/peer_ornaments_test.mjs",
+  "crates/client-web/src/camera.rs",
+  "crates/client-web/src/plates.rs",
+  "crates/client-web/static/js/terrain.js",
+  "crates/client-web/static/js/ui/continent.js",
+  "crates/client-web/static/js/ui/join_bubbles.js",
+  "crates/client-web/static/js/ui/peer_plates.js",
+  "crates/client-web/terrain_stream_test.mjs",
+  "crates/kernel/src/regalia.rs",
+  "crates/server-zone/src/auth_http/discovery/maps.rs",
+  "crates/server-zone/src/auth_http/tests/maps.rs",
+  "crates/server-zone/src/delta.rs",
+  "crates/server-zone/src/delta/bindings.rs",
+  "crates/server-zone/src/delta/tests.rs",
+  "crates/server-zone/src/http_cache.rs",
+  "crates/sim-core/src/terrain_codec.rs",
+  "crates/sim-core/src/terrain_codec/tests.rs",
+  "crates/sim-core/src/world/combat/roaming.rs",
+  "crates/sim-core/src/world/navigation.rs",
+  "crates/sim-core/src/world/tests/grids.rs",
+  "crates/sim-core/src/zone_registry.rs",
+  "tooling/bake_terrain.py",
+  "tooling/fixtures/founding_continent.json",
+  "tooling/fixtures/founding_continent.terrain",
+  "tooling/generate_continent_map.py",
+  "tooling/grand_fixture.py",
+  "tooling/test_bake_terrain.py",
+  "tooling/xtask/src/web_module.rs",
+  "tooling/xtask/src/web_module/tests.rs",
+]
+
 [sha256]
 "assets/runtime/dungeon_belfry.glb" = "54429c73c83bbbf09b5d1ff069db7c5e30aa0455c965574ec47a8fcee8fdd598"
 "assets/runtime/dungeon_belfry_meta.json" = "521165d83b58114059790eb8a70f31ee965ce3b8a6719d883c3e4c0fe62bfbe4"
@@ -716,18 +771,23 @@ covered_files = [
 "crates/auth/src/session.rs" = "7ee450b4423e7730aa50ee121f39e539a63d4082b2b71af9904ed954527ba61f"
 "crates/auth/src/store/account.rs" = "5b4903a722ad1db114e4bdcd4a458749dfe88b735e282a5056d781f690713f62"
 "crates/auth/src/store/progression.rs" = "4b9906ffce9f75c8034ae624dd27fa14a76502e2228ef53f84388794b33dd9f1"
+"crates/client-web/continent_atlas_test.mjs" = "e15dd5acc17fef70b5fa0d944a860b16887a22cc550e0b0adac73e2d6d68d4ca"
 "crates/client-web/dungeon_test.mjs" = "e8fec1250d9cbbe612468c5091bf08ddb11adc1c98d97a2ca606b315c9457e51"
 "crates/client-web/elemental_audio_test.mjs" = "7664d67faffe9bef58f5ce2e21c3883ea1ef0a84d9cfb2342fd2763f178eafb7"
 "crates/client-web/elemental_gpu_test.mjs" = "2b51716cedcd68acf4193b0d042e124d2b6278002f45a7fa41e2ac8d2fccc97b"
+"crates/client-web/fight_bubble_test.mjs" = "d3aa62f94f82591f2523c9173ae99905aeacc9771a0a66e79adda9b1426699a2"
 "crates/client-web/mounts_test.mjs" = "768a5ace1c7eb2e3477d2bdb73e69736cc5c02fc8d44a0653fc2ddb5d5b0f299"
+"crates/client-web/peer_ornaments_test.mjs" = "4e742e41e5c2501d227165b704f550e31f77c78dbc7989610d74afd307631812"
 "crates/client-web/src/audio.rs" = "f9a0a9911100da5a2818e518b5f5f4d20928d3a7c28b6232943b618649a2f978"
+"crates/client-web/src/camera.rs" = "c9796d28f4c6666256b5a2ceef3464a5eb08a085aac96004cb089ae2b90be436"
 "crates/client-web/src/dungeon.rs" = "c2ba944f56f968f89057c19dcf3f5b607353f27b861ad206d6bb50299925c879"
-"crates/client-web/src/game_api.rs" = "1a7bce4232a71b0c7846a95b6c451eb7ab71b87970ed8ef4c56fa0f89644978c"
+"crates/client-web/src/game_api.rs" = "a011e8bc7559bfebee15e016ef5511b85a786fb0363c028ec2f8bf942e23f0b4"
 "crates/client-web/src/input/pointer.rs" = "4263e73f5342a09358850ab8a163211c3163c10d348a70a5dce74dd6a90e20b3"
+"crates/client-web/src/plates.rs" = "83fb9f88451b20e722907798ae8ad80ebfa172793dc1038ce34cfe2a401f02d6"
 "crates/client-web/src/render3d/backend.rs" = "77165ee3d4bc6368f990b53a54dae50317654ab388086354478971c9b605bc82"
 "crates/client-web/src/render3d/backend/tests.rs" = "9f04440f8a3a2ad6981dbd3164786d1c9e52bb1e2890e463f056c7fdce92f8cf"
 "crates/client-web/src/render3d/botanical.rs" = "0fede9d147c7c3b08f8c8907bbebdf858a7ee99f96679e88f73e289f9d406a92"
-"crates/client-web/src/render3d/environment.rs" = "f3abe1065ede8af864bc9627cabc11b02528d216a15ed6d282cd2818edc33598"
+"crates/client-web/src/render3d/environment.rs" = "e126ca5b0e871eba8c84d2a46357a4dd2249adc43ca4317d676f926ff5b4e092"
 "crates/client-web/src/render3d/forward.glsl" = "585ce9a3097616bd82b12fc84c4c9ceb7339b15b46b1125d436176122d29980f"
 "crates/client-web/src/render3d/fx.frag" = "9efb4c95783957c915df594140b3a42345ee100aed207a58b97d774c0bf0a209"
 "crates/client-web/src/render3d/fx.rs" = "9471f7fe78cd056c79698cb5706d89dc0960d7e7811639392f48c24e9b71caa7"
@@ -743,20 +803,20 @@ covered_files = [
 "crates/client-web/src/render3d/scene.rs" = "15888f1dad1d32cf1e8eba1836e1ac02f53eb6ad23a39aec53bc82438f5af543"
 "crates/client-web/src/render3d/scene/chambers.rs" = "3e4a4425df5f55f1b99abaf1a940bc16f3d32a947b20094eb5351f56d6e456e1"
 "crates/client-web/src/render3d/scene/draw.rs" = "da6e9de004fa6515ab6188870e976072ceb0330b0d77be0f147df46c6bb6f854"
-"crates/client-web/src/render3d/scene/tests.rs" = "e8825d2aaffddca61c6222795d0173baeeef70c2d0462f414bfeb16763784018"
+"crates/client-web/src/render3d/scene/tests.rs" = "dc40d8528a61edfcecb380c204edac19a095aebfe3116a2421568b883682e965"
 "crates/client-web/src/render3d/shaders/tests.rs" = "6dae6ce9efa30eaae720f7369202d530ac3e89fb297683317ecc314d040477df"
 "crates/client-web/src/render3d/tests.rs" = "b27d0eb869e6ccda16ce9d3a98a90f1f169bbad0e25802135b628ee2d926fb6a"
-"crates/client-web/src/render3d/vfx.rs" = "ca90b3d2e7feb938e16deceec42ed740adcb0075e8a750961b78744adc430d65"
+"crates/client-web/src/render3d/vfx.rs" = "1a9b0fae0eea13a535f3136391ce10cd8bc564c1e748c7630957e96c5a7f239a"
 "crates/client-web/src/render3d/visibility.glsl" = "194e2c264f010033ff1703f40e471439690350160772b83db47c14274c7b9590"
 "crates/client-web/src/render3d/webgpu.rs" = "70a72d448d51472d56785ec2b364d2f984d0bf571eaa49f2e50bb14cfb9daa91"
 "crates/client-web/src/render3d/webgpu/packet.rs" = "54a7b8d437295723f94e1942e1d69c23f565a6e71aa1f36c8849668a8010e3c2"
 "crates/client-web/src/render3d/webgpu/packet/tests.rs" = "6f460e2b6852f5e2ce51213ea842b88f27043024178c0e27737dd4df0205cb58"
 "crates/client-web/src/render3d/webgpu/uniforms.rs" = "9d0c0df678a08d03b27f082f1d9036074b4cf3f5f1e869652a7b1c36dc5130ad"
-"crates/client-web/src/render3d/webgpu/uniforms/tests.rs" = "504878943cf33cdaf25a4ba7aeb7e44d88b44e01b5ade03abfd73ff2e768d689"
+"crates/client-web/src/render3d/webgpu/uniforms/tests.rs" = "6ab7108822e7c960c52181773d3b301666bedcbe81e2b82b6e76cd705b662e8c"
 "crates/client-web/src/render3d/world.vert" = "1002f33a01453882632916300f8c96c0d39ca1ca1ae1ef51578c4aa9008dc338"
-"crates/client-web/src/world_state.rs" = "94adb05bc1e989efdd9b28906842edf03bbbdc395e8286b233f4ab13d41ba71e"
+"crates/client-web/src/world_state.rs" = "75112c903b70746a21a5f89066335bc87533a02a9bc2eba6e7c807620c50b227"
 "crates/client-web/src/world_state/animation.rs" = "91cd601ef1620777554c925697152900ff8fc5115f7efacfe1cfd01cf8f4b625"
-"crates/client-web/src/world_state/resources.rs" = "26aa22e43b06bba78a4967ba95127baa80aa934cc2167b1060ea73b0cce08422"
+"crates/client-web/src/world_state/resources.rs" = "959f0e851fd2ff6f5ef1be6f48ca6148ffe55f813a6fac06051a7fe52d499e7d"
 "crates/client-web/src/world_state/rooms.rs" = "269be26ab81fbc1786b5cae258cabfb5efd225112208f9ecbaa3224e9e3a5b17"
 "crates/client-web/src/world_state/schedule.rs" = "22addfbec1dd3813d3140feed0343080e170255fc4986899669e1abd8c05d544"
 "crates/client-web/src/world_state/schedule/tests.rs" = "4b541d93b0772a90fba9da8e2f46a450ceebc94ff15c1e30042ccd2f3b587dad"
@@ -768,12 +828,12 @@ covered_files = [
 "crates/client-web/src/world_state/tactics/choreography/area.rs" = "ef395f09aff44165364b2a998a29567694189d6605cad7bcd661dc9552ad3376"
 "crates/client-web/src/world_state/tactics/choreography/pose.rs" = "328eca585e941caba0cc8a48fa39b82cf14a5db7b026dfece227f0f8b0d6d797"
 "crates/client-web/src/world_state/tactics/choreography/step.rs" = "259bdf9d012f815da45e2aede2443001c772a1fe9d92b4bd19031082336a98a9"
-"crates/client-web/src/world_state/tests.rs" = "49ae3cbc6a9c8aad032f2a9d42cc9605ee4df3df1ac668ce2cf54125e59fe59c"
+"crates/client-web/src/world_state/tests.rs" = "515d31f29a08acb58c61ad67d0b7d72700564adbe1de2225e911ac689a872b1d"
 "crates/client-web/src/world_state/tests/capstone.rs" = "e16be4a89d1b5caa9eab5eeefab0e75dcb541e198ac9d2affb34099657083d62"
 "crates/client-web/src/world_state/tests/elemental.rs" = "61a0b876d674adcaa0706c41f85343a18b9bc05207cc206aff97b1cdccfdf7a6"
 "crates/client-web/src/world_state/tests/playback.rs" = "273a5614e205bb1f8969025ca50dc24e502d463074ca7011395dbf150d70d9dc"
 "crates/client-web/src/world_state/tests/spines.rs" = "10268a5b7496ac363ea7ac37f4b96b1de629c4b577c683beeba8683f9ba34923"
-"crates/client-web/src/zone_view.rs" = "6a8869dcf86aa2b413e3626e150a8156500d0190e51a5311fb3e354b34c635dd"
+"crates/client-web/src/zone_view.rs" = "c6335d7e4776c0714f16eb974dfc00ef8a8f9d812d6b98b4aab524794897ef90"
 "crates/client-web/static/js/assets.js" = "71151094e7691823fefa179886703f29f1649eb2c37843c72ddc908763b270fa"
 "crates/client-web/static/js/audio/deck.js" = "8bc1b77a7bcee333a84e1253ca4651245dbb29ccf099c42cac3d30051b9402a7"
 "crates/client-web/static/js/audio/elemental.js" = "16a3e6e4eb480a25bea51794def76221cf5306fc15863f897590567a91db4344"
@@ -791,29 +851,35 @@ covered_files = [
 "crates/client-web/static/js/gpu/pipelines.js" = "b83dbd24636457afe1ac6f4a2bdd6e44c7b48f17454c8ef2c42d043d00b15045"
 "crates/client-web/static/js/gpu/spells.js" = "78c210816da982964f07e1d2a96f118276c4a844ba315562623f857f1275f959"
 "crates/client-web/static/js/gpu/world_materials.js" = "439510fb351ae3813e2af4cab735f2c766d302ac0367313c92a3b4b740c01e64"
+"crates/client-web/static/js/terrain.js" = "a7107b473774860bd08329e3c212376118624d3ac71712fae1e63c5db7435ab8"
 "crates/client-web/static/js/ui/catalog.js" = "4ba96023e111aeecdc445be524a20a0502ffd9e8fd806ed9801624daf7e5f265"
+"crates/client-web/static/js/ui/continent.js" = "f989886dca2f4b8713255cfb6e508e331c7e1524e14978df04dabb69a4e9a9f8"
 "crates/client-web/static/js/ui/dungeon.js" = "ecb70f7b85bbb89d8e8264fabb5b26a75cd321200e5365c6ea04c8988be0f719"
 "crates/client-web/static/js/ui/fight_controls.js" = "8a4bc68cc169bc186cc39410246a0c77cb8f03bd21c8b56e1aeadbbe7337ff32"
-"crates/client-web/test/battle_frames.txt" = "55795bedd4a8077369b7f083fd37fb4399171b68a8544f8c22d5ae2af53c68cf"
+"crates/client-web/static/js/ui/join_bubbles.js" = "431d9cf64c56dc97338365a92dc1ada4393eb5b17ae71ce29d4eb897e3c33eac"
+"crates/client-web/static/js/ui/peer_plates.js" = "24a90f82523bd7c0661274ebb4f3b3291e1bb993b3851ca6483ff663bd09f869"
+"crates/client-web/terrain_stream_test.mjs" = "fd26b5c2679a1532b0c623e55e297fa937b9374e40facb8d0863d969d7eef5b6"
+"crates/client-web/test/battle_frames.txt" = "85a5f763ee1b4a86bf738f19773834d9906cceb42141850039cf6fb7e35ad550"
 "crates/client-web/test/battle_replay.mjs" = "3c36b569b03fbae629ce5f9d96fbc880e9f60a2a5085b6e7c3f81b2933b49711"
 "crates/client-web/test/combat.mjs" = "bb2381e890853f37fe3fe0bcb97dfd15ab3646aee935c0eee62e4184d328966c"
-"crates/client-web/test/fixture.mjs" = "05aca20c510f687ee2ad382ec215ce0fd056244044e5da89df5d863e29be3bf1"
+"crates/client-web/test/fixture.mjs" = "0563d8744c7a57dd875867b82154424befc5a81049d570f57c6e5b68e17a8397"
 "crates/client-web/test/gl_trace.mjs" = "f47373a29e2f0979f41f33e2506b5d216c2b2c6247574bcf2e9d9ef8750eb97e"
 "crates/client-web/test/gpu_device.mjs" = "3fda0eb4549e36018099de3b0858ab44ad625177299df3fbb2045fd030938c6e"
 "crates/client-web/test/gpu_frame.mjs" = "31cfcd5f64024baa1bc3d75c56e85bd3ed58f209c6446ee151acf28985a31be9"
-"crates/client-web/test/guild_frame.txt" = "5756182b315c09d41b2b80b9fbc2b4be64210f382de05eda0eb7a929639be92c"
-"crates/client-web/test/spine_replay.mjs" = "91dffd857627cdebb5f4445127a89cc7d6a3192ad9a71f4b8b466aeafae76f36"
-"crates/client-web/test/wasm_host.mjs" = "dcb7c93bfd851079551f7a5a3054e52e099e19e8e9cadda36a64bd1f34c79928"
-"crates/client-web/test/wasm_smoke.mjs" = "db793b01dabb23f214d347f0e1c8e5ef07a4666e83020ec9035c88b422b9f400"
+"crates/client-web/test/guild_frame.txt" = "daa89ac18d4d3e288e6fc6828fe49d2940f29970a85681592c51b4fe31bde1e3"
+"crates/client-web/test/spine_replay.mjs" = "77318fa5ed0a884241d42c9d722965117a4dddf2c9f6bfc5c92bcb1dbd987662"
+"crates/client-web/test/wasm_host.mjs" = "6fcd742822fdd95fa7806ca48e652b3d1aeddc1b82db14e68493c608545c3f4c"
+"crates/client-web/test/wasm_smoke.mjs" = "15b76ae26830563cd12ffcc055a2322d09ab13cc5aac9482a4d0c7f27451952b"
 "crates/client-web/webgpu_test.mjs" = "24dfab50ef404185cfef0e526ac6dc88975456b72fd7439e16eac107cb0f330b"
 "crates/kernel/src/deck.rs" = "8004a9ff44a5513ba5205d017bea6755897efefe98b77d5bf191aa79cb3e32fd"
 "crates/kernel/src/dungeon.rs" = "7de6980ad010f5d3965a7a2547ea7d923c3e76f8979ddb08fc97a617a5b3f416"
 "crates/kernel/src/mount.rs" = "50f58950801e110ef585a063a9ea02ce8b38ed8b10a0df38a6d82876999c7dd1"
 "crates/kernel/src/paperdoll.rs" = "ff39cfb88e705873bb818f6d1111c1eb7177bda3ca053edd761808e0250a6d7a"
+"crates/kernel/src/regalia.rs" = "8951b732bf86aca3419bd0cc42284d52c20a991cd9ddb6c8957c334d6ea0338f"
 "crates/proto/src/lib.rs" = "7a1f1428769196e579dac8f4d6488ebb101413e55caccab8bcf9c8d486a5f903"
-"crates/proto/src/world.rs" = "0035a946d815ac1aae6b7dbbc669cd35729125c8d4634875c60b5f6dcbea7432"
+"crates/proto/src/world.rs" = "f4fa1a7fddad6cd0f49441f2f085c65243e05a5611c895675142c49379a93c11"
 "crates/proto/src/world/tactics.rs" = "022e90c3c2031f7c896e91c7d37489d5ea943e218341f74ee4ae1b0c6f6b32e0"
-"crates/proto/src/world/tests.rs" = "805d97baa8daf80645b898d200f7da138cdf00c96a861cfc3836a0fdcc7b17ad"
+"crates/proto/src/world/tests.rs" = "3b6ce8f5f559832974514e4bdb00a13007050327e4da7a1cb2cf2db531d2626d"
 "crates/proto/src/world/validation.rs" = "944e3b43c1e9e70cb6d2bc74ece70117049a772610abefffec4fe1cb9fd188a9"
 "crates/server-db/src/api.rs" = "3255f97df24699dbc7580a47bc757a94f7eddf2fc7afb00745444ec374297710"
 "crates/server-db/src/battle.rs" = "c83e5b293a552ee487c49beac2f8d49664654bfacb07c90a43d6bda9b5bf1fae"
@@ -821,16 +887,16 @@ covered_files = [
 "crates/server-db/src/builds/mounts.rs" = "555ceae45095faa25d67e73da7e9cd4c4c39cbcf735b5967e7c11922e8c40c65"
 "crates/server-db/src/builds/orders.rs" = "6e8d4087c171b339bea013f7cab8d63b74cec64902dfcb03e9d8937cd7e9180f"
 "crates/server-db/src/content.rs" = "a15cb301d12540acef473d68ea834cd77fb0f22eeff4a846e8b21a47acf3ac06"
-"crates/server-db/src/drops.rs" = "1b1474bb0c5d791c0631d690b2681f6285476b18388931e766a7c7dc77b6e4fa"
+"crates/server-db/src/drops.rs" = "b8ee6e12ea4e1a3efa35e411df38a4dc9ee8000c59c4a479ac53bf7f5eb41e64"
 "crates/server-db/src/dungeon.rs" = "351560f30d1fa58b16352328c9b1676559c30a249e0b30718b467980c982390a"
 "crates/server-db/src/dungeon/chest.rs" = "74538b9c55db8720f328ac555d8e2d15b54911ea7e66422952083e89badd26a0"
 "crates/server-db/src/encounter.rs" = "c757c4b078634c1949dbd9dfaeef184fa04241f48134550b04c96968e8d5d553"
 "crates/server-db/src/gameplay.rs" = "5aed2161a71d94be8ef393e9c38a2fb1f2fe1f7167ce1a15b7dfd5f02c61ff70"
 "crates/server-db/src/identities.rs" = "cf28373f2009d8325ad34bd81b0c164f37bd2388b924c29a8e79dcbee7b06869"
-"crates/server-db/src/prestige.rs" = "359cade8f3a62f1650c6d17d30b3b7f41fd89be5fe1533143f4e4ee3515282ad"
+"crates/server-db/src/prestige.rs" = "8ebe475cb4c8f5cadc14d37194b7d71721d09eb28a61162c78b062b43da1aeb7"
 "crates/server-db/src/prestige/catalog.rs" = "c995f8a16b70c314c56022de3d310da5f939e073a95750107578532f924c026d"
-"crates/server-db/src/prestige/commands.rs" = "628f47f478ab98c79038b059a433f1352b00ef343f8f5947588fec8c7fafe879"
-"crates/server-db/src/prestige/tests.rs" = "8d6d636b9b937152af11c7a4559be69a02dbe8fcf8a95d8aef47a445ea3496a6"
+"crates/server-db/src/prestige/commands.rs" = "bbba6f42c227cd314d462714737d2f519185c626b25c646a6ead683e8bb430b0"
+"crates/server-db/src/prestige/tests.rs" = "4ff95e91cf305659fc37938cde4dcee8a8f3a64f7c41083adf1efdf5c20b37f4"
 "crates/server-db/src/reactor.rs" = "ca93e81752786b2597a5ec5702e31c38649b3bf5927f3c02f7557eb33dd59fe4"
 "crates/server-db/src/registry.rs" = "d77cfc2b23584110503263c20fd848aa1574f07b24cbcbaef7c2b5437948b839"
 "crates/server-db/src/repository.rs" = "0110129211cc292c2e3501d175a814e4ea9075d9458cbbdd771f7831ff9f4ec4"
@@ -840,19 +906,21 @@ covered_files = [
 "crates/server-db/src/visits.rs" = "c29a17510ccd047865f46604f151b3337b37fad8cabb758518a20b167b88922f"
 "crates/server-db/src/workshop.rs" = "64b508c649404b427a727017b4656bb52a3f301be0a8d5fe6d86797b7e69fda3"
 "crates/server-zone/src/accounts.rs" = "903108a68be04ae3fb51cc80b3520fc8d09550b84c088fc72dbb79a3e574d4cf"
-"crates/server-zone/src/auth_http.rs" = "e13fe69cb681b37dc91c9d3893e162b448378dfb25b5a93ca5917fb4637a39c2"
+"crates/server-zone/src/auth_http.rs" = "da2e44fe0c143ff71505747c9f7cc4ee7db56d45cecb3ea145d95668b48bbbe9"
 "crates/server-zone/src/auth_http/characters.rs" = "11e25a98128a956e17e38dece5b5411a45318f4da2e4e0d088ebbd5f590b6f88"
+"crates/server-zone/src/auth_http/discovery/maps.rs" = "a5b1d01c597f087c004978ed7603dee3ad9d29b9fccb35a2d29eecc900745d5a"
 "crates/server-zone/src/auth_http/equipment.rs" = "ba3fb3db524862c420b5c5c82f342d9542c99dc6069b571915b931ca3c6b9da9"
 "crates/server-zone/src/auth_http/identity.rs" = "b8175c6dfd3e4847ee389b25a6526fe3025b325e456fa6c2fe3fc4caa123980b"
 "crates/server-zone/src/auth_http/jwks.rs" = "cbc891b25a996653f64208c3aba1d59ded4129e51e092163cb1b66a8faccbd26"
 "crates/server-zone/src/auth_http/keys.rs" = "d7c67ae0c98484c35c09bd374da75bfd94ea397d103381ca3aa80ef09d6d23e1"
-"crates/server-zone/src/auth_http/prestige.rs" = "aa482820da4202810e0b3df9e8b70623fb199349e6a9e0663ae105578b2f1a30"
+"crates/server-zone/src/auth_http/prestige.rs" = "e8ca3188a10226d101dd2fdb26ff20ccfa15b156ff7616f368c6239d60ecf22c"
 "crates/server-zone/src/auth_http/social.rs" = "43de40046c03633ebe0b58a3c575d3acafe736116bf8af045872f7f8b7320208"
 "crates/server-zone/src/auth_http/spells.rs" = "55e78873f867e2e4a1b836167f1ad913aff5ed7d93ae5e7b6ee3b2c126d7ed79"
-"crates/server-zone/src/auth_http/tests.rs" = "33095104f3f635d807769008ab6507809d0d8337265f1d94f4ae3f8649945ca3"
+"crates/server-zone/src/auth_http/tests.rs" = "cd0c32ba0ab439ca1796ed0757ea34c1f013f32202c0a613fa68b991f2aa5256"
 "crates/server-zone/src/auth_http/tests/accounts.rs" = "e2ac3e42c2b1a57e51b2f6d63717fe0e05e2e61f268428c788bbb272bffa68d4"
 "crates/server-zone/src/auth_http/tests/chronicle/sanctuary.rs" = "2013c9c226f5cfe5a011410a5fd5d44ce0cb90c38790ffd42174c50fc7883ba8"
-"crates/server-zone/src/auth_http/tests/prestige.rs" = "602d575e16e473d3e3b7045410e9ec765b80d2682593703060c43b4c7797fa34"
+"crates/server-zone/src/auth_http/tests/maps.rs" = "5df1f60c0c99dde0b4978483fe89c91980299de25d065fc135727dae5c5fcb10"
+"crates/server-zone/src/auth_http/tests/prestige.rs" = "70d109d56b63bc5863438f0b8bc59b72fdc71ecbb6e5c89dd404e769f822cd08"
 "crates/server-zone/src/auth_http/workshop.rs" = "17ed3a43d49c2869d3c913330c3654bdbd4a4e1a8ace4d0f19a2347afbd00c84"
 "crates/server-zone/src/content_reload.rs" = "b725043d57f0f6cfcd68f99554c03cc10316ba7e71680059256c1cb778d37cfb"
 "crates/server-zone/src/content_reload/bestiary.rs" = "cb0aca303cfcb9baeaf760ef5baa1dc70274788b254d5488f0f80b57fa458b99"
@@ -861,83 +929,90 @@ covered_files = [
 "crates/server-zone/src/content_reload/tests.rs" = "2dd467d5b3bd887f64728f1a6f92a550ad5cbbbaf92b19fed28213603c456ee1"
 "crates/server-zone/src/content_reload/watcher.rs" = "e6147845b6321792261391c5e21f18385d9601f8176a54eec7f88844d276b272"
 "crates/server-zone/src/delivery.rs" = "02dfc8a9e7f85900ede1305f45b904693c59f226660fe2f1997191713b8a5c3a"
+"crates/server-zone/src/delta.rs" = "dd5cf7e2dd297a71d6f00e5a2439dbfdafc50ea8118dfc9d9e9c60a27305a464"
+"crates/server-zone/src/delta/bindings.rs" = "5b06d8938686b85b18eae51d388bedcd290b0f1ef84dcd8f672611cebe7bc45f"
+"crates/server-zone/src/delta/tests.rs" = "7b6be78d5a693d4c46754ea6803ee8c2cce90bb488d47b14cdd0744c5c2ef2d2"
+"crates/server-zone/src/http_cache.rs" = "9b6ec7a18ae9340cfdc6ef2dd9a7f4a7d3bcc0da113ca05482316d5ee56da86b"
 "crates/server-zone/src/limits.rs" = "5742715c231fe007ffe2afc50b3a572537b4b5d6e4d92eb5a9bdd8bead2e8274"
 "crates/server-zone/src/main.rs" = "cfeba86223e88848996c46648fc0e7b9ac122e0efbf747c357610db749731801"
 "crates/server-zone/src/room.rs" = "04001d76edd56864d5e3f561079bb2639cce94e5b66a2e97528a532017460ac0"
 "crates/server-zone/src/room/tests.rs" = "16eaadcc4d299033d4d00c7bc45639fcd9b9094c68768deab2084514475697fa"
-"crates/server-zone/src/tests.rs" = "e0f025a61cb865d16b4c89cb57215bf514bded79bb6644d54de15f590daadcf9"
-"crates/server-zone/src/webtransport/wire.rs" = "5fe3b8283953b9e3d8b9d13aa473265201b7c53b6f4a9805a65b2afd723d0412"
-"crates/server-zone/src/world_room.rs" = "1fc509652b8c8f733c3e60050c0ab5dfdc7c253262b024ec0cbe3e6f2168b970"
+"crates/server-zone/src/tests.rs" = "d189abab1afad70d47b6ee8acdf2b64692ebc3ce72634e6a33782db14bbdba4b"
+"crates/server-zone/src/webtransport/wire.rs" = "55ccbb9ad4a2689b8f8ed630c7ba0f7629ac486d8c88edf10fba62732e26c2e1"
+"crates/server-zone/src/world_room.rs" = "6e4c244bae694931e38e6c53c89307a0ca67513ba25a0aa92cc810b0cdb288c8"
 "crates/server-zone/src/world_room/actions.rs" = "db931d0203a815575a6a2623c83855d45f7374844de5ff6a250b322953e39666"
 "crates/server-zone/src/world_room/broadcast.rs" = "07cf29496742239ecd68b18271ffbf64f0951c5ca573ae7aa44b3f34664b86df"
 "crates/server-zone/src/world_room/cluster.rs" = "2c2838b81c09fa8e4a5df2efc32b1986a9eed43571c06f3574facb947cce5ce3"
 "crates/server-zone/src/world_room/cluster/actor.rs" = "503a691232221606985ed774727fe40fac44344fb4decc9617e5a903404674d7"
 "crates/server-zone/src/world_room/cluster/admission.rs" = "b38ea46e3613e71f138210fccdce11a0c2e018361a2f9a3871b89cea2ac3f63e"
-"crates/server-zone/src/world_room/cluster/gateway.rs" = "1b0bee0eb06d6f9e8bad658df0f031e92f24243059719e28b21eab086743147b"
+"crates/server-zone/src/world_room/cluster/gateway.rs" = "fb684f51f2c8d9c878cc6403d5779aa838815e27fa65f84c0eb06c500f4e7a16"
 "crates/server-zone/src/world_room/combat.rs" = "e73a1475119d7821f9280698d1d0784a6d049a10ad84f7a2b6ffc9f56f92b05b"
-"crates/server-zone/src/world_room/driver.rs" = "212de4a0e62ebb84602f38e8b83b9c7af5e79e593487ac242f31c83c882d6f52"
+"crates/server-zone/src/world_room/driver.rs" = "96add9dca1bd621c64c4bdbd866d3df14eee26577adbab37c35386c5ad895031"
 "crates/server-zone/src/world_room/driver/tests/epoch.rs" = "2a211a9c98d3ade609f34a7dfc505448627c05a42c443c3e41f977680b8bd203"
 "crates/server-zone/src/world_room/dungeon.rs" = "df217b8dfccfd054ec1d609eb480c749aa7bfafd29cc3be42a8baa713cbfbaef"
 "crates/server-zone/src/world_room/exploration.rs" = "1f48dc725a78352e9c2e2537b330c7df691b4bf8b74ff3015819d528a7816cb6"
 "crates/server-zone/src/world_room/journal.rs" = "21acc80d290238b59d8cfda104a0127313e269e6adb4cbfeb411dcd1a0b5cd00"
 "crates/server-zone/src/world_room/lobby.rs" = "64538793481c20728554b9d1401815bc7144d5f43c9ecba868eae8aaf01f9b5f"
 "crates/server-zone/src/world_room/persistence.rs" = "5901d8c9ca72982618f7738640c95a161b3bf761a65fe8cc9d2acfea82fdd671"
-"crates/server-zone/src/world_room/roster.rs" = "a116c9c44a0b43a7d9a740b9fb13130e37cf2e731fa40471c5189617323a6cec"
+"crates/server-zone/src/world_room/roster.rs" = "1da57de42edfc7c4d971c13393e4afe91f994abb4b736e53d976ae2220d9807e"
 "crates/server-zone/src/world_room/sanctuary.rs" = "54e5f4918b84b82299af1e32a078869c9bc2466ab62c22896b35c6da05c4190b"
-"crates/server-zone/src/world_room/tests.rs" = "3c3bb0370fca93e56a01957c591809cdb99af87ac6824f8519f5c03f163b4f04"
-"crates/server-zone/src/world_room/tests/lobby.rs" = "828f0bec28047fd57f992bc33ab493f19efe1a3cfb74824452d250398f7823b3"
-"crates/server-zone/src/world_room/tests/mainland.rs" = "18ee076be31e466ddcb34b3731b7bfca4024179556816b156a6b1d6805aa861b"
+"crates/server-zone/src/world_room/tests.rs" = "92de1d1a0802fcaed72e9dbc18402be8325d6055770a8822f4536c4bfd2ac241"
+"crates/server-zone/src/world_room/tests/lobby.rs" = "546e998a29dfb9569efdcbcf9bb69f9c939b29b78dc09f4ee4606b1bba73be76"
+"crates/server-zone/src/world_room/tests/mainland.rs" = "28fa84131c5a00a93f543bc34c1187a261794df37581a6e074d7baf75779e440"
 "crates/server-zone/src/world_room/tests/mainland/spines.rs" = "4a19a41e83b1c384c6392f09e28a346fcd2ea370edaedef1babc563ef4b8b7f8"
 "crates/server-zone/src/world_room/tests/mainland/walk.rs" = "7799da9a68f6c3603b0adf5399bf93c06f717ed78b84fa36fa6bc2edca30700c"
-"crates/server-zone/src/world_room/tests/party_floor.rs" = "4e8c682d55f87a153e2fdd006b56f89e5bce985fe182b75c83ba59f8b5cb91c9"
+"crates/server-zone/src/world_room/tests/party_floor.rs" = "e2fed3bcfe474f6b5ff0de1316cd48944b9ee848cda1d8ee4067099e3ad27155"
 "crates/server-zone/src/world_room/tests/persistence.rs" = "534a8f87f04e4f4ad3bc470f71794fec7bfa547378a4957532021bdc9256268e"
-"crates/server-zone/src/world_room/tests/resume.rs" = "c68e587ec8263ef0cc208908b37811612a645cb796b49cba95d25ad559e4b30f"
+"crates/server-zone/src/world_room/tests/resume.rs" = "5e0c69ac5424f8a5c62003068498853048975f810d8d56103c33aa5b83f9cfca"
 "crates/server-zone/src/world_room/tests/resume/nave_39d8613.json" = "6f05dc24d82a1030a828a32c4e29f64ac72b32d4ef8608170a8e64c1e2da325a"
 "crates/server-zone/src/world_room/tests/settlement.rs" = "b63bc6ea06c31dc595ce5433e6147fbd04f14b5ca456820c858950ee32297e32"
 "crates/server-zone/src/world_ws.rs" = "f4c6712d7294f22084a14d5ff91462db1dada8697c28d9268d8c8bc7acbf05a5"
 "crates/server-zone/src/world_ws/encode.rs" = "d3062bdb020f37232a71b8a64ceb6b29ffe502f1dc58a48f838e7390b2da84b1"
-"crates/server-zone/tests/backend.rs" = "54ce09f017e7ec89d4b4a0e7a600bbca2a6819a8866f2e53fddd9a6c1f4b5c2a"
+"crates/server-zone/tests/backend.rs" = "12975c98631835fb30db0da2a86c09f234221c28e058feafe03fd4924458474a"
 "crates/server-zone/tests/backend/content.rs" = "f67a8cae0d583d368475139edb7fa4c2757175e4e4621d027b148449442a9e0d"
 "crates/server-zone/tests/backend/drain.rs" = "48ccfd3517614378be98eda60640872becafca160cf95c162910142a49077755"
 "crates/server-zone/tests/backend/privy.rs" = "a215c73c78fc2faa77c5881af2b227424e54181c03b3d91910aa6db372bb9c05"
-"crates/server-zone/tests/backend/quic.rs" = "a58639387b38c988f403c6d5b2570d3c9559d45ab3e302e64eeef164398c8086"
-"crates/server-zone/tests/backend/quic/egress.rs" = "feb7a986eafabc2924995f253fdb1841e5eee454128a4f17d9c1dbb2b199aae1"
-"crates/server-zone/tests/backend/quic/resilience.rs" = "2bbae1ac78120afedd5f8125fc37fbb42c8b406d844d93ced2d87d0a43696798"
+"crates/server-zone/tests/backend/quic.rs" = "0f5ccceda17c755dc8ae8ac1fd10758cf25676aeb7e528f89d532afe43f3b867"
+"crates/server-zone/tests/backend/quic/egress.rs" = "08a86e47e3a5f5a2cfbebeeb165cc6dd92cc3725f53f16d092fbf614c8c112fa"
+"crates/server-zone/tests/backend/quic/resilience.rs" = "1f114028616f8ee1d9d2aef2bea69e5d7c5ee9450430b1a903cfd7315a036f73"
 "crates/server-zone/tests/prestige_chest.rs" = "6e8dd74f96ac16b124a8914ea93d830ddcd5f2fa21106bf256f4cb045f6c403b"
-"crates/server-zone/tests/support/mod.rs" = "5e71c46c18cefc8ea44655fde35e6c15b69d4127b0bbe42923e94f58d45dae11"
+"crates/server-zone/tests/support/mod.rs" = "88da361a4acc47267588a63aac97605d28cfb92c2424dd2bf5f03cefff919daf"
 "crates/sim-core/src/board.rs" = "91eec8748e9e5afc3f5a2067bb9b92c6dc0b86164d92e6f5969300afeac773cf"
-"crates/sim-core/src/lib.rs" = "b11d4596ec8cd4fdf7d82891b74bbd31bc3d4bd7c67aa50cef539da5806f0ba8"
+"crates/sim-core/src/lib.rs" = "faf38d766d3f51709c09e8b1715894c2208b9f964ccb5b88efac0b8d5a2ce242"
 "crates/sim-core/src/starter.rs" = "ec30cb4f4423228913bd189f68f50b7d3b46407e1e90c294a446d9ba46ed471b"
-"crates/sim-core/src/world.rs" = "90262c2bdf46b2ca61d1cf233c7a46aa8c1fc178257e3223226b97ae4f9d759b"
+"crates/sim-core/src/terrain_codec.rs" = "174577971dc6ef7094f974c6ea37736689652e1188cce410daf55ccd4f282156"
+"crates/sim-core/src/terrain_codec/tests.rs" = "16fa6136002423c65d49107a36c015ef0a2146b10d0e075a25cfdcbbdb07852a"
+"crates/sim-core/src/world.rs" = "d90b8b211c3962f669343b3cb87e162b5b0e91486446a6be57ca69fcc73f60a7"
 "crates/sim-core/src/world/combat/actions.rs" = "04362b120cf3d7fa39211a017ad907abfd2da20f8612d22014f1b9d925d45366"
-"crates/sim-core/src/world/combat/admission.rs" = "542c74c7ec0598a8e28f2fb67f875fd8472823bd8ce5e2e3f459604638247c94"
+"crates/sim-core/src/world/combat/admission.rs" = "d9b6539232c487d1591004f6dd8a5038b996661715ad76e57e9b5755be604f71"
 "crates/sim-core/src/world/combat/ai.rs" = "7edf8ba190f5da1a9c72139a72d6a70ce366cadbc35564506601424b955147f1"
 "crates/sim-core/src/world/combat/arena.rs" = "cac26d3e5e0d83e57be10f2c8d063c07f5509a28474ac8d7cc5bc9b83c42cebf"
 "crates/sim-core/src/world/combat/arena/search.rs" = "23730704492f0d1619136ee42cbabc74963b95803e6951923b7885ef8de881c6"
 "crates/sim-core/src/world/combat/balance.rs" = "568267b68d30a3d7be0d1db1de4729bdf45f4b05e2991a5e83d9ac3ca0be8292"
 "crates/sim-core/src/world/combat/belfry.rs" = "a534790ff0e67f1e054c0bea038c52cb17e9ccb08510ffa9149ef8d08ba8de60"
-"crates/sim-core/src/world/combat/descent.rs" = "1c0b6dbccbd78aed8d009e6cd81eaac44e29014e792740f528ddd7e1366800fc"
+"crates/sim-core/src/world/combat/descent.rs" = "a4cac5b4863055a833e5da1f33900c0b0b17b54ad677a3a075003ae26fefb16e"
 "crates/sim-core/src/world/combat/ecology.rs" = "b53167f060addb35565e61be5a8f4d2983fb4659dbe80eb81e006c2702192b02"
 "crates/sim-core/src/world/combat/effects.rs" = "a1db8a166d8ab73de68222d5443be8ab20719f1ba5c1fa8be83f85bee7efe6ce"
 "crates/sim-core/src/world/combat/encounters.rs" = "d819be4b257b95f5a40f1d4c23fda4a1d19405ed7de3efaed84bcfe6c36249ab"
 "crates/sim-core/src/world/combat/encounters/fighters.rs" = "a4cdfff1060a25051124242c4b429e078ede9f086dc54437e54fd09111ef7a9c"
-"crates/sim-core/src/world/combat/encounters/recovery.rs" = "623737bad99481833706818540a52f1e720ff02962365dd140e141880ee0e4c1"
+"crates/sim-core/src/world/combat/encounters/recovery.rs" = "dcc9dbcf69ef1284def78d8907df53903b7d07e998c1089ca70fb0ce0e371b79"
 "crates/sim-core/src/world/combat/forecast.rs" = "9e7b9447849d048f0b0512d40ccd2414461336a954a1a77b8b86227cb421754e"
 "crates/sim-core/src/world/combat/generator.rs" = "d91c087b54823308dd36143da0be40bdddc173a3cbda8c26b7cb3ad2d00a6d71"
 "crates/sim-core/src/world/combat/leases.rs" = "ad5c55f4c83463cc1b9e090e5d3690e1f0342204fc42b3b23e12808b4675218d"
-"crates/sim-core/src/world/combat/mod.rs" = "f80d5714c36ca9feeee9b7624069ab4bf9cd93a28c40c10dcd309e2e41e3b37d"
-"crates/sim-core/src/world/combat/packs.rs" = "a4ca627ad2fd2dd90bb3071b8eff5a889bcf144b80c56dcad95b554ca98fda2e"
-"crates/sim-core/src/world/combat/patrol.rs" = "4d076a49c901068ec8acc96b97720a4ab288f1d258b5ce86cf3a21c487627138"
+"crates/sim-core/src/world/combat/mod.rs" = "73016bbadef63b140cf8b6876ae1fc9354508b385c9060b0f1601f79bf63ca08"
+"crates/sim-core/src/world/combat/packs.rs" = "f72561524f1a1ff6ea14d87897fb1af4b89fa682db9993fc8a1ac4aff7778a03"
+"crates/sim-core/src/world/combat/patrol.rs" = "1a73325c1fe9feebabcc546124b5ce5b49df4e1a097f48b378647abe2c935734"
 "crates/sim-core/src/world/combat/resolution.rs" = "80290382cc42ecef36e3a8a751ad97ff2f2c77003f5125315ce1d80e67470eda"
+"crates/sim-core/src/world/combat/roaming.rs" = "870338719b98d92af5409a9d1788a12b387dad215e485a76446260bc3b7328b1"
 "crates/sim-core/src/world/combat/sanctuary.rs" = "8949c1bc162ad7f6c463d3f40b46caaad170d57b5dc2e6a15274ca11468d6f7d"
 "crates/sim-core/src/world/combat/spine.rs" = "77b16188efd009a7d587cc232e1e2cbba7994ec8e05bd0154b6e7bc147077de7"
 "crates/sim-core/src/world/combat/talents.rs" = "ed729ce840c778491fa4e72fdd8174b0de0b8e5735b18f5645bd3be5306d3678"
 "crates/sim-core/src/world/combat/templates.rs" = "208fbefbf9c87987ff8483ffd589ac132ed2d3b8c82730cd2b62f825a5178931"
-"crates/sim-core/src/world/combat/tests.rs" = "ef49e34a0edfd4126ecc75b09260ed810c70882e619d697701cb895ab190cfd3"
-"crates/sim-core/src/world/combat/tests/arenas.rs" = "31d6f0ecfc362290e8e586059d503242b1826a05855f2b983ed015b2f82e754e"
+"crates/sim-core/src/world/combat/tests.rs" = "bb3dd2650a33da2d8b3a9353840b86fc2dc38e0822c7d4c62aae759aa62098b6"
+"crates/sim-core/src/world/combat/tests/arenas.rs" = "4553dc1ffac9c871ac9ebaa61a54d1134c5a0c169d231dbdaa71880de56df786"
 "crates/sim-core/src/world/combat/tests/boards.rs" = "38cbc3654982a808894c65e60a613861767a1d39bd1cb7e206ea6af4db644687"
 "crates/sim-core/src/world/combat/tests/corridors.rs" = "b87de4e4c76bfdd36b006e83c8bba11a5bda3c2629c4f5a09e46ae1d2384a175"
-"crates/sim-core/src/world/combat/tests/dungeon.rs" = "c9363d11fd6df4f0396273cf2fa3b15ddfd62695126847d85e543bf2654c9ed6"
+"crates/sim-core/src/world/combat/tests/dungeon.rs" = "3ebb9e58cc6b15711b63bdcb9f7e7fd2e939ef63386828a212f30f3ede6a8376"
 "crates/sim-core/src/world/combat/tests/entities.rs" = "b6b0909e3d4e25b84b234a04d9b570db3db17455f729f1be8ff6afdedcd783ba"
 "crates/sim-core/src/world/combat/turns.rs" = "c3ac99e97c036858f98771a93624e1aba39bb196de240e1ef883ed00b920e105"
 "crates/sim-core/src/world/combat/units.rs" = "f494fc154d629ca0de8423fc03634a8684ec43ed1e6840e1e9e23a2e16cb9b40"
@@ -946,7 +1021,10 @@ covered_files = [
 "crates/sim-core/src/world/combat/walking/routes.rs" = "43bc5c971e6628def4ed07b8dd1d6481239319c704458c09d665d7dd5f953cce"
 "crates/sim-core/src/world/combat/ways.rs" = "8fdaaaa093c487e7d56dda827db4e85d1ad55a493d9fd7df97c3223e5f7a40d5"
 "crates/sim-core/src/world/mounts.rs" = "5b70e9881603467941e28208adf5e6b4f90839a44e1a4db544f62bf293e3dcbd"
+"crates/sim-core/src/world/navigation.rs" = "9df071edcc9826062d5386bf9ddf96c80760b8d1b7ff50bca14fcc76b19a4c40"
 "crates/sim-core/src/world/schedule.rs" = "4b5e4824c37439184389d99caf312839e765f0a5e56f2dea7b7314b55f3982a2"
+"crates/sim-core/src/world/tests/grids.rs" = "a44cc34c95e89540c468c3c28a757b180f179caefdad35c381f1bada3a2022ce"
+"crates/sim-core/src/zone_registry.rs" = "c260fafa1c3df77cb5e1bdbcd70b6fa91c6f09e1b89739f3ecfc04dec5d712ef"
 "crates/sim-math/Cargo.toml" = "86fb1bbeae2771127be4212c8c31765955fa2c68e55e6420d835469138640d75"
 "crates/sim-math/src/arena.rs" = "4fb4c56d39b1e969f77fb1356d1e9aedf3513504c5e883a7f22f2187a88b9bd0"
 "crates/sim-math/src/battlefield.rs" = "a9636c5e1f93dff84c865f7784bd68357cf6b23fdf6d4b786684942292a63ce0"
@@ -956,18 +1034,21 @@ covered_files = [
 "crates/sim-math/src/lens.rs" = "dfe1d772e58e38478830c3aad42bde5c4d4ab4220793869c782e7ca54aa3abad"
 "crates/sim-math/src/lens_proofs.rs" = "56fce7ad8a83f78a1ce0d64e339dd0f3d3b58efba3f600268594fc0bcaa2ad95"
 "crates/sim-math/src/lens_tests.rs" = "99290b124c2d092df06c4b414ba57d70b268778191e8dc3fe2b450612ae4b211"
-"crates/sim-math/src/lib.rs" = "04d628106583fb6f415638be1f2543ef78a76c265c59d53bcb1a2ab6c7ddab68"
+"crates/sim-math/src/lib.rs" = "d1b545a189a006df8bbf4ce8619c4ac39da2937afa9764f713e0ec5a64df0c68"
 "crates/sim-math/src/loadout.rs" = "0dcfbe1afc96df57b82be631ed784ff317f8366193d12d6b9728b7a00d55fbbf"
 "crates/sim-math/src/preview.rs" = "bb0f6ae9e7f9f8eab2a588c5fb170b1002e04a2f8a8f2d66c7e0a334db46e670"
 "crates/sim-math/src/preview_proofs.rs" = "e24fd333c39db39aa06aaad25b0754720cbf017b364cf4768712f3da02f7f7db"
 "crates/sim-math/src/spine.rs" = "bf80c469073ac3fc4d09eb4e53413cd5a3321eb2aab8bdf64c7438e57b234acc"
+"crates/sim-math/src/terrain.rs" = "80b034f38903e420d8b25d03927d84b26252db74366c0fda64c07c21a0297975"
+"crates/sim-math/src/terrain_proofs.rs" = "53bb893ea9f237719a51db63128b95f44d1a16827e256208e833c371aff2cc5d"
+"crates/sim-math/src/terrain_tests.rs" = "5adfa5eb00cb331f9946f138562ed3679a3cb46a4ef37ec0ab8ba7cc1a3a379d"
 "crates/sim-math/src/tests.rs" = "1017d6767f72214f3bfd3c0bf66651b8d1028171467e538283ea81b47761632e"
 "data/content/drops.toml" = "1a30245395f1443c073504d463a7f2defa39fc61c5defc5653c333330a3a4f77"
 "data/content/monsters.toml" = "c89ea27ad9d17c745aa380c28fa2110fdf43b58742c52960cc177edeb787a5f4"
 "data/content/spells.toml" = "9f49cf2e9f3d0ea2babb8ba768e6604147de24575cfd700a8ee7d25086eba5f0"
 "docs/adr/ADR-0027-full-paperdoll-rarities-relics-and-regional-panoplies.md" = "312541b6181c7a399ee8a944ebe6e9a4b6921d25a94dfaef68c25547feafc578"
 "docs/adr/ADR-0038-continuous-multi-room-dungeons-and-occlusion-shaders.md" = "98112bbd7a6c6a2d91a341f44d9c1afade59911495c1d1f0e8f9ff6c2da0b65c"
-"just/quality.just" = "a529cde6e137276d873099df2bebdb6533aeafbb35584c7d636a7149102d9b3c"
+"just/quality.just" = "0bb8a409c22ff3b2d327abb2ff18a839437b1083bdc5fa45d1de621293e2bda9"
 "just/verify.just" = "123cd083fae5c46a0207e46ac8f6bedd0f66fdd3bd584e110cc71da327946622"
 "just/wasm.just" = "47f103c31cf5c0d4d9afab591ec042c7b9ea840187112fa0b821df451ac6c4de"
 "testing/anneal-proofs/Proof.lean" = "3ff2310a3052c1efc0213e0f7a9d609da9240da4d0870701ba69b0c45477f1a8"
@@ -1002,18 +1083,26 @@ covered_files = [
 "testing/protocol-models/src/lib.rs" = "a3255427383aa485c97768245b71713b07fbb4999ee28ed073c593009d0fbd04"
 "testing/protocol-models/src/paperdoll_craft_economy.rs" = "3ef80d468e3b657fb9d417f7e7b97348896aba92781eaf6bfef17de0958df069"
 "testing/protocol-models/tests/replay.rs" = "fbc66a0f08c6c9c29c60afbc56914ad2f67a933cd9e769adb276fe76b0c1173c"
-"testing/protocol-models/tests/replay/spine.rs" = "1d4d7f33ab9eedcb90ed2ace1116ca55ccb90812980d635e0cbd9aca904ee2fe"
-"testing/protocol-models/tests/replay/spine_frames.txt" = "b3d93f57a71589f0ab922f35c664b17b7a857bef2183245cfef2d5d764335926"
+"testing/protocol-models/tests/replay/spine.rs" = "1b4f321fc5d6998cb147132c3cf5509877a134ec5a5eed0ea5577e9b8de715fe"
+"testing/protocol-models/tests/replay/spine_frames.txt" = "f1e489f0943b291d67d64f0c15dbf27e6d16817f84e788147e76837a4242a610"
 "testing/sim-vopr/Cargo.lock" = "8be6376541b04f9f6e2ac402c6dc9357c4479da46e45cf21aa4d762a17d4492b"
 "testing/sim-vopr/Cargo.toml" = "030e24339da35085ebb45fa2d41867a07e68217fca30b9ed5b423dae0fe03504"
 "testing/sim-vopr/invariants.rs" = "31af54667e9977194911e081d4280e8aac9e5d5028129d3cf573cbb8667771d5"
 "testing/sim-vopr/network.rs" = "601354321f80bfa112801f8cb9d24f3c9e579d40057d1106f1f4d56291088501"
 "testing/sim-vopr/sweep.rs" = "269188fc5b4139c7f3a162ee3157c9e0ee116e944deb938b26c9cb8f6bda96e3"
+"tooling/bake_terrain.py" = "3cf47bfc9edd2cc43964f0a330221b6ba58147665372159d780828e4504ae83d"
 "tooling/check_coplanar.py" = "5206c78d14035b9225eb870d507ef1231b7e2096efaaeab9fbe3de7122c447ef"
+"tooling/fixtures/founding_continent.json" = "47352bdd9f2467f038578d0b9345b5a6f55946d2ab16604cfed66f9956977717"
+"tooling/fixtures/founding_continent.terrain" = "10432cd3986beb761409953d39c0ad6a3189e14f1c0a3bb2dba43907fb0e2366"
+"tooling/generate_continent_map.py" = "fe129bc4ade1f861bfe989e607fc0c8c08294f50ad59738c9b7982439ba7271c"
+"tooling/grand_fixture.py" = "18952f94a20513a7bd3160f03e64cb650ea0028e4a6f2634cb1744b4e60b5d9a"
+"tooling/test_bake_terrain.py" = "11e63cd1e1b91822c61c4fa847a01bf4f0ef141ed160678ee5ec7d354ffd4b8b"
 "tooling/test_check_coplanar.py" = "c9141f855e0c41092119a3f87834231483bf5fcf38f9a98bd5a5c699abc8bc9d"
 "tooling/xtask/src/publish.rs" = "b1826a43e3004ecbd2bb679691f0874acbd557509b564396bc971f1c1a83019f"
 "tooling/xtask/src/publish_tests.rs" = "cae29f5b4866bede3e52c323c56819325c8dfca1e91cd749d000b074bcd0525b"
 "tooling/xtask/src/shader_bundle.rs" = "d4c10a3a3f26150f1901c81e12962f73dae499899816fc63a96a21332d805bd8"
+"tooling/xtask/src/web_module.rs" = "d6e255fc703ebbf0a8333f4abe2e18e86a64a3309f5ce88c00ba8d24b81f0110"
+"tooling/xtask/src/web_module/tests.rs" = "810b73815dafe0076bbbd2f08d3f31801328e8adb947d8513a2bec71b8d6f86c"
 "tools/audio/preview_elemental.mjs" = "9f2a16d9449e7d88c0ec53f90ccc17d6406dde40234485044234d27a38875279"
 "tools/blender/build_belfry_and_act1_cast.py" = "9b50ca6be7710ecfc68e3a662d41925292834b086012f72cc67fe5eced91a121"
 "tools/blender/build_dungeon_spines.py" = "aa4eefb53a25b2376f960dafda0cb7345e400283170f1d09adebacc3d6f8db2c"

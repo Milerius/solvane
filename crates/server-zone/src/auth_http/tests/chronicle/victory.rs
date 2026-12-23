@@ -106,7 +106,7 @@ async fn after_victory(socket: &mut Socket, seq: &mut u64, target: WorldPos) -> 
         .await?;
     let (mut pong, mut moved, mut ticks) = (false, false, 0);
     let mut last = None;
-    for _ in 0..1200 {
+    for _ in 0..3000 {
         match combat::read(socket).await? {
             Frame::Pong { client_ms } => {
                 assert_eq!(client_ms, stamp);
@@ -162,14 +162,9 @@ async fn journey(registered: bool) -> TestResult {
     let (mut socket, listener) = bound_socket(app.clone(), &account).await?;
     enter(&mut socket, SpaceId::Dawnbreak).await?;
     let mut seq = 1;
-    let mainland = WorldPos {
-        x_mm: 2750,
-        z_mm: 750,
-        ..sim_core::SPAWN_POS
-    };
     for (mob, pos, target) in [
         (10, isle::MONSTER_PATROL_ANCHORS[4].pos, isle::JETTY),
-        (0, mainland, sim_core::SPAWN_POS),
+        (0, crate::tests::first_pack(), sim_core::SPAWN_POS),
     ] {
         let receipt = win(&mut socket, &mut seq, mob, pos).await?;
         after_victory(&mut socket, &mut seq, target).await?;

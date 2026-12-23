@@ -230,9 +230,16 @@ pub(super) fn catalog() -> Value {
             Some(json!({"id":id,"key":w.key,"resource":w.resource,"milestone_id":w.receipt}))
         })
         .collect::<Vec<_>>();
+    let gate = sim_core::BELFRY_GATE_POS;
+    let at = |p: kernel::WorldPos| json!({"x_mm":p.x_mm,"z_mm":p.z_mm});
+    // Travel links of the running map. The client keeps no mainland coordinates.
+    let stands = json!({"bridge":at(sim_core::SPAWN_POS),"shrine_door":at(sim_core::SHRINE_ENTRANCE_POS),
+        "cove":at(sim_core::SKIFF_AETHELWOOD_DOCK),
+        "herbs":sim_core::HARVEST_NODES.iter().filter(|n| n.kind == sim_core::HarvestKind::LeyHerb)
+            .map(|n| at(n.pos)).collect::<Vec<_>>()});
     json!({"quests": quests().map(Quest::json).collect::<Vec<_>>(), "workshops": workshops, "npcs":npcs,
-        "story_steps":steps::catalog(),
-        "belfry":{"challenge":sim_core::BELFRY_DUNGEON,"x_mm":-1750,"z_mm":-4680,"radius_mm":1500,
+        "story_steps":steps::catalog(),"stands":stands,
+        "belfry":{"challenge":sim_core::BELFRY_DUNGEON,"x_mm":gate.x_mm,"z_mm":gate.z_mm,"radius_mm":1500,
         "answers":["knock","lift"],"title":"Hand Under the Bell"},
         "silent_crypt":{"challenge":sim_core::SILENT_CRYPT,"level":4,
         "rehearsal":sim_core::CRYPT_REHEARSAL,"rehearsal_level":2}})

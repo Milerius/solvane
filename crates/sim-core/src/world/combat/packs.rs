@@ -98,6 +98,8 @@ impl Pack {
             BellHound, BellPup, Briarback, ChalkBeetle, EchoWisp, ThornWisp, TideSentinel,
             WildBellHound,
         };
+        let annex = super::mainland_mob(id).filter(|spec| spec.tier > 0);
+        let exported = annex.map(|spec| spec.members());
         let roster: &[(MobKind, u8)] = match id {
             0 => &[(BellHound, 2), (BellHound, 1), (ChalkBeetle, 2)],
             1 => &[(BellHound, 2), (BellHound, 1)],
@@ -107,14 +109,17 @@ impl Pack {
             5 => &[(ThornWisp, 4), (TideSentinel, 3)],
             17 => &[(BellPup, 1)],
             18 => &[(EchoWisp, 2), (BellPup, 1)],
-            _ => &[(kind, 1)],
+            _ => match (&exported, annex) {
+                (Some(members), Some(spec)) => &members[..=usize::from(spec.tier.min(3))],
+                _ => &[(kind, 1)],
+            },
         };
         let mut p = Self {
             generation,
             ..Self::default()
         };
         p.board_id = kernel::BoardId(match id {
-            0..=5 => 4 + id / 2,
+            _ if let Some(spec) = super::mainland_mob(id) => 4 + spec.region as u8,
             14 | 15 => 3,
             16 => 7,
             18 => 2,

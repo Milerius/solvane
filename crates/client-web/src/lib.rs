@@ -484,5 +484,6 @@ mod tests;
 
 mod discovery;
 mod game_api;
+mod plates;
 mod runtime;
 mod zone_view;

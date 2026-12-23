@@ -55,8 +55,10 @@ fn backdrop_keeps_the_plaza_and_falls_in_view_through_a_full_turn() -> Result<()
     let mut world = crate::world_state::ClientWorld::backdrop()?;
     let cam = &mut world.state_mut().camera;
     let focus = cam.target;
-    let landmarks =
+    let [plaza, falls] =
         [sim_core::SPAWN_POS, sim_core::WATERFALL_POS].map(crate::world_state::position);
+    // A plaza out of sight on a large map still sets the direction.
+    let landmarks = [falls + (plaza - falls).clamp_length_max(BACKDROP_M), falls];
     let [plaza, falls] = landmarks.map(|p| cam.view_proj(1.6).project_point3(p));
     assert!(plaza.x < -0.2 && falls.x > 0.2);
     let start = cam.eye();
@@ -67,7 +69,7 @@ fn backdrop_keeps_the_plaza_and_falls_in_view_through_a_full_turn() -> Result<()
         let eye = cam.eye();
         cam.backdrop_orbit(0.1);
         assert_eq!(cam.target, focus);
-        assert!(cam.eye().y > 10.);
+        assert!(cam.eye().y > focus.y + 10.);
         assert!((cam.eye().distance(eye) - step).abs() < 0.0001);
         let vp = cam.view_proj(0.46);
         for point in landmarks {
@@ -78,6 +80,23 @@ fn backdrop_keeps_the_plaza_and_falls_in_view_through_a_full_turn() -> Result<()
     cam.backdrop_orbit(60.);
     assert!(cam.eye().distance(eye) <= step + 0.0001);
     Ok(())
+}
+
+#[test]
+fn a_far_focus_opens_with_a_cut_and_a_near_one_eases() {
+    for (away, cut) in [(110., true), (20., false)] {
+        for studio in [true, false] {
+            let mut camera = Camera::new(Vec3::ZERO);
+            if studio {
+                camera.studio_fit(0., 1.6, false);
+                camera.studio_follow(Vec3::X * away, 0.016, false);
+            } else {
+                camera.follow(Vec3::X * away, 0.016);
+            }
+            assert_eq!(camera.target.x > 0.9 * away, cut, "{away} {studio}");
+            assert!(camera.target.x > 0.1);
+        }
+    }
 }
 
 #[test]
@@ -128,14 +147,18 @@ fn frustum_includes_exact_tangency_on_all_six_planes() {
 
 #[test]
 fn rays_recover_plaza_bridge_and_meadow() {
-    let cam = Camera::new(Vec3::ZERO);
-    for (x, z) in [(-3750, 750), (-850, 240), (0, 0), (-4750, 3250)] {
+    let spawn = sim_core::SPAWN_POS;
+    let deck = sim_core::continent_map::story::SPAN_SOUTH;
+    let altar = sim_core::TALLY_ALTAR_POS;
+    for (x, z) in [(spawn.x_mm, spawn.z_mm), deck, (altar.x_mm, altar.z_mm)] {
         assert!(Map::surface_at_mm(crate::zone_view::MAINLAND, x, z).is_walkable());
         let ground = Vec3::new(
             meters(x),
             meters(Map::sample_height_mm(crate::zone_view::MAINLAND, x, z)),
             meters(z),
         );
+        // Off the middle of the screen, as a real pointer is.
+        let cam = Camera::new(ground + Vec3::new(1.5, 0., -1.));
         let p = cam.view_proj(1.7).project_point3(ground);
         let (origin, dir) = cam.screen_ray(p.x, p.y, 1.7);
         assert!(
@@ -144,17 +167,27 @@ fn rays_recover_plaza_bridge_and_meadow() {
         );
     }
     assert_eq!(
-        pick_terrain(crate::zone_view::MAINLAND, cam.eye(), Vec3::Y),
+        pick_terrain(crate::zone_view::MAINLAND, Vec3::Y * 20., Vec3::Y),
         None
     );
 }
 
 #[test]
 fn rays_recover_causeways_high_terrace_and_interior_floor() {
+    use sim_core::{GRID_DEPTH, GRID_WIDTH, continent_map::story};
+    let (stair, span, terrace) = (story::STAIR, story::SPAN_NORTH, story::RUBBING);
+    // However high the map rises, a click on its top lands there.
+    let summit = (0..GRID_DEPTH)
+        .flat_map(|z| (0..GRID_WIDTH).map(move |x| (x, z)))
+        .map(|(x, z)| Map::cell_center_mm(crate::zone_view::MAINLAND, x, z))
+        .filter(|&(x, z)| Map::surface_at_mm(crate::zone_view::MAINLAND, x, z).is_walkable())
+        .max_by_key(|&(x, z)| Map::sample_height_mm(crate::zone_view::MAINLAND, x, z))
+        .unwrap();
     for (space, x, z) in [
-        (crate::zone_view::MAINLAND, 11_750, 1750),
-        (crate::zone_view::MAINLAND, -1750, -10_250),
-        (crate::zone_view::MAINLAND, -2750, -24_750),
+        (crate::zone_view::MAINLAND, stair.0, stair.1),
+        (crate::zone_view::MAINLAND, span.0, span.1),
+        (crate::zone_view::MAINLAND, terrace.0, terrace.1),
+        (crate::zone_view::MAINLAND, summit.0, summit.1),
         (crate::zone_view::SHRINE, 250, 8750),
     ] {
         let ground = crate::world_state::ground(space, (x, z));

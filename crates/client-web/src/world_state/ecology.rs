@@ -11,8 +11,8 @@ pub const FOLLOWERS: usize = 2;
 /// A leader outside combat turns to a hero this close.
 const NOTICE_M: f32 = 5.;
 
-/// Slots in the order of the snapshot.
-pub type Packs<T> = [T; sim_core::dawnbreak_map::MONSTER_PATROL_ANCHORS.len() + 2];
+/// Slots in the order of the snapshot. The mainland sends the longest one.
+pub type Packs<T> = [T; sim_core::PACK_SLOTS];
 
 #[derive(Clone, Copy, Default)]
 pub struct PatrolPose {

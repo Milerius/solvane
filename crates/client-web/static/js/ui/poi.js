@@ -3,11 +3,12 @@ import { fighting, get, inWorld, node, regionNames } from '../state.js?v=32';
 import { available, humanize, residentPin } from './island.js?v=32';
 import { finitePoint, readPin, spaces } from './cartography.js?v=32';
 import { portrait } from './bestiary.js?v=32';
+import { places } from './continent.js?v=32';
 import { atlasIcon } from './items.js?v=32';
 import { withMark } from './gilded.js?v=32';
 import { blockingDialog } from './atelier_wm.js?v=32';
 
-export const layers={quest:'Quests',way:'Waystones',work:'Workshops',npc:'NPCs',monster:'Monster Territories',dungeon:'Dungeons'};
+export const layers={quest:'Quests',way:'Waystones',work:'Workshops',npc:'NPCs',monster:'Monster Territories',dungeon:'Dungeons',place:'Landmarks'};
 const guides=[
   ['span_map_talk','bellkeeper','Bridge Keeper'],['tide_ferry_met','ferrymaster','Ferrymaster'],
   ['tide_cantor_met','tide_cantor','Tide Cantor'],['root_archivist_met','grove_archivist','Grove Archivist'],
@@ -19,7 +20,7 @@ const at=(p,chart)=>({x:p.x,z:p.z,chart:chart ?? spaces[p.space],zone:p.zone_id}
 const mm=s=>({x:s.x_mm/1000,z:s.z_mm/1000});
 const itemName=id=>itemsById.get(id)?.name ?? humanize(id);
 
-export function buildPoints(meta,book,hero,objective) {
+export function buildPoints(meta,book,hero,objective,mainland) {
   const active=hero?.milestones ? actQuests.filter(q=>available(q,hero)) : [];
   const points=[];
   function add(layer,id,name,p,detail={},chart) {
@@ -47,9 +48,10 @@ export function buildPoints(meta,book,hero,objective) {
     const summary=job+(recipe?' · Lv '+recipe.minimum_level:'')+' · Use at station';
     add('work',w.station_id ?? w.id,humanize(w.key),w.stand ?? w,{station:w,summary,recipes},spaces[w.space] ?? 'dawnbreak');
   }
-  for(const w of book?.waystones ?? meta?.waystones ?? []) {
-    if(!Number.isInteger(w.region_id) || !regionNames[w.region_id]) continue;
-    add('way',w.region_id,regionNames[w.region_id]+' Waystone',w,{stone:w.region_id});
+  for(const w of book?.waystones ?? mainland?.waystones ?? []) {
+    const stone=w.region_id ?? w.region;
+    if(!Number.isInteger(stone) || !regionNames[stone]) continue;
+    add('way',stone,regionNames[stone]+' Waystone',w,{stone},'continent');
   }
   territories(book,meta,add);
   for(const [id,qid,kind] of [[14,'Q0.C',11],[16,'Q3.1',12]]) {
@@ -60,6 +62,7 @@ export function buildPoints(meta,book,hero,objective) {
     const summary=[band(d),gate?'Requires '+q.prereq:'Check entry at the gate',id===14?'Solo or party':'Gather your party'].filter(Boolean).join(' · ');
     add('dungeon',id,d?.name ?? q?.title,p,{summary,portraits:boss?[boss]:[]},id===14?'dawnbreak':'continent');
   }
+  for(const {id,name,at,summary} of mainland?places(mainland):[]) add('place',id,name,at,{summary},'continent');
   return points;
 }
 

@@ -167,14 +167,18 @@ async fn guest(room: &mut FreeWorldActor, id: SocketId, class: ClassId) -> Reade
     let Ok(Reply::Welcome { char_id, mobs, .. }) = reader.try_recv() else {
         panic!("missing welcome");
     };
+    place(room, char_id, mobs[0].pos);
+    reader
+}
+
+fn place(room: &mut FreeWorldActor, char_id: CharId, pos: kernel::WorldPos) {
     room.world
         .query::<(&ActorIdentity, &mut WorldTransform)>()
         .iter_mut(&mut room.world)
         .find(|(player, _)| player.char_id == char_id)
         .unwrap()
         .1
-        .pos = mobs[0].pos;
-    reader
+        .pos = pos;
 }
 
 fn update(reader: &mut Reader) -> BattleSnapshot {
@@ -461,8 +465,13 @@ async fn room_consumes_harvest_among_other_events_and_drains_each_tick()
     let mut room = FreeWorldActor::new(Accounts::new(db.clone()));
     let mut viewer = guest(&mut room, 1, ClassId::BRIARHEX).await;
     send(&mut room, 1, Intent::TriggerEmote(sim_core::EmoteKind::Bow)).await;
-    // The guest fixture is standing beside mainland gathering site 2.
-    send(&mut room, 1, Intent::HarvestNode(2)).await;
+    // Walk the guest fixture from its pack to the first herbs.
+    let site = sim_core::HARVEST_NODES
+        .iter()
+        .find(|n| n.kind == sim_core::HarvestKind::LeyHerb)
+        .ok_or("herbs")?;
+    place(&mut room, CharId(1), site.pos);
+    send(&mut room, 1, Intent::HarvestNode(site.id)).await;
     send(&mut room, 1, Intent::TravelDawnbreak { to_mainland: false }).await;
     room.tick(None);
     let Reply::Snapshot {

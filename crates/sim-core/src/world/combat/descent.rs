@@ -6,9 +6,9 @@ use super::{
 use bevy_ecs::world::World;
 use kernel::{SpaceId, WorldPos};
 
-/// The hatch shares the position of the Valdoria arch but has a distinct intent.
+/// The map exports the hatch. Without an entrance it lies at the Valdoria arch.
 pub fn at_belfry(pos: WorldPos) -> bool {
-    crate::zone_registry::within_reach(pos, crate::WAYSTONES[0].1)
+    crate::zone_registry::within_reach(pos, crate::BELFRY_GATE_POS)
 }
 
 /// Recheck each enrolled avatar at the last Ready.

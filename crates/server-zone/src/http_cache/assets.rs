@@ -1,7 +1,7 @@
 //! Keep `ServeDir`'s path checks, MIME, byte ranges and streaming. Cache only the
 //! digest, keyed by file identity rather than the URL (including cache busters).
 
-use super::{REVALIDATE, validator};
+use super::{REVALIDATE, VERSIONED, validator};
 use axum::{
     Router,
     extract::{Request, State},
@@ -20,7 +20,6 @@ use std::{
 use tower_http::services::ServeDir;
 
 const DAY: HeaderValue = HeaderValue::from_static("public, max-age=86400");
-const VERSIONED: HeaderValue = HeaderValue::from_static("public, max-age=31536000, immutable");
 const PBR: &str = "/textures/pbr_4k/";
 
 fn file_tag(path: &Path, root: &Path, bytes: &[u8]) -> Option<HeaderValue> {

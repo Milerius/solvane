@@ -1,8 +1,10 @@
 use super::*;
 mod crowd;
+mod grids;
 mod guild_hall;
 mod lifecycle;
-use crate::{POND_CENTER, SHRINE_DOOR_POS, WAYSTONE_ARCH_POS, continent_map::*};
+mod rails;
+use crate::continent_map::*;
 use FreeWorldMap as Map;
 use SpaceId::{Exterior, ShrineInterior};
 
@@ -32,13 +34,19 @@ fn spawn_is_grounded_and_ids_are_unique() {
 
 #[test]
 fn edges_are_half_open_and_invalid_inputs_are_solid() {
-    assert_eq!(Map::world_to_cell(Exterior, -14000, -31000), Some((0, 0)));
-    assert_eq!(Map::world_to_cell(Exterior, 33999, 10999), Some((95, 83)));
+    let (west, north) = (ORIGIN_X_MM, ORIGIN_Z_MM);
+    let east = west + i32::from(GRID_WIDTH) * CELL_SIZE_MM;
+    let south = north + i32::from(GRID_DEPTH) * CELL_SIZE_MM;
+    assert_eq!(Map::world_to_cell(Exterior, west, north), Some((0, 0)));
+    assert_eq!(
+        Map::world_to_cell(Exterior, east - 1, south - 1),
+        Some((GRID_WIDTH - 1, GRID_DEPTH - 1))
+    );
     for (x, z) in [
-        (-14001, 0),
-        (34000, 0),
-        (0, -31001),
-        (0, 11000),
+        (west - 1, 0),
+        (east, 0),
+        (0, north - 1),
+        (0, south),
         (i32::MAX, i32::MIN),
     ] {
         assert_eq!(Map::world_to_cell(Exterior, x, z), None);
@@ -46,15 +54,21 @@ fn edges_are_half_open_and_invalid_inputs_are_solid() {
         assert_eq!(Map::nearest_walkable_cell(Exterior, x, z), None);
         assert_eq!(Map::sample_height_mm(Exterior, x, z), 0);
     }
-    assert_eq!(Map::find_path(Exterior, (20, 63), (u16::MAX, 0)), []);
-    assert_eq!(Map::find_path(Exterior, (20, 63), (28, 68)), []);
+    let start = Map::world_to_cell(Exterior, SPAWN_POS.x_mm, SPAWN_POS.z_mm).unwrap();
+    assert_eq!(Map::find_path(Exterior, start, (u16::MAX, 0)), []);
+    // The parapet north of a walkway: a click snaps back onto the deck.
+    let (x, z) = cells()
+        .find(|&(x, z)| {
+            z + 2 < GRID_DEPTH
+                && !walkable(Exterior, x, z)
+                && [(x, z + 1), (x, z + 2)].map(deck) == [true; 2]
+        })
+        .unwrap();
+    assert_eq!(Map::find_path(Exterior, start, (x, z)), []);
+    let (cx, cz) = Map::cell_center_mm(Exterior, x, z);
     assert_eq!(
-        Map::surface_at_mm(Exterior, 250, 1501),
-        SurfaceKind::Blocked
-    );
-    assert_eq!(
-        Map::nearest_walkable_cell(Exterior, 250, 1501),
-        Some((28, 64))
+        Map::nearest_walkable_cell(Exterior, cx, cz + CELL_SIZE_MM / 2 - 1),
+        Some((x, z + 1))
     );
     assert_eq!(
         Map::surface_at_mm(Exterior, POND_CENTER.x_mm, POND_CENTER.z_mm),
@@ -62,73 +76,59 @@ fn edges_are_half_open_and_invalid_inputs_are_solid() {
     );
 }
 
+fn cells() -> impl Iterator<Item = (u16, u16)> {
+    (0..GRID_DEPTH).flat_map(|z| (0..GRID_WIDTH).map(move |x| (x, z)))
+}
+
+fn deck((x, z): (u16, u16)) -> bool {
+    let (x, z) = Map::cell_center_mm(Exterior, x, z);
+    Map::surface_at_mm(Exterior, x, z) == SurfaceKind::Bridge
+}
+
+/// Step until the only hero stands still. Large maps have long roads.
+fn arrive(world: &mut World) -> WorldPeerState {
+    for _ in 0..3000 {
+        step_free_world(world, 100);
+        let peer = snapshot_free_world(world).remove(0);
+        assert!(peer.surface.is_walkable());
+        let height = Map::sample_height_mm(peer.space, peer.pos.x_mm, peer.pos.z_mm);
+        assert_eq!(peer.pos.y_mm, height);
+        if !peer.moving {
+            return peer;
+        }
+    }
+    panic!("still walking")
+}
+
 fn walkable(space: SpaceId, x: u16, z: u16) -> bool {
     let (x, z) = Map::cell_center_mm(space, x, z);
     Map::surface_at_mm(space, x, z).is_walkable()
 }
 
-#[test]
-fn all_walkable_centers_are_connected_without_cutting_corners() {
-    check_grid(Exterior, SPAWN_POS, GRID_WIDTH, GRID_DEPTH, &HEIGHTS);
-    check_grid(
-        ShrineInterior,
-        SHRINE_SPAWN_POS,
-        SHRINE_GRID_WIDTH,
-        SHRINE_GRID_DEPTH,
-        &SHRINE_HEIGHTS,
-    );
-    assert_eq!(
-        Map::find_path(Exterior, (21, 65), (22, 64)),
-        [(21, 64), (22, 64)]
-    );
-}
-
-fn check_grid(space: SpaceId, spawn: WorldPos, width: u16, depth: u16, heights: &[i16]) {
-    let Some(from) = Map::world_to_cell(space, spawn.x_mm, spawn.z_mm) else {
-        panic!("spawn outside grid")
-    };
-    let mut count = 0;
-    for z in 0..depth {
-        for x in 0..width {
-            let (px, pz) = Map::cell_center_mm(space, x, z);
-            assert_eq!(Map::world_to_cell(space, px, pz), Some((x, z)));
-            if !walkable(space, x, z) {
-                continue;
-            }
-            assert_eq!(
-                Map::sample_height_mm(space, px, pz),
-                i32::from(heights[count])
-            );
-            count += 1;
-            let mut prev = from;
-            let mut height = spawn.y_mm;
-            for (cx, cz) in Map::find_path(space, from, (x, z)) {
-                assert!(prev.0.abs_diff(cx) <= 1 && prev.1.abs_diff(cz) <= 1);
-                assert_ne!(prev, (cx, cz));
-                assert!(
-                    walkable(space, cx, cz)
-                        && walkable(space, prev.0, cz)
-                        && walkable(space, cx, prev.1)
-                );
-                let (mx, mz) = Map::cell_center_mm(space, cx, cz);
-                let next = Map::sample_height_mm(space, mx, mz);
-                assert!(height.abs_diff(next) <= 260);
-                height = next;
-                prev = (cx, cz);
-            }
-            assert_eq!(prev, (x, z));
-        }
+fn check_route(space: SpaceId, mut height: i32, from: (u16, u16), goal: (u16, u16)) {
+    let mut prev = from;
+    for (cx, cz) in Map::find_path(space, from, goal) {
+        assert!(prev.0.abs_diff(cx) <= 1 && prev.1.abs_diff(cz) <= 1);
+        assert_ne!(prev, (cx, cz));
+        assert!(
+            walkable(space, cx, cz) && walkable(space, prev.0, cz) && walkable(space, cx, prev.1)
+        );
+        let (mx, mz) = Map::cell_center_mm(space, cx, cz);
+        let next = Map::sample_height_mm(space, mx, mz);
+        assert!(height.abs_diff(next) <= 260);
+        height = next;
+        prev = (cx, cz);
     }
-    assert_eq!(count, heights.len());
+    assert_eq!(prev, goal);
 }
 
 #[test]
 fn click_routes_reach_bridge_arch_shrine_and_oak_meadow() {
     for (x, z) in [
-        (250, 750),
+        (story::SPAN_SOUTH.0, story::SPAN_SOUTH.1),
         (WAYSTONE_ARCH_POS.x_mm, WAYSTONE_ARCH_POS.z_mm),
         (SHRINE_DOOR_POS.x_mm, SHRINE_DOOR_POS.z_mm),
-        (-6750, 1750),
+        (TALLY_ALTAR_POS.x_mm, TALLY_ALTAR_POS.z_mm),
     ] {
         let mut world = populated();
         let path = set_player_destination(&mut world, ID, x, z);
@@ -137,71 +137,8 @@ fn click_routes_reach_bridge_arch_shrine_and_oak_meadow() {
         };
         let center = Map::cell_center_mm(Exterior, cx, cz);
         assert_eq!(path.last(), Some(&center));
-        for _ in 0..60 {
-            step_free_world(&mut world, 100);
-            let peer = &snapshot_free_world(&mut world)[0];
-            assert!(peer.surface.is_walkable());
-            assert_eq!(
-                peer.pos.y_mm,
-                Map::sample_height_mm(Exterior, peer.pos.x_mm, peer.pos.z_mm)
-            );
-            if !peer.moving {
-                break;
-            }
-        }
-        let peer = &snapshot_free_world(&mut world)[0];
-        assert!(!peer.moving);
+        let peer = arrive(&mut world);
         assert_eq!((peer.pos.x_mm, peer.pos.z_mm), center);
-    }
-}
-
-#[test]
-fn bridge_is_continuous_at_ramps_and_rails() {
-    for z in [-500, 0, 750, 1499] {
-        assert_eq!(Map::sample_height_mm(Exterior, -2000, z), 97);
-        assert_eq!(Map::sample_height_mm(Exterior, 0, z), 366);
-        let mut height = Map::sample_height_mm(Exterior, -2500, z);
-        for x in -2499..=2500 {
-            let next = Map::sample_height_mm(Exterior, x, z);
-            assert!(height.abs_diff(next) <= 1, "height jumped at ({x},{z})");
-            height = next;
-        }
-    }
-}
-
-#[test]
-fn steering_slides_along_rail_and_cannot_tunnel_under_large_steps() {
-    let mut world = populated();
-    set_player_destination(&mut world, ID, -1750, 1250);
-    step_free_world(&mut world, 1000);
-    set_player_steering(&mut world, ID, 1, 1);
-    for _ in 0..10 {
-        step_free_world(&mut world, 100);
-    }
-    let peer = &snapshot_free_world(&mut world)[0];
-    assert_eq!(peer.surface, SurfaceKind::Bridge);
-    assert_eq!(peer.pos.z_mm, 1499);
-    assert!(peer.pos.x_mm > 500);
-    assert_eq!(peer.yaw_mrad, 1571);
-    set_player_steering(&mut world, ID, 0, -1);
-    step_free_world(&mut world, u16::MAX);
-    assert_eq!(snapshot_free_world(&mut world)[0].pos.z_mm, -500);
-    for (dx, dz) in [
-        (1, 0),
-        (1, 1),
-        (0, 1),
-        (-1, 1),
-        (-1, 0),
-        (-1, -1),
-        (0, -1),
-        (i8::MAX, i8::MIN),
-    ] {
-        set_player_steering(&mut world, ID, dx, dz);
-        for _ in 0..60 {
-            step_free_world(&mut world, 100);
-            let peer = &snapshot_free_world(&mut world)[0];
-            assert!(Map::surface_at_mm(Exterior, peer.pos.x_mm, peer.pos.z_mm).is_walkable());
-        }
     }
 }
 
@@ -325,15 +262,13 @@ fn northern_bridge_attunes_aethelwood_and_fast_travel_clears_steering() {
         Err("waystone_locked")
     );
     let path = set_player_destination(&mut world, ID, arch.x_mm, arch.z_mm);
-    assert!(
-        path.iter().any(
-            |&(x, z)| z == -10_250 && Map::surface_at_mm(Exterior, x, z) == SurfaceKind::Bridge
-        )
-    );
-    step_free_world(&mut world, 20_000);
-    let peer = &snapshot_free_world(&mut world)[0];
+    let home = RegionId::Valdoria;
+    assert!(path.iter().any(|&(x, z)| {
+        Map::region_at_mm(x, z) == home && Map::surface_at_mm(Exterior, x, z) == SurfaceKind::Bridge
+    }));
+    let peer = arrive(&mut world);
     assert_eq!(peer.region, target);
-    assert_eq!(peer.attuned_mask, RegionId::Valdoria.bit() | target.bit());
+    assert_eq!(peer.attuned_mask, home.bit() | target.bit());
     set_player_steering(&mut world, ID, 1, 1);
     assert_eq!(warp_waystone(&mut world, ID, RegionId::Valdoria), Ok(()));
     assert_eq!(warp_waystone(&mut world, ID, target), Ok(()));
@@ -361,12 +296,15 @@ fn skiff_retraces_the_water_route_and_handles_whole_cycles() {
         step_free_world(&mut world, 100);
     }
     assert_eq!(world.resource::<SkiffState>().pos, SKIFF_AETHELWOOD_WATER);
+    // The hull covers more water per tick on a larger map. It passes every
+    // control point within half a stride.
+    let gap = |a: WorldPos, b: WorldPos| {
+        i64::from(a.x_mm - b.x_mm).pow(2) + i64::from(a.z_mm - b.z_mm).pow(2)
+    };
+    let stride = outbound.windows(2).map(|p| gap(p[0], p[1])).max().unwrap();
     for point in SKIFF_WAYPOINTS {
-        assert!(
-            outbound
-                .iter()
-                .any(|p| p.x_mm.abs_diff(point.x_mm) < 110 && p.z_mm.abs_diff(point.z_mm) < 110)
-        );
+        let nearest = outbound.iter().map(|&p| gap(p, point)).min().unwrap();
+        assert!(4 * nearest <= stride + 400, "{point:?} {nearest}");
     }
     step_free_world(&mut world, 4000);
     for pos in outbound.into_iter().rev() {
@@ -387,7 +325,7 @@ fn shrine_routes_stay_inside_and_exit_requires_approaching_the_door() {
     let mut world = populated();
     let entry = SHRINE_ENTRANCE_POS;
     set_player_destination(&mut world, ID, entry.x_mm, entry.z_mm);
-    step_free_world(&mut world, 5_000);
+    arrive(&mut world);
     assert_eq!(toggle_shrine_door(&mut world, ID), Ok(ShrineInterior));
     let route = set_player_destination(&mut world, ID, -9750, 1250);
     assert_eq!(route.last(), Some(&(-9750, 1250)));
@@ -407,8 +345,10 @@ fn return_crossing_cancels_the_route_and_lands_at_solmere() {
     let mut world = populated();
     let pier = SKIFF_AETHELWOOD_DOCK;
     set_player_destination(&mut world, ID, pier.x_mm, pier.z_mm);
-    step_free_world(&mut world, 16_000);
-    assert_eq!(snapshot_free_world(&mut world)[0].pos, pier);
+    assert_eq!(arrive(&mut world).pos, pier);
+    while world.resource::<SkiffState>().phase != kernel::SkiffPhase::DockedAethelwood {
+        step_free_world(&mut world, 100);
+    }
     set_player_destination(&mut world, ID, SPAWN_POS.x_mm, SPAWN_POS.z_mm);
     assert_eq!(toggle_skiff_boarding(&mut world, ID), Ok(true));
     assert_eq!(

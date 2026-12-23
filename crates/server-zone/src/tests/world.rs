@@ -8,19 +8,11 @@ async fn battle_updates_are_private_and_retreat_releases_the_patrol() -> TestRes
     hero.join("Mira").await?;
     bystander.join("Nova").await?;
     for socket in [&mut hero, &mut bystander] {
-        socket
-            .send(
-                2,
-                Intent::MoveTo {
-                    x_mm: 2750,
-                    z_mm: 750,
-                },
-            )
-            .await?;
+        socket.move_to(2, first_pack()).await?;
     }
-    for _ in 0..15 {
-        hero.snapshot(2).await?;
-        bystander.snapshot(2).await?;
+    let mut moving = true;
+    while moving {
+        moving = hero.snapshot(2).await?.1[0].moving | bystander.snapshot(2).await?.1[0].moving;
     }
     hero.send(3, Intent::ChallengeMob(0)).await?;
     let Reply::BattleUpdate(Some(battle)) = hero.next().await? else {
@@ -59,34 +51,32 @@ async fn world_move_across_bridge_then_idle_keepalive() -> TestResult {
     let mut socket = WorldSocket::open(routes()).await?;
     let (_, initial) = socket.join("  Mira  ").await?;
     assert_eq!(initial.len(), 1);
-    socket
-        .send(
-            2,
-            Intent::MoveTo {
-                x_mm: 3750,
-                z_mm: 750,
-            },
-        )
-        .await?;
+    // The far end of the northern span lies behind a bridge on every map.
+    let (x_mm, z_mm) = sim_core::continent_map::story::SPAN_NORTH;
+    let far = kernel::WorldPos {
+        x_mm,
+        y_mm: 0,
+        z_mm,
+    };
+    socket.move_to(2, far).await?;
     let mut crossed = false;
-    for tick in 1..=18 {
+    let mut tick = 0;
+    let end = loop {
+        tick += 1;
         let (actual, players) = socket.snapshot(2).await?;
         assert_eq!(actual, tick);
         let p = &players[0];
         assert!(p.surface.is_walkable());
-        if p.surface == SurfaceKind::Bridge {
-            crossed = true;
-            assert!(p.pos.y_mm > 0);
+        crossed |= p.surface == SurfaceKind::Bridge;
+        if !p.moving {
+            break p.pos;
         }
-        assert_eq!(p.moving, tick < 18);
-        if tick == 18 {
-            assert_eq!((p.pos.x_mm, p.pos.z_mm), (3750, 750));
-        }
-    }
+    };
     assert!(crossed);
+    assert_eq!((end.x_mm, end.z_mm), (x_mm, z_mm));
     let (first, _) = socket.snapshot(2).await?;
     let (second, _) = socket.snapshot(2).await?;
-    assert_eq!((first, second), (19, 20));
+    assert_eq!((first, second), (tick + 1, tick + 2));
     socket.0.close(None).await?;
     Ok(())
 }
@@ -305,23 +295,26 @@ async fn all_six_looks_replicate_and_rejected_edits_are_atomic() -> TestResult {
 
 #[tokio::test(start_paused = true)]
 async fn node_respawn_is_personal_and_bubbles_are_shared_until_expiry() -> TestResult {
-    use sim_core::{EmoteKind, HARVEST_NODES};
+    use sim_core::{EmoteKind, HARVEST_NODES, SPAWN_POS};
+    // Close to the arrival point, so the newcomer below sees the first hero.
+    let site = HARVEST_NODES
+        .iter()
+        .min_by_key(|n| n.pos.x_mm.abs_diff(SPAWN_POS.x_mm) + n.pos.z_mm.abs_diff(SPAWN_POS.z_mm))
+        .ok_or("site")?;
+    let gather = Intent::HarvestNode(site.id);
+    let mut gathered = [0; 3];
+    gathered[site.kind as usize] = 1;
     let app = routes();
     let mut a = WorldSocket::open(app.clone()).await?;
     let (id, _) = a.join("Mira").await?;
-    a.rejected(2, Intent::HarvestNode(0), "harvest_too_far")
-        .await?;
-    a.move_to(3, HARVEST_NODES[0].pos).await?;
-    for _ in 0..22 {
-        a.snapshot(3).await?;
-    }
+    a.rejected(2, gather.clone(), "harvest_too_far").await?;
+    a.arrive(3, site.pos).await?;
+    let ready = mainland_sites();
     let wave = Intent::TriggerEmote(EmoteKind::Wave);
-    a.send(4, Intent::HarvestNode(0)).await?;
+    a.send(4, gather.clone()).await?;
     a.send(5, wave.clone()).await?;
-    a.rejected(5, Intent::HarvestNode(0), "duplicate_seq")
-        .await?;
-    a.rejected(6, Intent::HarvestNode(0), "harvest_cooldown")
-        .await?;
+    a.rejected(5, gather.clone(), "duplicate_seq").await?;
+    a.rejected(6, gather.clone(), "harvest_cooldown").await?;
     a.rejected(7, wave, "emote_cooldown").await?;
     let mut b = WorldSocket::open(app).await?;
     b.send(1, join_intent("Lune")).await?;
@@ -334,7 +327,7 @@ async fn node_respawn_is_personal_and_bubbles_are_shared_until_expiry() -> TestR
     else {
         return Err("missing welcome".into());
     };
-    assert_eq!((satchel, harvest_ready_mask), ([0; 3], 4095));
+    assert_eq!((satchel, harvest_ready_mask), ([0; 3], ready));
     assert_eq!(emotes.len(), 1);
     assert_eq!(emotes[0].char_id, id);
     assert_eq!(emotes[0].emote, EmoteKind::Wave);
@@ -349,8 +342,15 @@ async fn node_respawn_is_personal_and_bubbles_are_shared_until_expiry() -> TestR
         else {
             return Err("missing snapshot".into());
         };
-        assert_eq!((last_seq, satchel), (7, [1, 0, 0]));
-        assert_eq!(harvest_ready_mask, if elapsed < 300 { 4094 } else { 4095 });
+        assert_eq!((last_seq, satchel), (7, gathered));
+        assert_eq!(
+            harvest_ready_mask,
+            if elapsed < 300 {
+                ready ^ (1 << site.id)
+            } else {
+                ready
+            }
+        );
         assert_eq!(active.len(), usize::from(elapsed < 50));
         let Reply::Snapshot {
             satchel,
@@ -361,7 +361,7 @@ async fn node_respawn_is_personal_and_bubbles_are_shared_until_expiry() -> TestR
         else {
             return Err("missing viewer snapshot".into());
         };
-        assert_eq!((satchel, harvest_ready_mask), ([0; 3], 4095));
+        assert_eq!((satchel, harvest_ready_mask), ([0; 3], ready));
         assert_eq!(active, other);
     }
     Ok(())

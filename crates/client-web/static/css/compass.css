@@ -34,8 +34,9 @@ body[data-cartography="ready"] :is(#isle-quests,#quest-beacon,#stone0,#stone1,#s
 #atlas [data-layer=npc],#map [data-layer=npc]{--tone:#ffa858}
 #atlas [data-layer=monster],#map [data-layer=monster]{--tone:#ff738a}
 #atlas [data-layer=dungeon],#map [data-layer=dungeon]{--tone:#f1ba79}
+#atlas [data-layer=place],#map [data-layer=place]{--tone:#e9f0d2}
 #map [data-layer=pin]{--tone:#62fff3}
-#chart-layers{display:grid;grid-template-columns:repeat(4,1fr) 1.65fr 1fr;gap:6px}
+#chart-layers{display:grid;grid-template-columns:repeat(4,1fr) 1.65fr 1fr 1fr;gap:6px}
 :is(#chart-layers,#radar-filters) button{padding:7px;min-height:36px;font:600 14px var(--serif);
  color:#b5c3c4;background:linear-gradient(#152d33,#0d1d24);border-color:#516365}
 :is(#chart-layers,#radar-filters) [aria-pressed=true]{color:#fff3d4;border-color:#ccae6a;

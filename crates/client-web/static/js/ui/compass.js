@@ -1,5 +1,5 @@
 import { attr, get, node, text, visible } from '../state.js?v=32';
-import { bearing, project, radial } from './cartography.js?v=32';
+import { bearing, chartScale, project, radial } from './cartography.js?v=32';
 import { layers } from './poi.js?v=32';
 import { engraving, svg, withMark } from './gilded.js?v=32';
 
@@ -47,7 +47,7 @@ export function mapFilters(change) {
     if(enabled) active.add(name);
     else active.delete(name);
     paint();
-    try { localStorage.setItem(key,JSON.stringify([...active])); } catch {}
+    try { localStorage.setItem(key,JSON.stringify([...active,...active.has('place')?[]:['-place']])); } catch {}
     change();
   }
   for(const id of ['chart-layers','radar-filters']) {
@@ -65,7 +65,8 @@ export function mapFilters(change) {
     let saved;
     try { saved=JSON.parse(localStorage.getItem(key)); } catch {}
     for(const name of Object.keys(layers)) {
-      if(!Array.isArray(saved) || saved.includes(name)) active.add(name);
+      // Filters saved before landmarks existed say nothing about them.
+      if(!Array.isArray(saved) || saved.includes(name) || name==='place' && !saved.includes('-place')) active.add(name);
     }
     paint();
   }
@@ -86,6 +87,7 @@ export function mapFilters(change) {
 const pipPaths={
   quest:'M0 -8L2 -2 8 -2 3 2 5 7 0 4 -5 7 -3 2 -8 -2 -2 -2Z',
   monster:'M0 -6L6 0 0 6 -6 0Z',work:'M-5 -5H5V5H-5Z',way:'M0 -8L5 -2 0 7 -5 -2Z',
+  place:'M-4 7V-7L6 -3 -4 1Z',
   npc:'M-5 0A5 5 0 1 1 5 0A5 5 0 1 1-5 0Z',dungeon:'M-6 5V0A6 6 0 0 1 6 0V5H2V0A2 2 0 0 0-2 0V5Z'
 };
 const arrow='M0 -12L9 10 0 5 -9 10Z';
@@ -123,9 +125,11 @@ export function compass(locate) {
   function frame(chart,player,points,target,pin) {
     if(last && last.chart===chart && last.points===points && last.zoom===zoom && last.x===player.x &&
       last.z===player.z && last.angle===player.angle && last.target===target && last.pin===pin) return;
-    const radius=({dawnbreak:22,continent:12,shrine:11})[chart]/(1.35**zoom);
+    // The first mainland was small enough for a 12 m dial.
+    const reach={dawnbreak:22,continent:Math.min(22,360/chartScale('continent')),shrine:11}[chart];
+    const radius=reach/(1.35**zoom);
     const [u,v]=project(chart,player,true);
-    const half=radius*106/89*({dawnbreak:10,continent:30,shrine:53})[chart];
+    const half=radius*106/89*chartScale(chart);
     attr(view,'viewBox',[u-half,v-half,2*half,2*half].join(' '));
     attr(hero,'transform','translate(130 130) rotate('+player.angle+')');
     const delta=p=>radial(p.x-player.x,p.z-player.z,radius);

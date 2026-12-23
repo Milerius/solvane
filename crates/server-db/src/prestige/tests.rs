@@ -237,3 +237,30 @@ async fn an_errand_title_and_the_thimble_follow_their_own_receipts() -> TestResu
     assert_eq!(worn.ladder.next, Some(500));
     Ok(())
 }
+
+#[tokio::test]
+async fn regalia_are_catalog_positions_of_what_the_owner_wears() -> TestResult {
+    use PrestigeSlot::{Ornament, Title};
+    let (db, a, c) = hero(&EVIDENCE).await?;
+    assert!(db.regalia(a, c).await?.is_empty());
+    db.record_milestone(a, c, "quest_done:Q3.1".into(), 1)
+        .await?;
+    db.claim_successes(a, c, ClaimOrder::All).await?;
+    let wear = |slot, id: Option<&str>| db.equip_prestige(a, c, slot, id.map(Into::into));
+    wear(Title, Some("skyfarer")).await?;
+    let worn = db.regalia(a, c).await?;
+    assert_eq!(worn.ornament, 0);
+    assert_eq!(TITLES[usize::from(worn.title) - 1].0, "skyfarer");
+    wear(Ornament, Some("second_leaf")).await?;
+    wear(Title, None).await?;
+    let worn = db.regalia(a, c).await?;
+    assert_eq!(ORNAMENTS[usize::from(worn.ornament) - 1].0, "second_leaf");
+    assert_eq!(worn.title, 0);
+    let stranger = db.regalia(AccountId(a.0 + 1), c).await;
+    assert_eq!(stranger, Err(StoreError::UnknownCharacter));
+    // Every catalog row has its own code, and the title text decides alone.
+    let names: BTreeSet<_> = TITLES.iter().map(|t| t.1).collect();
+    assert_eq!(names.len(), TITLES.len());
+    assert!(u8::try_from(TITLES.len().max(ORNAMENTS.len())).is_ok());
+    Ok(())
+}

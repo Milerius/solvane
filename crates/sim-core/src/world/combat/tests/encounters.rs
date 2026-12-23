@@ -214,9 +214,15 @@ fn shared_placement_checks_reach_occupancy_and_initiative() -> Result<(), &'stat
     }
     assert!(b.after_for(ALLY, CombatPlace(b.units[0].pos)).is_err());
     assert!(b.after_for(ALLY, CombatReady).is_ok());
-    let b = b
-        .after_for(ALLY, CombatPlace(b.placement_slots()[2]))?
-        .after(CombatReady)?;
+    // Next to the leader on any board, so the ally is always within range.
+    let hero = b.units[0].pos;
+    let beside = b
+        .placement_slots()
+        .into_iter()
+        .filter(|&slot| slot != hero && slot != b.units[1].pos)
+        .min_by_key(|slot| slot.x.abs_diff(hero.x) + slot.y.abs_diff(hero.y))
+        .ok_or("slot")?;
+    let b = b.after_for(ALLY, CombatPlace(beside))?.after(CombatReady)?;
     assert!(b.after_for(ALLY, CombatEndTurn).is_err());
     assert!(b.after_for(CharId(3), CombatRetreat).is_err());
     assert_eq!(b.after(cast(0, b.units[1].pos)), Err("combat_need_enemy"));

@@ -34,29 +34,7 @@ fn update(frame: Frame) -> TestResult<BattleSnapshot> {
 async fn approach(socket: &mut Socket) -> TestResult<BattleSnapshot> {
     assert!(matches!(action(socket,2,Intent::ChallengeMob(0)).await?,
         Frame::Rejected { reason,.. } if reason == "combat_too_far"));
-    socket
-        .send(world_message(
-            3,
-            Intent::MoveTo {
-                x_mm: 2750,
-                z_mm: 750,
-            },
-        )?)
-        .await?;
-    for _ in 0..20 {
-        if let Frame::Snapshot {
-            players,
-            mobs,
-            last_seq: 3,
-            ..
-        } = read(socket).await?
-        {
-            assert_eq!(mobs.len(), 6);
-            if players[0].pos.x_mm >= 2000 {
-                break;
-            }
-        }
-    }
+    walk_to_patrol(socket, 3).await?;
     let battle = update(action(socket, 4, Intent::ChallengeMob(0)).await?)?;
     assert_eq!(battle.phase, proto::BattlePhase::Placement);
     assert_eq!(battle.units.len(), 4);
@@ -73,9 +51,13 @@ async fn approach(socket: &mut Socket) -> TestResult<BattleSnapshot> {
     );
     let walked = update(action(socket, 8, crate::tests::choose(&active)).await?)?;
     assert!(walked.units[0].mp < 3 || walked.units[0].ap < 6);
-    let b = update(action(socket, 9, crate::tests::choose(&walked)).await?)?;
-    assert!(b.units[0].ap <= 4);
-    let mut next = update(action(socket, 10, Intent::FaceDirection(proto::Facing::North)).await?)?;
+    // The board follows the patrol's position. Play on until the first cast.
+    let (mut b, mut seq) = (walked, 9);
+    while !b.hero_turn || b.units[0].ap > 4 {
+        b = update(action(socket, seq, crate::tests::choose(&b)).await?)?;
+        seq += 1;
+    }
+    let mut next = update(action(socket, seq, Intent::FaceDirection(proto::Facing::North)).await?)?;
     assert_eq!(next.units[0].max_hp, 179);
     next.events.clear();
     Ok(next)
@@ -220,27 +202,25 @@ async fn verify_loot(
     Ok(())
 }
 
-pub(super) async fn walk_to_patrol(socket: &mut Socket) -> TestResult {
-    socket
-        .send(world_message(
-            2,
-            Intent::MoveTo {
-                x_mm: 2750,
-                z_mm: 750,
-            },
-        )?)
-        .await?;
-    loop {
+pub(super) async fn walk_to_patrol(socket: &mut Socket, seq: u64) -> TestResult {
+    let kernel::WorldPos { x_mm, z_mm, .. } = crate::tests::first_pack();
+    let walk = Intent::MoveTo { x_mm, z_mm };
+    socket.send(world_message(seq, walk)?).await?;
+    for _ in 0..3000 {
         if let Frame::Snapshot {
             players,
-            last_seq: 2,
+            mobs,
+            last_seq,
             ..
         } = read(socket).await?
-            && players[0].pos.x_mm >= 2000
+            && last_seq == seq
+            && !players[0].moving
         {
+            assert_eq!(mobs.len(), sim_core::ROAMING_MOBS.len());
             return Ok(());
         }
     }
+    Err("still walking".into())
 }
 
 async fn broadcast(socket: &mut Socket) -> TestResult<BattleSnapshot> {
@@ -347,7 +327,7 @@ async fn crafting_on_connected_sockets_empowers_both_seats_and_shared_forecast()
     ));
     equip_party(&app, &auth, &a, &b).await?;
     tokio::time::pause();
-    tokio::try_join!(walk_to_patrol(&mut host), walk_to_patrol(&mut peer))?;
+    tokio::try_join!(walk_to_patrol(&mut host, 2), walk_to_patrol(&mut peer, 2))?;
     update(action(&mut host, 3, Intent::ChallengeMob(0)).await?)?;
     let party = update(action(&mut peer, 3, Intent::JoinBattle(0)).await?)?;
     assert_eq!(
@@ -371,12 +351,24 @@ async fn crafting_on_connected_sockets_empowers_both_seats_and_shared_forecast()
     assert!(broadcast(&mut peer).await?.hero_turn);
     update(action(&mut peer, 5, Intent::CombatReady).await?)?;
     let start = broadcast(&mut host).await?;
-    let round = update(action(&mut host, 5, crate::tests::choose(&start)).await?)?;
-    broadcast(&mut peer).await?;
+    // Close in until the leader stands in range, however far the board opens.
+    let (mut round, mut turn) = (start, 5);
+    let hit = loop {
+        let next = crate::tests::choose(&round);
+        if matches!(next, Intent::CombatCast { .. }) {
+            break next;
+        }
+        round = update(action(&mut host, turn, next.clone()).await?)?;
+        broadcast(&mut peer).await?;
+        turn += 1;
+        if next == Intent::CombatEndTurn {
+            update(action(&mut peer, turn, Intent::CombatEndTurn).await?)?;
+            round = broadcast(&mut host).await?;
+        }
+    };
     let spell = sim_core::way_spell(32).ok_or("kit")?;
     let predicted = sim_core::preview_hit(&round, spell, round.units[2].pos);
-    let hit = crate::tests::choose(&round);
-    let damage = update(action(&mut host, 6, hit).await?)?;
+    let damage = update(action(&mut host, turn, hit).await?)?;
     assert_eq!(round.units[0].mastery[0], 4);
     assert_eq!(predicted[0].damage, 17);
     assert_eq!(round.units[2].hp - damage.units[2].hp, predicted[0].damage);
@@ -436,7 +428,7 @@ async fn vanguard_set_reaches_the_room_and_refreshes_every_round() -> TestResult
     let (mut socket, listener) = bound_socket(app.clone(), &guest).await?;
     verify_saved_join(&mut socket, "Guest", [3, 1, 0, 0]).await?;
     tokio::time::pause();
-    walk_to_patrol(&mut socket).await?;
+    walk_to_patrol(&mut socket, 2).await?;
     let b = update(action(&mut socket, 3, Intent::ChallengeMob(0)).await?)?;
     assert_eq!(
         (b.units[0].max_hp, b.units[0].lock, b.units[0].mastery[3]),

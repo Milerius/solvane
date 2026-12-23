@@ -9,7 +9,8 @@ use kernel::WorldPos;
 use proto::{MobSnapshot, WorldPeerState, WorldServerEnvelope as Reply};
 use std::collections::VecDeque;
 
-const SLOTS: usize = 65;
+// The viewer and nearby heroes first, then every pack a map may export.
+const SLOTS: usize = crate::aoi::REMOTE + 1 + sim_core::PACK_SLOTS;
 const HISTORY: usize = 32;
 pub(super) const MAX_BYTES: usize = 20 + SLOTS * 10;
 const MOTION: u8 = 0xd1;

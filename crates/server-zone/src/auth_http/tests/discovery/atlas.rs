@@ -1,6 +1,8 @@
 use super::*;
 use kernel::{SpaceId, WorldPos};
-use sim_core::{WAYSTONES, dawnbreak_map as isle, zone_registry::MAINLAND_STATIONS};
+use sim_core::{
+    BELFRY_GATE_POS, WAYSTONES, dawnbreak_map as isle, zone_registry::MAINLAND_STATIONS,
+};
 use std::collections::BTreeSet;
 
 async fn get_json(app: &Router, route: &str) -> TestResult<Value> {
@@ -42,7 +44,8 @@ async fn every_quest_has_a_cast_voice_a_real_beacon_and_only_catalog_rewards() -
             "Q0.C" => check_position(target, SpaceId::Dawnbreak, isle::CRYPT_GATE),
             "Q0.S1" => check_position(target, SpaceId::Dawnbreak, isle::WORKSHOPS[1].pos),
             "Q1.S2" => check_position(target, SpaceId::ShrineInterior, sim_core::SHRINE_MAP_POS),
-            "Q1.3" | "Q3.1" => check_position(target, SpaceId::Exterior, WAYSTONES[0].1),
+            "Q1.3" => check_position(target, SpaceId::Exterior, WAYSTONES[0].1),
+            "Q3.1" => check_position(target, SpaceId::Exterior, BELFRY_GATE_POS),
             "Q2.1" => check_position(target, SpaceId::Exterior, sim_core::SKIFF_AETHELWOOD_DOCK),
             _ => assert_eq!(target["space"], q["space"]),
         }

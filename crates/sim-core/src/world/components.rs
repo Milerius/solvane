@@ -5,7 +5,7 @@ use super::{
     WorldPos, equipment_for_join, is_bot_id,
 };
 use bevy_ecs::prelude::{Bundle, Component, Entity, World};
-use kernel::{MatchId, mount::Ride};
+use kernel::{MatchId, mount::Ride, regalia::Regalia};
 
 /// Stable character identity, independent of the ECS allocation order.
 #[derive(Component, Debug)]
@@ -71,6 +71,8 @@ pub struct HeroVisual {
     pub appearance: [u8; 12],
     /// Head, weapon, offhand and cloak.
     pub equipment: [u8; 4],
+    /// Earned ornament and title.
+    pub regalia: Regalia,
 }
 
 /// Current encounter reservation, shared with the other party members.
@@ -131,6 +133,7 @@ impl Actor {
             visual: HeroVisual {
                 appearance,
                 equipment: equipment_for_join(class_id, equipment),
+                regalia: Regalia::default(),
             },
             lease: CombatLease::default(),
         }
@@ -191,6 +194,7 @@ impl WorldPeerState {
             surface: pose.surface,
             moving: gait.moving,
             ride: gait.ride,
+            regalia: visual.regalia,
         }
     }
 }

@@ -6,6 +6,14 @@ export const charts = {
   shrine: ['shrine-chart',465,-415,1590,1325]
 };
 const grids = {dawnbreak:[840,740,10],continent:[540,1040,30],shrine:[1260,300,53]};
+// The land area is 1440 by 1260 units around (840, 740). `zone_view::fit` places
+// the live pins in the same frame.
+export function fitChart({grid_width,grid_depth,cell_size,origin_x,origin_z}) {
+  const w=grid_width*cell_size, d=grid_depth*cell_size, k=Math.min(1440/w,1260/d);
+  grids.continent=[840-k*(origin_x+w/2),740-k*(origin_z+d/2),k];
+}
+/** Chart units per meter. */
+export const chartScale=chart=>grids[chart][2];
 export const spaces = {Dawnbreak:'dawnbreak',Exterior:'continent',ShrineInterior:'shrine'};
 export const finitePoint = p=>Number.isFinite(p?.x) && Number.isFinite(p?.z);
 export const metres = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);

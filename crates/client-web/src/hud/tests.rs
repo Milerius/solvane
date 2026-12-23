@@ -143,6 +143,7 @@ fn bubbles_project_in_css_pixels_and_clip_behind_the_camera() {
 #[test]
 fn map_uses_north_up_and_distinct_room_coordinates() {
     let mut buf = String::new();
+    let (x, z, scale) = crate::zone_view::projection(crate::zone_view::MAINLAND);
     assert_eq!(
         pin(&mut buf, project(Vec3::ZERO, 0., crate::zone_view::ISLE)),
         "translate(840 740) rotate(180)"
@@ -152,7 +153,7 @@ fn map_uses_north_up_and_distinct_room_coordinates() {
             &mut buf,
             project(Vec3::ZERO, 0., crate::zone_view::MAINLAND)
         ),
-        "translate(540 1040) rotate(180)"
+        format!("translate({x:.0} {z:.0}) rotate(180)")
     );
     assert_eq!(
         pin(
@@ -163,7 +164,7 @@ fn map_uses_north_up_and_distinct_room_coordinates() {
                 crate::zone_view::MAINLAND
             )
         ),
-        "translate(570 1040) rotate(90)"
+        format!("translate({:.0} {z:.0}) rotate(90)", x + scale)
     );
     assert_eq!(
         pin(&mut buf, project(Vec3::ZERO, 0., crate::zone_view::SHRINE)),

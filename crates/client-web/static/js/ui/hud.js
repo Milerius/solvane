@@ -6,6 +6,8 @@ import { prestige } from './prestige.js?v=32';
 import { successChest } from './success_chest.js?v=32';
 import { prestigePages } from './wardrobe.js?v=32';
 import { heroPlates } from './nameplate.js?v=32';
+import { peerPlates } from './peer_plates.js?v=32';
+import { joinBubbles } from './join_bubbles.js?v=32';
 import { library } from './library.js?v=32';
 import { speechPlayer } from './speech.js?v=32';
 import { environment } from './environment.js?v=32';
@@ -80,6 +82,7 @@ function worldHud(game,record,audio) {
   });
   const dungeon=dungeonLobby(game,requests,atlas);
   const glyphs=islandGlyphs(game);
+  const peers=peerPlates(game,store), fights=joinBubbles(game);
   const deck=deckBuilder(requests,atelier,game);
   const sky=environment(game), arrival=arrivalCamera(game);
   let harvestCount=0, pendingVisit;
@@ -160,7 +163,7 @@ function worldHud(game,record,audio) {
     get('encyclopedia-modal').showModal();
     return guide(monster);
   }
-  return {deck,atelier,sky,arrival,speech,accept:quests.accept,encyclopedia:guide,achievements:openSuccesses,prestige:store,chest,plates,library:shelves,
+  return {deck,atelier,sky,arrival,speech,accept:quests.accept,encyclopedia:guide,achievements:openSuccesses,prestige:store,chest,plates,peers,fights,library:shelves,
     inspect:openMonster,...requests,...rewards,dungeon,focus,preview,story,workshop,atlas,glyphs,stables,enter,render,record,ensureCatalog,talk:quests.talk,equipment,busy:actions.busy};
 }
 function worldOverlays(game,hud,chat) {

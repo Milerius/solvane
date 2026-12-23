@@ -4,6 +4,7 @@ import { sections } from '../static/js/templates.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setImmediate as flush } from 'node:timers/promises';
+export const { stands } = JSON.parse(readFileSync(new URL('./quest_catalog.json', import.meta.url), 'utf8'));
 
 const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
 const html = read('index.html').replace(/<template id="slot-(\w+)"><\/template>/g, (_, id) => sections[id]);
@@ -47,9 +48,9 @@ async function loadFrontend(env) {
   // the accessor. Shadow it so each test gets its own character filters.
   Object.defineProperties(globalThis, Object.getOwnPropertyDescriptors(env));
   fixtureId++;
-  const modules = ['state', 'mounts', 'ui/stables', 'api', 'assets', 'session', 'ui/bestiary', 'ui/hud', 'ui/character', 'ui/combat',
+  const modules = ['state', 'terrain', 'mounts', 'ui/stables', 'api', 'assets', 'session', 'ui/bestiary', 'ui/hud', 'ui/character', 'ui/combat',
     'ui/order_profile', 'ui/spell_rules', 'ui/spell_grid', 'ui/spell_art', 'ui/spell_rehearsal',
-    'ui/compass', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/packs', 'ui/timeline', 'ui/plates', 'ui/states', 'ui/inspection', 'ui/fight_controls', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/ornaments', 'ui/prestige', 'ui/success_chest', 'ui/wardrobe', 'ui/nameplate', 'ui/grimoire', 'ui/library', 'ui/links', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
+    'ui/compass', 'ui/continent', 'ui/poi', 'ui/chart_marks', 'ui/cartography', 'ui/deck', 'ui/paperdoll', 'ui/dungeon_room', 'ui/dungeon', 'ui/formation', 'ui/targets', 'ui/packs', 'ui/timeline', 'ui/plates', 'ui/states', 'ui/inspection', 'ui/fight_controls', 'ui/cinematics', 'ui/environment', 'ui/achievements', 'ui/success_cards', 'ui/ornaments', 'ui/prestige', 'ui/success_chest', 'ui/wardrobe', 'ui/nameplate', 'ui/peer_plates', 'ui/join_bubbles', 'ui/grimoire', 'ui/library', 'ui/links', 'ui/speech', 'audio/voices', 'audio/deck', 'ui/navigation', 'ui/items', 'ui/dialogue','ui/mainland', 'ui/fitting', 'ui/windows', 'ui/auth', 'ui/atelier_wm', 'ui/catalog', 'ui/atelier_copy', 'ui/turntable', 'ui/wearables', 'ui/characteristics', 'ui/codex', 'ui/inventory', 'ui/sets', 'ui/social_auth', 'auth/privy'];
   const loaded = await Promise.all(modules.map(file => import(staticRoot + file + '.js?v=32')));
   return Object.assign({}, ...loaded);
 }
@@ -249,9 +250,13 @@ const sites = [
   { id: 'wax_case', space: 'ShrineInterior', x: -7.75, z: -1.25, reach: 3, docs: ['dossier_trivet', 'dossier_comfort'] },
   { id: 'kitchen_hatch', space: 'ShrineInterior', x: -3.25, z: 8.25, reach: 3, docs: [] }
 ];
+// The server lists the catalog in wire order, one-based on the wire.
+const catalogRows = readFileSync(new URL('../../server-db/src/prestige/catalog.rs', import.meta.url), 'utf8');
+const wireIds = name => [...catalogRows.split('pub const ' + name + ':')[1].split('];')[0].matchAll(/^\s+\("(\w+)"/gm)].map(m => m[1]);
 function lorePack(code) {
   const file = lang => JSON.parse(read('../../data/lore/locales/' + lang + '.json'));
-  return { ...overlay(file('en'), file(code)), untranslated: code === 'en' ? [] : ['era_1'], sites };
+  return { ...overlay(file('en'), file(code)), untranslated: code === 'en' ? [] : ['era_1'], sites,
+    title_ids: wireIds('TITLES'), ornament_ids: wireIds('ORNAMENTS') };
 }
 
 async function fixture(initial = hero, space = 0, items = catalog, spellbook, overrides = {}) {
@@ -265,7 +270,7 @@ async function fixture(initial = hero, space = 0, items = catalog, spellbook, ov
     shows_world_atlas_toggle: () => game.space() !== 1, travel_dawnbreak: toMainland => travel.push(toMainland), online: () => true,
     stream_textured:(index,bytes)=>uploads.push([index,bytes.length]),
     stream_nature:(index,bitmap)=>textures.push([index,bitmap.size]),
-    enter_crypt:rehearsal=>crypt.push(rehearsal), island_glyphs:()=>[],
+    enter_crypt:rehearsal=>crypt.push(rehearsal), island_glyphs:()=>[], fight_bubbles:()=>[], peer_plates:()=>'',
     stream: (index, bytes) => uploads.push([index, bytes.length]),
     mounted:()=>0, toggle_mount:()=>{}, board_view: () => 0, patrol_hover: () => 255, label: key => labels.get(key), notify: () => {},
     save: (name, look, gear) => saves.push([name, [...look], [...gear]]), wallet() {} };
@@ -278,6 +283,7 @@ async function fixture(initial = hero, space = 0, items = catalog, spellbook, ov
       zoneRequests.push(method);
       return {ok:true,json:()=>JSON.parse(read('../../assets/runtime/dawnbreak_v2_meta.json'))};
     }
+    if (url === '/api/zone-meta/continent') return {ok:true,json:()=>JSON.parse(read('../../assets/runtime/continent_meta.json'))};
     if (url.startsWith('/assets/')) {
       const file = url.slice(8).split('?')[0];
       const bytes = readFileSync(new URL('../../../assets/runtime/' + file, import.meta.url));
@@ -292,7 +298,7 @@ async function fixture(initial = hero, space = 0, items = catalog, spellbook, ov
       return { ok: true, json: () => structuredClone(reply) };
     }
     calls.push({ url, method, auth: headers.Authorization, body: body && JSON.parse(body) });
-    const data = await (url === '/api/catalog' ? items : url === '/api/spells' ? spellbook : url === '/api/quests' ? { quests, workshops, npcs, silent_crypt:{level:4,rehearsal_level:2} } : replies.shift());
+    const data = await (url === '/api/catalog' ? items : url === '/api/spells' ? spellbook : url === '/api/quests' ? { quests, stands, workshops, npcs, silent_crypt:{level:4,rehearsal_level:2} } : replies.shift());
     if (data instanceof Error) throw data;
     return { ok: !!data, json: () => structuredClone(data), status: 400, text: () => 'item_not_owned' };
   };

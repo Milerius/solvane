@@ -45,7 +45,7 @@ impl Hud {
             }
             Some(Poi::Challenge(id)) => (
                 "action_challenge",
-                tr(sim_core::ROAMING_MOBS[usize::from(id)].key),
+                tr(sim_core::mainland_mob(id).map_or("", |m| m.key)),
             ),
             Some(Poi::Site(4..) | Poi::Workshop(_)) => return self.visible(Id::Interact, true),
             Some(Poi::Site(3)) => ("altar_title", ""),

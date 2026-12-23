@@ -194,10 +194,11 @@ fn all_32_sites_have_independent_high_bits_and_keep_legacy_receipts() -> Result<
     let _ = drain_world_events(&mut world);
     let island = crate::zone_registry::starting_zone(true).space;
     let mut mask = (1_u64 << 44) - (1 << 12);
+    let mainland = HARVEST_NODES.iter().fold(0, |mask, n| mask | 1 << n.id);
     for site in DAWNBREAK_NODES {
         let ledger = world.resource::<HarvestLedger>();
         assert_eq!(ledger.ready_mask_in(HERO, 0, island), mask);
-        assert_eq!(ledger.ready_mask(HERO, 0), 4095);
+        assert_eq!(ledger.ready_mask(HERO, 0), mainland);
         player_mut(&mut world, HERO).ok_or("hero")?.pose.pos = site.pos;
         let reward = harvest_node(&mut world, HERO, site.id)?;
         assert_eq!(reward.kind, site.kind);
@@ -223,7 +224,7 @@ fn all_32_sites_have_independent_high_bits_and_keep_legacy_receipts() -> Result<
     let mut restored = HarvestLedger::default();
     restored.restore(HERO, ledger.satchel(HERO), 7);
     assert_eq!(restored.ready_mask_in(HERO, 0, island), renewable);
-    assert_eq!(restored.ready_mask(HERO, 0), 4095);
+    assert_eq!(restored.ready_mask(HERO, 0), mainland);
     assert_eq!(
         harvest_node(&mut world, HERO, 44),
         Err("harvest_unknown_node")

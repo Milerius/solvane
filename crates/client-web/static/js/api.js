@@ -5,11 +5,11 @@ const request=(path,method,body)=>api(path,method,body,sessionState.token);
 export const publicData=path=>api(path,'GET',undefined,undefined,12000);
 // Use only for reads or operations that reconcile an unknown server outcome.
 export const timedRequest=(path,method,body)=>api(path,method,body,sessionState.token,12000);
-async function api(path,method='GET',body,token,timeout) {
+async function api(path,method='GET',body,token,timeout,cache='no-store') {
   const headers={'Content-Type':'application/json'};
   if(token) headers.Authorization='Bearer '+token;
   const signal=timeout ? globalThis.AbortSignal?.timeout?.(timeout) : undefined;
-  const res=await fetch('/api/'+path,{method,headers,body:JSON.stringify(body),cache:'no-store',signal});
+  const res=await fetch('/api/'+path,{method,headers,body:JSON.stringify(body),cache,signal});
   if(!res.ok) throw Object.assign(new Error(await res.text()),{status:res.status});
   return res.json();
 }
@@ -39,7 +39,7 @@ function loadCatalog() {
 }
 // Start alongside the world assets. On a network failure world entry can retry.
 void loadCatalog().catch(error=>console.warn('Catalog unavailable',error));
-export let residents=[], workshops=[], crypt={}, storySteps=[];
+export let residents=[], workshops=[], crypt={}, storySteps=[], stands={};
 export async function dungeonAccess(id) {
   const data=await request('dungeons?character_id='+id);
   if(data.character_id!==id) throw new Error('invalid_session');
@@ -47,8 +47,9 @@ export async function dungeonAccess(id) {
 }
 let actQuests=[], pendingQuests;
 function loadQuests() {
-  pendingQuests ??= publicData('quests').then(({quests,npcs=[],workshops:stations=[],silent_crypt={},story_steps=[]})=>{
+  pendingQuests ??= publicData('quests').then(({quests,npcs=[],workshops:stations=[],silent_crypt={},story_steps=[],stands:links={},belfry={}})=>{
     storySteps=story_steps;
+    stands={...links,hatch:belfry};
     residents=npcs;
     workshops=stations;
     crypt=silent_crypt;
@@ -115,6 +116,20 @@ export function loadIslandMeta() {
     throw error;
   });
   return pendingIsland;
+}
+
+let pendingMainland;
+// A large map is worth keeping. The server answers 304 while it is unchanged.
+export function loadMainlandMeta() {
+  pendingMainland ??= api('zone-meta/continent','GET',undefined,undefined,30000,'no-cache').then(meta=>{
+    const cells=meta.grid_width*meta.grid_depth;
+    if(!(meta.grid_width>0 && meta.grid_depth>0 && meta.cell_size>0 && meta.surfaces?.length===cells)) throw new Error('invalid map');
+    return meta;
+  }).catch(error=>{
+    pendingMainland=undefined;
+    throw error;
+  });
+  return pendingMainland;
 }
 
 let guide;

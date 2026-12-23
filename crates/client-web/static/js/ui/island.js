@@ -16,21 +16,24 @@ function svg(tag,attrs={},text) {
 }
 
 // Each horizontal run becomes one rectangle. The same paths feed both SVG views.
-function terrain(meta,point) {
-  const {grid_width:w,grid_depth:h,cell_size,origin_x:x,origin_z:z,surfaces}=meta;
-  const paths=['','','','','',''];
+export function surfacePaths({grid_width:w,grid_depth:h,surfaces},code=i=>surfaces[i]) {
+  const paths={};
   for(let row=0;row<h;row++) {
     for(let i=0,j;i<w;i=j) {
-      const code=surfaces[row*w+i];
-      for(j=i+1;j<w && surfaces[row*w+j]===code;j++);
-      if(code) paths[code]+='M'+i+' '+row+'h'+(j-i)+'v1H'+i+'Z';
+      const key=code(row*w+i);
+      for(j=i+1;j<w && code(row*w+j)===key;j++);
+      paths[key]=(paths[key] ?? '')+'M'+i+' '+row+'h'+(j-i)+'v1H'+i+'Z';
     }
   }
+  return paths;
+}
+function terrain(meta,point) {
+  const {cell_size,origin_x:x,origin_z:z}=meta, paths=surfacePaths(meta);
   const layer=get('isle-terrain');
   layer.setAttribute('transform',point({x,z})+' scale('+10*cell_size+')');
   const colors=['','#438572','#beac77','#d7904d','#237688','#935d43'];
-  for(let i=1;i<paths.length;i++) {
-    const path=svg('path',{d:paths[i],fill:colors[i]});
+  for(let i=1;i<colors.length;i++) {
+    const path=svg('path',{d:paths[i] ?? '',fill:colors[i]});
     if(i===4) path.append(svg('title',{},'Sun-Dew Brook and Cascade Plunge Pool'));
     layer.append(path);
   }

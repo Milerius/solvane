@@ -3,6 +3,7 @@
 use super::{
     Actor, EmoteKind, EmoteLedger, FreeWorldClock, FreeWorldMap as Map, Locomotion, WorldTransform,
 };
+use crate::continent_map::CROWD_STOPS;
 use bevy_ecs::prelude::*;
 use kernel::{CharId, ClassId, DyePalette, SpaceId::Exterior, WorldPos, dye_catalog};
 
@@ -57,33 +58,17 @@ const GEAR: [[u8; 4]; 11] = [
 
 type Cell = (u16, u16);
 
-// Each location is a distinct cell center. The first 8/4/4 form the startup crowd.
-#[rustfmt::skip]
-const VALDORIA: [Cell; 30] = [
-    // Sunburst, brook overlook, shrine, west and east bridgeheads.
-    (18, 62), (25, 55), (38, 62), (29, 63), (20, 65), (35, 65), (22, 61), (19, 58),
-    (40, 64), (17, 65), (24, 52), (33, 62), (18, 68), (21, 57), (27, 61), (16, 56),
-    (36, 67), (20, 60), (43, 65), (23, 48), (15, 64), (31, 64), (23, 56), (37, 64),
-    (48, 64), (24, 63), (25, 43), (19, 55), (36, 61), (50, 66),
-];
-#[rustfmt::skip]
-const SOLMERE: [Cell; 15] = [
-    // Abbey arches, ferry quay, waystone, eastern terrace and stone causeway.
-    (71, 65), (68, 52), (81, 64), (62, 60), (67, 57), (60, 65), (86, 62), (65, 63),
-    (76, 66), (66, 50), (63, 71), (58, 64), (69, 61), (84, 68), (54, 65),
-];
-#[rustfmt::skip]
-const AETHELWOOD: [Cell; 15] = [
-    // Watchtower terrace, spring, amber circle, glade, docks and living roots.
-    (21, 12), (31, 20), (16, 24), (28, 11), (24, 30), (33, 14), (11, 19), (27, 21),
-    (34, 25), (19, 27), (18, 16), (24, 35), (30, 9), (24, 24), (25, 38),
-];
+// Distinct open cells, nearest to the regional hub first. The first 8/4/4 form the
+// startup crowd.
+const VALDORIA: &[Cell] = CROWD_STOPS[0];
+const SOLMERE: &[Cell] = CROWD_STOPS[1];
+const AETHELWOOD: &[Cell] = CROWD_STOPS[2];
 
 fn home(index: usize) -> (&'static [Cell], usize) {
     match index % 4 {
-        1 => (&SOLMERE, index / 4),
-        3 => (&AETHELWOOD, index / 4),
-        _ => (&VALDORIA, index / 2),
+        1 => (SOLMERE, index / 4),
+        3 => (AETHELWOOD, index / 4),
+        _ => (VALDORIA, index / 2),
     }
 }
 
@@ -320,12 +305,7 @@ mod tests {
     #[test]
     fn every_stop_is_connected_to_the_plaza_in_both_directions() {
         let spawn = VALDORIA[0];
-        for site in VALDORIA
-            .into_iter()
-            .skip(1)
-            .chain(SOLMERE)
-            .chain(AETHELWOOD)
-        {
+        for &site in CROWD_STOPS.into_iter().flatten().skip(1) {
             for (a, b) in [(spawn, site), (site, spawn)] {
                 let path = Map::find_path(Exterior, a, b);
                 assert_eq!(path.last(), Some(&b), "{a:?} -> {b:?}");
@@ -383,7 +363,11 @@ mod tests {
         world.set_bot_count(MAX_BOTS);
         let mut arrivals = [None; MAX_BOTS];
         let mut departures = [0; MAX_BOTS];
-        for tick in 1..=600 {
+        // Longer roads take longer. Every traveler pauses twice in ten minutes.
+        for tick in 1..=6000 {
+            if departures.iter().all(|&count| count >= 2) {
+                return;
+            }
             step_free_world(&mut world, 100);
             for (p, gait, bot) in world
                 .query::<(&WorldTransform, &Locomotion, &BotBrain)>()
@@ -407,7 +391,7 @@ mod tests {
                 }
             }
         }
-        assert!(departures.iter().all(|&count| count >= 2));
+        panic!("a traveler never came home: {departures:?}");
     }
 
     #[test]
@@ -419,7 +403,10 @@ mod tests {
         let mut crossings = [false; 2];
         let mut gaits = [false; 2];
         let mut phrases = [false; 2];
-        for tick in 1..=600 {
+        for tick in 1..=6000 {
+            if tick > 600 && crossings == [true; 2] {
+                break;
+            }
             step_free_world(&mut a, 100);
             step_free_world(&mut b, 100);
             assert_eq!(snapshot_free_world(&mut a), snapshot_free_world(&mut b));
@@ -450,7 +437,7 @@ mod tests {
                 if p.surface == SurfaceKind::Bridge
                     && (actor.char_id.0 - BOT_ID_START).is_multiple_of(2)
                 {
-                    crossings[0] |= zone.region == RegionId::Solmere && p.pos.x_mm < 15_000;
+                    crossings[0] |= zone.region == RegionId::Solmere;
                     crossings[1] |= zone.region == RegionId::Aethelwood;
                 }
             }
@@ -474,6 +461,7 @@ mod tests {
                 .all(|m| !m.in_combat)
         );
         a.set_bot_count(0);
-        assert_eq!(a.resource::<EmoteLedger>().active_emotes(600), []);
+        let now = a.resource::<FreeWorldClock>().tick;
+        assert_eq!(a.resource::<EmoteLedger>().active_emotes(now), []);
     }
 }

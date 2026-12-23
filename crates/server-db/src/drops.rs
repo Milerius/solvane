@@ -58,7 +58,7 @@ pub(super) struct Plan {
 impl DropTerms {
     fn check(&self) -> Result<(), StoreError> {
         if self.version == 0
-            || self.mob > 18
+            || self.mob > kernel::LAST_ENCOUNTER
             || self.rates[..FIRST_SOURCES].contains(&0)
             || self.rates.iter().any(|&bp| bp > 10_000)
         {
@@ -292,12 +292,17 @@ mod tests {
             let mut plan = example();
             match case {
                 0 => plan.terms.version = 0,
-                1 => plan.terms.mob = 19,
+                1 => plan.terms.mob = kernel::LAST_ENCOUNTER + 1,
                 2 => plan.terms.rates[2] = 0,
                 _ => plan.terms.rates[10] = 10_001,
             }
             assert_eq!(plan.terms.check(), Err(INVALID));
             assert!(decode(serde_json::to_string(&plan)?).is_err());
+        }
+        for mob in 0..=kernel::LAST_ENCOUNTER {
+            let mut plan = example();
+            plan.terms.mob = mob;
+            assert_eq!(plan.terms.check(), Ok(()), "{mob}");
         }
         assert!(decode("{}".into()).is_err());
         Ok(())

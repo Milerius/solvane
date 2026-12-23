@@ -1,0 +1,231 @@
+T-043   Wave 38 Track 2   Streamed terrain, a mainland of any size, group fight
+bubbles and peer ornaments
+2026-12-23   feat/wave38-streamable-terrain-coop   ADR-0042
+Production baseline 6e3edd1
+
+python3 is blocked on this host, so recipes and tests that call it ran under
+"uv run --no-project". No browser was opened and nothing was pushed. No GLB,
+continent_meta.json or tools/blender file was edited.
+
+Required gates, on the final source tree
+
+$ just pr-ready
+pr-ready PASS. 5 x 523 i18n keys, forbidden dashes 0, bare_allow 0, prod_unwrap 0,
+test_sleep 0, long_just 0, zone leaks 0 and 0, ECS fields 14 of 14 and 11 of 14, Rust
+499 of 500 lines, frontend 450 of 450, AGENTS.md 3034 of 4096 bytes, fmt OK
+$ just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+Exit 0. No warnings.
+$ just wasm-build
+wasm-build OK (dist/client_web_bg.wasm = 748016 bytes <= 768 KiB)
+SHA-256 651f7c2118b0a2cf5a0feb87504510bd449d357635d53ca77eaf5a71c04fa5e0
+Target 755000, so 6984 to spare. 37719 bytes smaller than the baseline of 785735
+and 38416 below the ceiling of 786432.
+$ cargo clippy --workspace --all-targets -- -D warnings
+Exit 0. No warnings.
+$ cargo test --workspace --no-fail-fast -- --test-threads=4
+1087 passed, 0 failed, 2 ignored, xtask included. See "Failures seen" for the
+earlier runs that were not clean.
+$ node --test crates/client-web/*_test.mjs crates/client-web/static/js/*_test.mjs
+347 tests, 347 pass, 0 fail, 0 skipped. 332 of them in one run and the 15 of
+world_pbr_test.mjs alone, because one of its tests depends on CPU load. New files:
+terrain_stream_test 4, continent_atlas_test 5, fight_bubble_test 5,
+peer_ornaments_test 5.
+$ node --test crates/client-web/test/wasm_smoke.mjs
+11 of 11 on the published binary. New: the published WASM embeds no map and
+hydrates each zone from its own exact stream.
+$ just verify-formal
+Exit 0. Its five parts:
+  statechart-all  149 + 337824 + 5464 + 45738 + 69038 = 458213 states, 0 violations
+  replay-formal   9 + 5 + 15 + 5 = 34, all passed
+  kani            51 of 51 harnesses, 0 failures. 4 are new, for the terrain stream
+  lean-check      19 jobs, 45 theorems, 0 sorry
+  formal-sync     snapshot matches all 380 recorded files. It rejected 55 before
+                  the audit and the refresh
+$ just formal-sync
+Repeated after the last edit. Snapshot matches all 380 recorded files.
+
+Terrain
+
+$ just bake-terrain
+dawnbreak 320x268, 37018 bytes, every cell verified
+continent 96x84, 4010 bytes, every cell verified
+shrine 52x44, 558 bytes, every cell verified
+Repeating it changes no file.
+$ python3 tooling/test_bake_terrain.py
+11 tests, OK. They bake the synthetic 480x420 mainland of three provinces, 18 packs
+and 24 gathering sites, the largest grid of 1024x1024 and a map with a Frontier
+region. They refuse malformed exports, damaged streams and unreachable, misplaced
+or unknown rows.
+Rust tests on the codec: every_baked_stream_decodes_and_reencodes_to_the_same_bytes,
+a_grand_three_province_mainland_round_trips_and_every_edge_is_solid,
+the_highest_encodable_plateau_keeps_its_height,
+a_frontier_cell_keeps_its_code_and_reads_as_the_starting_region and
+damaged_streams_and_other_cell_sizes_never_become_a_map.
+Tests on the routes: every_public_stream_holds_exactly_the_cells_of_its_exported_map,
+a_stream_is_immutable_only_under_the_checksum_of_this_build and
+the_mainland_chart_document_is_the_exported_map_and_revalidates.
+The smoke test looks for every 24-byte window of every stream in the published
+binary and finds none.
+
+Size of the raw WASM
+
+  785735   start
+  778601   continent and shrine tables removed                 -7134
+  764426   runtime panic entry points trap at once            -14175
+  750540   unread Bevy diagnostics trap at once               -13886
+  739801   import names shortened, custom sections dropped    -10739
+  748016   everything else in this track                       +8215
+The request expected about 45 KiB of terrain in the bundle. There were 7134 bytes,
+because Dawnbreak was already fetched as a file. The rest came from the binary.
+
+Rehearsal with the real map of Track 1
+
+A scratch copy of this branch received continent_meta.json, the three province GLBs
+and dungeon_entrances.glb of commit 58482d7 (T-044). Only the two documented merge
+steps were run, just bake-terrain and WRITE_QUEST_CATALOG=1 for the_node_audit.
+  just bake-terrain                    continent 480x420, 67647 bytes, every cell verified
+  python3 tooling/test_bake_terrain.py 11 tests, OK
+  cargo nextest run --workspace        1087 passed, 0 failed, 2 skipped
+  cargo clippy --workspace --all-targets -- -D warnings   exit 0
+  just pr-ready                        PASS
+  just wasm-build                      747564 bytes
+  wasm_smoke.mjs                       11 of 11
+  Node suites                          332 of 332, without world_pbr_test.mjs
+just verify-formal was not run there. Its statecharts and its Kani and Lean proofs do not
+read the map, and the replay tests are part of the workspace run.
+
+Further checks
+
+$ just mutants-sim
+758 tested in 17 minutes, 671 caught, 76 missed, 9 unviable, 2 timeouts, exit 2.
+72 of the missed change only proof files, which ordinary tests cannot observe. The
+other 4 are equivalent: preview.rs:79 (known since Wave 36) and terrain.rs:64, 224
+and 226, where OR and XOR join bits that never overlap. Both timeouts make
+Reader::run return an empty run, so the decoder never ends. crates/sim-math has not
+changed since that run.
+$ cargo test --manifest-path testing/sim-vopr/Cargo.toml
+3 passed. 100 seeds.
+$ LIVE_ZONE=1 node --test crates/client-web/test/{prestige_live,live_contracts}.mjs
+8 of 8 against a throwaway server on this machine.
+$ just check-assets
+Exit 0. 0 overlaps.
+$ just wgsl-check
+Not run. Naga is not installed on this host. No shader changed on this branch.
+Every quoted size, distance and count of Track 1's map was read from its export.
+
+Negative controls
+
+Kani. One fault per new harness in an isolated copy. Each failed verification.
+  a side of 1025 accepted                          header harness failed
+  payload split at the cell count without a check  payload harness failed
+  run limits of 0, 7 and 14 bits                   run harness failed
+  height without the signed cast                   height harness failed
+Client. 18 defects planted in JavaScript and Rust, all caught.
+Baker and generator. 10 defects, all noticed. A crowd that ignores a moved spawn was
+noticed only by the comparison of generated files. It now has its own test.
+Rust crates and xtask, 18 defects.
+  live regalia refresh does nothing                caught
+  regalia ignored at join                          caught
+  stream always immutable                          caught
+  stream never immutable                           caught
+  bubble over a fight that takes nobody            caught
+  plates not sorted by distance                    caught
+  plates for undressed neighbors                   caught
+  plates in a fight                                missed, then caught
+  lamps of the first province only                 caught
+  wrong weight in the height blend                 caught
+  stream of another zone installed                 missed, then caught
+  another cell size accepted                       caught
+  first annex pack ID moved                        stops the build
+  regalia left out of the datagram identity        missed, then caught
+  mount left out of the datagram identity          caught
+  camera flies any distance                        caught
+  build accepts a panic hook                       caught
+  wrong trap bytes                                 caught
+The misses led to a check in install_terrain's route test, to neighbors outside the
+arena in a_plate_follows_each_dressed_neighbor_and_hides_in_combat, and to
+new_regalia_or_a_mount_alone_is_told_reliably_and_only_once.
+
+Failures seen
+
+- quic::automatic_luau_reload_installs_the_new_hook_then_a_broken_edit_keeps_that_actual_cue
+  failed three times with Elapsed(()), always while other builds and proofs ran on the
+  machine. It waits up to 5 seconds for the file watcher. It passed 3 of 3 alone and in
+  the final complete run. This track did not change the watcher.
+- publish_tests::pbr_release_publishes_only_versioned_objects_without_a_transcoder
+  failed once because I started that run without "uv run --no-project" and the shell
+  has no python3. It passed in the final run.
+- world_pbr_test.mjs, "Cinema binds distinct resident pairs on real mesh draws sharing
+  atlas slots", failed three times under CPU load and passes alone, 15 of 15.
+- The step to world protocol 16 failed 21 tests in the first complete run, and before
+  that most of the backend suite through one helper with a fixed version 15. The
+  recorded frames were stale: recorded_battle_frames_match_the_protocol,
+  guild_hall_login_for_the_published_renderer_matches_the_wire, the four tests in
+  world_state::tests::spines, spine::walk_all_three_chambers_and_reveal_per_seat,
+  tests::health_reports_wire_version,
+  handshake_requires_version_unreliable_support_and_one_bearer and the WebTransport
+  group quic::*. The new recordings differ only in the version byte and in two bytes
+  for each hero.
+- delta::tests::valdoria_plaza_200_clients_10hz_under_15kbps failed with 24 packs, at
+  exactly 15000 bytes a second. The limit of packs is 23 because of it.
+- Nine smoke tests failed once against an unfinished dist folder. just wasm-build had
+  stopped at its last step for want of python3.
+- discovery_test.mjs, "Walk There follows the live Chronicles selection to a stand,
+  harvest, workshop and travel link", failed until its fixture served the stands that
+  the server now sends.
+- server-db regalia_are_catalog_positions_of_what_the_owner_wears failed while its
+  query was being written, and new tests failed before their code existed, as intended.
+- just pr-ready once refused a generated continent_map.rs of 544 lines. The generator
+  now writes compact tables. Clippy once found 26 numbers without separators in the
+  file generated from Track 1's map. The generator now writes them.
+- 71 tests failed in the first rehearsal on Track 1's map. The production faults were
+  the overflow in the height blend above 8589 mm, the fixed height range of clicks, the
+  fixed walks of the guides, the fixed stops of the crowd, the title camera and the
+  story stands. The other failures were tests with coordinates of the old map in them.
+  They now ask the map.
+- The first smoke run on Track 1's map failed 11 of 11. The scratch copy held an xtask
+  binary that was compiled in this worktree and therefore built this branch instead.
+  After rebuilding it, three tests still failed. Opening the character studio flew the
+  camera 69 m from the falls to the hero, and a returning player's camera flew from the
+  arrival point to the saved position. Camera::follow now cuts beyond 24 m. The
+  expected portal position in spine_replay.mjs was also fixed and now comes from the
+  export.
+- The first rehearsal of the complete workspace failed three tests that the earlier
+  partial ones had left out. tests::free_world_session_invariants and
+  zone_handoff::live_room_rejects_second_lease_and_restores_exact_party had cells and a
+  pack position of the old map in them and now ask the map.
+  shards::a_blocked_field_commit_cannot_starve_the_private_actor ended with Elapsed(())
+  at a load of 35. It passed 3 of 3 alone and in every later run.
+- My first Kani negative control did not run at all, because the harness filter named no
+  harness. It was repeated correctly.
+- My first draft of a_far_focus_opens_with_a_cut_and_a_near_one_eases did not compile,
+  and the first draft of new_regalia_or_a_mount_alone_is_told_reliably_and_only_once
+  expected no reliable frame at all, although the owner's state frame is always sent.
+
+Merging with Track 1
+
+git merge-tree with 58482d7 reports 0 conflicts. Both sides change only ROADMAP.md,
+docs/tracker/tasks.tsv and docs/tracker/decision-log.tsv, and each adds its own rows.
+The rows of T-043 stand above T-042 in both tables, out of time order, so that the
+additions do not touch. After the merge run just bake-terrain, then
+WRITE_QUEST_CATALOG=1 cargo test -p server-zone the_node_audit, then just wasm-build.
+The formal manifest will report three files of Track 1 for review:
+dungeon_entrances.glb, build_dungeon_spines.py and check_dungeon_spines.py.
+
+Known limits
+
+- No layout, motion or picture was reviewed in a browser. This track was not allowed to
+  open one. Bubbles, plates, lamps, the atlas on the large map, the title view and the
+  camera cut need that review on both renderers.
+- The server sends no HTTP compression. Track 1's continent_meta.json is 1.85 MB. The
+  atlas fetches it once and revalidates it.
+- A snapshot is trimmed to 4096 bytes by leaving out the farthest peers. How many remain
+  beside 23 packs was not measured.
+- A plate also shows over a neighbor who is in another fight, because the wire does not
+  say so. Plates hide only during the viewer's own fight.
+- Dungeon and lesson fights are private and get no bubble.
+- A large mainland is painted from its grid in the atlas. The hand-drawn coast exists
+  only for the first one.
+- kernel::RegionId has no Frontier yet. The stream keeps region 3 and the game reads it
+  as Valdoria.

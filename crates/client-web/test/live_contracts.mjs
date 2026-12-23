@@ -154,6 +154,10 @@ test('Codex destinations resolve against real steps, stands and side-quest evide
   assert.ok(all.length>=22);
   assert.ok(quests.story_steps.length);
   for(const s of quests.story_steps) shape(s,'code key requires space_id x_mm z_mm radius_mm');
+  const {herbs,...links}=quests.stands;
+  assert.deepEqual(Object.keys(links).sort(),['bridge','cove','shrine_door']);
+  assert.ok(herbs.length);
+  for(const at of [quests.belfry,...herbs,...Object.values(links)]) shape(at,'x_mm z_mm');
   for(const n of [...island.npcs,...island.workshops,...island.fixtures,...island.monster_patrol_anchors]) {
     shape(n,'key stand');
     shape(n.stand,'x z');

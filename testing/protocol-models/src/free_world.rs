@@ -5,9 +5,28 @@ use sim_core::FreeWorldMap as Map;
 use stateright::{Model, Property};
 
 type Cell = (u16, u16);
-// West approach, corner, bridge, blocked rail and pond. The diagonal from
-// (22,64) to (21,65) would clip (22,65) despite both endpoints being clear.
-const CELLS: [Cell; 6] = [(22, 64), (21, 64), (21, 65), (23, 64), (22, 65), (24, 66)];
+/// Bank, west approach, corner, bridge, blocked rail and pond.
+type Site = [Cell; 6];
+
+/// The first place of this shape on the exported map. Its diagonal from the bank
+/// to the corner would clip the rail despite both endpoints being clear.
+fn site() -> Site {
+    let around = |(x, z)| {
+        [
+            (x, z),
+            (x - 1, z),
+            (x - 1, z + 1),
+            (x + 1, z),
+            (x, z + 1),
+            (x + 2, z + 2),
+        ]
+    };
+    (1..1022)
+        .flat_map(|z| (1..1022).map(move |x| around((x, z))))
+        .find(|site| site.map(walkable) == [true, true, true, true, false, false])
+        .unwrap_or_default()
+}
+
 const CAPACITY: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,17 +59,19 @@ pub(super) enum Action {
 
 pub(super) struct Room {
     fault: Fault,
-    edges: [[bool; CELLS.len()]; CELLS.len()],
+    site: Site,
+    edges: [[bool; 6]; 6],
 }
 
 impl Room {
     pub(super) fn new(fault: Fault) -> Self {
         // Exercise the production BFS. The safety property independently checks
         // displacement and both side cells against the exported terrain.
-        let edges = CELLS.map(|from| {
-            CELLS.map(|to| Map::find_path(kernel::SpaceId::Exterior, from, to).len() == 1)
+        let site = site();
+        let edges = site.map(|from| {
+            site.map(|to| Map::find_path(kernel::SpaceId::Exterior, from, to).len() == 1)
         });
-        Self { fault, edges }
+        Self { fault, site, edges }
     }
 }
 
@@ -84,7 +105,7 @@ impl Model for Room {
             actions.push(Action::Leave(slot));
             // Include zero, duplicates, gaps and stale deliveries.
             for seq in 0..=3 {
-                for target in 0..CELLS.len() {
+                for target in 0..self.site.len() {
                     actions.push(Action::Deliver { slot, seq, target });
                 }
             }
@@ -132,10 +153,11 @@ impl Model for Room {
             Property::always("bounded_membership", |_, s: &State| {
                 s.players.iter().flatten().count() <= CAPACITY
             }),
-            Property::always("legal_position_transition", |_, s: &State| {
-                s.players.iter().flatten().all(|p| walkable(CELLS[p.cell]))
+            Property::always("legal_position_transition", |room: &Self, s: &State| {
+                let mut standing = s.players.iter().flatten();
+                standing.all(|p| walkable(room.site[p.cell]))
                     && s.transition.is_none_or(|(before, after)| {
-                        legal_step(CELLS[before.cell], CELLS[after.cell])
+                        legal_step(room.site[before.cell], room.site[after.cell])
                     })
             }),
         ]

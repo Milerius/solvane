@@ -91,7 +91,7 @@ pub enum Cue {
 impl State<'_> {
     // The first three rigid roots patrol. Only the Tally Altar stays put.
     pub fn sites(&self) -> impl Iterator<Item = (u8, Vec3, f32, bool)> {
-        let altar = super::ground(crate::zone_view::MAINLAND, super::TALLY_ALTAR);
+        let altar = position(map::TALLY_ALTAR_POS);
         (0..)
             .zip(&self.peers.guides)
             .map(|(id, g)| (id, g.pos, g.yaw, g.walking))
@@ -142,7 +142,7 @@ impl State<'_> {
         if self.hero.local.aboard || !crate::zone_view::mainland(self.zone.space) {
             return self.zone.poi;
         }
-        let hatch = map::WAYSTONES[0].1;
+        let hatch = map::BELFRY_GATE_POS;
         if self.near_stand(hatch.x_mm, hatch.z_mm)
             && (self.hero.local.pos - position(hatch))
                 .with_y(0.)
@@ -170,11 +170,11 @@ impl State<'_> {
             }
             _ => {}
         }
-        if let Some(id) = self.harvest_target() {
-            consider(
-                position(sim_core::HARVEST_NODES[usize::from(id)].pos),
-                Poi::Harvest(id),
-            );
+        if let Some(site) = self
+            .harvest_target()
+            .and_then(|id| sim_core::HARVEST_NODES.iter().find(|n| n.id == id))
+        {
+            consider(position(site.pos), Poi::Harvest(site.id));
         }
         if let Some(id) = self.challenge()
             && let Some(m) = self.combat.mobs.iter().find(|m| m.id == id)

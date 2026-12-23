@@ -2,6 +2,12 @@
 use auth::{Character, StoreError};
 use kernel::{SpaceId, WorldPos};
 use serde_json::{Value, json};
+use sim_core::continent_map::{
+    BELFRY_GATE_POS,
+    story::{
+        ABBEY, ARCH, ARCHIVIST, FERRY, GROVE, KEEPER, RAIL, RUBBING, SPAN_NORTH, SPAN_SOUTH, STAIR,
+    },
+};
 
 pub(crate) struct Step {
     pub key: &'static str,
@@ -24,33 +30,24 @@ const fn step(key: &'static str, required: &'static str, (x, z): (i32, i32)) -> 
         z,
     }
 }
-const KEEPER: (i32, i32) = (5250, -250);
 const MAP: (i32, i32) = (0, 0);
-const RAIL: (i32, i32) = (-2750, -3250);
-const ARCH: (i32, i32) = (-1750, -4680);
-const ABBEY: (i32, i32) = (18250, 1750);
-const STAIR: (i32, i32) = (19750, -3250);
-const GROVE: (i32, i32) = (-5750, -18750);
+const HATCH: (i32, i32) = (BELFRY_GATE_POS.x_mm, BELFRY_GATE_POS.z_mm);
 
 pub(crate) const STEPS: &[Step] = &[
     step("span_map_talk", "quest_done:Q0.5", KEEPER),
     step("span_line_seen", "quest_done:Q0.5", MAP),
     step("span_line_released", "span_patrol_won", RAIL),
     step("span_arch_answered", "quest_done:Q1.2", ARCH),
-    step("span_hatch_seen", "span_arch_answered", ARCH),
-    step("tide_ferry_met", "tide_quay_arrived", (20250, -5750)),
+    step("span_hatch_seen", "span_arch_answered", HATCH),
+    step("tide_ferry_met", "tide_quay_arrived", FERRY),
     step("tide_cantor_met", "quest_done:Q2.1", ABBEY),
     step("tide_fork_taken", "tide_patrol_won", STAIR),
     step("tide_step_sounded", "tide_fork_taken", STAIR),
     step("tide_fork_returned", "tide_step_sounded", ABBEY),
-    step("root_span_south", "quest_done:Q2.2", (-1750, -6250)),
-    step("root_span_crossed", "root_span_south", (-1750, -14250)),
-    step("root_archivist_met", "quest_done:Q2.2", (2750, -21250)),
-    step(
-        "root_rubbing_matched",
-        "root_archivist_met",
-        (-3250, -24750),
-    ),
+    step("root_span_south", "quest_done:Q2.2", SPAN_SOUTH),
+    step("root_span_crossed", "root_span_south", SPAN_NORTH),
+    step("root_archivist_met", "quest_done:Q2.2", ARCHIVIST),
+    step("root_rubbing_matched", "root_archivist_met", RUBBING),
     step("root_warden_met", "quest_done:Q2.3", GROVE),
     step("root_peg_freed", "root_patrol_won", GROVE),
     step("span_patch_accepted", "quest_done:Q1.1", KEEPER),

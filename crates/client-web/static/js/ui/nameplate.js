@@ -11,6 +11,10 @@ export function headLine(distance,pitch,metres=.75) {
   return .5-metres*Math.cos(pitch)/(distance-metres*Math.sin(pitch))/focal/2;
 }
 
+/** Nothing covers the open world: no fight, wardrobe, flight, map or dialog. */
+export const exploring=()=>inWorld() && !document.body.matches('.combat,.fitting,.arriving')
+  && get('combat-result').hidden && !get('map').classList.contains('visible') && openDialogs().next().done;
+
 export function heroPlates(game,store) {
   const plate=get('hero-plate'), sheet=get('sheet-plate'), canvas=get('world-canvas');
   let distance=home, pose, drawn, top;
@@ -47,8 +51,7 @@ export function heroPlates(game,store) {
       paint();
     },
     frame() {
-      const show=plate.dataset.worn==='true' && inWorld() && !document.body.matches('.combat,.fitting,.arriving')
-        && get('combat-result').hidden && !get('map').classList.contains('visible') && openDialogs().next().done;
+      const show=plate.dataset.worn==='true' && exploring();
       visible(plate,show);
       if(!show) return;
       const hall=game.space()===1, pitch=(hall?44:35.3)*Math.PI/180;

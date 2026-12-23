@@ -1,9 +1,11 @@
 //! Canonical space metadata and terrain providers, indexed by wire discriminant.
 
+use crate::terrain_codec::TerrainGrid;
 use crate::{
     DAWNBREAK_NODES, HARVEST_NODES, HarvestNodeSpec, continent_map as map, dawnbreak_map as isle,
 };
-use kernel::{RegionId, SpaceId, SurfaceKind, WorldPos};
+use kernel::{SpaceId, WorldPos};
+use std::sync::OnceLock;
 
 /// The presentation defaults and simulation data of one coordinate space.
 pub struct ZoneDescriptor {
@@ -33,7 +35,6 @@ pub struct ZoneDescriptor {
     pub routines: &'static [isle::Stand],
     /// Artisan stations in exported ID order.
     pub workshops: &'static [isle::Stand],
-    pub(crate) grid: Grid,
     pub(crate) sites: &'static [HarvestNodeSpec],
     pub(crate) encounters: Encounters,
 }
@@ -45,66 +46,18 @@ pub(crate) enum Encounters {
     None,
 }
 
-pub(crate) struct Grid {
-    pub width: u16,
-    pub depth: u16,
-    pub origin: (i32, i32),
-    terrain: Terrain,
-}
-
-enum Terrain {
-    Exported {
-        rows: &'static [u16],
-        runs: &'static [(u8, u8, u16)],
-        heights: &'static [i16],
-    },
-    Sampled(fn(u16, u16) -> (SurfaceKind, i16)),
-}
-
 fn clamp_to_cell(origin: i32, pos: i32, delta: i32) -> i32 {
     let min = pos - (pos - origin).rem_euclid(map::CELL_SIZE_MM);
     (pos + delta).clamp(min, min + map::CELL_SIZE_MM - 1)
 }
 
-impl Grid {
+impl TerrainGrid {
     pub(crate) fn clamp_x(&self, x: i32, delta: i32) -> i32 {
         clamp_to_cell(self.origin.0, x, delta)
     }
 
     pub(crate) fn clamp_z(&self, z: i32, delta: i32) -> i32 {
         clamp_to_cell(self.origin.1, z, delta)
-    }
-
-    pub(crate) fn sample(&self, (x, z): (u16, u16)) -> (SurfaceKind, RegionId, Option<i16>) {
-        if x >= self.width || z >= self.depth {
-            return (SurfaceKind::Blocked, RegionId::Valdoria, None);
-        }
-        match self.terrain {
-            Terrain::Sampled(sample) => {
-                let (surface, height) = sample(x, z);
-                (
-                    surface,
-                    RegionId::Valdoria,
-                    surface.is_walkable().then_some(height),
-                )
-            }
-            Terrain::Exported {
-                rows,
-                runs,
-                heights,
-            } => {
-                let row = usize::from(z);
-                let runs = &runs[usize::from(rows[row])..usize::from(rows[row + 1])];
-                // Every exported row starts with a run at x = 0.
-                let end = runs.partition_point(|&(start, ..)| u16::from(start) <= x);
-                let (start, code, base) = runs[end - 1];
-                let surface = SurfaceKind::from_u8(code >> 2);
-                let height = surface
-                    .is_walkable()
-                    .then(|| heights[usize::from(base) + usize::from(x) - usize::from(start)]);
-                (surface, RegionId::from_u8(code & 3), height)
-            }
-        }
     }
 }
 
@@ -138,14 +91,7 @@ const fn stand(key: &'static str, pos: WorldPos) -> isle::Stand {
 
 /// Exterior station IDs 7 through 9 in wire order.
 pub const MAINLAND_STATIONS: [isle::Stand; 3] = [
-    stand(
-        "valdoria_tally_altar",
-        WorldPos {
-            x_mm: -4250,
-            y_mm: 0,
-            z_mm: -2750,
-        },
-    ),
+    stand("valdoria_tally_altar", map::TALLY_ALTAR_POS),
     stand("solmere_quay", map::WAYSTONES[1].1),
     stand("aethelwood_workbench", map::WAYSTONES[2].1),
 ];
@@ -181,19 +127,9 @@ impl ZoneRegistry {
             ambience_track: "continent",
             arena_themes: [0, 1, 2],
             shows_world_atlas_toggle: true,
-            grid: Grid {
-                width: map::GRID_WIDTH,
-                depth: map::GRID_DEPTH,
-                origin: (map::ORIGIN_X_MM, map::ORIGIN_Z_MM),
-                terrain: Terrain::Exported {
-                    rows: &map::ROWS,
-                    runs: &map::RUNS,
-                    heights: &map::HEIGHTS,
-                },
-            },
             routines: &[],
             workshops: &MAINLAND_STATIONS,
-            sites: &HARVEST_NODES,
+            sites: HARVEST_NODES,
             encounters: Encounters::Patrols,
         },
         ZoneDescriptor {
@@ -208,16 +144,6 @@ impl ZoneRegistry {
             ambience_track: "shrine_hall",
             arena_themes: [0; 3],
             shows_world_atlas_toggle: false,
-            grid: Grid {
-                width: map::SHRINE_GRID_WIDTH,
-                depth: map::SHRINE_GRID_DEPTH,
-                origin: (map::SHRINE_ORIGIN_X_MM, map::SHRINE_ORIGIN_Z_MM),
-                terrain: Terrain::Exported {
-                    rows: &map::SHRINE_ROWS,
-                    runs: &map::SHRINE_RUNS,
-                    heights: &map::SHRINE_LEVELS,
-                },
-            },
             routines: &[],
             workshops: &[],
             sites: &[],
@@ -235,12 +161,6 @@ impl ZoneRegistry {
             ambience_track: "sky_sanctuary",
             arena_themes: [3; 3],
             shows_world_atlas_toggle: true,
-            grid: Grid {
-                width: isle::GRID_WIDTH,
-                depth: isle::GRID_DEPTH,
-                origin: isle::ORIGIN,
-                terrain: Terrain::Sampled(isle::sample),
-            },
             routines: &isle::NPCS,
             workshops: &isle::WORKSHOPS,
             sites: &DAWNBREAK_NODES,
@@ -263,8 +183,64 @@ pub const fn all_zones() -> &'static [ZoneDescriptor] {
     ZoneRegistry::ZONES
 }
 
-pub(crate) const fn grid(space: SpaceId) -> &'static Grid {
-    &zone_descriptor(space).grid
+const fn slot(space: SpaceId) -> usize {
+    zone_descriptor(space).space as usize
+}
+
+/// Baked maps in registry order. The browser links none of these bytes, only
+/// the checksum of each, and receives the maps from the room's own server.
+const STREAMS: [&[u8]; 3] = [
+    include_bytes!("../../../assets/runtime/terrain/continent.terrain"),
+    include_bytes!("../../../assets/runtime/terrain/shrine.terrain"),
+    include_bytes!("../../../assets/runtime/terrain/dawnbreak.terrain"),
+];
+const KEYS: [u32; 3] = {
+    let mut keys = [0; 3];
+    let mut i = 0;
+    while i < keys.len() {
+        let s = STREAMS[i];
+        keys[i] = u32::from_le_bytes([s[20], s[21], s[22], s[23]]);
+        i += 1;
+    }
+    keys
+};
+static GRIDS: [OnceLock<TerrainGrid>; 3] = [const { OnceLock::new() }; 3];
+
+/// Checksum of the map this build was made with. It versions the public URL.
+pub fn terrain_key(space: SpaceId) -> u32 {
+    KEYS[slot(space)]
+}
+
+/// Baked stream by local map key.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn terrain_stream(map: &str) -> Option<(SpaceId, &'static [u8])> {
+    let zone = all_zones().iter().find(|zone| zone.local_map_id == map)?;
+    Some((zone.space, STREAMS[slot(zone.space)]))
+}
+
+/// Hydrate one map. Refuse damaged bytes and maps baked for another build.
+pub fn install_terrain(space: SpaceId, stream: &[u8]) -> bool {
+    if stream.get(20..24) != Some(&terrain_key(space).to_le_bytes()[..]) {
+        return false;
+    }
+    let grid = &GRIDS[slot(space)];
+    grid.get().is_some() || TerrainGrid::decode(stream).is_some_and(|g| grid.set(g).is_ok())
+}
+
+/// The map of a space. Native builds decode their own copy on first use. A
+/// browser sees solid ground until it has installed the zone.
+pub(crate) fn grid(space: SpaceId) -> &'static TerrainGrid {
+    static EMPTY: TerrainGrid = TerrainGrid::EMPTY;
+    let grid = &GRIDS[slot(space)];
+    #[cfg(not(target_arch = "wasm32"))]
+    return grid.get_or_init(|| TerrainGrid::decode(STREAMS[slot(space)]).unwrap_or(EMPTY.clone()));
+    #[cfg(target_arch = "wasm32")]
+    grid.get().unwrap_or(&EMPTY)
+}
+
+/// Whether prediction can walk in this space yet.
+pub fn terrain_ready(space: SpaceId) -> bool {
+    grid(space).width > 0
 }
 
 pub(crate) const fn starting_zone(on_isle: bool) -> &'static ZoneDescriptor {

@@ -27,7 +27,9 @@ mod npcs;
 mod transport;
 
 use bevy_ecs::prelude::*;
-use kernel::{CharId, ClassId, RegionId, SpaceId, SurfaceKind, WorldPos, mount::Ride};
+use kernel::{
+    CharId, ClassId, RegionId, SpaceId, SurfaceKind, WorldPos, mount::Ride, regalia::Regalia,
+};
 use mounts::gait_speed;
 use serde::{Deserialize, Serialize};
 
@@ -85,6 +87,8 @@ pub struct WorldPeerState {
     pub moving: bool,
     /// Equipped mount and saddle state.
     pub ride: Ride,
+    /// Earned ornament and title, shown to everybody nearby.
+    pub regalia: Regalia,
 }
 
 // Keep the destination string's allocation when refreshing a recycled wire row.
@@ -445,6 +449,14 @@ pub fn set_player_appearance(
         player.name = name;
     }
     Ok(())
+}
+
+/// Dress a live hero in what the wardrobe has already checked. False when absent.
+pub fn set_regalia(world: &mut World, id: CharId, regalia: Regalia) -> bool {
+    human_entity(world, id)
+        .and_then(|hero| world.get_mut::<HeroVisual>(hero))
+        .map(|mut visual| visual.regalia = regalia)
+        .is_some()
 }
 
 /// Resolve gathering against authoritative coordinates and the current room tick.

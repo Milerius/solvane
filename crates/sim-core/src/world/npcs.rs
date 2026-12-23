@@ -1,7 +1,10 @@
 //! Regional guide patrols sampled directly from the shared 10 Hz world clock.
 
 use super::{FreeWorldMap as Map, motion::facing};
-use crate::zone_registry::story_reach_mm;
+use crate::{
+    continent_map::{GUIDE_LOOPS, story},
+    zone_registry::story_reach_mm,
+};
 use kernel::{SpaceId, SpaceId::Exterior, WorldPos};
 
 /// The Bellkeeper, Ferrymaster and Grove Archivist, in site order.
@@ -9,35 +12,13 @@ pub const NPC_COUNT: usize = 3;
 const PAUSE: u64 = 40;
 const MM_PER_TICK: i32 = 140;
 
-// XZ in millimeters, followed by whether the guide pauses here. Bends allow
-// the Archivist to follow the terrace around the spring without crossing it.
-type Point = (i32, i32, bool);
-const PATROLS: [&[Point]; NPC_COUNT] = [
-    &[(5250, -250, true), (-3250, 750, true), (1750, 1250, true)],
-    &[
-        (19250, -5750, true),
-        (19750, -3750, false),
-        (20250, -5750, true),
-    ],
-    &[
-        (2250, -25250, true),
-        (2750, -23750, false),
-        (2750, -21250, true),
-        (2250, -19750, false),
-        (2250, -18750, false),
-        (-5750, -18750, true),
-        (2250, -18750, false),
-        (2250, -19750, false),
-        (2750, -21250, false),
-        (2750, -23750, false),
-    ],
-];
+type Point = (i32, i32);
 
 /// Extra room for a walking hero and a walking guide.
 pub const STORY_GRACE_MM: u16 = 1000;
 // A dialogue opens 3 m from the drawn guide, which trails the snapshot.
 const GUIDE_REACH_MM: u16 = 3500;
-const GUIDE_STANDS: [(i32, i32); NPC_COUNT] = [(5250, -250), (20250, -5750), (2750, -21250)];
+const GUIDE_STANDS: [Point; NPC_COUNT] = [story::KEEPER, story::FERRY, story::ARCHIVIST];
 
 /// Whether a hero can act on the story stand at `(x, z)` of their own space.
 /// A stand that belongs to a guide also follows the guide's live patrol.
@@ -77,23 +58,20 @@ fn legs(path: &[Point]) -> impl Iterator<Item = (Point, Point, u64)> {
 }
 
 fn period(path: &[Point]) -> u64 {
-    legs(path)
-        .map(|(a, _, travel)| travel + if a.2 { PAUSE } else { 0 })
-        .sum()
+    legs(path).map(|(.., travel)| travel + PAUSE).sum()
 }
 
 /// Grounded position, facing in milliradians and walking flag at an absolute tick.
 /// Unknown guide IDs fall back to the Bellkeeper.
 pub fn npc_pose(id: u8, tick: u64) -> (WorldPos, i16, bool) {
-    let path = PATROLS.get(usize::from(id)).copied().unwrap_or(PATROLS[0]);
+    let path = GUIDE_LOOPS.get(usize::from(id)).unwrap_or(&GUIDE_LOOPS[0]);
     let mut time = tick % period(path);
-    for ((x, z, stop), (tx, tz, _), travel) in legs(path) {
-        let dwell = if stop { PAUSE } else { 0 };
-        if time >= dwell + travel {
-            time -= dwell + travel;
+    for ((x, z), (tx, tz), travel) in legs(path) {
+        if time >= PAUSE + travel {
+            time -= PAUSE + travel;
             continue;
         }
-        let elapsed = i32::try_from(time.saturating_sub(dwell)).unwrap_or_default();
+        let elapsed = i32::try_from(time.saturating_sub(PAUSE)).unwrap_or_default();
         let duration = i32::try_from(travel).unwrap_or(1);
         let x_mm = x + (tx - x) * elapsed / duration;
         let z_mm = z + (tz - z) * elapsed / duration;
@@ -101,7 +79,7 @@ pub fn npc_pose(id: u8, tick: u64) -> (WorldPos, i16, bool) {
         return (
             WorldPos { x_mm, y_mm, z_mm },
             facing(tx - x, tz - z),
-            time >= dwell,
+            time >= PAUSE,
         );
     }
     unreachable!("tick modulo the patrol period belongs to one leg")
@@ -141,9 +119,9 @@ mod tests {
         assert!(story_in_reach(Exterior, (0, 0), at(0, 2500), 0, 0));
         assert!(!story_in_reach(Exterior, (0, 0), at(0, 2501), 0, 0));
         for (id, stand) in (0..).zip(GUIDE_STANDS) {
-            let route = PATROLS[usize::from(id)];
-            assert!(route.iter().any(|p| (p.0, p.1) == stand), "guide {id}");
-            for tick in 0..period(route) {
+            let route = GUIDE_LOOPS[usize::from(id)];
+            assert_eq!(route[0], stand, "guide {id}");
+            for tick in 0..period(&route) {
                 let mut hero = npc_pose(id, tick).0;
                 hero.x_mm += 3500;
                 assert!(story_in_reach(Exterior, stand, hero, tick, 0));
@@ -163,8 +141,8 @@ mod tests {
 
     #[test]
     fn complete_loops_stay_on_connected_walkable_ground() {
-        for (id, path) in (0_u8..).zip(PATROLS) {
-            let duration = period(path);
+        for (id, path) in (0_u8..).zip(GUIDE_LOOPS) {
+            let duration = period(&path);
             let mut previous = npc_pose(id, duration - 1).0;
             let mut resting = 0;
             for tick in 0..duration {
@@ -187,8 +165,8 @@ mod tests {
                 }
                 previous = p;
             }
-            assert_eq!(resting, PAUSE * path.iter().filter(|p| p.2).count() as u64);
-            for &(x, z, _) in path {
+            assert_eq!(resting, PAUSE * path.len() as u64);
+            for (x, z) in path {
                 assert!(Map::surface_at_mm(Exterior, x, z).is_walkable());
             }
         }

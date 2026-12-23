@@ -41,7 +41,7 @@ async fn seed(fixture: &Fixture) -> Result<Vec<String>> {
             id,
             SavedPosition {
                 space: SpaceId::Exterior,
-                pos: sim_core::WAYSTONES[0].1,
+                pos: sim_core::BELFRY_GATE_POS,
                 yaw_mrad: 0,
                 attuned: 1,
                 mounted: false,
@@ -100,7 +100,7 @@ async fn motion(
 ) -> Activity {
     loop {
         let bytes = conn.receive_datagram().await.map_err(|e| e.to_string())?;
-        if bytes[0] != 0xd1 || bytes.len() > 670 {
+        if bytes[0] != 0xd1 || bytes.len() > 740 {
             return Err("invalid motion".into());
         }
         let tick = word(&bytes, 8).map_err(|e| e.to_string())?;
@@ -142,7 +142,7 @@ async fn start(
     active: watch::Receiver<bool>,
 ) -> Result<Meter> {
     let (conn, mut tx, mut rx) = browser.open(token).await?;
-    assert_eq!(read(&mut rx).await?, [128, 15, 0]);
+    assert_eq!(read(&mut rx).await?, [128, 16, 0]);
     tx.write_all(&message(
         1,
         Intent::Join {

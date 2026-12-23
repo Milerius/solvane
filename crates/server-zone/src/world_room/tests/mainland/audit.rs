@@ -265,15 +265,9 @@ async fn an_interrupted_crossing_restarts_at_the_south_end() -> Result {
     j.room.drain().await?;
     j.room = FreeWorldActor::new(Accounts::new(db));
     j.reader = connect(&mut j.room).await;
-    let north = Map::sample_height_mm(SpaceId::Exterior, -1750, -14250);
-    j.place(
-        WorldPos {
-            x_mm: -1750,
-            y_mm: north,
-            z_mm: -14250,
-        },
-        SpaceId::Exterior,
-    );
+    let (x_mm, z_mm) = sim_core::continent_map::story::SPAN_NORTH;
+    let y_mm = Map::sample_height_mm(SpaceId::Exterior, x_mm, z_mm);
+    j.place(WorldPos { x_mm, y_mm, z_mm }, SpaceId::Exterior);
     j.denied(12, "quest_objective").await?;
     j.edge(11).await?;
     j.edge(12).await

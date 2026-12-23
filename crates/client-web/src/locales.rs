@@ -28,11 +28,8 @@ static CATALOG: std::sync::OnceLock<Vec<Row>> = std::sync::OnceLock::new();
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
 /// Install the published UTF-8 catalog before the first frame.
-pub fn install_catalog(text: String, collision: Vec<u8>) -> crate::JsResult {
+pub fn install_catalog(text: String) -> crate::JsResult {
     static TEXT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    if !sim_core::dawnbreak_map::install_collision(collision) {
-        return Err("map mismatch".into());
-    }
     let rows = index(TEXT.get_or_init(|| text)).ok_or("invalid catalog")?;
     CATALOG.set(rows).map_err(|_| "duplicate catalog".into())
 }

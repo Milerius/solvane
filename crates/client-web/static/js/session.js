@@ -9,6 +9,7 @@ import { heroLook } from './ui/catalog.js?v=32';
 import { gearOf } from './ui/inventory.js?v=32';
 import { loadIsland } from './assets.js?v=32';
 import { leaveStage } from './ui/studio.js?v=32';
+import { followTerrain, loadTerrain } from './terrain.js?v=32';
 
 function worldSession(game,loadRig,settings,audio) {
   const chat=chatPanel(game,request), hud=worldHud(game,chat.record,audio);
@@ -39,7 +40,7 @@ function worldSession(game,loadRig,settings,audio) {
     const look=heroLook(char), gear=new Uint8Array(gearOf(char));
     if(!await loadRig(look[0])) throw 'stream_error';
     if(!char.milestones.dawnbreak_board_skiff && !char.milestones.battle_wins) {
-      try { await loadIsland(game); }
+      try { await Promise.all([loadIsland(game),loadTerrain(game.constructor,2)]); }
       catch { throw 'stream_error'; }
     }
     leaveStage(game);
@@ -91,6 +92,7 @@ export function startFrames(game,hud,updateCombat,updateCrowd) {
   const preview=time=>hud.preview.frame(time);
   const story=()=>hud.story.frame();
   const glyphs=()=>hud.glyphs();
+  const terrain=followTerrain(game);
   function frame(time) {
     requestAnimationFrame(frame);
     if(inWorld()) {
@@ -102,6 +104,7 @@ export function startFrames(game,hud,updateCombat,updateCrowd) {
       if(hud.arrival) run('arrival',hud.arrival.frame,time);
     }
     run('engine',render,time);
+    run('terrain',terrain,time);
     if(inWorld()) {
       run('preview',preview,time);
       run('story',story);
@@ -111,6 +114,8 @@ export function startFrames(game,hud,updateCombat,updateCrowd) {
       if(hud.stables) run('stables',hud.stables.frame,time);
       if(hud.chest) run('chest',hud.chest.frame);
       if(hud.plates) run('nameplate',hud.plates.frame);
+      if(hud.peers) run('peers',hud.peers);
+      if(hud.fights) run('fights',hud.fights);
       if(hud.library) run('library',hud.library.frame,time);
       run('combat',updateCombat);
     }

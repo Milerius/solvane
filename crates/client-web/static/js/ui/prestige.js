@@ -115,6 +115,8 @@ export function prestige(game,requests) {
     }
     return id.startsWith('ladder_')?t('milestone',{n:id.slice(7)}):pack?.successes?.[id]?.name ?? humanize(id);
   }
+  /** The cosmetic behind a peer's wire code. Zero and unknown codes are bare. */
+  const worn=(kind,code)=>pack?.[kind+'_ids']?.[code-1];
   /** Everything one receipt pays, in words. */
   function rewards(id) {
     const rung=book?.ladder.rungs.find(r=>r.id===id), row=rung ?? book?.successes.find(r=>r.id===id);
@@ -187,7 +189,7 @@ export function prestige(game,requests) {
     get pack() { return pack; },
     get busy() { return busy; },
     get failed() { return failed; },
-    t,name,rewards,claim,equip,discover,refresh,
+    t,name,worn,rewards,claim,equip,discover,refresh,
     found:id=>!!book?.discovered_lore_ids.includes(id),
     // Every settled receipt publishes a new sheet, so a new sheet is the cue.
     sheet() {

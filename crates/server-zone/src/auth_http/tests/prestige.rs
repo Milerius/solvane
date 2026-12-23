@@ -300,6 +300,13 @@ async fn packs_are_cached_complete_and_fall_back_to_english() -> TestResult {
                 );
             }
         }
+        // A peer sends a position. The rows must follow the catalog exactly.
+        let titles = json!(server_db::TITLES.map(|t| t.0));
+        let ornaments = json!(server_db::ORNAMENTS.map(|o| o.0));
+        assert_eq!(
+            [&pack["title_ids"], &pack["ornament_ids"]],
+            [&titles, &ornaments]
+        );
         for (id, name, _) in server_db::TITLES {
             assert!(pack["titles"][id].is_string(), "{code} {id}");
             if code == "en" {
@@ -360,4 +367,36 @@ fn a_missing_leaf_keeps_its_english_neighbor() {
     let mut base = json!({"a":{"x":"one","y":"two"},"list":["p","q"]});
     crate::auth_http::prestige::overlay(&mut base, json!({"a":{"x":"un"},"list":["r"]}));
     assert_eq!(base, json!({"a":{"x":"un","y":"two"},"list":["r"]}));
+}
+
+/// Read live frames until the hero wears these codes.
+async fn dressed(seat: &mut Seat, ornament: u8, title: bool) -> TestResult {
+    for _ in 0..32 {
+        if let proto::WorldServerEnvelope::Snapshot { players, .. } =
+            combat::read(&mut seat.0).await?
+            && players[0].regalia.ornament == ornament
+            && (players[0].regalia.title != 0) == title
+        {
+            return Ok(());
+        }
+    }
+    Err("the room kept the old regalia".into())
+}
+
+#[tokio::test]
+async fn both_wardrobe_endpoints_dress_the_live_hero() -> TestResult {
+    let dir = TestDir::create()?;
+    let (app, guest, owner, _) = two_heroes(&dir).await?;
+    let all = json!({"character_id":1,"claim_all":true});
+    request(&app, CLAIM, &owner, &all, 200).await?;
+    let mut seat = enter_at(&dir, &app, &guest, 3).await?;
+    dressed(&mut seat, 0, false).await?;
+    let wear = |slot: &str, id: Value| json!({"character_id":1,"slot":slot,"id":id});
+    let title = json!({"character_id":1,"title":"Skyfarer"});
+    request(&app, "POST /api/character/title", &owner, &title, 200).await?;
+    dressed(&mut seat, 0, true).await?;
+    request(&app, EQUIP, &owner, &wear("title", Value::Null), 200).await?;
+    dressed(&mut seat, 0, false).await?;
+    seat.1.abort();
+    Ok(())
 }

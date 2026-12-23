@@ -1,4 +1,4 @@
-use super::{Cached, Gl, JsResult, Mat4, Material, Program, State, Uniform, matrix, position};
+use super::{Cached, Gl, JsResult, Mat4, Material, Program, State, Uniform, matrix};
 use bevy_math::{Vec3, Vec4};
 
 pub(super) fn climate<'a>(s: &'a State) -> &'a [f32; 4] {
@@ -48,6 +48,28 @@ pub(super) fn palette<'a>(s: &'a State) -> &'a [f32; 4] {
     } else {
         &s.zone.biome
     }
+}
+
+// Height of a place that no fixture filled.
+pub(super) const UNLIT: f32 = -100.;
+
+/// The fixtures closest to a point, nearest first.
+pub(super) fn nearest<const N: usize>(
+    target: Vec3,
+    fixtures: impl Iterator<Item = Vec3>,
+) -> [Vec3; N] {
+    let mut distances = [f32::INFINITY; N];
+    let mut lamps = [Vec3::new(0., UNLIT, 0.); N];
+    for mut point in fixtures {
+        let mut distance = point.distance_squared(target);
+        for (best, slot) in distances.iter_mut().zip(&mut lamps) {
+            if distance < *best {
+                std::mem::swap(best, &mut distance);
+                std::mem::swap(slot, &mut point);
+            }
+        }
+    }
+    lamps
 }
 
 // Mirrored east and west. A contract test compares these centres to both GLBs.
@@ -258,45 +280,24 @@ impl FrameLight {
     }
 
     fn lamps(s: &State, time: f32) -> [[f32; 4]; 6] {
+        let target = s.camera.target;
+        let hearth = s
+            .zone
+            .view
+            .hearth
+            .filter(|_| crate::zone_view::interior(s.zone.space));
         // Keep the six nearest fixtures, including bridge lamps near a border.
-        let mut distances = [f32::INFINITY; 6];
-        let mut lamps = [[0., -100., 0.]; 6];
-        let hearth = crate::zone_view::interior(s.zone.space)
-            .then(|| position(sim_core::AUDIO_ANCHORS[3].1));
-        let fixtures = sim_core::LANTERN_POSITIONS
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| crate::zone_view::has_lamps(s.zone.space, *i))
-            .flat_map(|(_, lights)| lights.iter().copied().map(position))
-            .chain(hearth);
-        let mut consider = |v: Vec3| {
-            let mut distance = v.distance_squared(s.camera.target);
-            if distance >= distances[5] {
-                return;
-            }
-            let mut point = v.to_array();
-            for (best, slot) in distances.iter_mut().zip(&mut lamps) {
-                if distance < *best {
-                    std::mem::swap(best, &mut distance);
-                    std::mem::swap(slot, &mut point);
-                }
-            }
-        };
-        if s.dungeon().is_some() {
-            for i in 0..22 {
-                consider(brazier(i));
-            }
+        let lamps: [Vec3; 6] = if s.dungeon().is_some() {
+            nearest(target, (0..22).map(brazier))
         } else {
-            for point in fixtures.chain(s.zone.view.lamps.iter().copied()) {
-                consider(point);
-            }
-        }
+            nearest(target, s.zone.view.lamps.iter().copied().chain(hearth))
+        };
         let mut lights = [[0.; 4]; 6];
-        for (slot, [x, y, z]) in lights.iter_mut().zip(lamps) {
+        for (slot, Vec3 { x, y, z }) in lights.iter_mut().zip(lamps) {
             let phase = x * 1.7 + z * 0.6;
             let flicker =
                 0.98 + 0.025 * (time * 3.2 + phase).sin() + 0.015 * (time * 5.1 + phase).sin();
-            if y > -100. {
+            if y > UNLIT {
                 *slot = [x, y, z, flicker];
             }
         }
@@ -310,7 +311,10 @@ mod tests {
     #[test]
     fn the_nearest_six_lights_reach_the_wings_and_both_levels() {
         use crate::render3d::shadow::Shadow;
-        use crate::world_state::tests::{joined, snapshot_tick};
+        use crate::world_state::{
+            position,
+            tests::{joined, snapshot_tick},
+        };
         let (mut client, mut peer) = joined();
         peer.pos = sim_core::SHRINE_SPAWN_POS;
         peer.space = crate::zone_view::SHRINE;

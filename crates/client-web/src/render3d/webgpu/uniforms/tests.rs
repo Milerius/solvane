@@ -87,7 +87,9 @@ fn day_and_night_match_gl_camera_and_shadow_with_only_depth_remapped() {
             for p in [s.camera.target, s.hero.local.pos, s.camera.eye()] {
                 let v = gl * p.extend(1.);
                 let expected = v.with_z(v.z.midpoint(v.w));
-                assert!((gpu * p.extend(1.)).abs_diff_eq(expected, 0.00001));
+                // Single precision, measured against the size of the coordinates.
+                let error = 0.00001 * p.abs().max_element().max(1.);
+                assert!((gpu * p.extend(1.)).abs_diff_eq(expected, error));
             }
         }
         assert_eq!(frame.cam_pos, s.camera.eye().extend(0.).to_array());

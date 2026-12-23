@@ -1,8 +1,9 @@
 //! Writer commands. Each runs in one savepoint: a failed payment leaves no receipt.
 use super::{
     AccountId, CachedSql, CharId, ClaimOrder, ClaimReceipt, DbReactor, Granted, LADDER, LOCKED,
-    LORE, Ledger, Prestige, PrestigeSlot, StoreError, TITLES, UNKNOWN, character, edit, open_page,
-    params, pay, rows, snapshot, source_of, sweep, terms,
+    LORE, Ledger, ORNAMENTS, OptionalExtension, Prestige, PrestigeSlot, Regalia, StoreError,
+    TITLES, UNKNOWN, character, edit, open_page, params, pay, rows, snapshot, source_of, sweep,
+    terms,
 };
 
 impl DbReactor {
@@ -11,6 +12,39 @@ impl DbReactor {
         self.write(move |db| {
             let h = character(db, owner, id, false)?;
             snapshot(db, &h, &Ledger::load(db, &h)?)
+        })
+        .await
+    }
+
+    /// What a hero wears over the name, as catalog positions for the wire.
+    ///
+    /// # Errors
+    /// `UnknownCharacter` for a hero of another account.
+    pub async fn regalia(&self, owner: AccountId, id: CharId) -> Result<Regalia, StoreError> {
+        self.read(move |db| {
+            let (title, ornament): (Option<String>, Option<String>) = db
+                .row_cached(
+                    "SELECT active_title,ornament_id FROM characters
+                     LEFT JOIN character_prestige USING(char_id)
+                     WHERE account_id=? AND char_id=?",
+                    params![owner.0, id.0],
+                    crate::sql::pair,
+                )
+                .optional()?
+                .ok_or(StoreError::UnknownCharacter)?;
+            // A retired catalog row leaves its socket empty.
+            let code = |at: Option<usize>| {
+                at.and_then(|i| u8::try_from(i + 1).ok())
+                    .unwrap_or_default()
+            };
+            Ok(Regalia {
+                ornament: code(
+                    ORNAMENTS
+                        .iter()
+                        .position(|o| Some(o.0) == ornament.as_deref()),
+                ),
+                title: code(TITLES.iter().position(|t| Some(t.1) == title.as_deref())),
+            })
         })
         .await
     }

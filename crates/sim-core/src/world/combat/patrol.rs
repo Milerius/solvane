@@ -1,68 +1,19 @@
 //! One encounter per roaming group. Only the authoritative room advances the patrol clock.
 
-use super::{ActiveBattle, BattlePhase, BattleStatus, MobKind, encounters::EncounterIndex};
+pub(super) use super::public_mob as public;
+use super::{
+    ActiveBattle, BattlePhase, BattleStatus, MobKind, MobSpec, ROAMING_MOBS,
+    encounters::EncounterIndex, mainland_mob,
+};
 use crate::{
     FreeWorldMap as Map, WorldEvent,
     world::{Actor, change_class},
     zone_registry::{Encounters, zone_descriptor},
 };
-use MobKind::{BellHound, Briarback, ThornWisp, TideSentinel};
 use bevy_ecs::prelude::Resource;
 use kernel::MatchId;
-use kernel::{CharId, RegionId, SpaceId, SpaceId::Exterior, WorldPos};
+use kernel::{CharId, SpaceId, SpaceId::Exterior, WorldPos};
 use serde::{Deserialize, Serialize};
-
-/// A named group follows a square from its north-west corner.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct MobSpec {
-    /// Index in the continent catalog.
-    pub id: u8,
-    /// Localization key for the encounter.
-    pub key: &'static str,
-    /// Vault seal granted on victory.
-    pub region: RegionId,
-    /// Legacy leader pair. Use `roster()` for the complete current pack.
-    pub enemies: [MobKind; 2],
-    /// North-west corner in millimeters.
-    pub start: (i32, i32),
-}
-
-impl MobSpec {
-    /// Initial composition used by the encyclopedia and the public marker.
-    pub fn roster(self) -> super::Pack {
-        super::Pack::profile(self.id, self.enemies[0], 0)
-    }
-    /// Guaranteed regional rewards before progression rollover.
-    pub fn loot(self) -> super::BattleLoot {
-        let extra = 10 * u32::from(self.region as u8);
-        super::BattleLoot {
-            xp_gained: 45 + extra,
-            kamas_gained: 25 + u64::from(extra),
-            region_seal: self.region,
-        }
-    }
-}
-
-const fn group(id: u8, key: &'static str, enemies: [MobKind; 2], start: (i32, i32)) -> MobSpec {
-    MobSpec {
-        id,
-        key,
-        enemies,
-        start,
-        region: RegionId::from_u8(id / 2),
-    }
-}
-
-/// Two patrols per region, in wire order.
-#[rustfmt::skip]
-pub const ROAMING_MOBS: [MobSpec; 6] = [
-    group(0, "mob_plaza_patrol", [BellHound, BellHound], (2750, 250)),
-    group(1, "mob_waterfall_prowler", [BellHound, BellHound], (-2750, -3250)),
-    group(2, "mob_abbey_watch", [TideSentinel, ThornWisp], (28750, 1250)),
-    group(3, "mob_quay_wardens", [TideSentinel, TideSentinel], (19750, -3250)),
-    group(4, "mob_glade_spirits", [ThornWisp, Briarback], (-2750, -19750)),
-    group(5, "mob_monolith_guard", [ThornWisp, TideSentinel], (-6750, -19750)),
-];
 
 /// Single representative on the continent.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -171,7 +122,7 @@ impl Patrol {
     fn decorate(&self, mut pose: MobSnapshot, active: Option<&ActiveBattle>) -> MobSnapshot {
         pose.alive = self.respawn_ms == 0;
         pose.in_combat = active.is_some();
-        if pose.id < 6 {
+        if mainland_mob(pose.id).is_some() {
             pose.pack.stars = u8::try_from((self.idle_ms / 600_000).min(3)).unwrap_or_default();
         }
         if let Some(b) = active {
@@ -218,8 +169,27 @@ impl Patrol {
     }
 }
 
-pub(super) fn public(id: u8) -> bool {
-    matches!(id,0..=5|7..=13|17|18)
+/// One clock per wire ID, including encounters that never roam.
+#[derive(Debug)]
+pub(super) struct Patrols([Patrol; 13 + super::PACK_SLOTS]);
+
+impl Default for Patrols {
+    fn default() -> Self {
+        Self(std::array::from_fn(|_| Patrol::default()))
+    }
+}
+
+impl std::ops::Deref for Patrols {
+    type Target = [Patrol];
+    fn deref(&self) -> &[Patrol] {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for Patrols {
+    fn deref_mut(&mut self) -> &mut [Patrol] {
+        &mut self.0
+    }
 }
 
 /// Patrol clocks and read indexes. The combat schedule owns encounter entities.
@@ -228,7 +198,7 @@ pub(super) fn public(id: u8) -> bool {
 pub struct CombatRoom {
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) rules: super::BattleRules,
-    pub(super) patrols: [Patrol; 19],
+    pub(super) patrols: Patrols,
     pub(super) encounters: EncounterIndex,
     pub(super) sanctuary_ms: u16,
     independent: bool,
@@ -264,12 +234,12 @@ impl CombatRoom {
 
     pub(in crate::world) fn advance(&mut self, dt_ms: u16) {
         self.sanctuary_ms = (self.sanctuary_ms + dt_ms % CIRCUIT_MS) % CIRCUIT_MS;
-        for patrol in &mut self.patrols {
+        for patrol in self.patrols.iter_mut() {
             patrol.advance(dt_ms);
         }
     }
 
-    /// All six public poses, including flags for dormant groups.
+    /// Every mainland pose, including flags for dormant groups.
     pub fn mobs(&self) -> Vec<MobSnapshot> {
         self.public_mobs().collect()
     }
@@ -277,8 +247,7 @@ impl CombatRoom {
     fn public_mobs(&self) -> impl Iterator<Item = MobSnapshot> {
         ROAMING_MOBS
             .iter()
-            .zip(&self.patrols)
-            .map(|(&s, p)| p.snapshot(s, self.reservation(s.id)))
+            .map(|&s| self.patrols[usize::from(s.id)].snapshot(s, self.reservation(s.id)))
     }
 
     /// Only show encounters in the viewer's space. The Ring has no shared queue.
@@ -392,21 +361,5 @@ impl CombatRoom {
                 p.respawn_ms = RESPAWN_MS;
             }
         }
-    }
-}
-
-#[test]
-fn patrol_catalog_preserves_leaders_and_regional_reward_scaling() {
-    let mut keys = std::collections::BTreeSet::new();
-    for (index, spec) in ROAMING_MOBS.into_iter().enumerate() {
-        let row = group(spec.id, spec.key, spec.enemies, spec.start);
-        assert_eq!(row, spec);
-        assert_eq!(usize::from(row.id), index);
-        assert!(keys.insert(row.key));
-        assert_eq!(row.roster().members[0].kind, row.enemies[0] as u8);
-        let extra = u32::from(row.id / 2) * 10;
-        assert_eq!(row.loot().xp_gained, 45 + extra);
-        assert_eq!(row.loot().kamas_gained, 25 + u64::from(extra));
-        assert_eq!(row.loot().region_seal, row.region);
     }
 }

@@ -28,8 +28,6 @@ use std::f32::consts::{PI, TAU};
 pub use tactics::{Impact, Life, RELEASE, Tactics, arena_center, bell_pad, tile};
 pub use travel::{Cue, Poi, Skiff};
 
-pub const TALLY_ALTAR: (i32, i32) = (-4250, -2750);
-
 pub fn position(p: WorldPos) -> Vec3 {
     Vec3::new(meters(p.x_mm), meters(p.y_mm), meters(p.z_mm))
 }
@@ -62,6 +60,8 @@ pub struct Pose {
     pub wave: Option<(u64, f32)>,
     pub aboard: bool,
     pub ride: kernel::mount::Ride,
+    /// Worn over the head. The local hero draws their own from the sheet.
+    pub regalia: kernel::regalia::Regalia,
 }
 
 impl Pose {
@@ -74,6 +74,7 @@ impl Pose {
             yaw: radians(p.yaw_mrad),
             aboard: p.aboard_skiff,
             ride: p.ride,
+            regalia: p.regalia,
             ..Self::idle(p.char_id, p.class)
         }
     }
@@ -94,6 +95,7 @@ impl Pose {
             wave: None,
             aboard: false,
             ride: kernel::mount::Ride::default(),
+            regalia: kernel::regalia::Regalia::default(),
         }
     }
 
@@ -136,7 +138,10 @@ enum Studio {
     Wave,
 }
 /// Bridge Keeper, Tide Cantor and Root Warden at the story interaction stands.
-pub(crate) const STORY_CAST: [(i32, i32); 3] = [(5250, -250), (18250, 1750), (-5750, -18750)];
+pub(crate) const STORY_CAST: [(i32, i32); 3] = {
+    use sim::continent_map::story::{ABBEY, GROVE, KEEPER};
+    [KEEPER, ABBEY, GROVE]
+};
 
 fn focus(pos: Vec3) -> Vec3 {
     pos + Vec3::Y * 1.05

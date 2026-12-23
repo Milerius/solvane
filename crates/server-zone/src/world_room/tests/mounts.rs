@@ -1,5 +1,5 @@
 //! Riding through the actor: slot 11, the toggle, forced dismounts and peers.
-use super::*;
+use super::{persistence::rejoin, *};
 use kernel::mount::{Mount, Ride};
 use server_db::{DbReactor, EquipmentOrder};
 use sim_core::player_state;
@@ -133,7 +133,7 @@ async fn combat_and_dungeon_admission_dismount_and_lock_the_saddle() -> Test {
                 &mut room.world,
                 hero,
                 SpaceId::Exterior,
-                sim_core::WAYSTONES[0].1,
+                sim_core::BELFRY_GATE_POS,
                 0,
                 3,
             )
@@ -205,6 +205,62 @@ async fn the_shrine_dismounts_and_a_saved_ride_survives_a_new_room() -> Test {
     send(&mut room, 1, Intent::ToggleMount).await;
     assert_eq!(denied(&mut next)?, "mount_forbidden");
     assert!(reader.try_recv().is_err());
+    db.close().await?;
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
+async fn neighbors_see_worn_regalia_at_join_and_after_every_change() -> Test {
+    use server_db::PrestigeSlot::{Ornament, Title};
+    let db = DbReactor::in_memory()?;
+    let mut room = FreeWorldActor::new(Accounts::new(db.clone()));
+    let mut watcher = guest(&mut room, 1, ClassId::RIFTWEAVER).await;
+    let _dressed = guest(&mut room, 2, ClassId::GALEBLADE).await;
+    let (owner, id) = (AccountId(2), CharId(2));
+    let mut seen = async |room: &mut FreeWorldActor| -> Test<kernel::regalia::Regalia> {
+        tokio::time::advance(Duration::from_millis(100)).await;
+        room.tick(None);
+        let peers = peers(&mut watcher)?;
+        assert!(
+            peers
+                .iter()
+                .all(|p| p.char_id == id || p.regalia.is_empty())
+        );
+        Ok(peers.iter().find(|p| p.char_id == id).ok_or("aoi")?.regalia)
+    };
+    assert!(seen(&mut room).await?.is_empty());
+    // 135 points open the ladder's first ornament.
+    for key in [
+        "dawnbreak_crypt_clear",
+        "belfry_cleared",
+        "quest_done:Q0.5",
+        "quest_done:Q3.1",
+        "dawnbreak_board_skiff",
+        "_success:backstab",
+    ] {
+        db.record_milestone(owner, id, key.into(), 1).await?;
+    }
+    db.claim_successes(owner, id, server_db::ClaimOrder::All)
+        .await?;
+    db.equip_prestige(owner, id, Ornament, Some("second_leaf".into()))
+        .await?;
+    // Saved, but the room has not been told yet.
+    assert!(seen(&mut room).await?.is_empty());
+    room.refresh_regalia(AccountId(1), id).await;
+    assert!(seen(&mut room).await?.is_empty(), "another account");
+    room.refresh_regalia(owner, id).await;
+    let framed = seen(&mut room).await?;
+    assert_eq!((framed.ornament, framed.title), (1, 0));
+    db.equip_prestige(owner, id, Title, Some("skyfarer".into()))
+        .await?;
+    room.refresh_regalia(owner, id).await;
+    let titled = seen(&mut room).await?;
+    assert_eq!(titled.ornament, 1);
+    assert_ne!(titled.title, 0);
+    // A new socket for the same hero starts dressed.
+    let (_again, hero, _) = rejoin(&mut room, owner).await;
+    assert_eq!(hero.regalia, titled);
+    assert_eq!(seen(&mut room).await?, titled);
     db.close().await?;
     Ok(())
 }

@@ -1,20 +1,18 @@
 import { blockingDialog } from './atelier_wm.js?v=32';
-import { loadIslandMeta, storySteps, workshops } from '../api.js?v=32';
+import { loadIslandMeta, stands, storySteps, workshops } from '../api.js?v=32';
 import { bus, fighting, get, inWorld, sessionState } from '../state.js?v=32';
 import { available, harvestStop, humanize } from './island.js?v=32';
 import { crossingLost } from './mainland.js?v=32';
 
 // The step catalog supplies all interaction stands. Only travel links and patrol
 // objectives have no story step, since the room records their evidence itself.
+// The catalog also sends the travel stands, so a new mainland needs no edit here.
 const waypoint=(name,x,z)=>({name,x,z});
-const bridge=waypoint('Dawn-Skiff · Valdoria bridge',-3.75,.75);
-const shrineDoor=waypoint('Enter the shrine · inspect the map',5.25,-.25);
+const stand=(name,p,door=false)=>({...waypoint(name,p?.x_mm/1000,p?.z_mm/1000),door});
+const bridge=()=>stand('Dawn-Skiff · Valdoria bridge',stands.bridge,true);
 // The table blocks its own center. This is open floor on its near side.
 const table=[.25,1.75];
-const exit=waypoint('Exit the shrine',0,9.75);
-const hatch=waypoint('Valdoria Waystone · Belfry hatch',-1.75,-4.68);
-const doors=[bridge,shrineDoor,exit];
-const cove=waypoint('Board at Aethelwood · sail to Solmere',4.75,-18.75);
+const exit={...waypoint('Exit the shrine',0,9.75),door:true};
 const packs={ring:6,echo_wisp:7,span_patrol_won:1,tide_patrol_won:3,root_patrol_won:4};
 export const objectiveMarker=site=>Object.hasOwn(packs,site)?'monster-'+packs[site]:'npc-'+site;
 const missing=(q,m)=>q.evidence?.find(([key,n])=>(m[key]??0)<n)?.[0];
@@ -51,23 +49,23 @@ export async function destination(game,q,site,hero) {
   if(space===2 && !island) return islandPoint(await loadIslandMeta(),'dawn_skiff',hero);
   const step=storySteps.find(s=>s.key===site);
   if(space===1 && step?.space_id!==1) return exit;
-  if(space!==2 && island) return bridge;
-  if(space===0 && step?.space_id===1) return shrineDoor;
+  if(space!==2 && island) return bridge();
+  if(space===0 && step?.space_id===1) return stand('Enter the shrine · inspect the map',stands.shrine_door,true);
   if(site in packs) {
     const [x,z]=game.patrol_position?.(packs[site]) ?? [];
     if(x!=null) return waypoint('Pack · '+game.patrol_info(packs[site]).split('\n')[0],x,z);
   }
   if(island) return islandPoint(await loadIslandMeta(),site,hero);
   if(step?.space_id===1) return waypoint('Guild Shrine Map Table',...table);
-  if(step) return waypoint(humanize(site),step.x_mm/1000,step.z_mm/1000);
-  if(site==='tide_cove_boarded' || site==='tide_quay_arrived') return cove;
+  if(step) return stand(humanize(site),step);
+  if(site==='tide_cove_boarded' || site==='tide_quay_arrived') return stand('Board at Aethelwood · sail to Solmere',stands.cove);
   if(site==='span_patch_count') {
     // A picked patch takes a while to regrow. Point at one that is ready.
-    const [x,z]=[game.herb_position?.() ?? [],[[-6.25,-2.75],[-.75,-2.25],[2.75,-.25]][hero.milestones.span_patch_count??0] ?? []]
-      .find(p=>p.length) ?? [-2.25,-4.75];
-    return waypoint('Gather Ley Herb',x,z);
+    const [x,z]=game.herb_position?.() ?? [], herbs=stands.herbs ?? [];
+    return x!=null ? waypoint('Gather Ley Herb',x,z)
+      : stand('Gather Ley Herb',herbs[hero.milestones.span_patch_count ?? 0] ?? herbs[0]);
   }
-  if(q.id==='Q3.1') return hatch;
+  if(q.id==='Q3.1') return stand('Valdoria Waystone · Belfry hatch',stands.hatch);
 }
 
 export function questNavigation(game,locate) {
@@ -95,7 +93,7 @@ export function questNavigation(game,locate) {
         if(walk) {
           ok=game.online() && game.walk_to_world(goal.x,goal.z);
           // A door or a pier is only half of the route.
-          if(ok && (doors.includes(goal) || space===2 && q.chapter>0)) trip=[q,site];
+          if(ok && (goal.door || space===2 && q.chapter>0)) trip=[q,site];
         }
         else { locate(goal); ok=true; }
       } catch { ok=false; }

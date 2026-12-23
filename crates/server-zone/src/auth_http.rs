@@ -311,13 +311,14 @@ pub(super) fn routes(auth: Arc<Auth>, world: Mailbox) -> Router {
         .route("/api/character", post(character).put(character))
         .route("/api/encyclopedia", get(discovery::encyclopedia))
         .route("/api/achievements", get(discovery::achievements))
-        .route("/api/character/title", post(discovery::title))
+        .route(
+            "/api/character/title",
+            post(discovery::title).with_state((auth.clone(), world.clone())),
+        )
         .route("/api/achievements/claim", post(discovery::claim))
         .route("/api/locales/{file}", get(discovery::locale))
-        .route(
-            "/api/zone-meta/dawnbreak/collision",
-            get(discovery::collision),
-        )
+        .route("/api/zone-terrain/{map}", get(discovery::terrain))
+        .route("/api/zone-meta/continent", get(discovery::mainland))
         .route("/api/spells", get(spells::catalog))
         .route(
             "/api/character/deck",

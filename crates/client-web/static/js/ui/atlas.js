@@ -138,6 +138,8 @@ export function createAtlas(game, travel, recipes) {
   }
 
   bus.on('ZoneChanged', changeZone);
+  // A pack was centered before its map arrived.
+  bus.on('ChartFitted', () => { if (target?.zone_id && map.classList.contains('visible')) select(activeTab, target); });
   local.onclick = () => select('local');
   world.onclick = () => select('world');
   get('language').addEventListener('change', () => { if (zone) select(activeTab); });

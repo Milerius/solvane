@@ -7,6 +7,9 @@ import { gpuHost } from './gpu_device.mjs';
 
 const path='../../../testing/protocol-models/tests/replay/spine_frames.txt';
 const visits=String(readFileSync(new URL(path,import.meta.url))).trim().split(/^\[/m).slice(1);
+// The export places the Belfry facade. Without an entrance it stands at the arch.
+const land=JSON.parse(readFileSync(new URL('../../../assets/runtime/continent_meta.json',import.meta.url)));
+const belfry=land.sunken_belfry_entrance?.portal_pos??land.waystones[0];
 const near=(x,y)=>assert.ok(Math.abs(x-y)<.0001,`expected ${y}, found ${x}`);
 
 function state(gl,frames,id,calls) {
@@ -76,7 +79,7 @@ function exterior(gl,frames,id) {
   const expected=frames?[6,17,25]:[6,6,17,17,25,25];
   assert.deepEqual(portals.map(([mode])=>mode).sort((a,b)=>a-b),expected,
     'one local entrance with two braziers and banners');
-  for(const [,x] of portals) near(x,id===8?-1.75:59);
+  for(const [,x] of portals) near(x,id===8?belfry.x:59);
 }
 
 function grid(gl,stage) {

@@ -40,15 +40,14 @@ fn all_ring_subdivisions_follow_the_island_plane() {
     }
 }
 
-// battle_replay.mjs feeds these frames to the published binary and records the
-// tactical overlay above WebGPU. Refresh the file after a protocol change.
-#[test]
-fn recorded_battle_frames_match_the_protocol() -> Result<(), Box<dyn std::error::Error>> {
-    use crate::Reply;
-    use kernel::mount::{Mount, Ride};
-    use std::fmt::Write;
-    let (_, peer) = crate::world_state::tests::joined();
+/// Two hounds on the first mainland's plaza, between a pillar and a pit.
+fn recorded_fight() -> proto::BattleSnapshot {
     let mut battle = crate::world_state::tests::encounter();
+    battle.origin = kernel::WorldPos {
+        x_mm: -1250,
+        y_mm: 24,
+        z_mm: -3750,
+    };
     battle.board_id = kernel::BoardId(1);
     for unit in &mut battle.units[1..] {
         unit.actor_id += 3;
@@ -57,6 +56,20 @@ fn recorded_battle_frames_match_the_protocol() -> Result<(), Box<dyn std::error:
     battle.walkable_mask[2] = 8191 & !(1 << 2) & !(1 << 9);
     battle.pillar_mask[2] = 1 << 2;
     battle.pit_mask[2] = 1 << 9;
+    battle
+}
+
+// battle_replay.mjs feeds these frames to the published binary and records the
+// tactical overlay above WebGPU. Refresh the file after a protocol change.
+#[test]
+fn recorded_battle_frames_match_the_protocol() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::Reply;
+    use crate::world_state::tests::{PLAZA, recorded_skiff};
+    use kernel::mount::{Mount, Ride};
+    use std::fmt::Write;
+    let (_, mut peer) = crate::world_state::tests::joined();
+    peer.pos = PLAZA;
+    let battle = recorded_fight();
     // Then a class spell strikes the nearest hound.
     let mut cast = battle.clone();
     let spell_id = (32..104)
@@ -102,7 +115,7 @@ fn recorded_battle_frames_match_the_protocol() -> Result<(), Box<dyn std::error:
             equipment: peer.equipment,
             region: peer.region,
             tick: 0,
-            skiff: (&sim_core::SkiffState::default()).into(),
+            skiff: recorded_skiff(),
             players: vec![peer],
         },
         Reply::BattleUpdate(Some(battle)),
@@ -117,7 +130,7 @@ fn recorded_battle_frames_match_the_protocol() -> Result<(), Box<dyn std::error:
             players: riders,
             last_seq: 1,
             tick: 1,
-            skiff: (&sim_core::SkiffState::default()).into(),
+            skiff: recorded_skiff(),
         },
     ] {
         for byte in proto::encode_world_server(&frame)? {

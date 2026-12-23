@@ -204,8 +204,8 @@ async fn enter(socket: &mut Socket, space: SpaceId) -> TestResult {
         assert_eq!(harvest_ready_mask, (1_u64 << 44) - (1 << 12));
     } else {
         assert_eq!(players[0].pos, sim_core::SPAWN_POS);
-        assert_eq!(mobs.len(), 6);
-        assert_eq!(harvest_ready_mask, 4095);
+        assert_eq!(mobs.len(), sim_core::ROAMING_MOBS.len());
+        assert_eq!(harvest_ready_mask, crate::tests::mainland_sites());
     }
     Ok(())
 }
@@ -335,7 +335,7 @@ async fn descent(socket: &mut Socket, dir: &TestDir) -> TestResult {
     assert_eq!(players[0].space, SpaceId::Exterior);
     assert_eq!(players[0].pos, sim_core::SPAWN_POS);
     assert_eq!(satchel, [0; 3]);
-    assert_eq!(mobs.len(), 6);
+    assert_eq!(mobs.len(), sim_core::ROAMING_MOBS.len());
     Ok(())
 }
 
