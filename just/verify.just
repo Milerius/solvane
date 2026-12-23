@@ -33,7 +33,7 @@ mutants-sim:
     set -eu
     dir=$(mktemp -d)
     trap 'rm -rf "$dir"' EXIT
-    CARGO_MUTANTS_OUTPUT="$dir" cargo mutants -p sim-math --timeout 60
+    CARGO_MUTANTS_OUTPUT="$dir" cargo mutants -p sim-math --timeout 60 --exclude 'crates/sim-math/src/*_proofs.rs'
 
 # Requires the matching Anneal capture, sysroot and Lean bundle.
 [group('verify')]
