@@ -1,0 +1,241 @@
+T-042  Wave 36 Track 1  Signature 3D elemental spell VFX and combat SFX
+ADR-0041  2026-12-23
+
+Local branch feat/wave36-elemental-vfx
+Base a71fc3cb7de6647afa09bcaba69f069137ef0a93
+Cargo 1.100.0, wasm-bindgen 0.2.130, wasm-opt 134, Node 22.22.0,
+Python 3.14.6. I used the direct Rust toolchain for both size measurements.
+No new Rust dependencies. Content, locales, simulation, protocol and server
+sources are unchanged.
+
+Release gates
+
+$ python3 tools/wgsl/validate_wgsl.py
+PASS shared spell geometry and pigments (WGSL and GLSL)
+WGSL compiler: Naga 30.0.2
+Runtime inventory: 24 WGSL files, 12 assembled Cinema modules
+20/20 PASS (100%)
+
+The frame remains 480 bytes with combat_fx at byte 464. In memory, changing
+the field name failed 20 programs and removing one position invariant failed
+18. All 38 faults were rejected. The intact sources passed again.
+
+$ just pr-ready
+pr-ready PASS
+AGENTS.md=3034B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0
+forbidden_dashes_max=0/0, max_frontend_file_lines=450/450
+max_rust_file_lines=499/500, client_web_max_ecs_struct_fields=14/14
+workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+i18n OK (5 locales, 509 keys each, 16 deferred)
+cargo fmt OK
+
+$ just wasm-check && just wasm-build
+Exit 0. Baseline 784,633 bytes at a71fc3c.
+wasm-build OK (dist/client_web_bg.wasm = 785173 bytes <= 768 KiB)
+Raw change +540 bytes with 1,259 bytes left under 786,432.
+No ceiling or shrink step changed.
+
+$ cargo test -p client-web -p sim-core -p sim-math
+444 passed, 0 failed. 239 client-web, 175 sim-core, 30 sim-math.
+
+$ cargo clippy --workspace --all-targets -- -D warnings
+Exit 0.
+
+$ just check
+1030 tests run: 1030 passed, 2 skipped
+The two skipped tests explicitly saturate the host and require isolation.
+The default suite passed with NEXTEST_TEST_THREADS=2 after a loaded run
+exceeded the Luau reload test's timing budget.
+
+$ cargo test --manifest-path tooling/xtask/Cargo.toml --target-dir tooling/xtask/target
+14 passed, 0 failed. The publisher includes spell_fx.wgsl.
+
+$ just check-assets
+3 tests passed. Geometry and both dungeon spine checks passed.
+
+$ node --test crates/client-web/*_test.mjs crates/client-web/static/js/*_test.mjs crates/client-web/test/wasm_smoke.mjs
+310 passed, 0 failed, 0 skipped. The new suites check instancing, quality
+switches, disposal, invalid rows, buffer spectra and tails, overlapping
+voices, a delayed catalog, mute, suspension and old cue names. With 64
+contacts one 2048-byte upload feeds one draw. WebGPU submits six vertices
+per instance for a floor-only batch. Both paths use six in reduced
+motion and share the same ordered rows, including the coverage mask
+for an opaque Full board.
+
+$ cargo build -p server-zone
+$ LIVE_ZONE=1 node --test --test-name-pattern='a server-confirmed guest' crates/client-web/test/wasm_smoke.mjs
+1 passed, 0 failed. Published WASM with the local authoritative process,
+a temporary database, loopback sockets and recorded graphics calls.
+An earlier run timed out during travel. The final rerun passed in
+27.85 seconds with the original timeout.
+
+Offscreen visual and audio checks
+
+$ node tools/wgsl/vfx_preview.mjs
+$ node tools/wgsl/vfx_preview.mjs --verify-only
+$ node tools/wgsl/vfx_preview.mjs --swap-sizes
+Dawn Metal metal-3 apple Metal driver on macOS Version 27.2.1 (Build 26B131)
+Low 1920x1080 and 3840x2160, Cinema 3840x2160 and 1920x1080 at scale 1.
+PASS Dawn Metal | 0 WebGPU validation errors
+
+The default run uses the published shaders and renderer plus an offscreen
+color texture. It frames the shipped Aegis Warden on bevelled stone tiles.
+No browser was opened. See ADR-0041 for the local webgpu@0.6.2 and pngjs@7
+setup. ImageMagick only arranges and labels the captures.
+
+At 3840x2160 the maximum Solar scene luminance increase was 6.590 in H1.
+The bloom increase peaked at 4.958 with 120449 pixels above 0.01.
+Affected pixels in the final square crop, largest RGB delta over 12
+
+             Low 1080p   Cinema 4K
+solar           120524      879661
+gale             78970      345745
+root            105302      430606
+tide            101410      420504
+guard           305952     1276342
+heal             67441      320017
+backstab        226637     1451206
+blink           147941      717845
+
+The depth attachment was byte-identical across the Solar draw. Ground flash
+radii measured 0.470 to 0.479 m on Low and 0.462 to 0.478 m on Cinema,
+inside the half-metre border. Samples from all four reduced-motion sigils
+matched exactly at phases 0.16 and 0.28. Guard, heavy and direction marks
+remained distinct. Occluded and expired instances, opposite displacement,
+cross, ticks, absorption, four flight shapes and clearing 64 rows passed.
+
+Sheet  assets/runtime/textures/wave36_vfx_preview.png  3200x2840
+SHA-256 cf6289659502fba43117da96c750b9f84683f1420268e1842bd2812424ee32d9
+A second capture produced a byte-identical sheet. The published dist tree
+contains neither preview.
+
+$ node tools/wgsl/vfx_preview.mjs --replay
+Six fresh games, 123 published WASM packets each, 0 validation errors.
+Each preset played the three messages from battle_frames.txt, waited
+for the heavy Solar hit to fade, then repeated the cast with reduced
+motion. The control submitted zero spell rows. The other two runs
+kept all seven inputs. The frame number, packet before suppression
+and depth matched across all three runs. Identical replay times keep
+Cinema's history and shadow cascade schedule aligned.
+
+Pixels with a maximum channel change above 12 compared to the control
+
+Frame   Sample                Tag    Low 1080p   Cinema 4K
+   16   Solar flight           30          557        4259
+   26   Heavy Solar hit      2192         9426       43973
+   91   Reduced motion       6288          797        3996
+
+The lit frames matched byte for byte on repeat. Both casts emitted a
+SpellCast value of 1 and a SpellImpact value of 557057. Suppressing the
+seventh slice on every draw in an isolated copy failed on frame 16 with
+"flight missing from battle". Restoring it passed all six runs.
+The stage can request native 4K Low. The live Low and WebGL2 canvases
+retain the four-million-pixel budget. Cinema has a separate output size.
+
+$ glslangValidator -l crates/client-web/src/render3d/fx.vert crates/client-web/src/render3d/fx.frag
+Exit 0. The WASM smoke tests linked the published pairs using GLSLANG.
+Additional offscreen probes compared 50 isolated draws per configuration
+with Dawn Low. The inputs included several camera angles, flights,
+contacts, status ticks and reduced motion. Coverage is alpha above 16/255.
+Overlap is intersection over union. The mean absolute RGB error uses the
+same union. Each pair had to exceed 0.97 overlap and stay below 3/255.
+
+Renderer                     Resolution   Pairs   Min overlap   Max mean error
+OpenGL ES 3.2 Mesa llvmpipe   1024x1024    50/50     0.97332       1.797/255
+OpenGL ES 3.2 Mesa llvmpipe   1920x1080    50/50     0.97293       1.791/255
+OpenGL ES 3.2 Mesa llvmpipe   3840x2160    50/50     0.97641       1.802/255
+OpenGL 4.1 Metal Apple M5 Max 1024x1024    50/50     0.99232       1.499/255
+
+All four sets returned zero GL errors. The ES probe used the exact 300 es
+shaders from the published shaders.bin, 17524 vertex and 20894 fragment
+bytes. The desktop probe changed only the version header. These local
+probes supplement the WebGL2 call traces. Antigravity owns live GPU review
+in the browser.
+
+$ node tools/audio/preview_elemental.mjs
+Mono bank 401284 bytes
+target/vfx/wave36_sfx_preview.wav peak 0.4901
+Eight cues, ten seconds, 480000 mono samples at 48 kHz. Each cue had a
+silent tail and no clipped sample. The bank is synthesized once at unlock.
+The preview uses linear resampling and the effects bus gain. End-to-end
+speaker latency and device-specific resampling are outside this check.
+
+Formal checks and negative controls
+
+$ just verify-formal
+Exit 0. The individual gate results follow.
+
+$ just statechart-all
+Unique states explored: 149, 337824, 5464, 45738, 69038
+All five graphs passed across 458213 states.
+
+$ just replay-formal
+34 passed, 0 failed. 9 ECS, 5 SQLite, 15 room and HTTP, 5 backend.
+
+$ just kani
+Complete - 47 successfully verified harnesses, 0 failures, 47 total.
+
+$ just lean-check
+Build completed successfully (19 jobs).
+45 theorems including spell_tag_roundtrip and spell_chord_roundtrip.
+Moving the absorption bit from 8 to 7 and the heavy note from 19 to 18
+in a scratch copy yielded two counterexamples. Correct positions passed.
+The native Rust test decodes all 2240 combinations across 14 impact kinds,
+five affinities, eight reaction styles and four heavy and guard states.
+
+$ cargo anneal verify --request testing/anneal-proofs/request.json --format json --capture /work/engine/target/debug/anneal-rustc-capture --lean /work/lean/bin/lean --sysroot /work/local --no-cache --artifacts /work/artifacts
+Exit 0. selected_unit_verified for arena_row_mask. linux_landlock_seccomp
+with no taint reasons. Proof.verify replayed 2006 declarations and passed
+con-ron with no proof holes. The macOS installation lacked the capture
+binary. I built the pinned 36e62be tools on Linux arm64 with the locked
+Rust compiler and Lean 4.35.0. Linux scratch storage resolved host mount
+ownership errors. The input file and proof directory matched the checkout.
+The capture records the local sysroot. Its SHA-256 was
+4d7cfef655d7a4a347fcf86a894b1bfc653331cb72b0028f3f162da99ba655ac.
+The 12-column fault in a separate copy failed with proof_failed in the
+audit phase and exit 1. Rerunning the unmodified 13-column input returned
+selected_unit_verified with the same capture bytes and exit 0.
+
+$ just formal-sync
+Formal snapshot matches all 339 recorded files.
+The pre-refresh check rejected 24 changed inputs. The refreshed manifest
+adds 40 paths. An isolated newline in spell_fx.wgsl failed on that path
+alone. Restoring it returned the match above.
+
+The lifecycle tests reject stale cues after exit and missing absorption
+when another receipt overtakes a cast. The lethal contact test first saw
+two flares instead of one. The GL replay detected the tile depth bias on
+mode 60. The blink test saw two cast notes [3, 3] instead of [3]. Each
+regression now passes. A public blink and a legacy teleport each start one
+cast cue and one arrival chord.
+
+$ cargo test --manifest-path testing/sim-vopr/Cargo.toml
+3 passed, 0 failed. Wire boundaries, repeatable trace and seeded patrols.
+
+Supplemental mutation runs in isolated worktree copies
+
+$ just mutants-sim
+514 mutants tested in 9m: 41 missed, 468 caught, 5 unviable
+Raw exit 2. Forty survivors edit preview_proofs.rs, a cfg(kani) module
+outside normal cargo test. The one runtime survivor changes amount < room
+to amount <= room in preview_aid. Equality returns the same integer. A
+scratch Lean check applied GamingProofs.cap_equality_mutant to
+(cap - current) and amount and exited 0. No simulation source was edited.
+
+$ cargo mutants --in-place -p client-web --file crates/client-web/src/world_state/tactics/burst.rs --timeout 60 -- --lib all_contact_tags_decode
+31 mutants tested in 6m: 7 missed, 24 caught
+Raw exit 2. All seven survivors change one OR to XOR. Rust binds XOR more
+tightly, so these changes combine adjacent inputs. The two new Lean proofs
+cover all four visual and all three sound substitutions. Every survivor
+preserved the result. Neither raw command used a mutation filter within
+the files under test.
+
+Review handoff to Antigravity
+
+Use a Way of each affinity in Low, Cinema and WebGL2. Check the projectile
+at release and the contact against a moving fighter and a wall. Compare
+push and pull from the side. Check Full tactical mode over a shielded
+heavy strike and a cross near a pit. Switch to reduced motion during a cast.
+Check a single stable mark per contact, no projectile and no lens lift.
+Mute before a cast, unlock, trigger a combined heal and shield and leave
+during a flight. Check the next room for residual sounds or flashes.

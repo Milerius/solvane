@@ -1,6 +1,8 @@
-// The prelude has no entry point. A generation compiles six complete modules
+import { spellInputs } from './spells.js?v=32';
+
+// The prelude has no entry point. A generation compiles seven complete modules
 // once, including all shadow variants, before it can own a presentation surface.
-const stages=['sky','world','hero','botanical','water_fx','cull_and_particles'];
+const stages=['sky','world','hero','botanical','water_fx','spell_fx','cull_and_particles'];
 export async function fetchShaders(load,signal) {
   const sources=await Promise.all(['common_frame',...stages].map(async name=>{
     const url='/assets/shaders_wgsl/'+name+'.wgsl?v=32';
@@ -52,6 +54,7 @@ const variants=[
   ['water','water_fx',[0,1],[0,3,4,5,6],[0,4,5]],
   ['cascade','water_fx',[0,1],[0,3,4,5,6],[0,4,5],over],
   ['fx','water_fx',[],[],[3],over],
+  ['spell','spell_fx',[],[],[],over],
   ['cull','cull_and_particles',[],[],[1,4,7,8]],
   ['step_particles','cull_and_particles',[],[],[6]]
 ];
@@ -116,7 +119,7 @@ export async function buildPipelines(device,format,sources) {
     const base=shared[name]??name;
     const desc={
       label:name,layout,
-      vertex:{module,entryPoint:depth?name:base+'_vs',buffers:vertexInputs(slots)},
+      vertex:{module,entryPoint:depth?name:base+'_vs',buffers:name==='spell'?spellInputs:vertexInputs(slots)},
       primitive:{topology:name==='fx'?'triangle-strip':'triangle-list'},
       depthStencil:{format:'depth32float',depthWriteEnabled:!blend,depthCompare:name==='sky' || name==='crown'?'less-equal':'less'}
     };

@@ -5,17 +5,32 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const rows=String(readFileSync(new URL('battle_frames.txt',import.meta.url))).trim().split('\n');
 
-export function replayBattle(game,api,gl,time) {
+export function replayBattle(game,api,gl,time,frames) {
   const connect=globalThis.connectWorld, socket={close() {},send() {},readyState:1};
+  const sound=globalThis.worldSound, notes=[], tags=new Set();
+  globalThis.worldSound=(type,mask)=>{ if(type.startsWith('Spell')) notes.push([type,mask]); };
   globalThis.connectWorld=()=>socket;
   game.set_studio(false,new Uint8Array(),new Uint8Array(),0,0);
   game.enter_world('Mira',new Uint8Array(12),api.starter_equipment(0));
   const seen=new Map();
+  let full=false;
   function draw(count=1) {
     seen.clear();
     for(let i=0;i<count;i++) {
       gl.effects=[];
+      gl.spells=[];
       game.frame(time+=16);
+      if(frames && full) {
+        const mask=gl.spells[0]??[];
+        assert.deepEqual(mask,[...frames.last[6]],'opaque grid reveals native coverage exactly');
+        if(mask.length) assert.deepEqual(gl.spellBlend,[0,0x303]);
+      } else if(frames) assert.equal(gl.spells.length,0,'native scene already paints the contacts');
+      else assert.ok(gl.spells.length<=1,'batched WebGL contacts');
+      const contacts=frames?.last[6]??gl.spells[0]??[];
+      for(let j=0;j<contacts.length;j+=8) {
+        assert.ok(contacts[j+3]>=0 && contacts[j+3]<=1);
+        tags.add(contacts[j+7]);
+      }
       for(const [mode,ink] of gl.effects) {
         assert.ok(ink,'effect '+mode+' paints color');
         seen.set(mode,(seen.get(mode)??0)+1);
@@ -42,10 +57,21 @@ export function replayBattle(game,api,gl,time) {
     for(let j=0;j<data.length;j+=5) if((data[j+2]&255)===0) struck=data[j+2]>>8&255;
   }
   assert.equal(struck,1,'a damage number names its recipient');
+  assert.deepEqual(notes,[['SpellCast',1],['SpellImpact',1 | 1<<15 | 1<<19]]);
+  assert.deepEqual([...tags],[14 | 1<<4,1<<4 | 1<<7 | 4<<9],'Solar flight then heavy landing');
+  assert.equal(game.board_view(0)%3,1);
+  assert.equal(game.board_view(0)%3,2);
+  full=true;
+  game.reduced_motion(true);
+  tags.clear();
   socket.onmessage(cast);
   draw(120);
-  const spells=[...seen.keys()].filter(mode=>mode===29 || mode>=30 && mode<40 || mode>=50 && mode<54);
-  assert.ok(spells.includes(29) && spells.length>1,'projectile and impact, saw '+[...seen.keys()]);
+  assert.deepEqual([...tags],[1<<4 | 1<<7 | 4<<9 | 1<<12],'one calm sigil, no flight');
+  assert.equal(frames?.last[6].length??gl.spells.length,0,'expired');
+  game.reduced_motion(false);
+  assert.equal(game.board_view(0)%3,0);
+  gl.spells=null;
+  globalThis.worldSound=sound;
   globalThis.connectWorld=connect;
   return 122+extra; // Frames drawn.
 }
@@ -55,6 +81,8 @@ export function borrowFrames(bridge,memory) {
   const frames={sizes:[]};
   const submit=bridge.submit;
   bridge.submit=(...views)=>{
+    assert.equal(views.length,7);
+    assert.equal(views[6].byteLength%32,0);
     for(const [i,view] of views.entries()) {
       assert.ok(view instanceof (i===5?Uint32Array:Float32Array));
       assert.equal(view.buffer,memory.buffer);

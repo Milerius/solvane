@@ -36,6 +36,7 @@ pub(super) struct FrameView<'a> {
     pub state: &'a State<'a>,
     pub view: &'a Frustum,
     pub light: &'a FrameLight,
+    pub spells: &'a [[f32; 8]],
     pub t: f32,
     pub wind: f32,
     pub dt: f32,
@@ -277,7 +278,10 @@ impl Renderer {
         self.scene.heroes.prepare(state, t, &view);
         let wind = if state.ui.reduced_motion { 0. } else { t };
         let light = FrameLight::new(state, wind, Shadow::matrix(state), view.vp);
+        // The native pass and tactical overlay borrow exactly the same rows.
+        let mut contacts = [[0.; 8]; 64];
         let frame = FrameView {
+            spells: FrameView::contacts(state, &mut contacts),
             state,
             view: &view,
             light: &light,

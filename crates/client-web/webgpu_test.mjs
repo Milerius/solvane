@@ -14,12 +14,12 @@ test('auto selects WebGPU and compiles the complete versioned WGSL bundle before
   const bridge=await prepareWebGPU({...boot,search:'?renderer=auto'});
   assert.ok(bridge,badge.textContent);
   assert.equal(calls.requests,1);
-  assert.equal(new Set(calls.urls).size,7);
+  assert.equal(new Set(calls.urls).size,8);
   assert.ok(calls.urls.every(url=>url.endsWith('.wgsl?v=32')));
-  assert.equal(calls.modules.length,6);
+  assert.equal(calls.modules.length,7);
   for(const {label,code} of calls.modules) assert.equal(code,shader('common_frame')+'\n'+shader(label));
   assert.equal(calls.stages.filter(p=>p.compute).length,2);
-  assert.equal(calls.stages.filter(p=>p.vertex).length,14);
+  assert.equal(calls.stages.filter(p=>p.vertex).length,15);
   const crown=calls.stages.find(p=>p.label==='crown_depth').fragment.targets[0];
   assert.equal(crown.writeMask,0,'leaf depth settles before the translucent crown');
   for(const {label,vertex,fragment,depthStencil} of calls.stages.filter(p=>p.vertex)) {

@@ -397,9 +397,8 @@ impl GlDisplay {
         Ok(())
     }
 
-    // Phase A retains the procedural tactical UI, glyphs and spell art. Paint
-    // those and the wildlife on the transparent input canvas above the native
-    // scene. A depth-only pass keeps tiles, rings and wings behind the actors.
+    // The transparent input canvas retains tactical UI and wildlife. The
+    // native scene owns spell radiance. Prime depth for rings behind actors.
     fn overlay(&mut self, scene: &Scene, frame: FrameView<'_>) -> JsResult {
         self.viewport(frame.extent)?;
         let gl = &self.gl;

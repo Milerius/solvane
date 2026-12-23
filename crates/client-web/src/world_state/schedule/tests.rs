@@ -120,11 +120,12 @@ fn one_cast_and_one_impact_for_a_combined_heal_and_ward() {
     for _ in 0..10 {
         client.frame(0.05);
         let sounds = std::mem::take(&mut client.state_mut().ui.sounds);
-        if sounds.cast || sounds.impact {
+        if sounds.cast || sounds.impact != 0 {
             cues.push((sounds.cast, sounds.impact));
         }
     }
-    assert_eq!(cues, [(true, false), (false, true)]);
+    // Both impact bits in the same frame and a single neutral affinity.
+    assert_eq!(cues, [(true, 0), (false, (1 << 14) | (1 << 4) | (1 << 3))]);
 }
 
 #[test]

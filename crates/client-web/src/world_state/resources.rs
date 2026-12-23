@@ -117,7 +117,7 @@ pub struct MovementState {
 pub struct FrameSounds {
     pub step: Option<SurfaceKind>,
     pub cast: bool,
-    pub impact: bool,
+    pub impact: u32,
 }
 
 #[derive(Resource)]

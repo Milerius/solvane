@@ -1,6 +1,7 @@
 import GamingProofs.SimMath
 import GamingProofs.ContinentMath
 import GamingProofs.CombatMath
+import GamingProofs.ElementalContact
 import GamingProofs.DungeonSpine
 import GamingProofs.PaperdollAndArenaMath
 import GamingProofs.MutationEquivalence

@@ -2,6 +2,91 @@ use super::*;
 use bevy_math::Vec3;
 
 #[test]
+fn a_lethal_contact_keeps_the_element_and_guard_but_emits_one_flare() {
+    use crate::world_state::tests::{encounter, joined};
+    use proto::CombatLogEvent::{CastStarted, Damaged, Defeated};
+    let (mut client, _) = joined();
+    let mut battle = encounter();
+    battle.units[1].hp = 3;
+    battle.units[1].shield = 2;
+    client.receive(crate::Reply::BattleUpdate(Some(battle.clone())), 0);
+    battle.events = vec![
+        CastStarted {
+            unit: 0,
+            to: battle.units[1].pos,
+            spell_id: 32,
+        },
+        Damaged {
+            unit: 1,
+            amount: 5,
+            backstab: false,
+            flank: false,
+        },
+        Defeated(1),
+    ];
+    battle.units[1].hp = 0;
+    battle.units[1].shield = 0;
+    client.receive(crate::Reply::BattleUpdate(Some(battle)), 0);
+    for _ in 0..10 {
+        client.frame(0.05);
+    }
+    let mut buffer = [[0.; 8]; 64];
+    {
+        let s = client.state();
+        let impacts = &s.combat.tactics.bursts;
+        assert_eq!(impacts.len(), 2);
+        assert!(!impacts[0].heavy && impacts[1].heavy);
+        assert_eq!(impacts[0].absorbed, 2);
+        let rows = FrameView::contacts(&s, &mut buffer);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0][7], f32::from(impacts[0].signature() | 128));
+    }
+    client.state_mut().combat.tactics.bursts[0].age += 0.02;
+    assert_eq!(FrameView::contacts(&client.state(), &mut buffer).len(), 2);
+    client.state_mut().combat.tactics.bursts.remove(0);
+    assert_eq!(FrameView::contacts(&client.state(), &mut buffer).len(), 1);
+}
+
+#[test]
+fn contacts_keep_the_newest_rows_and_expire_before_the_floaters() {
+    use crate::render3d::State;
+    use crate::world_state::tests::{encounter, joined};
+    let (mut client, _) = joined();
+    let mut b = encounter();
+    client.receive(crate::Reply::BattleUpdate(Some(b.clone())), 0);
+    b.events = vec![proto::CombatLogEvent::StatusTick {
+        unit: 1,
+        status: 0,
+        amount: 2,
+    }];
+    client.receive(crate::Reply::BattleUpdate(Some(b)), 0);
+    client.frame(0.01);
+    let fx = client.state().combat.tactics.bursts[0];
+    let pack = |s: &State| FrameView::contacts(s, &mut [[0.; 8]; 64]).to_vec();
+    client.state_mut().combat.tactics.bursts = (1_u8..=70)
+        .map(|n| {
+            let mut row = fx;
+            row.age = 0.325;
+            row.pos = Vec3::splat(f32::from(n));
+            row.direction = Vec3::NEG_Z;
+            row
+        })
+        .collect();
+    let rows = pack(&client.state());
+    assert_eq!(rows.len(), 64);
+    assert_eq!(rows[0], [70., 70., 70., 0.5, 0., 0., -1., 10.]);
+    assert_eq!(rows[63][0], 7.);
+    client.state_mut().ui.reduced_motion = true;
+    for row in pack(&client.state()) {
+        assert_eq!(row[7], 4106.);
+    }
+    for burst in &mut client.state_mut().combat.tactics.bursts {
+        burst.age = 0.65;
+    }
+    assert_eq!(pack(&client.state()), [] as [[f32; 8]; 0]);
+}
+
+#[test]
 fn ambient_draws_follow_the_same_climate_and_suppression_as_gl() {
     use crate::render3d::{Frustum, State, environment::FrameLight};
     use crate::world_state::tests::{encounter, joined};
@@ -16,6 +101,7 @@ fn ambient_draws_follow_the_same_climate_and_suppression_as_gl() {
         packet.prepare(
             &scene,
             FrameView {
+                spells: &[],
                 state: s,
                 view: &view,
                 light: &light,
@@ -127,6 +213,7 @@ fn prepared(scene: &mut Scene, state: &crate::world_state::State<'_>, t: f32) ->
     packet.prepare(
         scene,
         FrameView {
+            spells: &[],
             state,
             view: &view,
             light: &light,

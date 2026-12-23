@@ -109,7 +109,7 @@ fn luminance(rgb: vec3<f32>) -> f32 {
 }
 
 struct Screen {
-    @builtin(position) clip: vec4<f32>,
+    @invariant @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
 }
 

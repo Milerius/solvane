@@ -36,6 +36,7 @@ fn publish_wgsl(root: &Path, dist: &Path) -> std::io::Result<()> {
         "hero",
         "botanical",
         "water_fx",
+        "spell_fx",
         "cull_and_particles",
         "cinema_frame",
         "cinema_shadows",

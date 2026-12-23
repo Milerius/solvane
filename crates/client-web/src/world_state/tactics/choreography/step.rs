@@ -1,5 +1,5 @@
 //! One accepted action is a short queue of timed steps.
-use super::{BattleSnapshot, Burst, VisualUnit};
+use super::{BattleSnapshot, Burst, Tactics, VisualUnit};
 use bevy_math::Vec3;
 use kernel::ClassId;
 use std::f32::consts::PI;
@@ -49,27 +49,28 @@ pub(super) fn flight(from: Vec3, to: Vec3) -> f32 {
     (0.12 + 0.0125 * from.distance(to)).clamp(0.14, 0.22)
 }
 
-// All impacts of one cast land together. The pause follows the last of them.
-pub(super) fn hit_stop(steps: Vec<AnimStep>) -> Vec<AnimStep> {
-    let mut out = Vec::with_capacity(steps.len() + 4);
-    let (mut rest, mut cast) = (false, false);
-    for step in steps {
-        match &step {
-            AnimStep::Impact(fx) if cast => rest |= fx.heavy,
-            _ => {
-                if rest {
-                    out.push(AnimStep::Pause);
-                }
-                rest = false;
-                cast = matches!(step, AnimStep::Cast { .. });
-            }
+impl Tactics {
+    pub(super) fn burst(&mut self, fx: Burst) {
+        // Keep one pause at the end of the cast, even when the last
+        // contact is a light hit or an empty cell of a cross.
+        let held = matches!(self.steps.last(), Some(AnimStep::Pause));
+        if held {
+            self.steps.pop();
         }
-        out.push(step);
+        let stop = held
+            || (fx.heavy
+                && matches!(
+                    self.steps
+                        .iter()
+                        .rev()
+                        .find(|step| !matches!(step, AnimStep::Impact(_))),
+                    Some(AnimStep::Cast { .. })
+                ));
+        self.steps.push(AnimStep::Impact(fx));
+        if stop {
+            self.steps.push(AnimStep::Pause);
+        }
     }
-    if rest {
-        out.push(AnimStep::Pause);
-    }
-    out
 }
 
 impl AnimStep {

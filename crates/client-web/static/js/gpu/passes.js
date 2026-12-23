@@ -1,5 +1,6 @@
 import { createBuffers, particleCount } from './buffers.js?v=32';
 import { createAssets } from './assets.js?v=32';
+import { spellBatch } from './spells.js?v=32';
 
 // Wire values in render3d/webgpu/packet.rs.
 const COLOR=1, SHADOW=2, WATER=4, CASCADE=8, AMBIENT=16, CROWN=32;
@@ -139,7 +140,7 @@ function encoding(pipelines,assets,data,culled) {
 }
 
 function classic(env,draw) {
-  const {device,format,context,canvas,pipelines,assets,data,lists}=env;
+  const {device,format,context,canvas,pipelines,assets,data,lists,spells}=env;
   const {RENDER_ATTACHMENT,TEXTURE_BINDING,COPY_DST}=GPUTextureUsage;
   const sun=device.createTexture({
     label:'Sun',size:[2048,2048],format:'depth32float',usage:RENDER_ATTACHMENT|TEXTURE_BINDING
@@ -187,6 +188,10 @@ function classic(env,draw) {
     // The crown depth would reject the sky, so composite leaves over it.
     indexed(final,crowns,'crown_depth');
     indexed(final,crowns,'crown');
+    if(spells.count) {
+      select(final,pipelines.spell);
+      spells.draw(final);
+    }
     final.end();
     encoder.copyTextureToTexture({texture:surface.scene},{texture:context.getCurrentTexture()},surface.size);
     device.queue.submit([encoder.finish()]);
@@ -202,10 +207,10 @@ function classic(env,draw) {
 }
 
 export function createRenderer(device,format,context,canvas,pipelines,options) {
-  const assets=createAssets(device),data=createBuffers(device);
+  const assets=createAssets(device),data=createBuffers(device),spells=spellBatch(device);
   const lists=drawLists(assets,data);
   const draw=encoding(pipelines,assets,data,lists.culled);
-  const env={...options,device,format,context,canvas,pipelines,assets,data,lists,visibility:draw.compute};
+  const env={...options,device,format,context,canvas,pipelines,assets,data,lists,spells,visibility:draw.compute};
   const low=()=>classic(env,draw);
   let current=low(),width=0,height=0,loading,quality;
   function resize(w,h) {
@@ -223,6 +228,7 @@ export function createRenderer(device,format,context,canvas,pipelines,options) {
     quality=qualityController(env,()=>current,replace));
   const setQuality=async name=>(await controls()).select(name);
   function submit(...args) {
+    spells.upload(args[6]);
     if(quality) return quality.submit(args);
     const ok=current.submit(...args);
     if(ok && !loading) void controls().then(q=>q.start()).catch(()=>{});
@@ -231,6 +237,7 @@ export function createRenderer(device,format,context,canvas,pipelines,options) {
   function retire() {
     quality?.retire();
     current.dispose();
+    spells.dispose();
     assets.retire();
   }
   const graphics=()=>quality?.stats()??{...current.stats(),reason:'',loading:false};

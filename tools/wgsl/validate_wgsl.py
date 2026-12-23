@@ -42,7 +42,7 @@ GROUPS = (
 INDEX = "@builtin(instance_index)u32"
 VERTEX = "@builtin(vertex_index)u32"
 FACE = "@builtin(front_facing)bool"
-POS = "@builtin(position)vec4<f32>"
+POS = "@invariant@builtin(position)vec4<f32>"
 COLOR = "@location(0)vec4<f32>"
 GLOBAL = "@builtin(global_invocation_id)vec3<u32>"
 XYZ = "@location(0)vec3<f32>"
@@ -73,6 +73,10 @@ ENTRIES = {
         "fx_vs": ("vertex", f"{VERTEX},{INDEX}", "FxPixel"),
         "fx_fs": ("fragment", "FxPixel", COLOR),
     },
+    "spell_fx": {
+        "spell_vs": ("vertex", f"{VERTEX},@location(0){V4},@location(1){V4}", "SpellPixel"),
+        "spell_fs": ("fragment", f"SpellPixel,{FACE}", COLOR),
+    },
     COMPUTE: {
         "cull": ("compute", f"{GLOBAL},@builtin(local_invocation_index)u32", ""),
         "step_particles": ("compute", GLOBAL, ""),
@@ -88,8 +92,8 @@ INTERFACES = {
     "HeroPixel": (F3, F3, V4, F2, FLAT+"u32", F3),
     "PlantPixel": (F3, F3, F3, F2, FLAT+"f32"), "PlantDepth": (F2, FLAT+"f32"),
     "WaterPixel": (F3, F3, FLAT+"f32"), "FxPixel": (F2, FLAT+V4, FLAT+"f32"),
+    "SpellPixel": (F2, FLAT+V4, FLAT+F2),
 }
-INVARIANT = {"WorldPixel", "HeroPixel", "PlantPixel", "PlantDepth"}
 
 
 def require(ok, message):
@@ -139,6 +143,9 @@ def structure(source):
     if stack:
         raise ValueError(f"line {stack[-1][1]}: unclosed {stack[-1][0]}")
     require(not re.search(r"\b(?:sin|pow)\s*\(", code), "forbidden ALU call")
+    dense = compact(code)
+    require(dense.count("@invariant@builtin(position)") == dense.count("@builtin(position)"),
+            "missing @invariant on position")
     for kind in ("struct", "fn"):
         names = re.findall(rf"\b{kind}\s+(\w+)", code)
         require(len(names) == len(set(names)), f"duplicate {kind} name")
@@ -189,8 +196,8 @@ def check_interface(name, body):
     fields = body.split(",")
     if not name.endswith("Vertex"):
         # Colour passes test depth for equality against these prepasses.
-        pin = "@invariant" if name in INVARIANT else ""
-        require(fields.pop(0) == pin + "@builtin(position)clip:vec4<f32>", f"{name} missing clip position")
+        require(fields.pop(0) == "@invariant@builtin(position)clip:vec4<f32>",
+                f"{name} missing invariant clip position")
     locations = {}
     for field in fields:
         match = re.fullmatch(r"@location\((\d+)\)(@interpolate\(flat\))?\w+:(.+)", field)
@@ -237,7 +244,7 @@ CINEMA = {
     "world": "world_vs world_shadow ground_depth stone_fs crown_fs",
     "hero": "hero_vs hero_shadow cast_vs cast_shadow actor_depth couture_fs",
     "botanical": "botanical_depth leaves_vs leaves_shadow leaves_depth leaves_fs",
-    "water": "water_vs fx_vs optical_fs weather_fs pollen_vs pollen_fs",
+    "water": "water_vs fx_vs spell_vs optical_fs weather_fs pollen_vs pollen_fs spell_hdr",
     "grass": "bend_grass step_pollen",
     "depth": "nearest_depth reduce_depth gtao_fs",
     "atmosphere": "transmit_fs scatter_fs sky_table_fs sky_hdr",
@@ -338,6 +345,7 @@ def main():
     require(version == "30.0.2", f"need Naga 30.0.2, got {version}")
     compilers = [naga] + (["tint"] if shutil.which("tint") else [])
     print("WGSL compiler: Naga", version)
+    subprocess.run([sys.executable, str(Path(__file__).with_name("spell_glsl.py"))], check=True)
     classic, high = programs()
     failures = 0
     for name, source in [*classic.items(), *(("cinema_"+k, v) for k, v in high.items())]:

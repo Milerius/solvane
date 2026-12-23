@@ -1,6 +1,10 @@
-const SURFACES = [null, 'grass', 'stone', 'wood', 'water', 'wood'];
+import { forgeSpells, spellNotes } from './elemental.js?v=32';
+
+// Numeric payloads from audio.rs. Existing bus publishers can pass names.
+const SURFACES = ['stone', 'grass', 'stone', 'wood', 'water', 'wood'];
+const UI = ['ui_wood_deny', 'ui_parchment', 'ui_bell_confirm'];
 const CUES = new Set([
-  'ui_parchment', 'ui_bell_confirm', 'ui_wood_deny',
+  ...UI,
   'spell_cast', 'spell_impact', 'quest_complete',
 ]);
 
@@ -15,34 +19,54 @@ export function monsterCue(catalog, kind, event) {
 
 export function createFoley(ctx, library, sfxGain) {
   const previous = new Map();
-  const voices = new Set();
+  const voices = new Map();
+  let bank, disposed = false;
+  // An older context can still play the recorded cues.
+  if (ctx.createBuffer) {
+    try { bank = forgeSpells(ctx); } catch { bank = null; }
+  }
   let generation = 0;
   let stepNumber = 0;
 
   // Warm the four variants of each surface after the first trusted gesture.
-  for (const kind of new Set(SURFACES.filter(Boolean))) {
+  for (const kind of new Set(SURFACES)) {
     for (let i = 1; i <= 4; i++) void library.load(ctx, 'step_' + kind + '_' + i);
   }
 
   async function play(id, rate, step) {
+    if (disposed) return;
     const ticket = generation;
     const clip = library.cached(id) ?? await library.load(ctx, id);
     if (!clip || ticket !== generation || (step && step !== stepNumber)) return;
+    sound(clip, rate, 1, ctx.currentTime);
+  }
+
+  function sound(clip, rate, gain, when) {
     if (voices.size >= 16) return;
     const source = ctx.createBufferSource();
     const level = ctx.createGain();
-    level.gain.value = clip.gain;
+    level.gain.value = clip.gain * gain;
     source.buffer = clip.buffer;
     source.playbackRate.value = rate;
     source.connect(level);
     level.connect(sfxGain);
-    source.onended = () => {
+    const release = () => {
+      source.onended = null;
       voices.delete(source);
       source.disconnect();
       level.disconnect();
     };
-    voices.add(source);
-    source.start();
+    source.onended = release;
+    voices.set(source, release);
+    try { source.start(when); } catch { release(); }
+  }
+
+  function spell(cast, mask) {
+    if (disposed || ctx.state !== 'running') return;
+    if (mask === undefined || mask === '' || !bank) return playCue(cast ? 'spell_cast' : 'spell_impact');
+    if (!Number.isInteger(mask) || mask < 0 || mask > (cast ? 4 : 0xfffff)) return;
+    const when = ctx.currentTime;
+    spellNotes(bank, cast, mask, (clip, rate = 1, gain = 1) => sound(clip, rate, gain, when));
   }
 
   function playStep(surface) {
@@ -57,19 +81,29 @@ export function createFoley(ctx, library, sfxGain) {
   }
 
   function playCue(id) {
+    if (typeof id === 'number') id = UI[id];
     if (CUES.has(id)) return play(id, 1);
   }
 
   function stop() {
     generation++;
-    for (const voice of voices) voice.stop();
-    voices.clear();
+    for (const [voice, release] of voices) {
+      release();
+      voice.stop();
+    }
+  }
+
+  function dispose() {
+    disposed = true;
+    stop();
+    bank = null;
   }
 
   async function monster({kind, event}) {
+    if (disposed) return;
     const ticket = generation;
     const id = monsterCue((await library.catalog())?.v2, kind, event);
     if (id && ticket === generation) return play(id, 1);
   }
-  return { playStep, playCue, monster, stop };
+  return { playStep, playCue, monster, spell, stop, dispose };
 }

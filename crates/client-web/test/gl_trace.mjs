@@ -113,20 +113,32 @@ export function record(context) {
   const counts = {};
   // Keep the trace independent of how often the same state is sent.
   const digest=createHash('sha256');
-  let depth=true, cull=false, blend=false, next=0;
+  let depth=true, testing=false, cull=false, blend=false, offset=false, next=0;
   context.trace=()=>digest.digest('hex');
   context.createProgram=()=>({id:next++, state:{}});
   context.depthMask=value=>{depth=value};
+  let factors;
+  context.blendFunc=(a,b)=>{factors=[a,b]};
+  context.blendFuncSeparate=(a,b)=>{factors=[a,b]};
   // Depth-only draws occlude. They must not count as painted geometry.
   Object.assign(context,{ink:true,occluders:0,effects:[],colorMask:red=>{context.ink=red},
-    drawArraysInstanced:(_primitive,_start,_vertices,count)=>{
+    drawArraysInstanced:(primitive,start,vertices,count)=>{
       const mode=current.state.mode?.[0];
       context.effects.push([mode,context.ink]);
       if(mode===58) context.grids?.push([count,context.particles]);
+      if(mode===60 && context.spells) {
+        context.spellBlend=factors;
+        assert.deepEqual([testing,depth,cull,blend,offset],[true,false,false,true,false]);
+        assert.deepEqual([primitive,start,count],[4,0,context.particles.length/8]);
+        assert.equal(vertices,context.particles[7]&4096?6:768);
+        context.spells.push(context.particles);
+      }
     }});
   const toggle=(cap,on)=>{
     if(cap===0xb44) cull=on;
     if(cap===0xbe2) blend=on;
+    if(cap===0x8037) offset=on;
+    if(cap===0xb71) testing=on;
   };
   context.enable=cap=>toggle(cap,true);
   context.disable=cap=>toggle(cap,false);
@@ -154,7 +166,7 @@ export function record(context) {
         const values=key.endsWith('v')?args.at(-1):args.slice(1);
         verifyLight(name,values);
         if(['arena','u_combat_fx','arenaRows[0]'].includes(name)) context.uniforms.set(name,[...values]);
-        if(context.grids && name==='particles[0]') context.particles=[...values];
+        if((context.grids || context.spells) && name==='particles[0]') context.particles=[...values];
         if (['u_base_color','u_emissive','u_rough_metal','u_model','u_tone','u_clearance',
              'u_fx_mode','u_skinned','u_breeze','u_flash','u_dyes[0]','mode'].includes(name)) {
           current.state[name]=key.endsWith('v')?[...args.at(-1)]:args.slice(1);

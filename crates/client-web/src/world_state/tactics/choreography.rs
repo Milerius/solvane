@@ -4,12 +4,13 @@ use bevy_math::Vec3;
 use kernel::{CellCoord as Cell, ClassId, Team};
 use proto::{BattleSnapshot, BattleUnitSnapshot};
 use sim_core::find_battle_path;
+mod area;
 mod pose;
 mod step;
 pub use pose::VisualUnit;
 pub(super) use step::AnimStep;
 pub use step::RELEASE;
-use step::{POSE, flight, hit_stop};
+use step::{POSE, flight};
 
 pub struct Projectile {
     pub from: Vec3,
@@ -18,7 +19,6 @@ pub struct Projectile {
     pub class: Option<ClassId>,
 }
 
-// center.w carries the silhouette and reaction tier to the impact shader.
 // Read states before the spell applies or consumes them, independently per target.
 fn impact_style(sp: sim_core::ClassSpell, flags: u8) -> u8 {
     use sim_core::{Element, StateFlag};
@@ -53,34 +53,45 @@ fn hit_kind(backstab: bool, flank: bool) -> Impact {
 }
 
 impl Tactics {
+    // The next contact belongs to the current wind-up. Never look through a
+    // movement step into the next enemy's cast.
+    pub fn cast_tint(&self) -> u8 {
+        match self.steps.get(1) {
+            Some(AnimStep::Impact(fx)) => fx.tint,
+            _ => 0,
+        }
+    }
+
     pub fn projectiles(&self) -> impl Iterator<Item = Projectile> {
-        let mut shots = [None, None];
-        if let Some(
-            step @ AnimStep::Cast {
+        let mut next = 0;
+        std::iter::from_fn(move || {
+            let AnimStep::Cast {
+                caster,
                 class,
                 from,
                 to,
                 second,
-                ..
-            },
-        ) = self.steps.first()
-            && let air = flight(*from, *to)
-            && let age = self.elapsed / step.duration() * (RELEASE + air) - RELEASE
-            && age >= 0.
-        {
-            for (shot, pos) in shots
-                .iter_mut()
-                .zip([Some(*to), *second].into_iter().flatten())
-            {
-                *shot = Some(Projectile {
-                    from: *from + Vec3::Y * 0.95,
-                    to: pos + Vec3::Y * 0.80,
-                    progress: age / air,
-                    class: *class,
-                });
+            } = self.steps.first()?
+            else {
+                return None;
+            };
+            let age = self.visual[usize::from(*caster)].cast_age - RELEASE;
+            if age < 0. {
+                return None;
             }
-        }
-        shots.into_iter().flatten()
+            next += 1;
+            let target = match next {
+                1 => *to,
+                2 => (*second)?,
+                _ => return None,
+            };
+            Some(Projectile {
+                from: *from + Vec3::Y * 0.95,
+                to: target + Vec3::Y * 0.80,
+                progress: (age / flight(*from, *to)).min(1.),
+                class: *class,
+            })
+        })
     }
 
     pub fn result_pending(&self) -> bool {
@@ -116,10 +127,6 @@ impl Tactics {
         units[i].pos = to;
     }
 
-    fn burst(&mut self, fx: Burst) {
-        self.steps.push(AnimStep::Impact(fx));
-    }
-
     // One hero action per update. A collision is a second damage event after Push,
     // and a siphon or a combined heal/ward still has only one wind-up.
     fn hero_cast(&mut self, b: &BattleSnapshot, units: &[BattleUnitSnapshot], caster: u8) {
@@ -135,7 +142,7 @@ impl Tactics {
             });
         let first = victims.next();
         let to = first
-            .or_else(|| self.cast_target.map(|(p, _)| tile(b, p)))
+            .or_else(|| self.aim(b).map(|p| tile(b, p)))
             .unwrap_or(from);
         self.steps.push(AnimStep::Cast {
             caster,
@@ -144,9 +151,6 @@ impl Tactics {
             to,
             second: victims.next(),
         });
-        if b.events.is_empty() {
-            self.burst(Burst::new(caster, to, Impact::Area));
-        }
     }
 
     fn begin_action(&mut self, prev: &BattleSnapshot, b: &BattleSnapshot) {
@@ -208,8 +212,8 @@ impl Tactics {
         if units.len() != b.units.len() || units.is_empty() || units.len() > self.visual.len() {
             return;
         }
-        self.begin_action(prev, b);
         let mut spell = self.damage_spell(prev, b);
+        self.begin_action(prev, b);
         let mut tint = spell.map_or(0, |s| s.element as u8 + 1);
         let mut pulse = super::pulse_caster(prev, b);
         // Every blow pushes away from the body that struck it.
@@ -270,24 +274,23 @@ impl Tactics {
                 ),
                 Event::Defeated(unit) => (unit, Impact::Defeated, 0),
             };
-            // Push collisions are a separate, non-elemental damage event.
+            let mut fx = Burst::new(unit, source, kind);
+            fx.tint = tint;
+            fx.amount = amount;
+            // Keep the spell on the wave itself. Collision damage is neutral.
             if kind == Impact::Push {
-                (spell, tint) = (None, 0);
+                self.ground_flashes(prev, b, spell.take());
+                tint = 0;
             }
-            let fx = Burst {
-                amount,
-                tint,
-                ..Burst::new(unit, source, kind)
-            };
             self.animate_impact(b, &mut units, event, fx, spell);
         }
+        self.ground_flashes(prev, b, spell);
         self.enemy_playback = prev.phase == proto::BattlePhase::Active
             && (b.turn != prev.turn || b.active_unit != prev.active_unit)
             && !self.steps.is_empty();
         if b.phase == proto::BattlePhase::Finished && !self.steps.is_empty() {
             self.steps.push(AnimStep::Result);
         }
-        self.steps = hit_stop(std::mem::take(&mut self.steps));
     }
 
     fn enemy_cast(&mut self, from: Vec3, to: Vec3, caster: u8) {
@@ -317,7 +320,11 @@ impl Tactics {
             actor.pos = to;
             let to = tile(b, to);
             if kind == Impact::Blink {
-                self.burst(Burst::new(unit, from, Impact::Departure));
+                self.burst(Burst {
+                    tint: fx.tint,
+                    direction: to - from,
+                    ..Burst::new(unit, from, Impact::Departure)
+                });
                 self.steps.push(AnimStep::Blink { unit, from, to });
             } else {
                 self.steps.push(AnimStep::Slide { unit, from, to });
@@ -337,9 +344,16 @@ impl Tactics {
             _ => false,
         };
         // Until now the position held the source of the blow.
+        let pos = tile(b, actor.pos);
         self.burst(Burst {
-            pos: tile(b, actor.pos),
-            direction: from - fx.pos,
+            pos,
+            // Pull and push share one event. The confirmed landing gives
+            // the sign, including diagonal casts that slide on one axis.
+            direction: if kind == Impact::Push {
+                pos - from
+            } else {
+                from - fx.pos
+            },
             element,
             heavy,
             ..fx
@@ -368,6 +382,17 @@ impl Tactics {
         }
         fx.age = late;
         self.pending_bursts.push(fx);
+    }
+
+    // A faster receipt can overtake a flight. Finish the previous impacts
+    // against the old poses so a guard still chimes and counts absorption.
+    pub(super) fn finish_contacts(&mut self, b: &BattleSnapshot) {
+        for i in 0..self.steps.len() {
+            if let AnimStep::Impact(fx) = self.steps[i] {
+                self.land(b, fx, 0.);
+            }
+        }
+        self.steps.clear();
     }
 
     pub(super) fn animate(
@@ -400,9 +425,12 @@ impl Tactics {
             let duration = step.duration();
             if duration > 0. {
                 let used = dt.min(duration - self.elapsed);
+                // A public Way already played the wind-up. A standalone
+                // teleport has no preceding Cast and sounds at departure.
                 if self.elapsed == 0.
                     && used > 0.
-                    && matches!(step, AnimStep::Cast { .. } | AnimStep::Blink { .. })
+                    && (matches!(step, AnimStep::Cast { .. })
+                        || self.performer.is_none() && matches!(step, AnimStep::Blink { .. }))
                 {
                     if let AnimStep::Cast { caster, .. } = step
                         && let Some(kind) = b.units[usize::from(*caster)].kind
