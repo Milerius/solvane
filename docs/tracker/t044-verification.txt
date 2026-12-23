@@ -1,0 +1,361 @@
+T-044   Wave 38 Track 1   Grand Mainland   ADR-0043
+2026-12-23   feat/wave38-grand-mainland-3d
+Base 6e3edd17fb5d902a2dbc62409fb4294fb4ba3c35
+
+Scope
+Blender exterior assets, placement of the overworld Belfry facade and
+continent_meta.json. No changes to the runtime code or the formal manifest.
+Live GPU review belongs to Antigravity. Node records submissions only.
+The checks used tools/blender/mainland/.work for temporary builds, probes
+and logs. The committed checkers require only Python and the shipped assets.
+Commands with long logs below show selected lines from their output.
+
+Rebuild and rendering
+
+$ blender -b --factory-startup --python-exit-code 1 -t 8 -P tools/blender/build_grand_mainland.py -- --render
+Walkable cells by region Counter({0: 30706, 2: 21545, 1: 21346}) 73597 total, 18399.25 square metres
+valdoria_runtime.glb 3489920 bytes, 29 live primitives, 100444 triangles
+solmere_chunk.glb 3453324 bytes, 24 live primitives, 99954 triangles
+aethelwood_chunk.glb 3432564 bytes, 31 live primitives, 108366 triangles
+319186 opaque exterior triangles together, 0 coplanar overlaps
+Rendering The Grand Mainland 1896 976 GPU
+Rendering Valdoria 1896 976 GPU
+Rendering Solmere Marshes 1896 976 GPU
+Rendering Aethelwood Canopy 1896 976 GPU
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+Blender quit
+[exit 0]
+
+Cycles at 56 samples per pixel on four 1896 x 976 panels. The assembled
+image is 1920 x 1080. I inspected the aerial, plaza, cascades, bridges,
+abbey, quay, spring, canopy stair and tower silhouettes. The proof stays
+under assets/runtime/textures. The packaging check below compares the
+published bytes and checks that no copy of the proof was shipped.
+
+$ blender -b --factory-startup --python-exit-code 1 -t 4 -P tools/blender/build_dungeon_spines.py -- --entrances-only --out tools/blender/mainland/.work/entries
+dungeon_entrances.glb 269628 bytes, 66349 gzip, 6 draws, 5380 triangles
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+[exit 0]
+
+$ blender -b --factory-startup --python-exit-code 1 -t 4 -P tools/blender/build_dungeon_spines.py -- --out tools/blender/mainland/.work/paired --check
+belfry 2850 capsule probes, 63 mm maximum floor relief, 0 obstructions []
+crypt 2850 capsule probes, 62 mm maximum floor relief, 0 obstructions []
+[exit 0]
+
+dungeon_belfry.glb identical to the original runtime file
+dungeon_crypt.glb identical to the original runtime file
+dungeon_belfry_meta.json identical to the original runtime file
+dungeon_crypt_meta.json identical to the original runtime file
+entries/dungeon_entrances.glb identical to the mainland export
+paired/dungeon_entrances.glb identical to the mainland export
+
+First verified geometry export and final --render build, compared with cmp
+
+valdoria_runtime.glb identical
+solmere_chunk.glb identical
+aethelwood_chunk.glb identical
+dungeon_entrances.glb identical
+continent_meta.json identical
+
+Delivery sizes, gzip level 9 and largest position accessor per GLB
+valdoria_runtime.glb       3489920 bytes, 1794501 gzip, 29131 peak vertices
+solmere_chunk.glb          3453324 bytes, 1766734 gzip, 33595 peak vertices
+aethelwood_chunk.glb       3432564 bytes, 2054766 gzip, 44624 peak vertices
+dungeon_entrances.glb       269628 bytes,   66349 gzip,  4412 peak vertices
+continent_meta.json        1840229 bytes,  144667 gzip
+
+Required checks
+
+$ python3 tooling/check_coplanar.py assets/runtime
+=== act1_cast_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== dawnbreak_cast_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== dawnbreak_v2_foliage.glb: 0 coplanar overlapping triangle pairs ===
+=== dungeon_belfry.glb: 0 coplanar overlapping triangle pairs ===
+=== dungeon_crypt.glb: 0 coplanar overlapping triangle pairs ===
+=== dungeon_entrances.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_act1_ext_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_couture_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== equipment_sets_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_aegiswarden.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_briarhex.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_galeblade.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_golemsmith.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_hearthdruid.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_nextgen.glb: 0 coplanar overlapping triangle pairs ===
+=== hero_riftweaver.glb: 0 coplanar overlapping triangle pairs ===
+=== heroes_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== monsters_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== mounts_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== nature_foliage_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== transit_and_interior.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+=== world_dawnbreak.glb: 0 coplanar overlapping triangle pairs ===
+=== world_dawnbreak_v2.glb: 0 coplanar overlapping triangle pairs ===
+=== world_npcs_and_altars.glb: 0 coplanar overlapping triangle pairs ===
+[exit 0]
+
+$ python3 tools/blender/check_grand_mainland.py
+4 m riding route from the arrival pier to all 18 patrols, plazas, docks and waystones
+Grand Guild Hall unchanged, 480 x 420 cells at 0.5 m
+BFS 73597 connected, 18399.25 square metres, max eight-way step 254 mm
+Maximum absolute walk height 8500 mm, signed 32-bit height interpolation safe
+Cells by province [(0, 30706), (1, 21346), (2, 21545)]
+9 districts, 18 level combat fields (13122 cells), 24 harvest sites, all stops grounded
+valdoria_runtime.glb 3489920 bytes, 29 live primitives, 100444 triangles
+solmere_chunk.glb 3453324 bytes, 24 live primitives, 99954 triangles
+aethelwood_chunk.glb 3432564 bytes, 31 live primitives, 108366 triangles
+Matching canopy, pond and falls, six distinct hovering monoliths throughout their swing
+738 grounded foundations, including the portal and all waystone piers
+73597 mesh heights match within 1 mm, rider headroom clear on all decks and roads
+98 lanterns matched to glass, original transit spans below grade
+Skiff 91.59 m, 6 waypoints, 7001 linear and 7001 spline poses clear
+319186 opaque exterior triangles together, 0 coplanar overlaps
+Rejected severed tidal causeway, 400 mm step, height overflow and submerged route obstruction
+[exit 0]
+
+$ python3 tools/blender/check_dungeon_spines.py
+dungeon_belfry.glb 1565108 bytes, 454033 gzip, 24 color draws, 14 unique meshes
+belfry 3 door pairs x 12 angles, 0 overlaps
+dungeon_crypt.glb 1523248 bytes, 440485 gzip, 24 color draws, 14 unique meshes
+crypt 3 door pairs x 12 angles, 0 overlaps
+dungeon_entrances.glb 269628 bytes, 66349 gzip, 6 color draws, 6 unique meshes
+Entrance_SilentCrypt byte-exact, only the Belfry translation changed
+Entrance_SunkenBelfry on valdoria_runtime 0 overlaps
+Entrance_SilentCrypt on world_dawnbreak_v2 0 overlaps
+[exit 0]
+
+A preliminary run included my temporary web build. Its generated
+client_web.js exceeded 450 lines. I removed the temporary package after
+the replay, kept the source and ratchets unchanged and ran the gate again.
+
+$ just pr-ready
+pr-ready PASS (34605 ms)
+- ratchets OK (AGENTS.md=3034B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- client_web_max_ecs_struct_fields=14/14, client_web_zone_leak_matches_max=0/0, ecs_schedule_and_bus_required=1/1, forbidden_dashes_max=0/0, max_frontend_file_lines=450/450, max_rust_file_lines=499/500, sim_core_max_ecs_struct_fields=11/14, sim_core_max_file_lines=493/500, sim_core_zone_leak_matches_max=0/0
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 509 keys each, 16 deferred)
+- cargo fmt OK
+[exit 0]
+
+Additional checks
+
+The reference comparison reads the original files from the base revision.
+It compares the hall as a literal JSON substring and compares the cast
+accessor records and byte ranges, allowing the two fish to move to the
+new pond. It also runs the existing landmark and interior table readers
+in memory, without generating Rust.
+16 original top-level fields, 20 existing POIs, 41 total
+Grand Guild Hall 15139 bytes identical, SHA256 2146c2c9a86b958d22a46fe62073c0ad7fa0f5cd453a5d1ed5ece960271b74d8
+landmark generator parsed 41 code lines without writing Rust
+SHRINE_ 52x44, 982 walkable, 1850 bytes
+19 cast and koi nodes, 39 original primitive payloads identical
+Portal geometry and Silent Crypt identical, only location change [-1.75, 0, -4.68] to [7.25, 8.25, -23.25]
+
+An isolated harness used the repository's unmodified world/navigation.rs,
+the local kernel library and a Grid::sample adapter over the new atlas.
+Rust overflow checks were enabled. It exercised the centre and 24 offsets
+per walkable tile, then find_path and can_slide from spawn to the named
+stands, including aliases. The initial 14.724 m design reproduced the
+multiplication overflow at navigation.rs line 91. The revised 8.5 m
+maximum leaves the weighted sum and rounding below i32::MAX. This replay
+exercises navigation independently of the pending terrain loader.
+
+73597 centres, 1839925 height samples, 92 A* routes, 25930 can_slide checks, longest 459 steps
+
+Independent corruptions of copies of the export. Each line shows the
+case, the checker process exit status and its last diagnostic. Source
+files stayed intact.
+split 1 ValueError: Unreachable waystones[2] at (-22.75, -69.75)
+cliff 1 ValueError: Step 400 mm at (-74.25, 61.75) to (-73.75, 62.25)
+excess 1 ValueError: Height interpolation overflow at 14500 mm
+id_collision 1 AssertionError: Patrol IDs
+hall 1 AssertionError: Grand Guild Hall changed
+blocked_fight 1 AssertionError: ('Combat field', 30, (-19.75, -111.75))
+embedded 1 AssertionError: ('Belfry approach', {'x': 7.25, 'y': 8.25, 'z': -20.75}, (7.25, 8.25, -21.75))
+shoal 1 ValueError: Skiff hull crosses land at (67.25, -18.75)
+lamp 1 AssertionError: ('Anim_Solmere_Lanterns', [35.0, 5.796, 10.82], 0)
+
+Two more copies changed the GLBs while keeping the atlas intact.
+Raising Solmere_Waystone_Arch by 20 m failed with two floating bases.
+Raising Eastern_Cove_Timber_Pier by 15 mm failed with 184 floor
+mismatches. Both checker processes returned 1.
+
+The palette probe applied the Rust draw modes and the shipped JS
+world_materials.js family and palette functions to the live meshes.
+valdoria_runtime PBR palettes 1,3,4,5,7,8 stream slots 0,1,2,3,7,8,9,10,11
+solmere_chunk PBR palettes 1,2,3,4,5,6,7,8 stream slots 0,1,2,3,7,8,9,10,11
+aethelwood_chunk PBR palettes 1,2,3,4,5,6,7,8 stream slots 0,1,2,3,7,8,9,10,11
+
+$ python3 -B -m unittest discover -s tooling -p test_check_coplanar.py
+...
+----------------------------------------------------------------------
+Ran 3 tests in 0.019s
+
+OK
+[exit 0]
+
+$ cargo test --locked --offline -p client-web --lib glb::tests
+test glb::tests::accessor_offsets_and_bounds ... ok
+test glb::tests::botanical_instances_have_uvs_and_flexible_tips ... ok
+test glb::tests::exported_sanctuary ... ok
+test glb::tests::island_and_cast_bind_exported_meshes_and_orbit_pivots ... ok
+test glb::tests::rejects_corrupt_headers_chunks_and_indices ... ok
+test glb::tests::all_runtime_chunks_bind_every_animated_mesh ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 233 filtered out; finished in 0.13s
+[exit 0]
+
+$ node --test crates/client-web/atlas_test.mjs crates/client-web/static/js/world_pbr_test.mjs
+# tests 23
+# pass 23
+# fail 0
+# cancelled 0
+# skipped 0
+[exit 0]
+
+$ just check-assets
+Ran 3 tests in 0.002s
+OK
+belfry 3 door pairs x 12 angles, 0 overlaps
+crypt 3 door pairs x 12 angles, 0 overlaps
+Entrance_SilentCrypt byte-exact, only the Belfry translation changed
+Entrance_SunkenBelfry on valdoria_runtime 0 overlaps
+Entrance_SilentCrypt on world_dawnbreak_v2 0 overlaps
+[exit 0]
+
+The first shader invocation lacked Naga. I installed naga-cli 30.0.2
+offline under the temporary build directory for this check.
+
+$ TMPDIR="$PWD/tools/blender/mainland/.work" NAGA="$PWD/tools/blender/mainland/.work/naga/bin/naga" just wgsl-check
+WGSL compiler: Naga 30.0.2
+Runtime inventory: 24 WGSL files, 12 assembled Cinema modules
+20/20 PASS (100%)
+[exit 0]
+
+$ CARGO_NET_OFFLINE=true just wasm-check
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 29.43s
+[exit 0]
+
+$ GAME_WASM_OUT_DIR=tools/blender/mainland/.work/web CARGO_NET_OFFLINE=true just wasm-build
+Cinema bc7 blocks 50266401 B
+Cinema astc blocks 48552932 B
+Cinema bc7 blocks 57373500 B
+Cinema astc blocks 56069071 B
+wasm-build OK (tools/blender/mainland/.work/web/client_web_bg.wasm = 785735 bytes <= 768 KiB)
+[exit 0]
+
+valdoria_runtime.glb published byte-exact
+solmere_chunk.glb published byte-exact
+aethelwood_chunk.glb published byte-exact
+dungeon_entrances.glb published byte-exact
+continent_meta.json published byte-exact
+Preview excluded from web package and dist
+
+Protocol models and real-code replay
+
+These checks cover the existing dungeon rules, room transitions and
+transport protocol. The simulation tests use the base terrain tables.
+The independent checks above exercise the new mesh and atlas.
+
+$ CARGO_NET_OFFLINE=true just statechart dungeon_walkable_rooms tools/blender/mainland/.work/proof
+Unique states explored: 5464
+- PASS door_locked_until_clear (Always)
+- PASS continuous_steps_and_paid_exit (Always)
+- PASS single_pack_engagement (Always)
+- PASS paid_walk_keeps_receipt_revision (Always)
+- PASS boss_chest_idempotent (Always)
+- PASS party_room_coherence (Always)
+- PASS both_opened (Sometimes)
+- PASS waiting_at_boss (Sometimes)
+- PASS reverse_both_flights (Sometimes)
+- PASS both_exited (Sometimes)
+statechart PASS -> tools/blender/mainland/.work/proof/{chart.mmd,report.md}
+[exit 0]
+
+$ cargo test --locked --offline -p protocol-models --lib --test replay
+test continent_model::tests::round_trip_reaches_both_piers_and_attunes_all_three_regions ... ok
+test continent_model::tests::continent_safety_exhaustive ... ok
+test continent_model::tests::break_the_fix_waystone_attunement ... ok
+test continent_model::tests::break_the_fix_skiff_docked_boarding ... ok
+test continent_model::tests::break_the_fix_interior_isolation ... ok
+test tests::tier_three_invariants_and_witnesses ... ok
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.40s
+test spine::walk_all_three_chambers_and_reveal_per_seat ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+[exit 0]
+
+Integration handoff
+
+The previous terrain generator limits width to 256 and assumes 1,248
+walkable cells. The new atlas is 480 x 420 with 73,597 walkable cells.
+Track 2 owns terrain streaming and ecology. Preserve IDs 6 through 18
+for Dawnbreak and dungeon encounters, and 12 through 43 for island
+harvest sites. The positions in this file are in world metres.
+
+crates/sim-core/src/world/combat/descent.rs checks WAYSTONES[0] in
+at_belfry. The new interaction stand is (7.25, 8.25, -20.75), 8 m north
+of the arch. Read sunken_belfry_entrance.stand for admission. The facade
+itself sits at (7.25, 8.25, -23.25) with yaw 0 degrees. The legacy facade
+trigger in assets/runtime/dungeon_belfry_meta.json still has the old
+coordinates. The paired dungeon scenes and that file are outside Track 1.
+
+Results from the unmodified integration tests follow. The original Rust
+scene test passed before the move. Both that assertion and the Node
+replay still pin the old location.
+
+crates/client-web/src/render3d/scene/tests.rs line 159 checks the two root transforms.
+
+$ cargo test --locked --offline -p client-web --lib
+  left: Vec3(7.25, 8.25, -23.25)
+ right: Vec3(-1.75, 0.0, -4.68)
+    render3d::scene::tests::chambers_and_cast_load_the_runtime_glbs
+test result: FAILED. 238 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.06s
+[exit 101]
+
+crates/client-web/test/spine_replay.mjs line 79 checks X = -1.75.
+
+$ env -u LIVE_ZONE -u GLSLANG GAME_WASM_OUT_DIR=tools/blender/mainland/.work/web node --test crates/client-web/test/wasm_smoke.mjs
+not ok 4 - webgl2 replays continuous dungeons, gate motion and all three tactical modes
+  error: 'expected -1.75, found 7.25'
+not ok 6 - low replays continuous dungeons, gate motion and all three tactical modes
+  error: 'expected -1.75, found 7.25'
+not ok 8 - cinema4k replays continuous dungeons, gate motion and all three tactical modes
+  error: 'expected -1.75, found 7.25'
+# tests 10
+# pass 7
+# fail 3
+# skipped 0
+[exit 1]
+
+Separate diagnostic only. An in-memory copy of the Node replay compared
+XYZ for every portal, brazier and banner transform against portal_pos
+and the original Crypt pivot. All other replay assertions were retained.
+This does not change the result of the unmodified tests above.
+webgl2 Belfry batches 7.25,8.25,-23.25 Crypt batches 59,2,-4.78 and both dungeon replays passed
+low Belfry batches 7.25,8.25,-23.25 Crypt batches 59,2,-4.78 and both dungeon replays passed
+cinema4k Belfry batches 7.25,8.25,-23.25 Crypt batches 59,2,-4.78 and both dungeon replays passed
+
+The formal review pins the shared portal asset and the two spine
+scripts. These three inputs require review before a manifest refresh.
+
+$ just formal-sync
+python3 testing/protocol-models/check_sync.py
+Review and rerun affected proofs before refreshing the manifest:
+assets/runtime/dungeon_entrances.glb
+tools/blender/build_dungeon_spines.py
+tools/blender/check_dungeon_spines.py
+error: recipe `formal-sync` failed on line 45 with exit code 1
+[exit 1]
+
+SHA-256 of delivered assets and affected formal inputs
+bb8c1ac8a8438b1fa8bc31ff0bc12c9418e1405076016fec95afa26aba9fb6c3  assets/runtime/valdoria_runtime.glb
+ea9af0708de5f826af0c69065c1210f887037f6d1b28f94bcffbb41898edbae8  assets/runtime/solmere_chunk.glb
+22ba7180dc5ce28f22311cb70cdada4e88b4e306a166797e1503d28b541336ef  assets/runtime/aethelwood_chunk.glb
+49d3fa24222aabb5e4136b181ea06dead3860dd195b2f75742c0b9e9e26b1ad3  assets/runtime/continent_meta.json
+161abaad0d5d35a67581c993c35304bf366ad74d783ce30242bc8017f3f84a1d  assets/runtime/textures/mainland_grand_preview.png
+6f03d5a788e78683fe3549e5a0e8bfd4380eb4582dd88326baf193a09f9c48c3  assets/runtime/dungeon_entrances.glb
+1ba09fd8675459476208aa5753a721996206c319a7b8f93dde4f4260beafcf2b  tools/blender/build_dungeon_spines.py
+44415d83563402e92651406e7717525a585bcbd3b1d90bcfcf0b83715f6294e3  tools/blender/check_dungeon_spines.py

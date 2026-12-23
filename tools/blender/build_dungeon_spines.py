@@ -3,6 +3,7 @@ Use --out /tmp/dir --draft for inspection or omit flags for the two GLBs and por
 """
 
 import json
+from math import cos, radians, sin
 from pathlib import Path
 import sys
 
@@ -13,6 +14,7 @@ sys.path.insert(0, str(HERE))
 from spines import abbey, facades, landscape, paving
 from spines.layout import BELFRY, CRYPT, OUT, metadata
 from spines.pack import Spine
+from mainland.layout import PORTAL, YAW
 
 
 def export(theme, out):
@@ -30,18 +32,29 @@ def export(theme, out):
     (out / (name + "_meta.json")).write_text(json.dumps(meta, indent=2) + "\n")
 
 
+def entrances(out):
+    """The overworld has its own placement. Both dungeon-local frames stay fixed."""
+    for theme in (BELFRY, CRYPT):
+        facades.build(theme)
+    pack = Spine("Approaches")
+    pack.entrances()
+    belfry = pack.nodes[pack.roots[0]]
+    assert belfry["name"] == "Entrance_SunkenBelfry"
+    belfry["translation"] = PORTAL
+    if YAW:
+        angle = radians(YAW) / 2
+        belfry["rotation"] = [0, sin(angle), 0, cos(angle)]
+    pack.save(out / "dungeon_entrances.glb")
+
+
 def main(args):
     out = Path(args[args.index("--out") + 1]).resolve() if "--out" in args else OUT
     out.mkdir(exist_ok=True, parents=True)
     if "--preview-only" not in args:
-        for theme in (BELFRY, CRYPT):
-            export(theme, out)
-        # Facades go in their own overworld pack, never in the dungeon scene.
-        for theme in (BELFRY, CRYPT):
-            facades.build(theme)
-        pack = Spine("Approaches")
-        pack.entrances()
-        pack.save(out / "dungeon_entrances.glb")
+        if "--entrances-only" not in args:
+            for theme in (BELFRY, CRYPT):
+                export(theme, out)
+        entrances(out)
     if "--check" in args:
         from spines.probes import check, load
 
