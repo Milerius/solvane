@@ -34,6 +34,7 @@ extern "C" {
         surfaces: &[f32],
         bones: &[f32],
         commands: &[u32],
+        spells: &[f32],
     ) -> Result<bool, JsValue>;
 
     #[wasm_bindgen(method, catch)]
@@ -105,6 +106,7 @@ impl RenderBackend for WebGpu {
             p.surfaces.as_flattened(),
             p.bones.as_flattened(),
             p.commands.as_flattened(),
+            frame.spells.as_flattened(),
         )? {
             return Err(JsValue::NULL);
         }

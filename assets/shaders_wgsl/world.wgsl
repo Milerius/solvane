@@ -35,7 +35,7 @@ fn world_vs(input: WorldVertex, @builtin(instance_index) i: u32) -> WorldPixel {
 }
 
 @vertex
-fn world_shadow(@location(0) pos: vec3<f32>, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
+fn world_shadow(@location(0) pos: vec3<f32>, @builtin(instance_index) i: u32) -> @invariant @builtin(position) vec4<f32> {
     return frame.light_vp * vec4<f32>(placed(instance_ids[i],pos),1.0);
 }
 

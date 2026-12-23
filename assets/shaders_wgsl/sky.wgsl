@@ -1,5 +1,5 @@
 struct SkyRay {
-    @builtin(position) clip: vec4<f32>,
+    @invariant @builtin(position) clip: vec4<f32>,
     @location(0) ray: vec3<f32>,
 }
 

@@ -9,6 +9,7 @@ use crate::{
 use kernel::{CellCoord as Cell, Team, WorldPos};
 use proto::BattleSnapshot;
 use sim_core::TileMark;
+mod spells;
 
 // Sixteen sub-quads per tile. Cache the sampled patch while the arena is fixed.
 struct Patch {
@@ -101,7 +102,6 @@ pub struct Effects {
     center: Uniform,
     mode: Cached<i32>,
     clock: Uniform,
-    right: Cached<[f32; 3]>,
     slope: Cached<[f32; 2]>,
     particles: Uniform,
     light: Cached<Mat4>,
@@ -123,7 +123,6 @@ impl Effects {
             center,
             mode,
             clock,
-            right,
             slope,
             particles,
             light,
@@ -137,7 +136,6 @@ impl Effects {
                 "center",
                 "mode",
                 "u_clock",
-                "right",
                 "slope",
                 "particles[0]",
                 "u_light",
@@ -153,7 +151,6 @@ impl Effects {
             center,
             mode: mode.into(),
             clock,
-            right: right.into(),
             slope: slope.into(),
             particles,
             light: light.into(),
@@ -350,35 +347,11 @@ impl Effects {
                 self.mark(gl, s, 3, tile(b, p), 0.39);
             }
         }
-        for shot in t.projectiles() {
-            self.progress.set(gl, shot.progress);
-            self.endpoint.set(gl, shot.to.to_array());
-            let order = shot.class.map_or(-1., |class| f32::from(class.0));
-            self.quad(gl, 29, shot.from, order, 7);
-        }
-        for fx in &t.bursts {
-            if (0.0..0.65).contains(&fx.age) {
-                self.progress.set(gl, fx.age / 0.65);
-                let d = fx.direction;
-                self.endpoint
-                    .set(gl, [d.x, f32::from(s.ui.reduced_motion), d.z]);
-                let kind = fx.kind as i32;
-                self.quad(
-                    gl,
-                    if kind < 10 { 30 + kind } else { 40 + kind },
-                    fx.pos,
-                    f32::from(fx.element),
-                    if s.ui.reduced_motion { 5 } else { 22 },
-                );
-            }
-        }
     }
 
-    fn camera(&self, gl: &GlStateCache, vp: Mat4, yaw: f32) {
+    fn camera(&self, gl: &GlStateCache, vp: Mat4) {
         gl.program(&self.shader);
         self.vp.set(gl, vp);
-        let (sin, cos) = yaw.sin_cos();
-        self.right.set(gl, [cos, 0., -sin]);
     }
 
     // Draw fish into the bed resolve so rays refract their silhouettes.
@@ -395,7 +368,7 @@ impl Effects {
         }
         gl.cull(false);
         gl.vao(None);
-        self.camera(gl, vp, s.camera.yaw);
+        self.camera(gl, vp);
         self.mode.set(gl, 5);
         self.progress.set(gl, coverage);
         gl.uniform4fv_with_f32_array(Some(&self.particles), data.as_flattened());
@@ -426,7 +399,7 @@ impl Effects {
     ) {
         let (s, view, t) = (frame.state, frame.view, frame.t);
         let vp = view.vp;
-        self.camera(gl, vp, s.camera.yaw);
+        self.camera(gl, vp);
         gl.enable(Gl::POLYGON_OFFSET_FILL);
         gl.polygon_offset(-2., -2.);
         self.light.set(gl, frame.light.sun);
@@ -486,6 +459,9 @@ impl Effects {
             );
         }
         gl.disable(Gl::POLYGON_OFFSET_FILL);
+        // Only the tile markers need a depth bias. Keep the 3D spell
+        // geometry on its true side of the fighter and the scenery.
+        self.spells(gl, frame, overlay);
     }
 }
 

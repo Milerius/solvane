@@ -300,7 +300,7 @@ fn publishes_all_external_wgsl_sources_and_drops_retired_stages() -> std::io::Re
             count += 1;
         }
     }
-    assert_eq!(count, 23);
+    assert_eq!(count, 24);
     assert_eq!(fs::read_dir(output)?.count(), count);
     Ok(())
 }

@@ -39,12 +39,12 @@ function reset(calls) {
 
 test('Cinema renders immutable H0, reverse depth, a full HDR frame graph and two lens layers',async t=>{
   const {bridge,calls,worker}=await host(t,{features:['texture-compression-bc','texture-compression-astc']});
-  assert.equal(calls.urls.length,7);
+  assert.equal(calls.urls.length,8);
   const views=sceneFrame();
   const saved=views.map(v=>v.slice());
   bridge.resize(3840,2160);
   assert.ok(await bridge.setQuality('cinema4k'));
-  assert.equal(calls.urls.length,24);
+  assert.equal(calls.urls.length,25);
   assert.deepEqual(calls.required,['texture-compression-bc']);
   globalThis.document={body:{dataset:{screen:'world'},classList:{contains:()=>true}}};
   t.after(()=>{delete globalThis.document});
@@ -96,7 +96,7 @@ test('Classic presents first, then URL selection, Balanced and Low switch in pla
   const {bridge,calls,worker}=await host(t,{search:'?quality=cinema4k',features:['texture-compression-astc']});
   const views=sceneFrame();
   submit(bridge,views,'low');
-  assert.equal(calls.urls.length,7);
+  assert.equal(calls.urls.length,8);
   assert.deepEqual(worker.events,[]);
   const start=performance.now();
   while(!calls.stages.some(p=>p.label==='grade_fs') && performance.now()-start<3000) await flush();

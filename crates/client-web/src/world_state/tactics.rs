@@ -108,6 +108,19 @@ pub struct Tactics {
 }
 
 impl Tactics {
+    // Roster IDs are reused by the next room. Drop any unplayed voices
+    // and flashes before queuing that room's own transition cues.
+    fn retire_contacts(&mut self, audio: &mut super::FrameSounds) {
+        self.steps.clear();
+        self.voices.clear();
+        self.pending_bursts.clear();
+        self.bursts.clear();
+        self.visual = [VisualUnit::default(); 8];
+        self.kick = 0.;
+        audio.cast = false;
+        audio.impact = 0;
+    }
+
     /// During automatic turns the server has already handed off to the next hero.
     pub fn displayed_actor(&self, active: u8) -> u8 {
         match self.steps.first() {
@@ -410,17 +423,6 @@ impl StateMut<'_> {
         t.clear_forecast();
         t.patrol_hover = None;
         t.selected_spell = None;
-        // A fast follow-up can overtake a projectile. Land pending effects once
-        // at the previous receipt, without deferring the next accepted action.
-        if battle.is_some() {
-            t.pending_bursts
-                .extend(t.steps.drain(..).filter_map(|step| match step {
-                    AnimStep::Impact(fx) => Some(fx),
-                    _ => None,
-                }));
-        } else {
-            t.steps.clear();
-        }
         t.elapsed = 0.;
         t.performer = None;
         t.enemy_playback = false;
@@ -428,6 +430,7 @@ impl StateMut<'_> {
             let room_changed = prev.dungeon_room != b.dungeon_room
                 || prev.crypt_hazards().map(|h| h.0) != b.crypt_hazards().map(|h| h.0);
             if room_changed {
+                t.retire_contacts(&mut self.ui.sounds);
                 // A room opens in the killing action's snapshot. Its fresh
                 // roster replaces the defeated actors, including their IDs.
                 for enemy in prev.units.iter().filter(|u| u.kind.is_some() && u.hp > 0) {
@@ -437,10 +440,8 @@ impl StateMut<'_> {
                     t.summary[0] += enemy.hp + enemy.shield;
                     t.summary[2] += 1;
                 }
-                t.pending_bursts.clear();
-                t.bursts.clear();
-                t.visual = [VisualUnit::default(); 8];
             } else {
+                t.finish_contacts(prev);
                 if b.units.len() > prev.units.len() {
                     self.ui.toast = Some(("combat_coop_joined".into(), 2.4));
                 }
@@ -452,10 +453,9 @@ impl StateMut<'_> {
                 t.reset_poses(b);
             }
         } else {
+            t.retire_contacts(&mut self.ui.sounds);
             t.summary = [0; 5];
-            t.bursts.clear();
             t.card = None;
-            t.visual = [VisualUnit::default(); 8];
             if let Some(b) = &battle {
                 t.reset_poses(b);
             }

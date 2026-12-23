@@ -72,6 +72,7 @@ fn device_lost_replays_the_same_frame_once_before_retiring_and_pins_gl() -> JsRe
             device.lost = true;
         }
         let frame = FrameView {
+            spells: &[],
             state: &state,
             view: &view,
             light: &light,
@@ -123,6 +124,7 @@ fn loss_while_streaming_holds_the_old_surface_until_the_first_gl_frame() -> JsRe
     selected.present(
         &mut gl,
         FrameView {
+            spells: &[],
             state: &state,
             view: &view,
             light: &light,

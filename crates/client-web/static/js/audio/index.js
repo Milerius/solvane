@@ -162,6 +162,12 @@ export function createAudioEngine({ bus, baseUrl = '/assets/audio' } = {}) {
     if (audible()) return foley.playCue(id);
   }
 
+  function spell(cast, detail) {
+    // The local bank is ready as soon as the gesture resumes the context,
+    // even while the streaming music catalog is still in flight.
+    if (!disposed && !muted && volume > 0) return foley?.spell(cast, detail);
+  }
+
   function listen(target, event, fn, capture = true) {
     if (!target?.addEventListener) return;
     target.addEventListener(event, fn, capture);
@@ -210,8 +216,8 @@ export function createAudioEngine({ bus, baseUrl = '/assets/audio' } = {}) {
     ListenerChanged: pos => updateListener(pos?.x, pos?.z, pos?.yawRad),
     Footstep: step => playStep(step?.surface ?? step),
     AudioCue: cue => playCue(cue?.id ?? cue),
-    SpellCast: () => playCue('spell_cast'),
-    SpellImpact: () => playCue('spell_impact'),
+    SpellCast: tint => spell(true, tint),
+    SpellImpact: mask => spell(false, mask),
     QuestCompleted: () => playCue('quest_complete'),
   };
   if (bus) {
@@ -223,7 +229,7 @@ export function createAudioEngine({ bus, baseUrl = '/assets/audio' } = {}) {
     disposed = true;
     for (const off of cleanup) off?.();
     library.dispose();
-    foley?.stop();
+    foley?.dispose();
     spatial?.dispose();
     deck?.dispose();
     buses?.masterGain.disconnect();

@@ -9,7 +9,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = window, js_name = worldSound)]
-    fn sound(event: &str, detail: &str);
+    fn sound(event: &str, detail: u32);
     #[wasm_bindgen(js_namespace = window, js_name = worldListener)]
     fn listener(x: f32, z: f32, yaw: f32);
     #[wasm_bindgen(js_namespace = window, js_name = monsterSound)]
@@ -61,33 +61,24 @@ pub fn present(state: &mut StateMut) {
     let pos = state.hero.local.pos;
     listener(pos.x, pos.z, state.camera.yaw);
     if let Some(cue) = cue {
-        sound(
-            "AudioCue",
-            match cue {
-                Cue::Deny => "ui_wood_deny",
-                Cue::Door | Cue::Emote => "ui_parchment",
-                Cue::Bell | Cue::Harvest | Cue::Waystone => "ui_bell_confirm",
-            },
-        );
+        // File names and synthesis stay in the tab's foley bank.
+        let id = match cue {
+            Cue::Deny => 0,
+            Cue::Door | Cue::Emote => 1,
+            Cue::Bell | Cue::Harvest | Cue::Waystone => 2,
+        };
+        sound("AudioCue", id);
     }
     if let Some(floor) = sounds.step {
-        sound(
-            "Footstep",
-            match floor {
-                SurfaceKind::Water => "water",
-                SurfaceKind::Grass => "grass",
-                SurfaceKind::Wood | SurfaceKind::Bridge => "wood",
-                SurfaceKind::Blocked | SurfaceKind::Stone => "stone",
-            },
-        );
+        sound("Footstep", floor as u32);
     }
     for (kind, action) in state.combat.tactics.voices.drain(..) {
         monster_sound(kind, action);
     }
     if sounds.cast {
-        sound("SpellCast", "");
+        sound("SpellCast", u32::from(state.combat.tactics.cast_tint()));
     }
-    if sounds.impact {
-        sound("SpellImpact", "");
+    if sounds.impact != 0 {
+        sound("SpellImpact", sounds.impact);
     }
 }

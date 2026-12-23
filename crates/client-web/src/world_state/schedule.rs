@@ -238,8 +238,7 @@ fn dispatch(mut reader: MessageReader<ClientEvent>, mut state: StateMut) {
             ClientEvent::AudioCue(AudioCue::SpellCast) => state.ui.sounds.cast = true,
             ClientEvent::AudioCue(AudioCue::World(cue)) => state.ui.cue = Some(cue),
             ClientEvent::VfxSpawn(VfxCue::Impact(fx)) => {
-                // One impact sound per frame even for simultaneous cross strikes.
-                state.ui.sounds.impact |= fx.kind != tactics::Impact::Departure;
+                state.ui.sounds.impact |= fx.chord();
                 state.combat.tactics.bursts.push(fx);
             }
             ClientEvent::VfxSpawn(VfxCue::Running(track)) => {

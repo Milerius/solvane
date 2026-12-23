@@ -69,7 +69,7 @@ export class CinemaPasses {
     pass.setPipeline(pipeline);
     pass.setBindGroup(0,this.scene.group(groups[0]));
     pass.setBindGroup(1,this.material(groups[1]));
-    pass.setBindGroup(2,name==='pollen'?this.scene.particles(groups[2]):this.data.group(groups[2]));
+    if(groups[2]) pass.setBindGroup(2,name==='pollen'?this.scene.particles(groups[2]):this.data.group(groups[2]));
   }
 
   indexed(pass,list,suffix='',override,layer=-1) {
@@ -191,6 +191,10 @@ export class CinemaPasses {
     }
     this.indexed(pass,lists.crowns,'','crown_depth');
     this.indexed(pass,lists.crowns,'','crown');
+    if(this.spells.count) {
+      this.select(pass,'spell');
+      this.spells.draw(pass);
+    }
     pass.end();
   }
 

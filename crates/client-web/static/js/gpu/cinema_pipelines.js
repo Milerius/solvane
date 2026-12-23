@@ -1,6 +1,7 @@
 import { compileModules, vertexInputs } from './pipelines.js?v=32';
 import { cameraBytes } from './cinema_camera.js?v=32';
 import { checked } from './cinema_errors.js?v=32';
+import { spellInputs } from './spells.js?v=32';
 
 export const hdr='rgba16float',wet='rgba8unorm',depth='depth32float',hiZ='r32float';
 const over={
@@ -42,6 +43,7 @@ function geometry(add) {
   const fx={module:'water',storage:[3],depth:late,blend:over,topology:'triangle-strip'};
   add({...fx,name:'fx',vertex:'fx_vs',fragment:'weather_fs'});
   add({...fx,name:'pollen',vertex:'pollen_vs',fragment:'pollen_fs'});
+  add({name:'spell',module:'water',vertex:'spell_vs',fragment:'spell_hdr',depth:late,blend:over,buffers:spellInputs});
   add({name:'bend_grass',module:'grass',compute:true,storage:[0,9,10,12,13]});
   add({name:'step_pollen',module:'grass',compute:true,storage:[11]});
 }
@@ -108,7 +110,7 @@ function renderDescriptor(spec,module,layout,cinema) {
   const {name,vertex,fragment,topology,slots=[],colors=[hdr],depth:state,blend,writeMask=15}=spec;
   const constants=vertex==='water_vs'?{WATER_BIAS:-0.0002}:{};
   const desc={label:name,layout,primitive:{topology:topology??'triangle-list'},
-    vertex:{module,entryPoint:vertex,buffers:vertexInputs(slots),constants}};
+    vertex:{module,entryPoint:vertex,buffers:spec.buffers??vertexInputs(slots),constants}};
   if(state) desc.depthStencil={format:depth,depthCompare:state[0],depthWriteEnabled:state[1]};
   if(fragment) desc.fragment={
     module,entryPoint:fragment,constants:{CINEMA:Number(cinema),...spec.constants},

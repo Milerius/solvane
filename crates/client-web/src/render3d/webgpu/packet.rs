@@ -4,6 +4,48 @@ use super::{FrameView, Scene};
 use crate::render3d::{Chunk, Dyes, Mat4, Material, crown_fade, layer, palette, scene, tint};
 use kernel::ClassId;
 
+// Two vec4s per contact, shared with the 169-lane WebGL sprite uniform.
+// The first holds the origin and phase, the second the direction (or
+// projectile destination) and a small integer tag. Keep the newest contacts
+// if a run of fast receipts overtakes the 650 ms visual lifetime.
+impl FrameView<'_> {
+    pub(in crate::render3d) fn contacts<'b>(
+        state: &crate::world_state::State,
+        out: &'b mut [[f32; 8]; 64],
+    ) -> &'b [[f32; 8]] {
+        let t = &state.combat.tactics;
+        let calm = state.ui.reduced_motion;
+        let mut n = 0;
+        if !calm {
+            for shot in t.projectiles() {
+                let tag =
+                    0xe | u16::from(t.cast_tint()) << 4 | u16::from(shot.class.is_none()) << 9;
+                let (p, q) = (shot.from, shot.to);
+                out[n] = [p.x, p.y, p.z, shot.progress, q.x, q.y, q.z, f32::from(tag)];
+                n += 1;
+            }
+        }
+        let mut defeat = None;
+        for fx in t.bursts.iter().rev() {
+            if n == out.len() || fx.age >= 0.65 {
+                break;
+            }
+            let (p, d) = (fx.pos, fx.direction);
+            let mut tag = fx.signature() | u16::from(calm) << 12;
+            // The resolver emits Defeated immediately after the lethal
+            // hit or tick. Share one flare, keeping both combat records.
+            if defeat == Some((fx.unit, fx.age)) {
+                n -= 1;
+                tag |= 1 << 7;
+            }
+            defeat = (fx.kind == crate::world_state::Impact::Defeated).then_some((fx.unit, fx.age));
+            out[n] = [p.x, p.y, p.z, fx.age / 0.65, d.x, d.y, d.z, f32::from(tag)];
+            n += 1;
+        }
+        &out[..n]
+    }
+}
+
 // Mirrored by the bit masks in gpu/passes.js. Only the color and shadow
 // flags may be combined. Transparent draws keep their stable ordering.
 #[derive(Clone, Copy)]

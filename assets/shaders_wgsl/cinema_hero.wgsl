@@ -36,7 +36,7 @@ fn hero_vs(input: HeroVertex, @builtin(instance_index) i: u32) -> CouturePixel {
 }
 
 @vertex
-fn hero_shadow(input: HeroVertex, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
+fn hero_shadow(input: HeroVertex, @builtin(instance_index) i: u32) -> @invariant @builtin(position) vec4<f32> {
     let v=pose(instance_ids[i],input.position,input.normal,input.joints,input.weights);
     return frame.light_vp*vec4<f32>(v.world,1.0);
 }
@@ -52,7 +52,7 @@ fn cast_vs(input: CastVertex, @builtin(instance_index) i: u32) -> CouturePixel {
 }
 
 @vertex
-fn cast_shadow(input: CastVertex, @builtin(instance_index) i: u32) -> @builtin(position) vec4<f32> {
+fn cast_shadow(input: CastVertex, @builtin(instance_index) i: u32) -> @invariant @builtin(position) vec4<f32> {
     let v=pose(instance_ids[i],input.position,input.normal,input.joints,vec4<f32>(1,0,0,0));
     return frame.light_vp*vec4<f32>(v.world,1.0);
 }

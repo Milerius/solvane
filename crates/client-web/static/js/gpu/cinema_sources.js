@@ -6,7 +6,7 @@ export const cinemaFiles=['frame','shadows','surface','pbr','world','hero','bota
 function sections(classic) {
   const parts={};
   for(const [name,code] of classic) {
-    if(!['world','hero','botanical','water_fx'].includes(name)) continue;
+    if(!['world','hero','botanical','water_fx','spell_fx'].includes(name)) continue;
     const pieces=code.split(/^\/\/ @part (\w+)\r?$/gm);
     for(let i=1;i<pieces.length;i+=2) {
       const key=pieces[i];
@@ -25,7 +25,7 @@ export function assembleCinema(classic,stages) {
     world:[...lit,shared.world_geometry,stages.pbr,stages.world],
     hero:[...lit,shared.actor_pose,shared.actor_finish,stages.hero],
     botanical:[...lit,shared.plants,shared.leaf_cutoff,stages.botanical],
-    water:[stages.shadows,shared.water_vertex,shared.waves,shared.water_optics,shared.rain_fx,stages.water],
+    water:[stages.shadows,shared.water_vertex,shared.waves,shared.water_optics,shared.rain_fx,shared.spells,stages.water],
     grass:[stages.grass],
     depth:[stages.depth],
     atmosphere:[stages.atmosphere],

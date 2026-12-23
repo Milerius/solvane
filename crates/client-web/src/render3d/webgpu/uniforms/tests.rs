@@ -73,6 +73,7 @@ fn day_and_night_match_gl_camera_and_shadow_with_only_depth_remapped() {
         let view = Frustum::new(s.camera.view_proj(1.6));
         let light = FrameLight::new(&s, 8., Shadow::matrix(&s), view.vp);
         let frame = FrameUniforms::new(FrameView {
+            spells: &[],
             state: &s,
             view: &view,
             light: &light,
@@ -112,6 +113,7 @@ fn two_padded_arena_layers_and_reduced_motion_are_preserved() {
     let view = Frustum::new(s.camera.view_proj(1.6));
     let light = FrameLight::new(&s, 0., Shadow::matrix(&s), view.vp);
     let frame = FrameUniforms::new(FrameView {
+        spells: &[],
         state: &s,
         view: &view,
         light: &light,

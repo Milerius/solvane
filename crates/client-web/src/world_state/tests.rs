@@ -201,6 +201,7 @@ mod combat;
 mod crowd;
 mod discovery;
 mod ecology;
+mod elemental;
 mod entities;
 mod juice;
 mod peers;

@@ -38,3 +38,8 @@ fn pollen_fs(input: FxPixel) -> @location(0) vec4<f32> {
     let a=exp(-5.4*dot(input.uv,input.uv))*input.glow*(1.0-atmosphere().rain);
     return vec4<f32>(input.tint_kind.xyz*a,a);
 }
+
+@fragment
+fn spell_hdr(input: SpellPixel, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    return premultiply(spell_color(input,front));
+}
