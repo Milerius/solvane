@@ -6,6 +6,37 @@ use kernel::{AccountId, CharId};
 use sim_core::{CRYPT_REHEARSAL, SILENT_CRYPT, dawnbreak_map as isle};
 
 impl FreeWorldActor {
+    /// Reading a page uses the same reach as every other story prop.
+    pub(super) fn stands_at(
+        &mut self,
+        owner: AccountId,
+        epoch: u64,
+        saved: CharId,
+        sites: &[(kernel::SpaceId, (i32, i32))],
+    ) -> bool {
+        let Ok(id) = super::live_character(saved) else {
+            return false;
+        };
+        let joined = self
+            .sessions
+            .values()
+            .any(|s| s.character == Some(id) && s.owner == Some(owner) && s.epoch == epoch);
+        let tick = self.world.resource::<sim_core::FreeWorldClock>().tick;
+        joined
+            && sim_core::player_state(&mut self.world, id).is_some_and(|p| {
+                sites.iter().any(|&(space, at)| {
+                    p.space == space
+                        && sim_core::story_in_reach(
+                            space,
+                            at,
+                            p.pos,
+                            tick,
+                            sim_core::STORY_GRACE_MM,
+                        )
+                })
+            })
+    }
+
     pub(super) async fn craft(
         &mut self,
         owner: AccountId,

@@ -60,7 +60,7 @@ hp = 42
 follower_hp = 42
 ai_archetype = "Pursuer"
 lore = "The mute cloister holds a note the Broken Chorus could never finish."
-drop_ids = []
+drop_ids = [12]
 spells = [
   { ap_cost = 1, effect = "Strikes from its starting tile. Break line of sight to avoid the pulse.", element = "Neutral", is_boss_mechanic = false, name = "Mute Pulse", power = 6, range = "1-2" },
   { ap_cost = 0, effect = "Holds its ground even when no hero is in reach. Use the ring to practice positioning.", element = "Stance", is_boss_mechanic = false, name = "Resonant Phase", power = 0, range = "Self" },
@@ -92,7 +92,7 @@ hp = 62
 follower_hp = 62
 ai_archetype = "Controller"
 lore = "Roots carry a splinter of the Broken Chorus from the grove to the canopy."
-drop_ids = []
+drop_ids = [13]
 spells = [
   { ap_cost = 1, effect = "Strikes from a fixed position. Stay outside five tiles or behind cover.", element = "Neutral", is_boss_mechanic = false, name = "Root Lance", power = 12, range = "1-5" },
   { ap_cost = 0, effect = "On hit, roots and wets the target or consumes Wet to weaken it. Pushes or pulls one tile.", element = "Control", is_boss_mechanic = false, name = "Tangled Roots", power = 1, range = "1-5" },
@@ -108,7 +108,7 @@ hp = 92
 follower_hp = 92
 ai_archetype = "Protector"
 lore = "Roots carry a splinter of the Broken Chorus from the grove to the canopy."
-drop_ids = []
+drop_ids = [14]
 spells = [
   { ap_cost = 1, effect = "Attacks a visible hero when it has no wounded ally to protect.", element = "Neutral", is_boss_mechanic = false, name = "Briar Bash", power = 15, range = "1-2" },
   { ap_cost = 1, effect = "Shields a wounded, unshielded ally. Prefers to stand between the ally and a hero.", element = "Guard", is_boss_mechanic = false, name = "Bark Guard", power = 18, range = "1-2" },
@@ -140,7 +140,7 @@ hp = 84
 follower_hp = 84
 ai_archetype = "Pursuer"
 lore = "Meadow bells taught the first pack to track the missing beat of the Broken Chorus."
-drop_ids = []
+drop_ids = [15]
 spells = [
   { ap_cost = 1, effect = "Closes in for a directional hit. Keep your back away from the pack.", element = "Neutral", is_boss_mechanic = false, name = "Wild Fang", power = 16, range = "1" },
   { ap_cost = 0, effect = "Spends MP to approach a clear attack tile. Prefers a rear strike over a frontal hit.", element = "Movement", is_boss_mechanic = false, name = "Hunting Rush", power = 0, range = "Self" },
@@ -156,7 +156,7 @@ hp = 88
 follower_hp = 88
 ai_archetype = "Protector"
 lore = "Meadow bells taught the first pack to track the missing beat of the Broken Chorus."
-drop_ids = []
+drop_ids = [16]
 spells = [
   { ap_cost = 1, effect = "Attacks a visible hero when it has no wounded ally to protect.", element = "Neutral", is_boss_mechanic = false, name = "Chalk Crush", power = 14, range = "1" },
   { ap_cost = 1, effect = "Shields a wounded, unshielded ally. Prefers to stand between the ally and a hero.", element = "Guard", is_boss_mechanic = false, name = "Shell Guard", power = 18, range = "1-2" },
@@ -172,7 +172,7 @@ hp = 105
 follower_hp = 105
 ai_archetype = "Protector"
 lore = "The mute cloister holds a note the Broken Chorus could never finish."
-drop_ids = []
+drop_ids = [17]
 spells = [
   { ap_cost = 1, effect = "Attacks a visible hero when it has no wounded ally to protect.", element = "Neutral", is_boss_mechanic = false, name = "Cloister Toll", power = 18, range = "1-3" },
   { ap_cost = 1, effect = "Shields a wounded, unshielded ally. Prefers to stand between the ally and a hero.", element = "Guard", is_boss_mechanic = false, name = "Stone Ward", power = 18, range = "1-2" },
@@ -222,7 +222,7 @@ hp = 72
 follower_hp = 72
 ai_archetype = "Protector"
 lore = "The Archon wound its sentries to keep time after the Broken Chorus fell silent."
-drop_ids = []
+drop_ids = [18]
 spells = [
   { ap_cost = 1, effect = "Attacks a visible hero when it has no wounded ally to protect.", element = "Neutral", is_boss_mechanic = false, name = "Bronze Toll", power = 18, range = "1-3" },
   { ap_cost = 1, effect = "Shields a wounded, unshielded ally. Prefers to stand between the ally and a hero.", element = "Guard", is_boss_mechanic = false, name = "Bronze Ward", power = 18, range = "1-2" },
@@ -238,7 +238,7 @@ hp = 82
 follower_hp = 82
 ai_archetype = "Controller"
 lore = "At low tide, the reef repeats the drowned voices of the Broken Chorus."
-drop_ids = []
+drop_ids = [19]
 spells = [
   { ap_cost = 1, effect = "Hits a visible hero and controls the survivor's position.", element = "Neutral", is_boss_mechanic = false, name = "Riptide", power = 17, range = "1-3" },
   { ap_cost = 0, effect = "On hit, roots and wets the target or consumes Wet to weaken it. Pushes or pulls one tile.", element = "Control", is_boss_mechanic = false, name = "Undertow", power = 1, range = "1-3" },
@@ -254,7 +254,7 @@ hp = 68
 follower_hp = 68
 ai_archetype = "Pursuer"
 lore = "Roots carry a splinter of the Broken Chorus from the grove to the canopy."
-drop_ids = []
+drop_ids = [20]
 spells = [
   { ap_cost = 1, effect = "Closes in for a directional hit. Keep your back away from the pack.", element = "Neutral", is_boss_mechanic = false, name = "Thorn Pounce", power = 16, range = "1" },
   { ap_cost = 0, effect = "Spends MP to approach a clear attack tile. Prefers a rear strike over a frontal hit.", element = "Movement", is_boss_mechanic = false, name = "Flanking Hunt", power = 0, range = "Self" },
@@ -270,7 +270,7 @@ hp = 48
 follower_hp = 48
 ai_archetype = "Skirmisher"
 lore = "The Archon wound its sentries to keep time after the Broken Chorus fell silent."
-drop_ids = []
+drop_ids = [21]
 spells = [
   { ap_cost = 1, effect = "Fires along a clear line. Prefers to shoot before moving.", element = "Neutral", is_boss_mechanic = false, name = "Overtone", power = 13, range = "1-4" },
   { ap_cost = 0, effect = "Spends remaining MP after firing to retreat toward maximum range.", element = "Movement", is_boss_mechanic = false, name = "Reverberation", power = 0, range = "Self" },

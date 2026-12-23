@@ -1,0 +1,1090 @@
+{
+ "ui": {
+  "chest": "Cofre de logros",
+  "chest_waiting": "Cofre de logros. Esperando: {n}",
+  "chest_empty": "No hay nada esperando. La tapa está cerrada.",
+  "claim": "Cobrar",
+  "claim_one": "Cobrar {name}",
+  "claim_all": "Cobrar todo",
+  "claiming": "Haciendo cuentas…",
+  "claimed": "Cobrado",
+  "close": "Cerrar",
+  "retry": "Probar otra vez",
+  "claim_failed": "No se pudo saldar el cofre. No se ha perdido nada.",
+  "offline": "Vuelve a conectarte para actualizar tus logros.",
+  "paid": "{names} · +{xp} XP · +{sunmarks} Marcas solares",
+  "count": "{n} confirmados",
+  "open_ledger": "Abrir logros",
+  "new_success": "Logro conseguido",
+  "points": "{n} pts",
+  "xp": "+{n} XP",
+  "sunmarks": "+{n} Marcas solares",
+  "title": "Título",
+  "ornament": "Ornamento",
+  "hat": "Sombrero",
+  "keepsake": "Te lo hemos guardado",
+  "milestone": "Hito de {n} puntos",
+  "successes": "Logros",
+  "total": "{n} Puntos de Logro",
+  "ladder": "Escalera de Puntos de Logro",
+  "next_rung": "{n} puntos para el siguiente hito",
+  "top_rung": "Todos los hitos alcanzados",
+  "unclaimed": "Sin cobrar",
+  "locked": "En curso",
+  "later": "Más adelante en el camino",
+  "later_note": "Este tramo del camino aún no está abierto.",
+  "category": "Categorías de logros",
+  "filter": "Filtrar por progreso",
+  "no_match": "Aquí no hay nada. Prueba otro nombre o quita los filtros.",
+  "loading": "Abriendo el libro de cuentas…",
+  "unavailable": "Progreso no disponible. Actualiza antes de cobrar.",
+  "refresh": "Actualizar logros",
+  "wardrobe": "Ropero de prestigio",
+  "wear": "Ponerse",
+  "take_off": "Quitarse",
+  "worn": "Puesto",
+  "wear_name": "Ponerse {name}",
+  "none_worn": "No llevas nada puesto",
+  "source": "De {name}",
+  "source_errand": "De un recado terminado",
+  "wardrobe_failed": "No se ha podido cambiar.",
+  "wardrobe_done": "Puesto: {name}",
+  "wardrobe_off": "Quitado",
+  "preview": "Tu placa de nombre",
+  "titles": "Títulos",
+  "ornaments": "Ornamentos",
+  "hats": "Sombreros de Trivet",
+  "grimoire": "Saber y grimorio",
+  "shelves": "Estantes",
+  "cases": "Vitrinas del ala oeste",
+  "chronicles": "Crónicas",
+  "orders": "Las Órdenes",
+  "notices": "Cajón de avisos",
+  "cast": "Expedientes del reparto",
+  "case": "Vitrina {name}",
+  "found": "{n} de {total} encontrados",
+  "unread": "Aún sin encontrar",
+  "file": "Archivar esta página",
+  "filed": "Archivada en el Grimorio",
+  "lore_locked": "Tu camino aún no ha llegado a esta página.",
+  "lore_too_far": "Ponte en su sitio para archivar esta página.",
+  "lore_failed": "No se pudo archivar la página. Prueba otra vez.",
+  "turn_over": "Dale la vuelta a la página",
+  "turn_back": "Devuélvela a su sitio",
+  "rail": "DALE LA VUELTA A LA PÁGINA",
+  "rail_label": "Letras doradas en el riel del estante",
+  "rail_blank": "Quince ganchos dorados. Las letras llegan con las hojas.",
+  "register": "El Registro del Gremio",
+  "reverse": "En el reverso hay una hoja de horas. Abajo, una casilla está casi agujereada de tanto que alguien intentó firmar desde debajo. Baja la hoja al escritorio. Se levanta un pequeño bulto y deja la marca perfectamente legible de una rodilla. Pon la silla al otro lado. La rodilla se corre para hacerte sitio.",
+  "scrolls": "Pergaminos de campo",
+  "tomes": "Tomos de testigos",
+  "missing_page": "Solo la costura. Esta hoja no ha llegado.",
+  "eras": "Tomos de las Eras",
+  "frontier": "Pergaminos de expedición",
+  "page": "Página {n}",
+  "next": "Página siguiente",
+  "previous": "Página anterior",
+  "english_only": "Esta página todavía está en inglés.",
+  "vow": "Voto",
+  "brag": "Alarde",
+  "grudge": "Queja",
+  "on_leave": "Cerrado con broche. Esta Orden está de permiso.",
+  "signed": "Firmado",
+  "where": "Se encuentra en",
+  "unrecorded": "Mano sin registrar",
+  "experts": "Opiniones de expertos",
+  "expert_blank": "Aún no se lo has preguntado.",
+  "holds": "Sosteniendo: {name}",
+  "read": "Leer",
+  "read_at": "Leído · {name}",
+  "reading": "Leyendo",
+  "scoreboard": "Marcador de la rivalidad entre Órdenes",
+  "scoreboard_note": "Cuelga tu clavija en el lado que quieras. No se paga nada. Tus clavijas se quedan en este dispositivo.",
+  "your_peg": "Tu clavija",
+  "pan": "Una sartén muy limpia cuelga de su propio clavo entre las dos columnas. Las dos Órdenes la consideran una prueba.",
+  "go_to": "Abrir {name}"
+ },
+ "places": {
+  "ring_rail": "Riel del anillo",
+  "forge_lid": "Tapa de la forja",
+  "sky_pier": "Muelle del Puerto Celeste",
+  "bridge_yard": "Riel del patio del puente",
+  "map_table": "Mesa de mapas",
+  "case_a": "Biblioteca, vitrina A",
+  "case_b": "Biblioteca, vitrina B",
+  "case_c": "Biblioteca, vitrina C",
+  "case_d": "Biblioteca, vitrina D",
+  "case_e": "Biblioteca, vitrina E",
+  "lectern": "Atril del Coro Quebrado",
+  "order_alcove": "Rincón de las Órdenes",
+  "expedition_table": "Mesa de expediciones del sur",
+  "wax_case": "Vitrina de fundas de cera",
+  "notices_drawer": "Cajón de avisos",
+  "kitchen_hatch": "Ventanilla de la cocina"
+ },
+ "categories": {
+  "all": "Todo",
+  "dungeons": "Mazmorras y estelas talladas",
+  "chronicles": "Crónicas y cenas",
+  "bestiary": "Familias y archimonstruos",
+  "library": "Biblioteca y exploración",
+  "professions": "Oficios y panoplias",
+  "civic": "Civismo y gracia diaria"
+ },
+ "successes": {
+  "crypt": {
+   "name": "Cripta silenciosa",
+   "description": "Despeja las tres cámaras de la Cripta."
+  },
+  "belfry": {
+   "name": "Arconte del Campanario",
+   "description": "Derrota al Arconte de las campanas."
+  },
+  "resonance": {
+   "name": "Resonancia perfecta",
+   "description": "Completa un descenso de nivel 3."
+  },
+  "vault1_dole": {
+   "name": "La medida justa",
+   "description": "Despeja la Bodega de Raíces y endereza la balanza."
+  },
+  "vault2_ladle": {
+   "name": "Seis cucharones, rasos",
+   "description": "Despeja la Cripta de la Campana Hundida."
+  },
+  "vault3_trestle": {
+   "name": "Cuidado con los brotes",
+   "description": "Despeja la bóveda bajo la Aguja Exterior."
+  },
+  "frontier_dungeons_clear": {
+   "name": "Seis puertas más allá",
+   "description": "Despeja una vez cada una de las seis grandes salas de las rutas lejanas."
+  },
+  "tactical_clean_sweeps": {
+   "name": "Ni una marca en el suelo",
+   "description": "Despeja el Campanario y la Cripta sin recibir ningún golpe avisado."
+  },
+  "stele_crypt_1": {
+   "name": "Escalones de limo",
+   "description": "Acepta la talla de la primera sala de la Cripta y gana."
+  },
+  "stele_crypt_2": {
+   "name": "Sala de los contrapesos",
+   "description": "Acepta la talla de la segunda sala de la Cripta y gana."
+  },
+  "stele_crypt_3": {
+   "name": "Campana floja",
+   "description": "Acepta la talla de la tercera sala de la Cripta y gana."
+  },
+  "stele_belfry_1": {
+   "name": "Nave de los navegantes",
+   "description": "Acepta la talla de la primera sala del Campanario y gana."
+  },
+  "stele_belfry_2": {
+   "name": "Galería del péndulo",
+   "description": "Acepta la talla de la segunda sala del Campanario y gana."
+  },
+  "stele_belfry_3": {
+   "name": "Corona de la aguja",
+   "description": "Acepta la talla de la tercera sala del Campanario y gana."
+  },
+  "stele_citadel_1": {
+   "name": "Casa sobre patines",
+   "description": "Acepta la talla de la primera sala de la Ciudadela de Hielo y gana."
+  },
+  "stele_citadel_2": {
+   "name": "Campana boca abajo",
+   "description": "Acepta la talla de la segunda sala de la Ciudadela de Hielo y gana."
+  },
+  "stele_citadel_3": {
+   "name": "Patio de los Nueve Tirones",
+   "description": "Acepta la talla de la tercera sala de la Ciudadela de Hielo y gana."
+  },
+  "stele_pagoda_1": {
+   "name": "Aleros de cuatro climas",
+   "description": "Acepta la talla de la primera sala de la Pagoda y gana."
+  },
+  "stele_pagoda_2": {
+   "name": "La sala escrita de lado",
+   "description": "Acepta la talla de la segunda sala de la Pagoda y gana."
+  },
+  "stele_pagoda_3": {
+   "name": "La Gran Lista",
+   "description": "Acepta la talla de la tercera sala de la Pagoda y gana."
+  },
+  "meta_crypt_steles": {
+   "name": "Letra callada",
+   "description": "Termina las tres tallas de la Cripta."
+  },
+  "meta_belfry_steles": {
+   "name": "Cada costura en su sitio",
+   "description": "Despeja un Campanario de nivel 3 y termina sus tres tallas."
+  },
+  "meta_vault3_steles": {
+   "name": "Leído a la luz de las luciérnagas",
+   "description": "Termina las tres tallas bajo la Aguja Exterior."
+  },
+  "meta_school_steles": {
+   "name": "Presente, al final",
+   "description": "Termina las tres tallas de la Escuela a la Deriva."
+  },
+  "meta_pagoda_steles": {
+   "name": "Lámpara en la ventana",
+   "description": "Termina las tres tallas de la Pagoda."
+  },
+  "meta_citadel_steles": {
+   "name": "Manos frías, buena copia",
+   "description": "Termina las tres tallas de la Ciudadela de Hielo y la apuesta del Patio de los Zapatos."
+  },
+  "prologue": {
+   "name": "Licencia del Esquife del Alba",
+   "description": "Termina el prólogo de Dawnbreak."
+  },
+  "errands": {
+   "name": "Manos que ayudan",
+   "description": "Completa cinco recados secundarios."
+  },
+  "act1": {
+   "name": "Tercer golpe en la puerta",
+   "description": "Termina la Crónica del continente hasta Q3.1."
+  },
+  "initiate_charm": {
+   "name": "Un compás propio",
+   "description": "Forja el Amuleto de Iniciado en Tu Propia Respuesta."
+  },
+  "valdoria_careful": {
+   "name": "Trátese con cuidado",
+   "description": "Termina la primera historia secundaria del camino de Valdoria."
+  },
+  "waterline_sailed": {
+   "name": "Sobre la línea de flotación",
+   "description": "Navega la Línea de Flotación."
+  },
+  "low_ring_rubbings": {
+   "name": "Cuatro lámparas, en cualquier orden",
+   "description": "Saca un calco en cada santuario del Anillo Bajo."
+  },
+  "ice_print_home": {
+   "name": "Dirección del remitente",
+   "description": "Lleva la huella de hielo a la casa a la que pertenece."
+  },
+  "great_roll_settled": {
+   "name": "Pasando lista",
+   "description": "Resuelve la Gran Lista."
+  },
+  "five_suppers_1_to_4": {
+   "name": "Pasa el pan",
+   "description": "Comparte las cuatro primeras cenas en la mesa de caballetes."
+  },
+  "five_suppers_5": {
+   "name": "Un último cubierto",
+   "description": "Comparte la quinta cena."
+  },
+  "comfort_lifted_needle": {
+   "name": "Déjalo reposar",
+   "description": "Haz la novena travesía."
+  },
+  "sunday_hand_supper": {
+   "name": "Fuera del fuego",
+   "description": "Termina el capítulo trece de la Crónica."
+  },
+  "six_shards_cast_order": {
+   "name": "En el orden correcto",
+   "description": "Lanza los seis fragmentos."
+  },
+  "first_watch_complete": {
+   "name": "Primera guardia",
+   "description": "Termina la Crónica y haz una guardia."
+  },
+  "meta_valdoria": {
+   "name": "Valdoria, de punta a punta",
+   "description": "Termina el camino de Valdoria y todas las historias secundarias que lo acompañan."
+  },
+  "meta_solmere_aethelwood": {
+   "name": "Marea y madera",
+   "description": "Termina las historias secundarias y las bóvedas de Solmere y Aethelwood."
+  },
+  "meta_frostspire_cinderreach": {
+   "name": "Hielo y ascuas",
+   "description": "Termina las historias secundarias y las salas de Frostspire y Cinderreach."
+  },
+  "meta_four_lantern_mistveil": {
+   "name": "Lámpara y nube",
+   "description": "Termina las historias secundarias y las salas de las Islas de los Cuatro Faroles y Mistveil."
+  },
+  "meta_seven_tolls": {
+   "name": "El camino largo a casa",
+   "description": "Termina los cinco Actos y las cinco cenas."
+  },
+  "group": {
+   "name": "A coro",
+   "description": "Gana junto a otro héroe."
+  },
+  "backstab": {
+   "name": "Por la espalda",
+   "description": "Asesta un golpe por la espalda y gana el combate."
+  },
+  "challenges": {
+   "name": "Tres desafíos",
+   "description": "Gana tres combates con sus objetivos cumplidos."
+  },
+  "archmonster": {
+   "name": "Caza de archimonstruos",
+   "description": "Derrota a un campeón dorado con nombre."
+  },
+  "sun_meadow": {
+   "name": "Familia completa: parientes del Prado del Sol",
+   "description": "Derrota a todas las especies del Prado del Sol."
+  },
+  "briar_thorn": {
+   "name": "Familia completa: camada de zarzas y espinas",
+   "description": "Derrota a todas las especies de zarzas y espinas."
+  },
+  "hollow": {
+   "name": "Familia completa: ecos huecos de campana",
+   "description": "Derrota a todas las especies de Ecos Huecos."
+  },
+  "clockwork": {
+   "name": "Familia completa: guardianes de relojería del Campanario",
+   "description": "Derrota a todas las especies de relojería."
+  },
+  "salt_reef": {
+   "name": "Familia completa: acechadores del arrecife salado",
+   "description": "Derrota a todas las especies del arrecife salado."
+  },
+  "gearwolves": {
+   "name": "Familia completa: lobos de engranaje helados",
+   "description": "Derrota a todas las especies de lobos de engranaje."
+  },
+  "ink_spirits": {
+   "name": "Familia completa: espíritus de tinta de los Cuatro Faroles",
+   "description": "Derrota a todas las especies de espíritus de tinta."
+  },
+  "alchimeras": {
+   "name": "Familia completa: alquimeras del arrecife cantor",
+   "description": "Derrota a todas las especies de alquimeras."
+  },
+  "kiln_and_shift": {
+   "name": "Familia completa: horno y turno de noche",
+   "description": "Derrota a todas las especies de los Descarriados de Cinderreach y del Turno de Noche."
+  },
+  "meta_trivet_experts": {
+   "name": "Una segunda opinión, nueve veces",
+   "description": "Pregunta a nueve expertos qué es Trivet."
+  },
+  "meta_all_families": {
+   "name": "Diez hogares",
+   "description": "Completa las diez familias del cuaderno de campo."
+  },
+  "meta_all_archmonsters": {
+   "name": "Diez sombras tardías",
+   "description": "Derrota a los diez campeones dorados con nombre."
+  },
+  "districts": {
+   "name": "Siete campanas",
+   "description": "Visita un lugar destacado en cada distrito de Dawnbreak."
+  },
+  "valdoria": {
+   "name": "Primeros pasos",
+   "description": "Llega a Valdoria."
+  },
+  "solmere": {
+   "name": "Sal en el viento",
+   "description": "Llega a Solmere."
+  },
+  "aethelwood": {
+   "name": "Bajo las copas",
+   "description": "Llega a Aethelwood."
+  },
+  "skiff": {
+   "name": "Viajes por el cielo",
+   "description": "Viaja al continente en el Esquife del Alba."
+  },
+  "frontier_landings": {
+   "name": "Cinco puertos",
+   "description": "Desembarca una vez en cada una de las cinco rutas lejanas."
+  },
+  "kitchen_yard_notices": {
+   "name": "Cocina y patio",
+   "description": "Reúne los nueve avisos para el cajón."
+  },
+  "field_scrolls_and_tomes": {
+   "name": "Otra persona lo vio",
+   "description": "Reúne cuatro pergaminos de campo y los dos tomos de testigos."
+  },
+  "chronicle_tomes_read": {
+   "name": "Dos manos, cuatro libros",
+   "description": "Abre los cuatro Tomos de las Eras en el Atril del Coro Quebrado."
+  },
+  "meta_order_codices": {
+   "name": "Ocho márgenes rivales",
+   "description": "Abre seis códices de las Órdenes y examina las dos cubiertas con broche."
+  },
+  "meta_fifteen_leaves": {
+   "name": "Quince hojas",
+   "description": "Reúne todas las hojas de la guardia tardía y mira las dos caras."
+  },
+  "meta_library_complete": {
+   "name": "El estante entero",
+   "description": "Completa las hojas, los Tomos de las Eras y los códices."
+  },
+  "harvester": {
+   "name": "Cosecha con oficio",
+   "description": "Alcanza el nivel cinco de Recolector."
+  },
+  "crafts": {
+   "name": "Cara conocida del taller",
+   "description": "Completa cinco encargos de taller."
+  },
+  "panoply": {
+   "name": "Panoplia de 3 piezas",
+   "description": "Equipa tres piezas distintas de un mismo conjunto."
+  },
+  "compass_commissioned_or_forged": {
+   "name": "Hacia dónde queda abajo",
+   "description": "Forja o encarga una Brújula de Resonancia."
+  },
+  "hull_plate_forged": {
+   "name": "Casco calentito",
+   "description": "Forja una Placa de Casco de Núcleo Solar."
+  },
+  "full_panoply_equipped": {
+   "name": "De punta en blanco",
+   "description": "Viste una Panoplia completa."
+  },
+  "workshop_artisan": {
+   "name": "Conocido en cada banco",
+   "description": "Fabrica en todas las estaciones de taller."
+  },
+  "meta_panoply_wardrobe": {
+   "name": "Cuatro buenos abrigos",
+   "description": "Completa cuatro Panoplias regionales."
+  },
+  "dry_sling_home": {
+   "name": "Devuelta en seco",
+   "description": "Devuelve en buen estado la eslinga de rescate de la cuadrilla del puente."
+  },
+  "desk_three_panes": {
+   "name": "Tres cristales, sin cuarta palanca",
+   "description": "Prueba cada posición del viejo escritorio."
+  },
+  "cabbage_test_five": {
+   "name": "Un consejo sensato",
+   "description": "Prueba cinco herrajes viejos como lo haría un campanero."
+  },
+  "hearing_empty_chair": {
+   "name": "Buscar asiento para la audiencia",
+   "description": "Asegúrate de que todos puedan sentarse en la audiencia."
+  },
+  "comfort_no_answer": {
+   "name": "¿Qué te apetece?",
+   "description": "Hazle una pregunta sencilla a alguien que siempre ayuda."
+  },
+  "all_three_feet_down": {
+   "name": "Una superficie nivelada",
+   "description": "Quédate toda una guardia tranquila."
+  },
+  "meta_less_comb": {
+   "name": "Una velada musical",
+   "description": "Termina cuatro historias secundarias que no gustaron a la crítica."
+  },
+  "meta_everyday_grace": {
+   "name": "Pequeños arreglos",
+   "description": "Completa cuatro de las bondades cotidianas de este libro de cuentas."
+  }
+ },
+ "titles": {
+  "isle_cartographer": "Cartografía de las islas",
+  "skyfarer": "Viajes por el cielo",
+  "good_neighbor": "Buena vecindad",
+  "hand_under_the_bell": "La mano bajo la campana",
+  "shadowstep": "Paso sombrío",
+  "gilded_hunter": "Caza dorada",
+  "keeper_of_silence": "Custodia del silencio",
+  "chimebreaker": "Rompecarillones",
+  "resonant": "En resonancia",
+  "outfitter": "Buen equipamiento",
+  "road_sleeper": "Sueños de camino",
+  "half_a_beat_late": "Medio compás tarde",
+  "found_the_other_glove": "Apareció el otro guante",
+  "four_tacks_one_cabbage": "Cuatro tachuelas, un repollo",
+  "half_the_bridge": "La mitad del puente",
+  "in_time_to_dry_the_spoons": "A tiempo de secar las cucharas",
+  "left_a_gap_for_the_goat": "Un hueco para la cabra",
+  "known_in_three_kitchens": "Cara conocida en tres cocinas",
+  "up_for_the_small_cracks": "En pie por las grietas pequeñas",
+  "absent_with_permission": "Ausente, con permiso",
+  "walks_the_stove": "Pasea por el fogón",
+  "population_one": "Población: uno",
+  "load_bearing": "Muro de carga",
+  "mind_the_other_shadow": "Ojo con la otra sombra",
+  "three_centuries_overdue": "Tres siglos de retraso",
+  "kept_it_hot": "Lo mantuvo caliente",
+  "brought_a_chair": "Trajo una silla",
+  "takes_the_late_watch": "Se queda la guardia tardía",
+  "could_do_with_less_comb": "Le sobra un poco de peine",
+  "off_duty": "Fuera de servicio"
+ },
+ "ornaments": {
+  "second_leaf": {
+   "name": "La segunda hoja",
+   "subtitle": "Laurel de latón de Dawnbreak",
+   "description": "Dos brotes al amanecer sobre pergamino calizo. El segundo se abre un compás tarde."
+  },
+  "wet_step": {
+   "name": "Ojo, suelo mojado",
+   "subtitle": "Blasón del puente de Valdoria",
+   "description": "Una clave soleada, dos mazos cruzados y una gota que siempre está a punto de caer."
+  },
+  "six_seams": {
+   "name": "Seis costuras",
+   "subtitle": "Blasón de resonancia del Campanario",
+   "description": "Una campana partida en un engaste dentado, entre dos péndulos. Debajo cuelga un diapasón."
+  },
+  "one_more_place": {
+   "name": "Un sitio más",
+   "subtitle": "Arco de coral de Solmere",
+   "description": "Un hastial sumergido, coral festoneado y un cuenco pequeño reservado para quien llegue tarde."
+  },
+  "goats_share": {
+   "name": "La parte de la cabra",
+   "subtitle": "Corona de injertos de Aethelwood",
+   "description": "Tres brotes de manzano sobre corteza de duramen. Algo ya se ha comido el tercero."
+  },
+  "room_to_sign": {
+   "name": "Sitio para firmar",
+   "subtitle": "Filigrana de tinta de los Cuatro Faroles",
+   "description": "Dos lámparas cuadradas y una pincelada abierta. Tu nombre va en el hueco."
+  },
+  "ninth_tooth": {
+   "name": "El noveno diente",
+   "subtitle": "Blasón de hielo de Frostspire",
+   "description": "Una campana de hielo claro boca abajo sobre patines de trineo, y un diente de leche de latón, calentito."
+  },
+  "somebodys_laundry": {
+   "name": "La colada de alguien",
+   "subtitle": "Cinta de basalto de Cinderreach",
+   "description": "Basalto oscuro, una chimenea humeante y una camisa blanca y seca. No es tuya."
+  },
+  "harbor_dues": {
+   "name": "Tasas de puerto",
+   "subtitle": "Blasón del observatorio de Mistveil",
+   "description": "Un taburete muy pequeño, dos banderines al viento y un par de calcetines tendidos con pinzas."
+  },
+  "fine_outstanding": {
+   "name": "Multa pendiente",
+   "subtitle": "Folio con sello de cera del reverso",
+   "description": "Un registro abierto, dos plumas de zarza, un sello roto y un volante de fecha que nadie ha atendido."
+  },
+  "half_a_step_behind": {
+   "name": "Medio paso por detrás",
+   "subtitle": "Guirnalda dorada de armónicos",
+   "description": "Dos halos sobre obsidiana y oro. El segundo llega un momento después del primero."
+  },
+  "cup_under_the_table": {
+   "name": "La taza bajo la mesa",
+   "subtitle": "Soberano del Séptimo Tañido",
+   "description": "Un arco de nácar con bisagras de coral y, debajo, una taza rajada colgando boca abajo."
+  },
+  "trivet_three_foot": {
+   "name": "Blasón de tres patas de Trivet",
+   "subtitle": "Blasón de expediente",
+   "description": "Cinta de concha de taza, una tapa de perla ladeada, papeles falsificados a modo de alas y un pie en el aire."
+  },
+  "comfort_wax_seal": {
+   "name": "Sello de cera levantado",
+   "subtitle": "Blasón de expediente",
+   "description": "Pizarra y cera carmesí con un mordisco en media luna, bajo una aguja que alguien ha levantado."
+  }
+ },
+ "trivet_hats": {
+  "thimble": {
+   "name": "Dedal",
+   "card": "Demasiado pequeño para ser un sombrero. No se te ocurre nadie con una cabeza de ese tamaño."
+  },
+  "acorn_cap": {
+   "name": "Capuchón de bellota",
+   "card": "Le queda como si hubiera crecido ahí. La ardilla ha presentado un recurso y asiste en persona."
+  },
+  "cork": {
+   "name": "Corcho",
+   "card": "No deja entrar la lluvia. Tampoco deja salir a Trivet, así que deja una rendija si lo ves preocupado."
+  },
+  "teapot_lid": {
+   "name": "Tapa de tetera",
+   "card": "En algún lugar del Puerto Celeste, alguien que lleva una posada sostiene una tetera y te mira muy fijamente."
+  },
+  "captains_mustache": {
+   "name": "El segundo mejor bigote del Capitán",
+   "card": "El Capitán dice que es solo un préstamo. Lo dice bajito y a través de una bufanda."
+  }
+ },
+ "keepsakes": {
+  "apprentice_shawl": "Chal de aprendiz de la Tinta Solar",
+  "your_own_answer": "Tu Propia Respuesta",
+  "six_seam_skins": "Apariencias de armas de campanero Seis Costuras",
+  "boatful_of_stars": "Una barca llena de estrellas",
+  "loose_day_coat": "El abrigo de día libre del Guardián y la silla de dos faroles"
+ },
+ "docs": {
+  "L01": {
+   "title": "Tercer diente",
+   "place": "Riel del anillo, bajo la campana de latón",
+   "hint": "Dawnbreak. Pasa la mano por el riel del anillo.",
+   "pages": [
+    {
+     "text": "Un cachorro campana pagó su tercer diente por una Capa de Guardián. Antes de que anotara la venta, volvió a por el diente. Lo dejamos en una huella de su pata."
+    }
+   ]
+  },
+  "L02": {
+   "title": "Bajo el delantal",
+   "place": "Tapa de la forja, por el dorso pulido",
+   "hint": "Dawnbreak. Mira el dorso de la tapa de la forja.",
+   "pages": [
+    {
+     "text": "Si se pierde una aguja, barre el suelo con un imán. Si se pierde una aprendiza, levanta el delantal de su percha. Si está llorando, vuelve a colgarlo y siéntate a su lado."
+    }
+   ]
+  },
+  "L03": {
+   "title": "Recibos por la lluvia",
+   "place": "Tambor seco del Campanario",
+   "hint": "Valdoria. Junto al riel de Kip, cuando el Campanario tenga su relevo.",
+   "pages": [
+    {
+     "text": "Entregado un cuadrado de lona para que no se moje el hombre de debajo de la rueda. Devuelto sin usar. Entregado otra vez para su perro. Devuelto con pelos por los dos lados. El invierno que viene, mandad dos cuadrados."
+    }
+   ]
+  },
+  "L04": {
+   "title": "Nombres en tiza",
+   "place": "Dorso de la balanza de la Bodega de Raíces",
+   "hint": "Valdoria. En algún sitio fresco, donde se guarda la semilla.",
+   "pages": [
+    {
+     "text": "Quieren una copia en limpio de los nombres de todos los que se comieron la última semilla. La pared húmeda me los ha pasado todos a la manga. Volveré a casa bajo la lluvia."
+    }
+   ]
+  },
+  "L05": {
+   "title": "La medida de la cocina",
+   "place": "Alféizar de la Cripta de la Campana Hundida",
+   "hint": "Solmere. Por debajo de la línea de la marea.",
+   "pages": [
+    {
+     "text": "Seis cucharones para una piloto que cruzó los bajíos a pie. Cinco si fue montada. Si viene también su madre, siéntalas en cuartos separados y dile a cada una que la otra se tomó seis."
+    }
+   ]
+  },
+  "L06": {
+   "title": "Media escalera",
+   "place": "Piedra de la Aguja Exterior",
+   "hint": "Aethelwood. Bien alto y al aire libre.",
+   "pages": [
+    {
+     "text": "Padre cultivó la escalera de abajo. Mi hermana, la de arriba. Él medía seis pies. Ella tenía mal una rodilla. Cuando bajes a oscuras, sabrás exactamente dónde se juntaron."
+    }
+   ]
+  },
+  "L07": {
+   "title": "Invierno vacío",
+   "place": "Dentro de la campana del glaciar",
+   "hint": "Allí donde suene el hielo.",
+   "pages": [
+    {
+     "text": "Doce inviernos secamos los arneses en la puerta. El decimotercero, la puerta se hizo a la mar. Las cartas vuelven con un agujerito redondo donde el cartero probó el pomo."
+    }
+   ]
+  },
+  "L08": {
+   "title": "Permiso para entrar",
+   "place": "Dorso de la pantalla de asistencia",
+   "hint": "Entre los faroles, en papel.",
+   "pages": [
+    {
+     "text": "Yo estaba dentro de la palabra presente cuando ella cerró el libro. He dado dos vueltas a la letra buscando una puerta. ¿Te importaría quitar ya el pulgar de la página?"
+    }
+   ]
+  },
+  "L09": {
+   "title": "Una carta de ausencia",
+   "place": "Estante de la ventana de la biblioteca baja",
+   "hint": "En un estante bajo, junto a una ventana.",
+   "pages": [
+    {
+     "text": "Querido escribiente: estamos bien. Somos cuatro en esta frase porque solo nos llegó para un sello. Por favor, no mandes indicaciones a nuestra antigua casa. Se acuerda muy bien de nosotros."
+    }
+   ]
+  },
+  "L10": {
+   "title": "Muestra de arenilla",
+   "place": "Bajo el estante del Patio de los Zapatos",
+   "hint": "Donde se arreglan los zapatos.",
+   "pages": [
+    {
+     "text": "Polvo blanco en todas las juntas. Dejé una pizca toda la noche en un plato con un poco de agua, en el alféizar. Por la mañana había construido una escalerita para salir del plato."
+    }
+   ]
+  },
+  "L11": {
+   "title": "Cada pata paga",
+   "place": "Bajo el asiento del observatorio",
+   "hint": "Debajo de un asiento con vistas.",
+   "pages": [
+    {
+     "text": "El Censo reconoce a cada hogar que vive bajo este taburete. Por tanto, el taburete tiene derecho a un puerto. El puerto tiene derecho a una silla. Haz el favor de quedarte de pie mientras resolvemos el asunto."
+    }
+   ]
+  },
+  "L12": {
+   "title": "Un cuenco más",
+   "place": "Bajo la prensa de la Mano del Domingo",
+   "hint": "Cerca de una cena muy tardía.",
+   "pages": [
+    {
+     "text": "Merren, a tu cuchara le he quitado el alambre para lavarla. Vuelve a ponerlo a la izquierda. Nadie necesita las dos manos en el freno durante la cena. Córrete y pásame el lado que pesa."
+    }
+   ]
+  },
+  "L13": {
+   "title": "Horas de visita",
+   "place": "Barandilla de la cama de la Corona",
+   "hint": "Junto a una cama, muy por encima del mar.",
+   "pages": [
+    {
+     "text": "Me preguntaron qué quería hacer con mi hora. Dije que me gustaría sentarme aquí y notar el sol en los pies. Entonces se nubló. Lo pasé estupendamente."
+    }
+   ]
+  },
+  "L14": {
+   "title": "Ocho manos",
+   "place": "Bajo la Mesa de mapas",
+   "hint": "En la Gran Casa del Gremio. Ya has pasado por delante.",
+   "pages": [
+    {
+     "text": "Ocho manos firmaron que el camino era libre. Siete dejaron la pluma. La octava dobló el tratado, hizo un sombrero y se lo puso a la persona que estaba debajo de la mesa."
+    }
+   ]
+  },
+  "L15": {
+   "title": "Relevo",
+   "place": "Repisa de la Primera Guardia, junto al taburete",
+   "hint": "En algún sitio donde haya sitio para sentarse.",
+   "pages": [
+    {
+     "text": "Pensé que el huequecito se ajustaba tan bien a mi pulgar porque conocía mi mano. Volví a la mañana siguiente con el pulgar vendado. El hueco se había ensanchado."
+    }
+   ]
+  },
+  "notice_1": {
+   "title": "Buena olla, un cangrejo",
+   "place": "Muelle del Puerto Celeste, envolviendo el pan",
+   "hint": "Dawnbreak. Algo en el muelle está envuelto en papel.",
+   "signed": "Pell Sill, Cocina Baja de la Abadía",
+   "pages": [
+    {
+     "text": "Para quien me devolvió la olla buena con un cangrejo dentro. El cangrejo, bien. La olla, furiosa."
+    }
+   ]
+  },
+  "notice_2": {
+   "title": "La cena es a las siete",
+   "place": "Cena I, en el dorso de la cuenta",
+   "hint": "La Mesa de mapas, después de la primera cena.",
+   "signed": "Pell Sill, Cocina Baja de la Abadía",
+   "pages": [
+    {
+     "text": "La cena es a las siete. Si llegas tarde, te la guardo caliente. Siempre la guardo caliente."
+    }
+   ]
+  },
+  "notice_3": {
+   "title": "Dos golpes de broma",
+   "place": "La puerta del patio del puente, bajo la tapa",
+   "hint": "La puerta del patio del puente, en Valdoria. Levanta la tapa.",
+   "signed": "Merren Sill, Patio del Puente",
+   "pages": [
+    {
+     "text": "A quien sigue llamando dos veces a mi puerta por hacer la gracia. Sí que me levanto a mirar. Siempre me voy a levantar a mirar. Así que ten la bondad de llamar solo cuando vaya en serio."
+    }
+   ]
+  },
+  "notice_4": {
+   "title": "Seis pulgadas mojadas",
+   "place": "La Moneda Torcida",
+   "hint": "Una página de más adelante en el camino.",
+   "signed": "Pell Sill, Cocina Baja de la Abadía",
+   "pages": [
+    {
+     "text": "Piloto, un cuenco de sopa, seis pulgadas de pared mojada. Cobrados tres. Había oleaje."
+    }
+   ]
+  },
+  "notice_5": {
+   "title": "Un cucharón frío",
+   "place": "El libro de los cucharones",
+   "hint": "Una página de más adelante en el camino.",
+   "signed": "Pell Sill, Cocina Baja de la Abadía",
+   "pages": [
+    {
+     "text": "Pell Sill, un cucharón frío. Multa: un almuerzo caliente. Recurso visto por Pell Sill y desestimado de muy malas maneras."
+    }
+   ]
+  },
+  "notice_6": {
+   "title": "La lista entera",
+   "place": "El tubo de los mapas",
+   "hint": "Una página de más adelante en el camino.",
+   "signed": "Merren Sill, Patio del Puente",
+   "pages": [
+    {
+     "text": "Gente que votó contra mí. Por favor, mandad la lista entera. Tengo que poner gente en un freno y ya sé lo que piensan los demás de mi criterio."
+    }
+   ]
+  },
+  "notice_7": {
+   "title": "Un gancho para cuchara",
+   "place": "El cobertizo de la ferretería",
+   "hint": "Una página de más adelante en el camino.",
+   "signed": "Pell Sill, Cocina Baja de la Abadía",
+   "pages": [
+    {
+     "text": "Un gancho de cuchara para la mano izquierda de mi hermana. Si el dibujo te parece que está al revés, estupendo."
+    }
+   ]
+  },
+  "notice_8": {
+   "title": "Doce ganchos derechos",
+   "place": "El cobertizo de la ferretería",
+   "hint": "Una página de más adelante en el camino.",
+   "signed": "Pell Sill, Cocina Baja de la Abadía",
+   "pages": [
+    {
+     "text": "Doce ganchos derechos devueltos doblados. Haz el favor de descontar lo que cuesta doblarlos. Fui yo."
+    }
+   ]
+  },
+  "notice_9": {
+   "title": "Enciende la estufa",
+   "place": "Detrás de la estufa de la escuela",
+   "hint": "Una página de más adelante en el camino.",
+   "signed": "Merren Sill, Patio del Puente",
+   "pages": [
+    {
+     "text": "Enciende la estufa. Que todo el mundo me pregunte cosas mientras trabajo. El domingo pasado salvamos la abadía de maravilla en una sala vacía."
+    }
+   ]
+  },
+  "codex_aegiswarden": {
+   "place": "Centinela rúnico",
+   "hint": "En el rincón de las Órdenes, en el ala oeste.",
+   "vow": "«Antes de desviar un golpe, miraré adónde va».",
+   "brag": "«Pégame. Te diré qué nota eres».",
+   "grudge": "Las Hojas del vendaval. Creen que la puerta se abrió sola.",
+   "margin": {
+    "hand": "En el margen del códice, con letra de una Hoja del vendaval",
+    "text": "Página cuatro. Ahí sigue."
+   }
+  },
+  "codex_riftweaver": {
+   "place": "Cartógrafa astral",
+   "hint": "En el rincón de las Órdenes, en el ala oeste.",
+   "vow": "«Primero dibujaré el camino a casa».",
+   "brag": "«No has fallado. He movido el suelo».",
+   "grudge": "Los Forjagólems. Todas las puertas de Solvane son demasiado estrechas para Cairn, y dicen que es a propósito.",
+   "margin": {
+    "hand": "En el margen del códice, con letra de un Forjagólems",
+    "text": "La página nueve es también la página dos. Arregla tu puerta."
+   }
+  },
+  "codex_hearthdruid": {
+   "place": "Alquimista silvestre",
+   "hint": "En el rincón de las Órdenes, en el ala oeste.",
+   "vow": "«Dejaré lo suficiente para que la olla quiera otra primavera».",
+   "brag": "«Nadie se muere con el estómago vacío».",
+   "grudge": "Las Brujas de las zarzas, que no paran de echar cosas en la olla. Y las Hojas del vendaval. Los huevos estaban cocidos.",
+   "margin": {
+    "hand": "En el margen del códice, con letra de una Bruja de las zarzas",
+    "text": "Sazonar no es diagnosticar."
+   }
+  },
+  "codex_golemsmith": {
+   "place": "Escultor de runas",
+   "hint": "En el rincón de las Órdenes, en el ala oeste.",
+   "vow": "«Le daré al peso un sitio adonde ir».",
+   "brag": "«Somos dos, y el simpático es él».",
+   "grudge": "Las Tejedoras de grietas, que han devuelto a Cairn en dos entregas. Dos veces.",
+   "margin": {
+    "hand": "En el margen del códice, sin letra de nadie",
+    "text": "Una gran huella de pulgar en la esquina de cada página. Las pasa un compás después que tú."
+   }
+  },
+  "codex_briarhex": {
+   "place": "Escriba de espinas",
+   "hint": "En el rincón de las Órdenes, en el ala oeste.",
+   "vow": "«Leeré la herida desde el lado de los vivos».",
+   "brag": "«Escribí este turno hace tres turnos».",
+   "grudge": "Los Druidas del hogar, que curan las cosas antes de que nadie haya terminado de leerlas.",
+   "margin": {
+    "hand": "En el margen del códice, con letra de un Druida del hogar",
+    "text": "Le leí este capítulo al árbol. Ha pedido que le devuelvan la cabra. Falta la esquina de abajo."
+   }
+  },
+  "codex_galeblade": {
+   "place": "Duelista silvestre",
+   "hint": "En el rincón de las Órdenes, en el ala oeste.",
+   "vow": "«Guardaré una salida para quien viaje más despacio».",
+   "brag": "«Cuando acabes de leer esto, ya estaré detrás de ti».",
+   "grudge": "Los Guardianes, por quedarse quietos. Los Druidas del hogar, por mentir sobre los huevos. Estaban crudos.",
+   "margin": {
+    "hand": "En el margen del códice, con letra de un Druida del hogar, en todas y cada una de las páginas",
+    "text": "Cocidos."
+   }
+  },
+  "codex_chronoseer": {
+   "place": "Astromante del reloj de sol",
+   "hint": "En el rincón de las Órdenes, en el ala oeste.",
+   "vow": "«Te diré dónde cae la sombra. Te dejaré libre para moverte».",
+   "brag": "«No estoy esquivando. Esta ya la he visto».",
+   "grudge": "Los Corredores de juramentos, que no dejan de demandarlos por cosas que todavía no han hecho.",
+   "margin": {
+    "hand": "En el margen del códice cerrado con broche, con letra de un Corredor de juramentos",
+    "text": "Firmaste esto antes de escribirlo."
+   }
+  },
+  "codex_oathbroker": {
+   "place": "Inquisidor de la alianza",
+   "hint": "En el rincón de las Órdenes, en el ala oeste.",
+   "vow": "«La salida de una promesa se escribirá tan grande como la promesa».",
+   "brag": "«Aceptaste esto. Dos veces. Mira al dorso».",
+   "grudge": "Los Cronovidentes. La cláusula nueve estaba perfectamente hasta que alguien miró el jueves.",
+   "margin": {
+    "hand": "En el margen del códice cerrado con broche, con letra de un Cronovidente",
+    "text": "La cláusula nueve no sobrevivirá al jueves."
+   }
+  },
+  "era_1": {
+   "title": "La Era de los Dos Mazos",
+   "place": "Tomo de las Eras I · antes del primer recuento público",
+   "hint": "En el atril del ala oeste. Siempre está abierto."
+  },
+  "era_2": {
+   "title": "El Coro de los Ocho",
+   "place": "Tomo de las Eras II · antes de la plaga",
+   "hint": "En el atril del ala oeste, cuando hayas llamado a la puerta por el Guardián de la campana."
+  },
+  "era_3": {
+   "title": "La Quietud",
+   "place": "Tomo de las Eras III · invierno cero",
+   "hint": "En el atril del ala oeste, después de tu primera cena bajo la marea."
+  },
+  "era_4": {
+   "title": "La marea que despierta",
+   "place": "Tomo de las Eras IV · invierno 300, sin terminar",
+   "hint": "En el atril del ala oeste, cuando el Campanario haya tenido su relevo."
+  },
+  "frontier_frostspire": {
+   "title": "Botas en la puerta de arriba",
+   "place": "Archipiélago de Frostspire · de una piloto de puerto",
+   "hint": "En la Mesa de expediciones del sur, en el ala oeste."
+  },
+  "frontier_four_lantern": {
+   "title": "Cuatro lámparas y una cesta",
+   "place": "Islas de los Cuatro Faroles · de un vendedor de papel",
+   "hint": "En la Mesa de expediciones del sur, en el ala oeste."
+  },
+  "frontier_cinderreach": {
+   "title": "Por dónde se fue la calle",
+   "place": "Cinderreach · de un barrendero",
+   "hint": "En la Mesa de expediciones del sur, en el ala oeste."
+  },
+  "frontier_mistveil": {
+   "title": "Suelta primero por abajo",
+   "place": "Atolón de Mistveil · impreso dentro de cada barca de alquiler",
+   "hint": "En la Mesa de expediciones del sur, en el ala oeste."
+  },
+  "dossier_trivet": {
+   "title": "Trivet",
+   "place": "Quien lo sostiene todo",
+   "hint": "Algo pequeño ha empezado a seguirte. La vitrina de fundas de cera tiene una ficha."
+  },
+  "dossier_comfort": {
+   "title": "Comfort Lisle",
+   "place": "Aseguradora de travesías y retrasos",
+   "hint": "Alguien en el muelle te ha secado las botas. La vitrina de fundas de cera tiene una ficha."
+  }
+ },
+ "scrolls": {
+  "scroll_1": {
+   "title": "Un segundo oficio",
+   "place": "Escalones de limo",
+   "note": "El patrón de la Archivista del Claustro, sobre lino. Dobla la esquina para ponerle dos orejas a la capucha."
+  },
+  "scroll_2": {
+   "title": "El reverso de la cuenta",
+   "place": "Campanario Hundido",
+   "note": "El hule de Kip. Levanta el cuadrado de lona para ver dónde no llegó a caer la lluvia."
+  },
+  "scroll_3": {
+   "title": "Devuelto al remitente",
+   "place": "Ciudadela de Hielo de Frostspire",
+   "note": "El despacho de Orra, enrollado dentro de una manopla. Dos rastros de huellas cruzan la costura sin encontrarse."
+  },
+  "scroll_4": {
+   "title": "Una corrección en zumo de fruta",
+   "place": "Santuario de la Pagoda de los Cuatro Faroles",
+   "note": "El envoltorio de mercado de quien antes daba clase. El lado en blanco queda hacia fuera. La dirección no aparece nunca."
+  }
+ },
+ "tomes": {
+  "tome_1": {
+   "title": "Lo que mide una hogaza",
+   "place": "Vitrina B, el libro de ruta de un panadero",
+   "note": "Engrudo de harina sobre lona azul. Un cuchillo de pan atravesó las cuatro hojas. Sigue el corte con el dedo para comparar los dibujos."
+  },
+  "tome_2": {
+   "title": "Las medidas de una silla",
+   "place": "Vitrinas D y E, el libro de encargos de Pim",
+   "note": "Seis hojas prendidas al dibujo a tamaño real de un sillero. Abre el pliegue: cada persona que habla ha dibujado el mismo taburete desde una altura distinta."
+  }
+ },
+ "boards": {
+  "eggs": {
+   "name": "Los huevos",
+   "orders": "Hoja del vendaval y Druida del hogar",
+   "question": "Seis huevos cruzaron las copas. Indica en qué estado.",
+   "left": "Crudos",
+   "right": "Cocidos"
+  },
+  "gate": {
+   "name": "El portón",
+   "orders": "Guardián de la Égida y Hoja del vendaval",
+   "question": "¿Quién ganó de verdad aquel combate?",
+   "left": "Quien sigue en pie",
+   "right": "Quien está detrás"
+  },
+  "door": {
+   "name": "La puerta partida",
+   "orders": "Tejedora de grietas y Forjagólems",
+   "question": "¿Dónde está Cairn?",
+   "left": "En esta mitad",
+   "right": "En la otra mitad"
+  },
+  "lid": {
+   "name": "La tapa",
+   "orders": "Bruja de las zarzas y Druida del hogar",
+   "question": "¿Qué hay en la olla?",
+   "left": "Una carta",
+   "right": "El almuerzo"
+  },
+  "lawsuit": {
+   "name": "El pleito",
+   "orders": "Cronovidente y Corredor de juramentos",
+   "question": "¿Cuándo se rompió el contrato?",
+   "left": "El jueves",
+   "right": "Todavía no es jueves"
+  }
+ },
+ "locale": "es"
+}

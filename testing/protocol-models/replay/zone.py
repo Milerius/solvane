@@ -47,7 +47,9 @@ def dependencies():
 def run(tmp):
     src = tmp / "test/zone/src"
     shutil.copytree(zone / "src", src)
-    (tmp / "assets").symlink_to(root / "assets", target_is_directory=True)
+    # The server embeds its runtime metadata and the lore pack at compile time.
+    for folder in ("assets", "data"):
+        (tmp / folder).symlink_to(root / folder, target_is_directory=True)
     for module in ("auth_http", "world_room"):
         with (src / module / "tests.rs").open("a") as source:
             path = json.dumps(str(replay / f"{module}.rs"))

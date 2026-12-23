@@ -9,6 +9,7 @@ mod guests;
 mod inventory;
 mod loadout;
 mod mounts;
+mod prestige;
 mod social;
 mod world;
 
@@ -185,6 +186,7 @@ pub(crate) async fn request(
             | "GET /api/encyclopedia"
     ) || path.starts_with("GET /api/zone-meta/")
         || path.starts_with("GET /api/locales/")
+        || path.starts_with("GET /api/lore/pack/")
         || (!personal && matches!(path, "GET /api/realms" | "GET /api/auth/providers"));
     if status == 200 && public {
         assert!(

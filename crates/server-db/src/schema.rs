@@ -250,6 +250,8 @@ pub(super) fn open(path: Option<&Path>, legacy: Option<&Path>) -> io::Result<Con
     tx.execute_batch(SCHEMA).map_err(io::Error::other)?;
     tx.execute_batch(crate::travel::SCHEMA)
         .map_err(io::Error::other)?;
+    tx.execute_batch(crate::prestige::SCHEMA)
+        .map_err(io::Error::other)?;
     migrate_title(&tx).map_err(io::Error::other)?;
     migrate_draws(&tx).map_err(io::Error::other)?;
     crate::builds::migrate(&tx).map_err(io::Error::other)?;
@@ -333,6 +335,7 @@ fn legacy_hands_migrate_once_without_consuming_the_offhand()
     let db = Connection::open_in_memory()?;
     db.execute_batch(SETTINGS)?;
     db.execute_batch(SCHEMA)?;
+    db.execute_batch(crate::prestige::SCHEMA)?;
     db.execute_batch("
     INSERT INTO accounts(account_id,session_epoch) VALUES(1,1);
     INSERT INTO characters VALUES(1,1,'orelia',1,'Mira',zeroblob(12),1,0,0,0,0,0,2,0,4,0,0,0,0,0,0,1);

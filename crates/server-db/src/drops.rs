@@ -2,7 +2,7 @@
 //! saved hero and table row has its own stable draw, even across a seat reorder.
 
 use crate::sql::CachedSql;
-use crate::{BattleKey, BattleWrite, DbReactor, DbResult, SOURCES};
+use crate::{BattleKey, BattleWrite, DbReactor, DbResult, FIRST_SOURCES, SOURCES};
 use auth::{
     StoreError,
     crypto::{hmac_sha256, random_bytes, sha256},
@@ -26,8 +26,26 @@ pub struct DropTerms {
     pub version: u64,
     /// Canonical public content identity.
     pub digest: [u8; 32],
-    /// In stable source ID order, starting at ID one.
+    /// In stable source ID order, starting at ID one. Zero marks a source that
+    /// was appended after this encounter was admitted. It can never pay.
+    #[serde(deserialize_with = "padded")]
     pub rates: DropRates,
+}
+
+// Plans signed before the table grew keep their exact terms.
+fn padded<'de, D: serde::Deserializer<'de>>(input: D) -> Result<DropRates, D::Error> {
+    let saved = Vec::<u16>::deserialize(input)?;
+    widen(&saved).ok_or_else(|| serde::de::Error::custom("invalid drop rates"))
+}
+
+/// Accept a full table, or a shorter historical one at an exact release size.
+pub fn widen(saved: &[u16]) -> Option<DropRates> {
+    let mut rates = [0; SOURCES.len()];
+    if saved.len() != FIRST_SOURCES && saved.len() != rates.len() {
+        return None;
+    }
+    rates[..saved.len()].copy_from_slice(saved);
+    Some(rates)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -41,7 +59,8 @@ impl DropTerms {
     fn check(&self) -> Result<(), StoreError> {
         if self.version == 0
             || self.mob > 18
-            || self.rates.iter().any(|bp| !(1..=10_000).contains(bp))
+            || self.rates[..FIRST_SOURCES].contains(&0)
+            || self.rates.iter().any(|&bp| bp > 10_000)
         {
             return Err(INVALID);
         }
@@ -162,11 +181,15 @@ impl Plan {
     pub(super) fn awards(&self, hero: CharId, item: &str) -> bool {
         let Some(slot) = SOURCES
             .iter()
-            .position(|row| row.5 == item && row.2.contains(&self.terms.mob))
+            .position(|row| row.5 == item && row.4 != "room" && row.2.contains(&self.terms.mob))
         else {
             // Fixed rotations and quarter carry rewards do not belong to these pools.
             return true;
         };
+        self.wins(hero, slot)
+    }
+
+    pub(super) fn wins(&self, hero: CharId, slot: usize) -> bool {
         let chance = self.terms.rates[slot];
         chance == 10_000 || self.draw(hero, slot as u64) < chance
     }
@@ -224,6 +247,36 @@ mod tests {
         assert!(plan.awards(CharId(1), item));
         assert!(!plan.awards(CharId(2), item));
         assert!(plan.awards(CharId(2), "mat_ley_herb"));
+    }
+
+    #[test]
+    fn a_plan_signed_before_the_table_grew_keeps_its_terms() -> Result<(), serde_json::Error> {
+        let mut old = serde_json::to_value(example())?;
+        old["terms"]["mob"] = 16.into();
+        let mut size = |n: usize| {
+            old["terms"]["rates"] = vec![10_000; n].into();
+            let plan = old.to_string();
+            Commitment {
+                digest: Some(sha256(plan.as_bytes())),
+                plan: Some(plan),
+            }
+            .decode()
+        };
+        for n in [0, FIRST_SOURCES - 1, FIRST_SOURCES + 1, SOURCES.len() + 1] {
+            assert!(size(n).is_err(), "{n}");
+        }
+        assert!(size(SOURCES.len()).is_ok());
+        let plan = size(FIRST_SOURCES).ok().flatten();
+        for (slot, row) in SOURCES.iter().enumerate() {
+            let paid = plan.as_ref().map(|p| p.wins(CharId(1), slot));
+            assert_eq!(paid, Some(slot < FIRST_SOURCES), "{}", row.5);
+        }
+        // A room guest's row never intercepts the chest's own fixed amber.
+        assert_eq!(
+            plan.map(|p| p.awards(CharId(1), "mat_amber_shard")),
+            Some(true)
+        );
+        Ok(())
     }
 
     #[test]

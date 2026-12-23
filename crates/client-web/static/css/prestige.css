@@ -1,0 +1,136 @@
+/* Five-piece nameplates. The ribbon keeps its shape, the words shrink to it. */
+.ornament,.trivet,.chest-art{stroke:none;overflow:visible}
+.nameplate{position:relative;display:inline-grid;place-items:center;font-family:Georgia,serif;color:#fff1d2}
+.nameplate>.ornament{width:100%;height:auto;grid-area:1/1}
+.nameplate-text{grid-area:1/1;display:grid;justify-items:center;line-height:1.08;text-align:center;text-shadow:0 1px 3px #021018,0 0 5px #021018}
+.nameplate[data-ornament]{width:var(--plate,240px)}
+.nameplate[data-ornament] .nameplate-text{width:54%;translate:0 6%;color:var(--plate-ink);text-shadow:none}
+.nameplate-text b,.nameplate-text small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nameplate-text b{font-size:calc(var(--plate,240px)*.056)}
+.nameplate-text small{font:italic 600 calc(var(--plate,240px)*.043)/1.1 Georgia,serif}
+.nameplate>.trivet{position:absolute;left:calc(50% + var(--plate,240px)*.07);bottom:-4%;width:calc(var(--plate,240px)*.1);height:auto}
+.nameplate:not([data-ornament])>.trivet{position:static;width:22px}
+.teeth{stroke-dasharray:5 6;stroke-linecap:butt}
+
+#hero-plate{position:fixed;left:50%;top:43%;translate:-50% -100%;pointer-events:none;--plate:210px;filter:drop-shadow(0 2px 3px #0007)}
+#hero-plate .fine{display:none}
+body:not([data-screen="world"]) :is(#hero-plate,#quick-claim-chest,#quick-claim-drawer,#world-success-toast,#lore-read),
+body:is(.combat,.fitting,.arriving) :is(#hero-plate,#quick-claim-chest,#quick-claim-drawer,#world-success-toast,#lore-read),
+body:has(.conversation[open]) :is(#hero-plate,#quick-claim-chest,#quick-claim-drawer,#world-success-toast,#lore-read){display:none}
+#atelier #sheet-plate{--plate:250px;display:grid;justify-items:center;margin:0 0 -6px}
+#atelier #sheet-plate .ornament,.cosmetic .ornament{width:100%;height:auto}
+#atelier #sheet-plate .trivet{width:25px;height:auto}
+#atelier #sheet-plate:not([hidden])+.identity :is(#sheet-name,#sheet-title){display:none}
+body[data-quiet-scene-hold] #quest-tracker .task{visibility:hidden}
+
+/* The chest sits on the console's rim, directly above the dock. */
+#quick-claim-chest{position:absolute;right:20px;bottom:calc(100% + 5px);width:68px;height:62px;padding:0;pointer-events:auto;
+ background:none;border:0;box-shadow:none;overflow:visible}
+#quick-claim-chest .chest-art{width:66px;height:61px;filter:drop-shadow(0 3px 4px #000a)}
+#quick-claim-chest:hover .chest-art{filter:drop-shadow(0 0 8px #ffcf7a)}
+#quick-claim-chest:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+#chest-count{position:absolute;top:-2px;left:2px;min-width:21px;padding:3px 6px;border-radius:12px;font:800 12px/1.2 system-ui;
+ color:#2c1a05;background:linear-gradient(#ffeab0,#dca34a);border:1px solid #6b431a;box-shadow:0 2px 4px #0008}
+#quick-claim-drawer{position:absolute;right:14px;bottom:calc(100% + 76px);width:min(390px,94vw);max-height:min(56dvh,470px);
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:9px;padding:14px;pointer-events:auto;border-radius:10px;
+ border:2px solid transparent;background:linear-gradient(145deg,#163740,#081a24) padding-box,var(--rim) border-box;box-shadow:0 14px 40px #000a}
+#quick-claim-drawer h2{flex:1;margin:0;font:600 19px var(--serif);color:#ffe4af}
+#drawer-list{display:grid;gap:6px;overflow:auto;align-content:start;scrollbar-width:thin}
+#drawer-list p{margin:6px 0;font:16px/1.4 var(--serif);color:#dfe6da}
+.drawer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 10px;
+ border:1px solid #967749;border-radius:7px;background:linear-gradient(110deg,#1b4148,#2f2a1d)}
+.drawer-row strong,.drawer-row small{display:block}
+.drawer-row strong{font:600 15px/1.2 var(--serif);color:#fff1d2}
+.drawer-row small{margin-top:3px;font-size:12px;color:#cfe0dc}
+#drawer-note:empty,.prestige-note:empty,#lore-note:empty{display:none}
+#drawer-note,.prestige-note,#lore-note{padding:7px 10px;border-radius:6px;background:#2f2816;color:#ffe2a1;font-size:13px}
+#quick-claim-drawer>.row:last-child button{flex:1;min-height:36px}
+#drawer-claim,.claimable,.file-page,#success-news-claim{color:#322106!important;background:linear-gradient(115deg,#fbd68b,#d69b50 80%,#fec97f)!important;
+ border-color:#ffdc95!important;font-weight:700}
+#drawer-claim:disabled{opacity:.5}
+#world-success-toast{position:absolute;right:98px;bottom:calc(100% + 10px);display:flex;align-items:center;gap:14px;max-width:min(400px,80vw);
+ padding:11px 14px;pointer-events:auto;border-radius:9px;border:2px solid transparent;color:#ffeec3;
+ background:linear-gradient(120deg,#3c2f16,#123038) padding-box,linear-gradient(120deg,#ffe4a0,#8a5a2b,#ffe9b4) border-box;box-shadow:0 6px 26px #0009}
+#success-news{display:grid;gap:2px}
+#success-news small{color:#96ecd6;font:700 11px/1.3 system-ui;letter-spacing:.08em;text-transform:uppercase}
+#success-news strong{font:600 17px/1.15 var(--serif)}
+#success-news span{font-size:12px}
+#lore-read{pointer-events:auto;padding:8px 16px;color:#ffe8b0;font:650 13px/1.3 system-ui;gap:9px;white-space:normal}
+
+/* [U] · three pages in one frame */
+body[data-screen="world"] #achievements-modal{grid-template-rows:66px auto minmax(0,1fr)}
+#success-pages{margin:6px 12px;gap:6px}
+#success-pages button{flex:0 1 210px;padding:7px 12px}
+#success-ladder,#success-wardrobe{min-height:0;overflow:auto;padding:12px 20px 20px;scrollbar-width:thin}
+#success-ladder{display:grid;gap:11px;align-content:start}
+.ladder-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+.ladder-head strong{font:600 24px var(--serif);color:#ffe6b4}
+.ladder-head span{flex:1;color:var(--mint)}
+.ladder-bar{height:9px;border-radius:9px;background:#04131b;border:1px solid var(--hair);overflow:hidden}
+.ladder-bar i{display:block;height:100%;background:linear-gradient(90deg,#c58b3c,#ffe39a)}
+.ladder{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:8px;margin:0;padding:0;list-style:none}
+.rung,.road-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 12px;border:1px solid #4d6a6e;
+ border-radius:8px;background:linear-gradient(110deg,#16353f,#0c212d)}
+.rung .ornament,.rung>.trivet{grid-column:1/-1;justify-self:center;width:min(170px,100%);height:58px}
+.rung strong{font:600 18px var(--serif);color:#ffdb8d}
+.rung small,.road-row small{display:block;margin-top:2px;font-size:12px;color:#c7dad8}
+.rung[data-state=ready],.road-row[data-state=ready]{border-color:#e3b457;background:linear-gradient(110deg,#25484a,#463818)}
+.rung[data-state=locked] .ornament,.rung[data-state=locked]>.trivet,.cosmetic[data-state=locked]>svg{filter:saturate(.3) brightness(.72)}
+.road-state{font:700 11px/1.3 system-ui;color:#a9c2c2;max-width:112px;text-align:right}
+[data-state=claimed]>.road-state{color:var(--mint)}
+.road{border:1px solid var(--hair);border-radius:8px;padding:9px 12px}
+.road summary{display:list-item;cursor:pointer;font:600 17px var(--serif);color:#ffe4af}
+.road summary small{margin-left:10px;color:var(--mint)}
+.road-row{margin-top:7px}
+.road-row strong{font:600 16px var(--serif);color:#fff1d2}
+.road-row p{margin:3px 0;color:#cfdee0;font-size:13px;line-height:1.4}
+.road-row[data-state=later]{opacity:.72}
+.road-note{margin:0;color:var(--soft)}
+#success-wardrobe{display:grid;grid-template-columns:minmax(270px,36%) minmax(0,1fr);gap:20px;overflow:hidden}
+.fitting-plate{display:flex;flex-direction:column;align-items:stretch;gap:10px;overflow:auto;padding:16px;border-radius:9px;border:1px solid var(--hair);
+ background:radial-gradient(ellipse at 50% 18%,#2f6c6b77,#03141a66 60%)}
+.fitting-plate .nameplate{--plate:290px;align-self:center;max-width:100%;margin:12px 0 18px;min-height:90px}
+.fitting-plate>small{color:#c7dad8}
+.fitting-line{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);padding-top:9px}
+.fitting-line button{flex:none;min-width:82px}
+.racks{overflow:auto;padding-right:6px;scrollbar-width:thin}
+.rack{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,100%),1fr));gap:7px;margin:8px 0 18px}
+.cosmetic{display:grid;justify-items:center;align-content:start;gap:4px;padding:9px;white-space:normal;text-align:center;
+ background:linear-gradient(130deg,#163740,#0a1e2a);border-color:#46666b}
+.cosmetic>.trivet{width:52px;height:60px}
+.cosmetic strong{font:600 14px/1.2 var(--serif);color:#fff1d2}
+.cosmetic small{font:500 11px/1.35 system-ui;color:#b9cfcf}
+.cosmetic[data-state=worn]{border-color:var(--mint)}
+.cosmetic[aria-pressed=true]{border-color:#ffd98b;box-shadow:inset 0 0 0 1px #ffd98b,0 0 12px #ffce6d33}
+
+@media(prefers-reduced-motion:no-preference){
+ .late{animation:late 3.6s ease-in-out infinite}
+ .drip{animation:drip 3.2s ease-in infinite}
+ .sway{animation:sway 3.8s ease-in-out infinite alternate}
+ .drift{animation:drift 3.4s ease-in-out infinite}
+ .warm{animation:warm 2.8s ease-in-out infinite alternate}
+ .glint{animation:glint 4.2s linear infinite}
+ .breathe{animation:breathe 4s ease-in-out infinite alternate}
+ #quick-claim-chest.glow .chest-art{animation:chest-glow 3s ease-in-out infinite alternate}
+ #quick-claim-chest.glow .trivet{animation:brace 1.7s ease-in-out infinite}
+ #world-success-toast,#quick-claim-drawer{animation:arrive .25s ease-out}
+ @keyframes late{0%,18%{opacity:.35}42%,100%{opacity:1}}
+ @keyframes drip{0%,70%{transform:none;opacity:1}94%{transform:translateY(9px);opacity:0}95%{transform:none;opacity:0}100%{opacity:1}}
+ @keyframes sway{from{transform:rotate(-2deg)}to{transform:rotate(2.5deg)}}
+ @keyframes drift{0%,100%{opacity:.4}50%{opacity:1;transform:translateY(-2px)}}
+ @keyframes warm{from{filter:brightness(.88)}to{filter:brightness(1.18)}}
+ @keyframes glint{0%,86%,100%{opacity:.75}92%{opacity:1;filter:brightness(1.7)}}
+ @keyframes breathe{from{transform:none}to{transform:translateY(1.5px)}}
+ @keyframes chest-glow{from{filter:drop-shadow(0 3px 4px #000a)}to{filter:drop-shadow(0 0 9px #e9a94f)}}
+ @keyframes brace{0%,88%,100%{translate:none}91%,97%{translate:.4px 0}94%{translate:-.4px 0}}
+}
+@media(max-width:850px){
+ #quick-claim-chest{right:8px;width:52px;height:48px}
+ #quick-claim-chest .chest-art{width:50px;height:46px}
+ #world-success-toast{right:66px}
+ #quick-claim-drawer{right:4px;bottom:calc(100% + 60px)}
+ #hero-plate{--plate:165px}
+ #success-wardrobe{grid-template-columns:minmax(0,1fr);overflow:auto}
+ .racks,.fitting-plate{overflow:visible}
+}
+@media(max-width:640px){body[data-screen="world"] #achievements-modal{grid-template-rows:49px auto minmax(0,1fr)}}

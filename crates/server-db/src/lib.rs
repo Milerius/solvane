@@ -25,14 +25,16 @@ pub use workshop::{
 mod battle;
 mod drops;
 mod dungeon;
-pub use drops::{DropRates, DropTerms};
+pub use drops::{DropRates, DropTerms, widen};
 mod encounter;
 pub use battle::{BattleKey, BattleWrite, DescentWrite, SavedBattle};
 mod visits;
 pub use dungeon::*;
 pub use visits::SavedDescent;
 mod gameplay;
-pub use encounter::{DROP_PREFIX, EncounterGrant, SOURCES};
+mod prestige;
+pub use encounter::{DROP_PREFIX, EncounterGrant, FIRST_SOURCES, SOURCES};
+pub use prestige::*;
 pub mod reactor;
 mod repository;
 mod schema;

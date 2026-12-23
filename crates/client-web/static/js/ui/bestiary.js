@@ -1,5 +1,6 @@
 import { bus, get, node } from '../state.js?v=32';
 import { itemIcon } from './inventory.js?v=32';
+import { chip, chips, dropIds, loreAbout, loreChips, rate } from './links.js?v=32';
 
 let portraits={};
 export function installPortraits(meta) { portraits=meta; }
@@ -38,17 +39,19 @@ function entry(g,m,select) {
     row.append(portrait(m));
   } else title.append(node('small','Frontier family'));
   row.append(title);
-  if(m.is_archmonster) {
-    const star=node('b','★','gold-star');
-    star.setAttribute('aria-label','Archmonster');
+  // The server says who is a boss. Kind numbers are not a hint.
+  if(m.is_archmonster || m.is_boss) {
+    const star=node('b',m.is_archmonster?'★':'♛',m.is_archmonster?'gold-star':'boss-star');
+    star.setAttribute('role','img');
+    star.setAttribute('aria-label',m.is_archmonster?'Archmonster':'Boss');
     row.append(star);
   }
   return row;
 }
 
-function showcase(g,m,preview) {
+function showcase(g,m,{preview,go}) {
   const header=node('div','','beast-header');
-  const boss=m.kind===12;
+  const boss=m.is_boss===true;
   const frame=node('div','','beast-frame'), canvas=node('canvas','');
   frame.dataset.rank=m.is_archmonster?'champion':boss?'boss':'wild';
   canvas.width=canvas.height=512;
@@ -79,8 +82,9 @@ function showcase(g,m,preview) {
   },'beast-model');
   reset();
   controls.append(cry,turntable);
-  detail.append(node('small',(m.is_archmonster?'Archmonster · ':boss?'Boss · ':'')+family(g,m)),
-    node('h3',m.name),node('span',band(m)+' · '+zone(g,m)),stats,controls);
+  detail.append(node('small',m.is_archmonster?'Archmonster':boss?'Boss':'Wild'),node('h3',m.name),
+    chips('',[node('span',band(m)),chip(zone(g,m),()=>go('zones',m.zone_id),'zones',m.zone_id),
+      chip(family(g,m),()=>go('bestiary',m.family_id),'bestiary',m.family_id)]),stats,controls);
   header.append(frame,detail);
   return header;
 }
@@ -114,10 +118,6 @@ function tactics(m) {
   return group;
 }
 
-function rate(drop) {
-  const n=drop.percent ?? drop.chance_bp/100;
-  return Number.isFinite(n) && n>0 && n<=100?n+'%':'Rate unavailable';
-}
 const conditions={win:'Victory',tier3_unowned:'Tier 3 Unowned',final:'Final Chest'};
 function rewards(g,m,inspect) {
   const group=node('div','','beast-drops');
@@ -162,7 +162,17 @@ function packsFor(g,m) {
   return g.packs.filter(p=>p.members.some(u=>u.kind===m.kind && (!m.is_archmonster || !p.dungeon && u.leader)));
 }
 
-function spawns(g,m,locate) {
+// Follow the spoils: drop, recipe, then the panoply that recipe belongs to.
+function panoplies(g,m) {
+  const spoils=new Set(m.drops.flatMap(dropIds)), sets=new Set();
+  for(const r of g.workshop_recipes ?? []) {
+    if(r.ingredients.some(([id])=>spoils.has(id))) spoils.add(r.output);
+  }
+  for(const set of g.panoplies ?? []) if(set.pieces.some(id=>spoils.has(id))) sets.add(set);
+  return [...sets];
+}
+
+function spawns(g,m,{locate,go}) {
   const group=node('div','','beast-spawns'), packs=packsFor(g,m);
   for(const p of packs) {
     const row=node('div','','beast-pack'), detail=node('div','');
@@ -171,7 +181,8 @@ function spawns(g,m,locate) {
     const dungeon=g.dungeons.find(d=>d.id===p.id);
     const title=p.id===15?'Rehearsal':dungeon?.name;
     detail.append(node('b','Pack '+p.id+' · Lv '+(member.pack_level ?? p.level)+' · '+location));
-    if(title) detail.append(node('small',title+(dungeon?' · Room '+member.room:'')));
+    if(dungeon) detail.append(chips('',[chip(title+' · Room '+member.room,()=>go('zones',dungeon.id),'zones',dungeon.id)]));
+    else if(title) detail.append(node('small',title));
     detail.append(node('small',p.base_xp+' XP · '+p.sunmarks+' Sunmarks'+(p.one_time?' · First clear':'')));
     if(dungeon) detail.append(node('small','Resonance · '+dungeon.base_xp+' base XP'));
     const button=action('Locate',()=>locate(p),'beast-locate');
@@ -187,24 +198,28 @@ function dossier(g,m,pane,actions) {
   actions.preview.clear(dialog());
   pane.scrollTop=0;
   if(!m.family_id) {
-    pane.replaceChildren(node('h3',m.name),node('p',m.lore),node('small','Frontier family · '+zone(g,m)+' · No recorded species yet'));
+    pane.replaceChildren(node('h3',m.name),node('p',m.lore),node('small','Frontier family · No recorded species yet'),
+      chips('',[chip(zone(g,m),()=>actions.go('zones',m.zone_id),'zones',m.zone_id)]));
     return;
   }
-  pane.replaceChildren(showcase(g,m,actions.preview),node('p',m.lore,'beast-lore'),
+  const sets=panoplies(g,m), lore=loreAbout(actions.store,m.name);
+  const notes=[m.lore_blurb,m.behavior_note].filter(Boolean).map(text=>node('p',text,'beast-note'));
+  pane.replaceChildren(showcase(g,m,actions),node('p',m.lore,'beast-lore'),...notes,
     node('h4','Elemental resistances'),resistanceBars(m),
     node('h4','Spells & tactics'),tactics(m),
     node('h4','Drops'),rewards(g,m,actions.inspect),
-    node('h4','Spawn packs'),spawns(g,m,actions.locate));
+    ...sets.length?[chips('Panoplies',sets.map(s=>chip(s.name,()=>actions.go('items',s.id ?? s.name),'items',s.id ?? s.name)))]:[],
+    ...lore.length?[chips(actions.store.t('grimoire'),loreChips(actions.store,lore,actions.go))]:[],
+    node('h4','Spawn packs'),spawns(g,m,actions));
 }
 
 function searchable(g,m) {
-  const text=[m.name,m.lore,zone(g,m),m.ai_archetype];
+  const text=[m.name,m.lore,m.lore_blurb,m.behavior_note,zone(g,m),m.ai_archetype];
   if(m.family_id) {
-    text.push(family(g,m),band(m),m.is_archmonster?'Archmonster':'');
+    text.push(family(g,m),band(m),m.is_archmonster?'Archmonster':m.is_boss?'Boss':'');
     for(const s of m.spells ?? []) text.push(s.name,s.element,s.effect_summary);
     for(const d of m.drops) {
-      const ids=[d.item_id,d.fallback,...d.rotation ?? [],...d.pick_one ?? [],...(d.items ?? []).map(i=>i.id)];
-      text.push(d.condition,rate(d),...ids.filter(Boolean).map(id=>nameOf(g.items,id)));
+      text.push(d.condition,rate(d),...dropIds(d).map(id=>nameOf(g.items,id)));
     }
     for(const pack of packsFor(g,m)) text.push('Pack '+pack.id);
   }

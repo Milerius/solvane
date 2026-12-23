@@ -136,7 +136,7 @@ impl DbReactor {
                     }
                     let sheet = edit(db, owner, id, |hero| {
                         credit.apply(hero);
-                        materials(hero, grant.mob, plan.as_ref())?;
+                        materials(hero, grant.mob, plan.as_ref(), island)?;
                         award(hero, grant, island, &mut first)
                     })?;
                     let inserted = statement.execute(params![
@@ -264,9 +264,12 @@ type Source = (
     &'static str,
     &'static str,
 );
-/// Act I materials and personal boss awards.
+/// Rows present in the first signed plans. Later rows are only ever appended.
+pub const FIRST_SOURCES: usize = 11;
+/// Act I materials and personal boss awards. A `room` row belongs to a dungeon
+/// room guest and is paid with the final chest. The `lesson` row pays once.
 #[rustfmt::skip]
-pub static SOURCES:[Source;11]=[
+pub static SOURCES:[Source;21]=[
     ("dawnbreak","sun_meadow",&[17],7,"practice","mat_meadow_down"),
     ("dawnbreak","sun_meadow",&[18],7,"practice","mat_bridge_bell"),
     ("dawnbreak","hollow",&[18],4,"practice","mat_dew_filament"),
@@ -278,20 +281,56 @@ pub static SOURCES:[Source;11]=[
     ("dawnbreak","hollow",&[14],11,"replay","token_boss_relic"),
     ("valdoria","clockwork",&[16],12,"replay","token_boss_relic"),
     ("valdoria","clockwork",&[16],12,"replay","amulet_unrung_heart"),
+    ("dawnbreak","hollow",&[6],3,"lesson","mat_dew_filament"),
+    ("dawnbreak","briar_thorn",&[8],5,"practice","mat_sap_braid"),
+    ("dawnbreak","briar_thorn",&[9],6,"practice","mat_sap_braid"),
+    ("dawnbreak","sun_meadow",&[11],8,"practice","mat_bridge_bell"),
+    ("dawnbreak","sun_meadow",&[12],9,"practice","mat_meadow_down"),
+    ("dawnbreak","hollow",&[13],10,"practice","mat_ley_herb"),
+    ("valdoria","clockwork",&[16],13,"room","mat_tally_brass"),
+    ("valdoria","salt_reef",&[16],14,"room","mat_reef_thread"),
+    ("valdoria","briar_thorn",&[16],15,"room","mat_amber_shard"),
+    ("valdoria","clockwork",&[16],16,"room","mat_amber_shard"),
 ];
 
 fn materials(
     hero: &mut auth::Character,
     mob: u8,
     plan: Option<&crate::drops::Plan>,
+    island: Option<&str>,
 ) -> Result<(), StoreError> {
-    for &(_, _, mobs, _, mode, id) in &SOURCES {
-        if mode == "replay" || !mobs.contains(&mob) || plan.is_some_and(|p| !p.awards(hero.id, id))
-        {
+    for (slot, &(_, _, mobs, _, mode, id)) in SOURCES.iter().enumerate() {
+        // The stationary Ring lesson leaves its keepsake on the first win only.
+        let paid = match mode {
+            "replay" | "room" => false,
+            "lesson" => island.is_some_and(|key| !hero.milestones.contains_key(key)),
+            _ => true,
+        };
+        if !paid || !mobs.contains(&mob) || plan.is_some_and(|p| !p.wins(hero.id, slot)) {
             continue;
         }
         let n = hero.inventory.entry(id.into()).or_default();
         *n = n.checked_add(1).ok_or(StoreError::RewardOverflow)?;
     }
+    Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn a_lesson_pays_once_and_a_room_guest_never_pays_in_the_fight() -> Result<(), StoreError> {
+    let db = DbReactor::in_memory().map_err(|_| StoreError::InvalidTransaction)?;
+    let (a, c) = db.create_guest(1, "Mira".into(), [0; 12], None).await?;
+    let lesson = Some("dawnbreak_echo_wisp");
+    let fight =
+        |mob, island| db.write(move |c0| edit(c0, a, c, |h| materials(h, mob, None, island)));
+    let filaments =
+        |bag: &std::collections::BTreeMap<String, u32>| bag.get("mat_dew_filament").copied();
+    assert_eq!(filaments(&fight(6, None).await?.inventory), None);
+    assert_eq!(filaments(&fight(6, lesson).await?.inventory), Some(1));
+    db.record_milestone(a, c, "dawnbreak_echo_wisp".into(), 1)
+        .await?;
+    assert_eq!(filaments(&fight(6, lesson).await?.inventory), Some(1));
+    let before = db.character_sheet(a, c).await?.inventory;
+    assert_eq!(fight(16, None).await?.inventory, before);
     Ok(())
 }

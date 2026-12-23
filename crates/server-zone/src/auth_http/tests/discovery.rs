@@ -123,7 +123,8 @@ fn verify_drop(row: &Value, items: &[Value]) -> TestResult {
             label,
             match (bp, row["mode"].as_str()) {
                 (200, _) => "Tier 3 Unowned",
-                (_, Some("replay")) => "Final Chest",
+                (_, Some("replay" | "room")) => "Final Chest",
+                (_, Some("lesson")) => "First Victory",
                 _ => "Victory",
             }
         );
@@ -168,6 +169,12 @@ async fn encyclopedia_contract_covers_every_portrait_spell_pack_and_drop() -> Te
         "../../../../../assets/runtime/monster_portraits_meta.json"
     ))?;
     assert_eq!(monsters.len(), 22);
+    for item in items {
+        assert!(
+            item["desc"].as_str().is_some_and(|d| d.len() > 12),
+            "{item}"
+        );
+    }
     let sources = guide["equipment_sources"].as_array().ok_or("sources")?;
     assert_eq!(sources.len(), server_db::SOURCES.len());
     for row in sources {
@@ -187,7 +194,18 @@ async fn encyclopedia_contract_covers_every_portrait_spell_pack_and_drop() -> Te
             portraits[id.to_string()]["is_archmonster"],
             m["is_archmonster"]
         );
-        for k in ["name", "ai_archetype", "zone_id", "family_id", "lore"] {
+        // Kind 11 is a boss too. No client may guess from one number again.
+        assert_eq!(m["is_boss"], id == 11 || id == 12);
+        assert_ne!(m["drops"], json!([]), "{id} leaves nothing");
+        for k in [
+            "name",
+            "ai_archetype",
+            "zone_id",
+            "family_id",
+            "lore",
+            "lore_blurb",
+            "behavior_note",
+        ] {
             assert!(m[k].is_string(), "{k}");
         }
         for k in ["kind", "audio_kind_id", "hp", "follower_hp"] {
@@ -220,7 +238,7 @@ fn verify_packs(guide: &Value, monsters: &[Value]) -> TestResult {
         "zones",
         "id name level_range unlock_quest quest_id charted_only locked requires",
     )?;
-    require_rows(guide, "districts", "id zone_id level_range")?;
+    require_rows(guide, "districts", "id name zone_id level_range")?;
     require_rows(guide, "families", "id name zone_id lore")?;
     let packs = guide["packs"].as_array().ok_or("packs")?;
     assert_eq!(packs.len(), 19);

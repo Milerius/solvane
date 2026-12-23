@@ -17,6 +17,7 @@ mod jwks;
 mod keys;
 mod lore;
 pub(crate) mod ordered;
+mod prestige;
 mod realms;
 mod sign_in;
 mod social;
@@ -349,6 +350,7 @@ pub(super) fn routes(auth: Arc<Auth>, world: Mailbox) -> Router {
             post(workshop::order).with_state((auth.clone(), world.clone())),
         )
         .route("/api/lore", get(lore::lore))
+        .merge(prestige::routes(&auth, &world))
         .route("/api/zone-meta/dawnbreak", get(discovery::dawnbreak))
         .route("/api/quests", get(discovery::quests))
         .route(

@@ -66,6 +66,40 @@ fn grant(hero: &mut Character, item: &str, n: u32) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Room guests leave their material beside a paid chest. One line per item.
+fn guests(mob: u8, items: &mut Vec<(String, u32)>, wins: impl Fn(usize) -> bool) {
+    for (slot, row) in crate::SOURCES.iter().enumerate() {
+        if row.4 != "room" || !row.2.contains(&mob) || !wins(slot) {
+            continue;
+        }
+        if let Some((_, n)) = items.iter_mut().find(|(item, _)| item == row.5) {
+            *n += 1;
+        } else {
+            items.push((row.5.into(), 1));
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn room_guests_merge_their_spoils_and_stay_out_of_the_crypt() {
+    let mut items = vec![("mat_ley_herb".to_owned(), 4)];
+    guests(SILENT_CRYPT, &mut items, |_| true);
+    guests(16, &mut items, |_| false);
+    assert_eq!(items.len(), 1);
+    guests(16, &mut items, |_| true);
+    let list: Vec<_> = items.iter().map(|(k, n)| (k.as_str(), *n)).collect();
+    assert_eq!(
+        list,
+        [
+            ("mat_ley_herb", 4),
+            ("mat_tally_brass", 1),
+            ("mat_reef_thread", 1),
+            ("mat_amber_shard", 2)
+        ]
+    );
+}
+
 /// Personal final grant, retained for chest reads after disconnect.
 #[derive(Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Chest {
@@ -136,6 +170,9 @@ impl DungeonWrite {
         }
         if let Some(p) = plan {
             chest.items.retain(|(item, _)| p.awards(hero.id, item));
+            if self.tier > 0 {
+                guests(self.mob, &mut chest.items, |slot| p.wins(hero.id, slot));
+            }
         }
         hero.award_quest_reward(chest.xp, chest.sunmarks)?;
         for (item, n) in &chest.items {

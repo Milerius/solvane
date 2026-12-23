@@ -1,6 +1,7 @@
 export default String.raw`
 <dialog class="ledger discovery" id="encyclopedia-modal" aria-labelledby="guide-title">
  <div class="panel-heading">
+  <button id="guide-back" aria-label="Back to the previous record" hidden>‹</button>
   <h2 id="guide-title">Encyclopedia</h2>
   <input id="guide-query" type="search" placeholder="Search the archives" aria-label="Search the encyclopedia">
   <button data-label="close">×</button>
@@ -17,7 +18,8 @@ export default String.raw`
   <strong id="success-points"></strong>
   <button data-label="close" autofocus>×</button>
  </div>
- <div class="success-spread">
+ <nav id="success-pages" class="folio-tabs"></nav>
+ <div class="success-spread" id="success-register">
   <aside class="success-profile">
    <div id="achievement-ring" role="progressbar" aria-label="Total Success Points">
 <svg class="ring" viewBox="0 0 284 217" aria-hidden="true">
@@ -56,6 +58,16 @@ export default String.raw`
    <div id="success-toast" role="status" hidden></div>
   </section>
  </div>
+ <section id="success-ladder" tabindex="0" hidden></section>
+ <section id="success-wardrobe" hidden></section>
+</dialog>
+<dialog class="ledger" id="lore-modal" aria-labelledby="lore-place">
+ <div class="panel-heading">
+  <h2 id="lore-place"></h2>
+  <button data-label="close" autofocus>×</button>
+ </div>
+ <div id="lore-note" role="status"></div>
+ <div id="lore-pages" tabindex="0"></div>
 </dialog>
 <dialog class="ledger" id="dungeon-modal" aria-labelledby="gate-title">
  <div class="panel-heading">
