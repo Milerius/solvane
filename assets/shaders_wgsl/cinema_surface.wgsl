@@ -47,6 +47,15 @@ fn thin_light(n: vec3<f32>, v: vec3<f32>, thickness: f32, reserve: f32) -> f32 {
     return reserve*(1.0-thickness)*square(back)*(0.35+0.65*wrapped);
 }
 
+// Broader forward scattering through a group of needles or overlapping blades.
+fn crown_light(n: vec3<f32>, v: vec3<f32>, thickness: f32, reserve: f32) -> f32 {
+    let sun = frame.sun_dir.xyz;
+    let phase = saturate(dot(-v,sun));
+    let edge = saturate(0.47-0.53*dot(n,sun));
+    let forward = edge*(0.085+0.62*phase*phase*phase);
+    return forward+0.47*thin_light(n,v,thickness,reserve);
+}
+
 fn scene_pixel(rgb: vec3<f32>, p: vec3<f32>, n: vec3<f32>, roughness: f32, coverage: f32) -> ScenePixel {
     let a = atmosphere();
     let beyond = max(0.0,distance(frame.cam_pos.xyz,p)-camera.lens.y-1.8);

@@ -37,7 +37,7 @@ void elder(inout vec3 p,inout vec3 n){
     float body=smoothstep(.22,1.04,p.y);
     float arm=0.;
     if(joint==1 || joint==21){
-        float hem=1.-smoothstep(.20,.80,p.y);
+        float hem=1.-smoothstep(.2,.8,p.y);
         float side=2.*smoothstep(-.16,.16,p.x)-1.;
         p.z-=hem*side*.135*walk*cos(phase-.22);
         p.y+=hem*.045*walk*max(0.,-side*sin(phase));
@@ -54,11 +54,11 @@ void elder(inout vec3 p,inout vec3 n){
     }else if(joint>=8 && joint<=13){
         body=1.;
         arm=joint>=12?.082:-.145;
-        if(joint==8 || joint==12)arm*=1.-smoothstep(.94,1.20,p.y);
+        if(joint==8 || joint==12)arm*=1.-smoothstep(.94,1.2,p.y);
     }
     if(joint==13 || joint==14)p.y+=.019+.018*walk;
-    float turn=body*(.30*keeper.z-.119*beat+.041*(1.-walk)*sin(.93*u_time));
-    if(joint==5)turn+=.70*keeper.z+.075*beat;
+    float turn=body*(.3*keeper.z-.119*beat+.041*(1.-walk)*sin(.93*u_time));
+    if(joint==5)turn+=.7*keeper.z+.075*beat;
     mat2 twist=swivel(turn);
     p.z+=arm*beat;
     p.xz=twist*p.xz;
@@ -90,7 +90,8 @@ void main(){
         }
         if(u_fx_mode==16)elder(local,normal);
         pos=(u_model*vec4(local,1.)).xyz;
-        normal=mat3(u_model)*normal;
+        // The inverse transpose keeps bent normals radial under non-uniform scales.
+        normal=normalize(normal*inverse(mat3(u_model)));
         pigment=a_col;
         // Bend the whole embroidered surface, including its goldwork.
         if(u_fx_mode==25){

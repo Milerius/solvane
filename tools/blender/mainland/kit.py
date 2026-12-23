@@ -29,7 +29,9 @@ class Workshop:
         self.pivots = {}
         self.blocks = []
         self.trees = []
+        self.beds = []
         self.shores = []
+        self.setbacks = defaultdict(list)
         foundry.GEOMETRY.clear()
         foundry.RNG.seed(3800 + region)
 
@@ -64,13 +66,15 @@ def local(p):
     return p[0], -p[1], p[2]
 
 
-def face(row, color, mat=EARTH, smooth=False):
+def face(row, color, mat=EARTH, smooth=False, normals=None):
     # Reflect Z into Blender north. Keep the 0-2 diagonal on quads.
     points = [local(p) for p in row]
     points[1:] = points[:0:-1]
     if isinstance(color, list):
         color = color[:1] + color[:0:-1]
-    foundry.face(points, color, mat, smooth=smooth)
+    if normals is not None:
+        normals = [local(n) for n in normals[:1]+normals[:0:-1]]
+    foundry.face(points, color, mat, smooth=smooth, normals=normals)
 
 
 def band(a, b, color, mat=EARTH, smooth=False, closed=True):
@@ -86,10 +90,32 @@ def rim(x, z, h, r, n=10, angle=0):
 
 
 def lathe(x, z, rows, n=8, angle=0, cap=True, bottom=False):
-    foundry.lathe(x, -z, rows, n, -angle, smooth=True, bottom=bottom, top=cap)
+    last = old = prev = None
+    for i, (h, r, c, *finish) in enumerate(rows):
+        mat = finish[0] if finish else EARTH
+        ring = foundry.circle(x, -z, h, r, n, -angle)
+        if i:
+            edge = old if prev == mat else c
+            foundry.link(last, ring, [edge, edge, c, c], mat, True)
+        elif bottom:
+            foundry.face(ring[::-1], c, mat)
+        last, old, prev = ring, c, mat
+    if cap:
+        foundry.face(last, old, prev)
 
 
 def block(x, z, h, w, d, rise, color, mat=EARTH, bevel=0, angle=0, bottom=False):
+    if not bevel and min(w, d) < 0.36:
+        # Narrow mullions have a continuous rounded edge, with the hard
+        # cut on the end grain. Share that edge across the four sides.
+        foot = foundry.rect(x, -z, h, w, d, 0, -angle)
+        head = foundry.rect(x, -z, h + rise, w, d, 0, -angle)
+        low = tone(color, 0.72)
+        foundry.link(foot, head, [low, low, color, color], mat, smooth=True)
+        foundry.face(head, color, mat)
+        if bottom:
+            foundry.face(foot[::-1], low, mat)
+        return
     foundry.block(x, -z, h, w, d, rise, color, mat, bevel, -angle, bottom)
 
 

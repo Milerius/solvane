@@ -3,8 +3,9 @@
 from math import cos, pi, sin, sqrt, tau
 from random import Random
 
+from .flora import fruit, sectors
 from .kit import (
-    BROOK, CASCADE, EARTH, FOAM, SIGNS, band, batch, face, gem, lathe,
+    BROOK, CASCADE, FOAM, SIGNS, band, batch, face, lathe,
     rim, stone, tone,
 )
 from .layout import POND, SEA, SPRING, SPRING_WATER, WATER
@@ -18,7 +19,7 @@ def ripples(x, z, y, radius, rng, count, color="bcffef"):
         def arc(w):
             return [(x + cos(a + i * span / 5) * (r + w * sin(i * pi / 5)),
                      z + 0.59 * sin(a + i * span / 5) * (r + w * sin(i * pi / 5)), h + 0.005 * sin(i)) for i in range(6)]
-        band(arc(0), arc(0.085), color, FOAM, closed=False)
+        band(arc(0), arc(0.085), color, FOAM, smooth=True, closed=False)
 
 
 def pool(shop, key, x, z, y, radius):
@@ -41,38 +42,69 @@ def pool(shop, key, x, z, y, radius):
                 face(rim(u, v, y + 0.033 + 0.006 * i, rng.uniform(0.18, 0.36), 7), "83b944")
                 if i % 2:
                     for j in range(5):
-                        gem(u + 0.091 * sin(j * tau / 5), v + 0.091 * cos(j * tau / 5),
-                            y + 0.17, (0.117, 0.111, 0.14), "ffcebd", EARTH, 4)
+                        fruit(u + .091*sin(j*tau/5), v + .091*cos(j*tau/5), y+.17, .114, "ffcebd")
             else:
                 stone(u, v, y - 0.51, (0.59, 0.49, 0.65), "237b76")
+
+
+def spray(x, z, h, k):
+    """Broken crests stream away from the impact, with their foot under the pool."""
+    skirt, crest, _ = sectors(5)
+    row = [(x + k * u * 1.33, z + k * v * 1.42, h - k * 0.37) for u, v, _ in skirt]
+    top = (x + 0.42 * k * crest[0][0], z + 0.59 * k, h + k * (0.7 + 0.31 * crest[2][1]))
+    for i, p in enumerate(row):
+        face([row[i - 1], p, top], ["7ac3bf", "7ac3bf", "eafff8"], FOAM, smooth=True)
 
 
 def fall(x, z, h, end, width, reach, rng):
     flight = sqrt(2 * (h - end) / 9.81)
     velocity = reach / flight
-    def track(dx, t, offset=0):
+
+    def edge(j):
+        if j in (0, 11):
+            return j / 11 - 0.5
+        return (j + 0.29 * sin(3.43 * j + h + x)) / 11 - 0.5
+
+    def track(dx, t, run, offset=0):
+        # A continuous curtain within each notch. Adjacent runs have
+        # distinct throws but share vertices at the lip of the drop.
         time = t * flight
         y = h - 4.905 * time * time
-        spread = 1 - 0.21 * sin(t * pi)
-        return x + dx * width * spread, z + velocity * time + offset, y + offset * (1 - t)
+        phase = 2.4 * run + x + h * 0.54
+        spread = 1 - 0.09 * sin(t * pi)
+        drift = t * (0.14 * sin(phase) + 0.087 * sin(phase * 1.7 + 4.6 * t))
+        out = velocity * (1 + 0.22 * cos(phase) + 0.093 * sin(24 * dx + x) + 0.066 * cos(7 * dx + h))
+        # A vein narrows after spilling over the edge and fans back out
+        # near impact. The limestone ridges redirect the outer strands.
+        center = (-0.36, 0.02, 0.38)[run]
+        jet = dx + (center - dx) * (0.264 + 0.19 * cos(phase)) * sin(pi * 0.88 * t)
+        return x + jet * width * spread + drift, z + out * time + offset, y + offset * (1 - t)
+
     for i in range(11):
-        u, v = (i - 5.5) / 11, (i - 4.5) / 11
-        left = [track(u, t / 9) for t in range(10)]
-        right = [track(v, t / 9) for t in range(10)]
+        u, v = edge(i), edge(i + 1)
+        run = int(i >= 3) + int(i >= 8)
+        left = [track(u, t / 9, run) for t in range(10)]
+        right = [track(v, t / 9, run) for t in range(10)]
         color = tone("65dceb", rng.uniform(0.8, 1.18))
         band(left, right, color, CASCADE, True, False)
         if i % 3 != 1:
-            k = rng.uniform(0.006, 0.035)
+            k = rng.uniform(0.011, 0.042)
             a, b = rng.uniform(0, 0.25), rng.uniform(0.66, 1)
             ts = [a + j / 6 * (b - a) for j in range(7)]
-            band([track(u + 0.01, t, 0.043) for t in ts],
-                 [track(u + k + 0.01, t, 0.044) for t in ts], "ccfff9", FOAM, True, False)
+            band(
+                [track(u + 0.009, t, run, 0.043) for t in ts],
+                [track(u + 0.009 + k * sin(pi * j / 6), t, run, 0.044) for j, t in enumerate(ts)],
+                ("82cfcb", "c4f1ed", "9bdcd9")[i % 3],
+                FOAM,
+                True,
+                False,
+            )
     ripples(x, z + reach, end, width * 0.86, rng, 7)
     for i in range(22):
         k = rng.uniform(0.11, 0.43)
         u = x + rng.uniform(-0.49, 0.49) * width
         v = z + reach + rng.uniform(-0.19, 0.59)
-        stone(u, v, end + rng.uniform(-0.02, 0.19), (k, 0.79 * k, 0.78 * k), "cdfff4", 5, FOAM)
+        spray(u, v, end + rng.uniform(-0.02, 0.19), k)
 
 
 def falls(shop):
@@ -85,15 +117,15 @@ def falls(shop):
             top = 13.42 + 0.71 * cos(1.38 * i) + rng.uniform(-0.51, 0.92)
             with shop.mark("headwaters"):
                 lathe(x, -6.6 - 0.28 * cos(i), [(5, 1.75, "453f48"), (10.4, 1.47, "786661"),
-                                                (top - 0.28, 1.36, "cb9875"), (top, 1.24, "8cbd48")],
+                                                (top - 0.28, 1.36, "b29176"), (top, 1.24, "768248")],
                       6, 0.13 * i)
         for s in SIGNS:
             x = -45 + 3.2 * s
             with shop.mark("spillway"):
-                lathe(x, -4.18, [(6, 2.8, "78635e"), (11.2, 2.59, "9e795c"), (11.44, 2.43, "6c9d4b")], 8)
+                lathe(x, -4.18, [(6, 2.8, "4c5145"), (11.2, 2.59, "938372"), (11.44, 2.43, "516841")], 8)
             with shop.mark("spillway"):
                 lathe(x, -2.1, [(-2.51, 4.3, "215461"), (0.6, 4.08, "4c6356"), (4.9, 3.88, "98765d"),
-                                  (5.34, 3.8, "ce9a71"), (5.59 + 0.043 * s, 3.68, "67a747")], 9, 0.087 * s)
+                                  (5.34, 3.8, "987c64"), (5.59 + 0.043 * s, 3.68, "486744")], 9, 0.087 * s)
     with batch("Anim_Waterfall"):
         for s in SIGNS:
             x = -45 + 3.2 * s

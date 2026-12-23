@@ -78,9 +78,9 @@ fn woody(base: Stone, at: DetailFrame, n: vec3<f32>, eye: vec3<f32>) -> Stone {
     // stepping stones and tufts of moss. Only the warm timber has bark.
     if (!leaf && base.pigment.r<1.17*base.pigment.g) { return base; }
     let d=sample_detail(ground,pigment_xy,ormh,scaled_frame(at,ground.params.x),eye,n,!leaf);
-    let value=mix(base.pigment,d.dye,0.79)*(0.69+0.54*d.height);
-    let color=select(value,base.pigment*(0.76+0.66*d.height),leaf);
-    return Stone(color,d.slope,d.ao,d.rough,0.0,0.0);
+    let value=mix(base.pigment,d.dye*min(1.0,base.pigment.r*3.6),0.52)*(0.67+0.52*d.height);
+    let color=select(value,base.pigment*(0.84+0.37*d.height),leaf);
+    return Stone(color,d.slope*select(1.0,0.43,leaf),d.ao,d.rough,0.0,0.0);
 }
 
 fn sample_stone(m: Material, pigment_tex: texture_2d<f32>, data_tex: texture_2d<f32>,
@@ -129,24 +129,31 @@ fn blend_stone(a: Stone, b: Stone, t: f32) -> Stone {
                  mix(a.rough,b.rough,t),mix(a.metal,b.metal,t),mix(a.coverage,b.coverage,t));
 }
 
-fn pavement(p: vec3<f32>, n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, color: vec3<f32>,
-            finish: vec4<f32>, front: bool) -> Stone {
+fn sample_pavement(p: vec3<f32>, n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, color: vec3<f32>,
+                   finish: vec4<f32>, front: bool, land: Land) -> Stone {
     let wood = finish.z==9.0;
-    let grass = !wood && color.g>max(color.r,color.b)+0.018;
+    let grass = !wood && land.cobble<0.04;
     let top = grass && meadow.params.w>0.0;
     let x = vec3<f32>(1,0,0);
     let y = vec3<f32>(0,1,0);
     let z = vec3<f32>(0,0,1);
-    let w = n*n*n*n;
+    let w = land.weights;
     let horizontal = w.y/max(dot(w,vec3<f32>(1)),0.0001);
     var result = Stone(color,vec3<f32>(0),1.0,finish.x,finish.y,0.0);
+    // Streamed maps become ready independently. Never borrow the top chart
+    // for a vertical face while its full cliff mip chain is still in flight.
+    if (cliff.params.w==0.0 && land.cliff>0.0) {
+        let bank=triplanar(p,n,dx,dy,color,wood,land);
+        return Stone(bank.color,bank.slope,bank.ao,finish.x,finish.y,0.0);
+    }
     if (horizontal>0.02 || cliff.params.w==0.0) {
         if (top) {
             result=sample_stone(meadow,meadow_xy,meadow_ormh,p,dx,dy,x,-z,n,color,front,true);
         } else if (ground.params.w>0.0 && !grass) {
             result=sample_stone(ground,pigment_xy,ormh,p,dx,dy,x,-z,n,color,front,true);
         } else {
-            let old = triplanar(p,n,dx,dy,color,wood);
+            let old = triplanar(p,n,dx,dy,color,wood,land);
+            result.ao=old.ao;
             result.pigment=old.color;
             result.slope=old.slope;
         }
@@ -162,4 +169,16 @@ fn pavement(p: vec3<f32>, n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, color: vec
         side=blend_stone(side,other,select(t,1.0,t>=0.98));
     }
     return blend_stone(side,result,smoothstep(0.02,0.98,horizontal));
+}
+
+fn pavement(p: vec3<f32>, n: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, dye: vec3<f32>,
+            finish: vec4<f32>, front: bool, pixel: f32) -> Stone {
+    let terrain=finish.z==8.0;
+    let land=terrain_cover(n,dx,dy,dye,terrain);
+    let surface=sample_pavement(p,n,dx,dy,dye,finish,front,land);
+    if (!terrain) { return surface; }
+    let stone=Relief(surface.pigment,surface.slope,surface.ao);
+    let ground_finish=landscape(p,pixel,dye,land,stone);
+    let rough=mix(surface.rough,0.56,0.32*land.cobble*land.wear*(1.0-surface.coverage));
+    return Stone(ground_finish.color,ground_finish.slope,ground_finish.ao,rough,surface.metal,surface.coverage);
 }

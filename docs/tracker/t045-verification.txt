@@ -1,0 +1,422 @@
+T-045   Wave 39B   Terraced plazas, limestone and painterly foliage   ADR-0044
+2026-12-23   feat/wave39-landscape-nature-realism
+Base 58482d7a307ce8baea41c490ca479e581cb50c4d
+
+Scope and method
+The comparison uses the base and candidate from this worktree on the same
+host. All geometry, shader and packaging checks ran locally. Live browser
+review belongs to Antigravity. Temporary builds, the Node capture harness
+and additional numerical probes ran under target/wave39. Commands below
+show selected output. The two unmodified suites with a pre-existing
+Belfry assertion are recorded separately at the end.
+
+Rebuild and compatibility
+Blender 5.3.1, four render threads. Mesh-only export reused the botanical
+atlas. The input island layout, embedded garden maps and mainland cast came
+from the shipped GLBs. Both publication paths checked the original contracts
+before replacing any runtime mesh. A second export of all six files matched
+the staged versions byte for byte.
+
+$ blender -b --factory-startup --python-exit-code 1 -t 4 -P tools/blender/build_realistic_botanicals.py -- --mesh --reuse-atlas
+Tree_CoralBlossom terminal sprays 256
+Tree_DawnOak terminal sprays 236
+Tree_MediterraneanCypress terminal sprays 231
+dawnbreak_v2_foliage.glb 2197576 bytes
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+[exit 0]
+
+$ blender -b --factory-startup --python-exit-code 1 -t 4 -P tools/blender/build_realistic_botanicals.py -- --nature
+nature_foliage_pack.glb 2544796 bytes, 8 rigid plants, 3 original embedded maps
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+[exit 0]
+
+$ blender -b --factory-startup --python-exit-code 1 -t 4 -P tools/blender/build_dawnbreak_v2.py -- --mesh
+Verified 27880 cells, peak cardinal rise 238 mm Counter({1: 5600, 2: 4680, 6: 4000, 3: 3920, 4: 3600, 0: 3200, 5: 2880})
+Grid and fixtures unchanged {'Blocked': 56030, 'Grass': 13940, 'Stone': 10780, 'Bridge': 1160, 'Water': 1850, 'Wood': 2000}
+world_dawnbreak_v2.glb 4717772 bytes 150864 unique tris 50 meshes
+Dawnbreak: 1920 horizontal stair triangles
+27880 walkable centres, maximum error 19.0002 mm (limit 20 mm)
+62 targets, maximum error 0.4761 mm (limit 20 mm)
+62 stands, maximum error 0.4761 mm (limit 20 mm)
+270 planted origins, maximum error 0.0577 mm (limit 20 mm)
+336 lamp foot corners, maximum error 132.0881 mm (limit 230 mm)
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+[exit 0]
+
+$ blender -b --factory-startup --python-exit-code 1 -t 4 -P tools/blender/build_grand_mainland.py -- --art-only
+valdoria_runtime.glb 3498508 bytes 111388 live triangles 11 batches
+solmere_chunk.glb 3409484 bytes 110287 live triangles 16 batches
+aethelwood_chunk.glb 3436756 bytes 121520 live triangles 19 batches
+Walkable cells by region Counter({0: 30706, 2: 21545, 1: 21346}) 73597 total, 18399.25 square metres
+valdoria_runtime.glb 3498508 bytes, 29 live primitives, 111702 triangles
+solmere_chunk.glb 3409484 bytes, 24 live primitives, 110287 triangles
+aethelwood_chunk.glb 3436756 bytes, 31 live primitives, 121520 triangles
+73597 mesh heights match within 1 mm, rider headroom clear on all decks and roads
+353931 opaque exterior triangles together, 0 coplanar overlaps
+Blender 5.3.1 (hash 6dba84d904e6 built 2026-12-08 01:43:02)
+[exit 0]
+
+The corner test uses the depth of the lamp shoe below its origin, 230 mm.
+The 20 mm walk, target, stand and origin limits are independent.
+A trial curb at the brook missed the walk tolerance. The exporter rejected
+it. The final landing spans the entire turn with curbs between cell centres.
+
+$ shasum -a 256 -c target/wave39/contracts
+assets/runtime/continent_meta.json: OK
+assets/runtime/dawnbreak_v2_meta.json: OK
+assets/runtime/dungeon_entrances.glb: OK
+[exit 0]
+
+SHA-256 of the three base files
+49d3fa24222aabb5e4136b181ea06dead3860dd195b2f75742c0b9e9e26b1ad3  assets/runtime/continent_meta.json
+fa5f1f65d235ca13e5902f7115eeaaca710ec32a3ecedeac2a812d3f1fe8cc94  assets/runtime/dawnbreak_v2_meta.json
+6f03d5a788e78683fe3549e5a0e8bfd4380eb4582dd88326baf193a09f9c48c3  assets/runtime/dungeon_entrances.glb
+
+Independent spot checks on the final files
+The placement probe transformed the ten botanical meshes by all 1,209 island
+instances. It checked the walkable cell volumes for player clearance and
+tested the transformed triangles for coplanar overlap. The doorway probe
+compared root transforms, stands and heights with the two grids and inspected
+the actor mesh references that follow the stale assertion in the Rust test.
+
+0 Tree_CoralBlossom 6844 collisions 0 [] 0 faces [] coplanar 0 []
+1 Tree_DawnOak 6684 collisions 0 [] 0 faces [] coplanar 0 []
+2 Tree_MediterraneanCypress 4616 collisions 0 [] 0 faces [] coplanar 0 []
+3 Cluster_WheatStalks 144 collisions 0 [] 0 faces [] coplanar 0 []
+4 Cluster_MeadowGrass 156 collisions 0 [] 0 faces [] coplanar 0 []
+5 Cluster_Wildflowers 96 collisions 0 [] 0 faces [] coplanar 0 []
+6 Cluster_BrookReeds 108 collisions 0 [] 0 faces [] coplanar 0 []
+7 Cluster_ForestFerns 190 collisions 0 [] 0 faces [] coplanar 0 []
+8 Rock_MossyBoulder 933 collisions 0 [] 0 faces [] coplanar 0 []
+9 Prop_LanternPost 1422 collisions 0 [] 0 faces [] coplanar 0 []
+Entrance_SunkenBelfry [7.25, 8.25, -23.25] children 2 stand [7.25, 8.25, -20.75] ground 8250 mm
+Entrance_SilentCrypt [59, 2, -4.78] children 2 stand [60.25, 2.0, -3.75] ground 2000 mm
+NPCs, patrols, fixtures, harvest sites, workbenches and Crypt facade 63 maximum offset 0.4761 mm
+6 prepared actor references, mesh indices 0 to 5, no child meshes
+
+Geometry gates
+
+$ python3 tooling/check_coplanar.py assets/runtime
+=== aethelwood_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== dawnbreak_v2_foliage.glb: 0 coplanar overlapping triangle pairs ===
+=== dungeon_entrances.glb: 0 coplanar overlapping triangle pairs ===
+=== nature_foliage_pack.glb: 0 coplanar overlapping triangle pairs ===
+=== solmere_chunk.glb: 0 coplanar overlapping triangle pairs ===
+=== valdoria_runtime.glb: 0 coplanar overlapping triangle pairs ===
+=== world_dawnbreak_v2.glb: 0 coplanar overlapping triangle pairs ===
+[exit 0]
+
+28 GLBs inspected. Every report returned zero overlapping pairs.
+
+$ python3 tools/blender/check_grand_mainland.py
+4 m riding route from the arrival pier to all 18 patrols, plazas, docks and waystones
+Grand Guild Hall unchanged, 480 x 420 cells at 0.5 m
+BFS 73597 connected, 18399.25 square metres, max eight-way step 254 mm
+Maximum absolute walk height 8500 mm, signed 32-bit height interpolation safe
+Cells by province [(0, 30706), (1, 21346), (2, 21545)]
+9 districts, 18 level combat fields (13122 cells), 24 harvest sites, all stops grounded
+valdoria_runtime.glb 3498508 bytes, 29 live primitives, 111702 triangles
+solmere_chunk.glb 3409484 bytes, 24 live primitives, 110287 triangles
+aethelwood_chunk.glb 3436756 bytes, 31 live primitives, 121520 triangles
+Matching canopy, pond and falls, six distinct hovering monoliths throughout their swing
+738 grounded foundations, including the portal and all waystone piers
+73597 mesh heights match within 1 mm, rider headroom clear on all decks and roads
+98 lanterns matched to glass, original transit spans below grade
+Skiff 91.59 m, 6 waypoints, 7001 linear and 7001 spline poses clear
+353931 opaque exterior triangles together, 0 coplanar overlaps
+Rejected severed tidal causeway, 400 mm step, height overflow and submerged route obstruction
+[exit 0]
+
+$ python3 tools/blender/check_dungeon_spines.py
+dungeon_belfry.glb 1565108 bytes, 454033 gzip, 24 color draws, 14 unique meshes
+belfry 3 door pairs x 12 angles, 0 overlaps
+dungeon_crypt.glb 1523248 bytes, 440485 gzip, 24 color draws, 14 unique meshes
+crypt 3 door pairs x 12 angles, 0 overlaps
+dungeon_entrances.glb 269628 bytes, 66349 gzip, 6 color draws, 6 unique meshes
+Entrance_SilentCrypt byte-exact, only the Belfry translation changed
+Entrance_SunkenBelfry on valdoria_runtime 0 overlaps
+Entrance_SilentCrypt on world_dawnbreak_v2 0 overlaps
+[exit 0]
+
+The dungeon checker compares the entrances with the pre-mainland layout.
+The byte check above uses 58482d7. Neither entrance has moved in Wave 39B.
+
+Shader and client gates
+
+$ python3 tools/wgsl/validate_wgsl.py
+WGSL compiler: Naga 30.0.2
+Runtime inventory: 24 WGSL files, 12 assembled Cinema modules
+PASS world.wgsl
+PASS botanical.wgsl
+PASS cinema_world.wgsl
+PASS cinema_botanical.wgsl
+20/20 PASS (100%)
+[exit 0]
+
+The validator checks every position invariant and the 480-byte FrameUniforms
+field order, types and strides. The offscreen packet probe also asserts 480
+bytes for each frame. GLSLANG_VALIDATOR points to the local executable so a
+missing compiler cannot be skipped. All eight linked pairs were the actual
+decompressed shader programs.
+
+$ glslangValidator --version
+Glslang Version: 11:16.0.0
+[exit 0]
+
+$ cargo test -p client-web --lib offline_shader_pairs_compile_and_link
+test render3d::shaders::tests::offline_shader_pairs_compile_and_link ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 238 filtered out; finished in 0.58s
+[exit 0]
+
+One concurrent run of the Node suite recorded one unexpected property
+write in the unchanged combat HUD at performance_test.mjs line 144.
+The same unmodified command passed both earlier and on a separate rerun.
+The two diagnostic counters and the separate command output follow.
+
+✖ combat refreshes retain unchanged initiative, actions, gauges and status nodes (3543.551959ms)
+ℹ {"lookups":0,"selectors":0,"text":0,"attributes":0,"styles":0,"properties":1}
+ℹ pass 326
+ℹ fail 1
+✔ combat refreshes retain unchanged initiative, actions, gauges and status nodes (2002.466584ms)
+ℹ {"lookups":0,"selectors":0,"text":0,"attributes":0,"styles":0,"properties":0}
+ℹ pass 327
+ℹ fail 0
+
+$ node --test crates/client-web/*_test.mjs crates/client-web/static/js/*_test.mjs
+ℹ tests 327
+ℹ pass 327
+ℹ fail 0
+ℹ skipped 0
+ℹ duration_ms 68070.644
+[exit 0]
+
+Independent shader comparison
+The same float inputs went through the shared landscape and botanical
+equations in a Dawn Metal compute pass and in an offscreen OpenGL fragment
+pass on Metal. This compares material arithmetic and cutout decisions.
+It does not establish pixel identity between the complete renderers.
+
+Offscreen Apple M5 Max, 4.1 Metal - 91.7
+Dawn Metal compute 65536 samples
+65536 input surfaces, 49152 slopes, 16384 horizontal
+WGSL sloped paving leaks 0 level paved 7723 maximum weight error 1.788139e-07 cliff top weight p99 0.000596
+GLSL sloped paving leaks 0 level paved 7723 maximum weight error 1.788139e-07 cliff top weight p99 0.000596
+cover absolute mean 0.0000000 p99 0.0000000 max 0.0000008
+axis and wetness absolute mean 0.0000004 p99 0.0000001 max 0.0018284
+ground and chisel absolute mean 0.0000165 p99 0.0004051 max 0.0017151
+relief and leaves absolute mean 0.0000428 p99 0.0007243 max 0.0148979
+moss and transmission absolute mean 0.0000100 p99 0.0002247 max 0.0009171
+normal and leaf gap absolute mean 0.0000095 p99 0.0001537 max 0.0003639
+oak and bedding absolute mean 0.0000356 p99 0.0008822 max 0.0021300
+canopy and wash absolute mean 0.0000385 p99 0.0001610 max 0.0043274
+gap diffs 0
+
+Build and distribution
+
+$ GAME_WASM_OUT_DIR=target/wave39/base just wasm-build
+wasm-build OK (target/wave39/base/client_web_bg.wasm = 785173 bytes <= 768 KiB)
+[exit 0]
+
+$ just wasm-check && just wasm-build
+cargo clippy -p client-web --target wasm32-unknown-unknown -- -D warnings
+    Finished `dev` profile [optimized + debuginfo] target(s) in 1.90s
+    Finished `web` profile [optimized] target(s) in 2.64s
+wasm-build OK (dist/client_web_bg.wasm = 785173 bytes <= 768 KiB)
+[exit 0]
+
+Raw WASM delta +0 B. The limit is 786,432 B, leaving 1,259 B.
+All six exported GLBs, dungeon_entrances.glb and the six WGSL sources
+matched their published copies. The proof PNG is absent from dist.
+
+After saving the PNG I repeated publication and compared the 14 file hashes
+with the preceding build. The WASM, seven GLBs and six WGSL modules matched.
+
+$ just wasm-check && just wasm-build
+wasm-build OK (dist/client_web_bg.wasm = 785173 bytes <= 768 KiB)
+[exit 0]
+
+$ shasum -a 256 -c target/wave39/published-sha
+dist/client_web_bg.wasm: OK
+[exit 0]
+
+$ find dist -name '*wave39*' -print
+[exit 0]
+
+$ just pr-ready
+pr-ready PASS (4682 ms)
+- ratchets OK (AGENTS.md=3034B, bare_allow=0, prod_unwrap=0, test_sleep=0, long_just=0)
+- client_web_max_ecs_struct_fields=14/14, client_web_zone_leak_matches_max=0/0, ecs_schedule_and_bus_required=1/1, forbidden_dashes_max=0/0, max_frontend_file_lines=450/450, max_rust_file_lines=499/500, sim_core_max_ecs_struct_fields=11/14, sim_core_max_file_lines=493/500, sim_core_zone_leak_matches_max=0/0
+- workspace-laws OK (sim-math zero-dep, sim-core deterministic, client/server split)
+- i18n OK (5 locales, 509 keys each, 16 deferred)
+- cargo fmt OK
+[exit 0]
+
+Metal proof
+assets/runtime/textures/wave39_realism_preview.png
+
+I located the uploaded view by the two lamp bases at (64.25, 4.0403, -34.25)
+and (64.25, 4.1422, -31.25). The adjacent three rocks, flowers and Dawn oak
+agree with the reference. I fitted a perspective camera to eight points on
+the lamps in the 1124 by 880 JPEG. The largest residual was under 8 pixels.
+Both images in each pair use identical cameras, light times and crops.
+The captures isolate the scenery. They omit the player, HUD and spell effects.
+
+The temporary Node harness used the repository's GPU renderer, pipelines,
+material packs and WGSL on native Dawn Metal. It read from the base web build
+and from dist. Each submission asserted the selected quality, full render
+resolution, scale 1 and no WebGPU errors. Cinema waited for the streamed
+ASTC maps. Both comparison views reached the same mip sizes on each build.
+The contact sheet uses crops, Lanczos resizing, labels and no colour retouching.
+
+Camera inputs in world space
+Name       Target X,Y,Z                 Yaw         Pitch        Range     Span     Time
+Forge      61.745134,5.06,-32.660456   -0.76944022  0.624612702  21.573887 8.75     181
+Valdoria  -31.4,8.72,13.05              0.535       0.588        26        15.94    340
+Stairs    -50.25,6.97,-25.5             0.645       0.59         22        11.02    322
+Lanterns   63.6,5.11,-32.26            -0.81        0.46         15         4.7     518
+Stone      66.95,4.87,-37.15           -0.773       0.539        16         4.8     529
+Oak        68,7.63,-32.25              -0.775       0.54         30        11.38    562
+Falls     -45.77,7.51,10.02             0.849       0.479        25        15.28    491
+
+Yaw and pitch are in radians. Range is eye distance in metres. Span is the
+vertical coverage at the target. For the Forge comparison I centred the
+crop at (0.505242, 0.523164) and used 90.8162 percent of the frame height.
+
+58482d7
+Dawn Metal metal-3 apple Metal driver on macOS Version 27.2.1 (Build 26B131)
+low forge 1920x1080 124 draws
+low o11 1920x1080 88 draws
+cinema4k forge 3840x2160 124 draws
+  scale 1 astc-4x4-unorm 2048/2048/512/1024/0/0/0/2048/0/0/2048/2048
+cinema4k o11 3840x2160 88 draws
+  scale 1 astc-4x4-unorm 4096/2048/2048/2048/0/0/0/1024/512/512/2048/2048
+PASS Dawn Metal | 0 WebGPU validation errors
+
+dist
+Dawn Metal metal-3 apple Metal driver on macOS Version 27.2.1 (Build 26B131)
+low forge 1920x1080 128 draws
+low o11 1920x1080 88 draws
+cinema4k forge 3840x2160 128 draws
+  scale 1 astc-4x4-unorm 2048/2048/512/1024/0/0/0/2048/0/0/2048/2048
+cinema4k o11 3840x2160 88 draws
+  scale 1 astc-4x4-unorm 4096/2048/2048/2048/0/0/0/1024/512/512/2048/2048
+PASS Dawn Metal | 0 WebGPU validation errors
+
+I inspected the complete 1920 by 1080 sheet and enlarged the lamp plinths,
+terrace joints and planting. Additional low and Cinema views covered the
+Dais, Sun-Dew Brook, Blossom Grove, Forge Terrace, the cloister, the harbour,
+the rim, both portals, the falls and the Aethelwood and Solmere approaches.
+In the rain I checked both coasts, the bridge,
+the quarry, the falls and the harbour at oblique camera angles.
+The trial with the streamed sampler in the colour pass exposed black holes
+in the foliage. The final shader uses the same atlas sampler in both passes.
+The scan looks for missing opaque colour and normal data at nonzero depth.
+It also checks the colour and depth readback for nonfinite values.
+
+Trial filter at 1280 by 720
+scan cloister pixels 921600 zero radiance 2159 depth-only 2159 nonfinite 0
+scan forge pixels 921600 zero radiance 1112 depth-only 1112 nonfinite 0
+scan oak3 pixels 921600 zero radiance 5135 depth-only 5135 nonfinite 0
+
+Matched filter at 1280 by 720
+scan cloister pixels 921600 zero radiance 0 depth-only 0 nonfinite 0
+scan forge pixels 921600 zero radiance 0 depth-only 0 nonfinite 0
+scan oak3 pixels 921600 zero radiance 0 depth-only 0 nonfinite 0
+
+Published Cinema at 3840 by 2160
+scan forge pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan s16 pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan s11 pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan lamp3 pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan rock3 pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan oak3 pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan dawnC pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan o5 pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan o11 pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan v17 pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan v22 pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+scan solmere pixels 8294400 zero radiance 0 depth-only 0 nonfinite 0
+
+Rain at 1280 by 720
+12 Cinema scans passed and 12 Low views rendered.
+PASS Dawn Metal | 0 WebGPU validation errors
+
+assets/runtime/textures/wave39_realism_preview.png PNG 1920x1080 1920x1080+0+0 8-bit sRGB 2.81082MiB 0.000u 0:00.000
+
+SHA-256 of the proof and shipped art
+
+fbc48a06f92174d69e1242c334cc638f1696c9ae740bc6cffef9c837716695c0 wave39_realism_preview.png
+c2bcfd9824a0ad2597f52dd9fcea8b7ae419307a9416b8aa1ccd5f432e4e91f0 world_dawnbreak_v2.glb
+07e632f06022a4fa08db4d719a16f25d0c03bb28ed951f6011964f267623fb1d dawnbreak_v2_foliage.glb
+fcfed120050c3d8c35fba8d10eec43ef8bffd9ec4405289f3a1e4120f62bd6e7 nature_foliage_pack.glb
+f58e45e7491f38cd3293d163f4814ea9555ed86193120769e5ec9f35c4049b27 valdoria_runtime.glb
+1e6f923f2dd3b2f7f61aa3e30eadb2adf71412cc4f83055cf47de34ef29c7eb2 solmere_chunk.glb
+34839bc6b0a48451c9ffe0124317698dc6f7e67bc6927009fbe0be4e377647c6 aethelwood_chunk.glb
+
+Client suite exception
+The unmodified Rust test checks the old Belfry position in
+crates/client-web/src/render3d/scene/tests.rs at line 159. The same
+assertion fails on 58482d7. The test and dungeon entrance pack are outside
+this art change. See also T-044 and ADR-0043.
+
+58482d7
+$ cargo test -p client-web --lib
+---- render3d::scene::tests::chambers_and_cast_load_the_runtime_glbs stdout ----
+  left: Vec3(7.25, 8.25, -23.25)
+ right: Vec3(-1.75, 0.0, -4.68)
+test result: FAILED. 238 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.29s
+[exit 101]
+
+Wave 39B
+$ cargo test -p client-web --lib
+---- render3d::scene::tests::chambers_and_cast_load_the_runtime_glbs stdout ----
+  left: Vec3(7.25, 8.25, -23.25)
+ right: Vec3(-1.75, 0.0, -4.68)
+test result: FAILED. 238 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.79s
+[exit 101]
+
+$ cargo test -p client-web --lib -- --skip render3d::scene::tests::chambers_and_cast_load_the_runtime_glbs
+test result: ok. 238 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 9.63s
+[exit 0]
+
+Supplementary published WASM smoke tests
+The separate replay in crates/client-web/test/spine_replay.mjs at line 79
+checks the same old X coordinate once per renderer. The requested 327 Node
+tests above do not include this separate file.
+
+$ env -u LIVE_ZONE GLSLANG="$GLSLANG_VALIDATOR" GAME_WASM_OUT_DIR=target/wave39/base node --test crates/client-web/test/wasm_smoke.mjs
+108 draw traces, 8 shader program pairs, 785173 WASM bytes
+✖ webgl2 replays continuous dungeons, gate motion and all three tactical modes (1121.929459ms)
+✖ low replays continuous dungeons, gate motion and all three tactical modes (1290.889ms)
+✖ cinema4k replays continuous dungeons, gate motion and all three tactical modes (1509.701458ms)
+ℹ tests 10
+ℹ pass 7
+ℹ fail 3
+  AssertionError [ERR_ASSERTION]: expected -1.75, found 7.25
+[exit 1]
+
+$ env -u LIVE_ZONE GLSLANG="$GLSLANG_VALIDATOR" GAME_WASM_OUT_DIR=dist node --test crates/client-web/test/wasm_smoke.mjs
+108 draw traces, 8 shader program pairs, 785173 WASM bytes
+✖ webgl2 replays continuous dungeons, gate motion and all three tactical modes (1053.519625ms)
+✖ low replays continuous dungeons, gate motion and all three tactical modes (1199.035334ms)
+✖ cinema4k replays continuous dungeons, gate motion and all three tactical modes (1253.869583ms)
+ℹ tests 10
+ℹ pass 7
+ℹ fail 3
+  AssertionError [ERR_ASSERTION]: expected -1.75, found 7.25
+[exit 1]
+
+Independent published WASM portal check
+I fed the two recorded welcome frames to the published binary after
+streaming both regions and their kits. I inspected the submitted model
+matrices on WebGL2 and the frame packets on Low and Cinema. The check
+compared all three coordinates of the shell, fire and banners with the
+current portal positions. It also checked the island and mainland draw
+lists and the 480-byte frame. It did not modify the supplied replay.
+
+webgl2 crypt 6 shell, brazier and banner submissions, XYZ 59,2,-4.78 PASS
+webgl2 belfry 6 shell, brazier and banner submissions, XYZ 7.25,8.25,-23.25 PASS
+low crypt 3 shell, brazier and banner submissions, XYZ 59,2,-4.78 PASS
+low belfry 3 shell, brazier and banner submissions, XYZ 7.25,8.25,-23.25 PASS
+cinema4k crypt 3 shell, brazier and banner submissions, XYZ 59,2,-4.78 PASS
+cinema4k belfry 3 shell, brazier and banner submissions, XYZ 7.25,8.25,-23.25 PASS

@@ -6,12 +6,14 @@ from .architecture import (
     SHELL, SLATE, arch, awning, banner, flag, gate, lancet, medallion, pier, roof, rose,
     shopfront, spire,
 )
+from .flora import leaf
 from .kit import (
     AZURE, BRASS, BRONZE, CEDAR, CLAY, CREAM, DARK, EARTH, GOLD, JADE, LEY,
-    LIME, METAL, OAK, SAND, SIGNS, batch, beam, bell, block, face,
-    frame, gem, hoop, lathe, stone,
+    LEAVES, LIME, METAL, OAK, SAND, SIGNS, batch, beam, bell, block, face,
+    frame, gem, hoop, lathe, stone, tone,
 )
 from .layout import PORTAL
+from .limestone import patina
 from .relief import sample
 
 
@@ -209,6 +211,38 @@ def harbor(shop):
     pennants(shop)
 
 
+def chalk_spur(shop, x, z, y, height, seed):
+    """Keep the foundation and shoulder survey. Let the weather split the upper beds."""
+    shop.beds.append((x, z, 3.27))
+    rings = [[] for _ in range(5)]
+    for i in range(7):
+        a = seed * 0.21 + i * tau / 7
+        u, v = cos(a), sin(a)
+        tilt = 0.39 * cos(a + seed * 2.4) + 0.095 * sin(i * 5 + seed)
+        fault = 0.5 + 0.5 * cos(a * 2 - seed)
+        beds = (
+            (-3, 2.26, 0.18, 0),
+            (0.44 * height + tilt, 2.33, 1.01, 0.19),
+            (0.49 * height + tilt, 2.14 - 0.34 * fault, 0.32, 0.07),
+            (0.53 * height + tilt, 2.22 - 0.11 * fault, 0.84, 0),
+            (0.91 * height + 1.61 * tilt, 1.38 + 0.57 * fault, 1.04, 0.94),
+        )
+        for ring, (h, width, ao, growth) in zip(rings, beds):
+            p = (x + width * u, z + width * v, y + h)
+            ink = tone(patina((width * u, width * v, h * 0.43), ao, 1, growth), 255)
+            ring.append((p, ink))
+    tip = (x + 0.42 * cos(seed), z - 0.39, y + height + 0.21)
+    for j, ring in enumerate(rings):
+        for i, vertex in enumerate(ring):
+            if j:
+                prev = rings[j - 1]
+                pts, ink = zip(prev[i - 1], prev[i], vertex, ring[i - 1])
+                face(pts, list(ink), smooth=True)
+            if j == len(rings) - 1:
+                pts, ink = zip(ring[i - 1], vertex, (tip, "897d56"))
+                face(pts, list(ink), smooth=True)
+
+
 def belfry(shop):
     x, y, z = PORTAL
     shop.occupy(x, z - 1.2, 8.45, 4)
@@ -219,11 +253,16 @@ def belfry(shop):
         for i, size in enumerate((2.3, 2.7, 3.2, 4.43, 4.9, 4, 3.35, 2.97, 2.35)):
             dx = (i - 4) * 1.89
             u, v = x + dx, z - 4.1 + 0.053 * dx * dx
-            k = 1.27 + 0.16 * sin(i)
             with shop.mark("belfry_hill"):
-                lathe(u, v, [(y - 3, 2.26, "73565a"), (y + size * 0.48, 2.21, "b18360"),
-                             (y + size * 0.64, 2.33, SAND), (y + size, 1.86, LIME),
-                             (y + size + 0.26, k, "83a949")], 7, angle=i * 0.21)
+                chalk_spur(shop, u, v, y, size, i)
+    with batch(LEAVES[0]):
+        with shop.mark("belfry_ferns", "grass"):
+            for side in SIGNS:
+                for off, reach in ((7.44, 0.56), (6.48, 0.42)):
+                    u, v = x + side * off, z + 0.98 + 0.36 * (off - 6.2)
+                    for j in range(4):
+                        leaf(u, v, sample(0, u, v) - 0.04, j * 0.98, reach, 0.103,
+                             reach * (0.83 + 0.32 * sin(j + u)), "1a4736", "90a85b")
     with batch("Env_Archway"):
         for s in SIGNS:
             for i in range(4):

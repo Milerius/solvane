@@ -1,20 +1,22 @@
 """One triangulation for the ride surface, scalloped cliff edges and wet-line seams."""
 
 from functools import lru_cache
-from math import cos, hypot, sin
+from itertools import pairwise
+from math import ceil, cos, floor, hypot, sin
 from random import Random
 
-from .kit import FOAM, batch, blend, face, tone
+from . import terraces
+from .kit import FOAM, LEAVES, foundry, batch, blend, face, tone
 from .layout import GRASS, SEA, WATER
-from .relief import BOUNDS, coast, height, path, smooth
+from .relief import BOUNDS, coast, height, path, sample, smooth
 
 GROUND = ("Env_Island", "Reef", "Forest_Floor")
-GRASS_DYES = [("398454", "c3d754"), ("1a665f", "93c865"), ("11645d", "92c956")]
-ROAD_DYES = [("c78652", "ffebb5"), ("907764", "f0dfa9"), ("9e6d44", "efc780")]
+GRASS_DYES = [("36694b", "b1bf68"), ("236356", "92ae66"), ("11645d", "8aab50")]
+ROAD_DYES = [("b18962", "f1d8ae"), ("907764", "f0dfa9"), ("9e6d44", "efc780")]
 STRATA = [
-    ("94b841", "977346", "f6d098", "b07963", "785164", "286474"),
-    ("74a861", "666042", "c4ae7c", "698077", "32706b", "075468"),
-    ("83b545", "35543b", "a19d69", "6b6259", "384854", "115068"),
+    ("7d8f52", "695841", "ccaf8a", "907962", "785164", "286474"),
+    ("719677", "666042", "c4ae7c", "698077", "32706b", "075468"),
+    ("7b9551", "35543b", "a19d69", "6b6259", "384854", "115068"),
 ]
 
 
@@ -31,6 +33,10 @@ def paint(r, x, z, d):
         turf = blend(turf, "edab3a", 0.37 * smooth((-x - 51) / 13))
     paving = blend(*ROAD_DYES[r], smooth(0.57 + 0.62 * noise + 0.16 * sin(x * 2.8 + z)))
     color = blend(turf, paving, smooth((0.66 - path(r, x, z)) / 1.22))
+    west, east, north, south = BOUNDS[r]
+    if (color[0] > color[1] and west < x < east and north < z < south
+            and terraces.margin(lambda u, v: height(r, u, v), x, z, height(r, x, z))):
+        color = blend("72714b", "999965", smooth(.5 + noise))
     return tone(color, 0.89 + 0.1 * smooth(d / 4) + 0.07 * cos(x * 2 + z * 3))
 
 
@@ -149,3 +155,53 @@ def surf(shop):
                   for t, s, lift in ((0, k, 0), (length * 0.6, k + 0.11, 0.027),
                                      (length, k - 0.03, 0.003), (length * 0.36, k - 0.05, 0.02))],
                  "b4ffee", FOAM)
+
+
+# Margins are on the horizontal courses, leaving gates across the traffic lanes.
+EDGES = (
+    [(-16.4,9,-16.4,14),(-9.6,9,-9.6,14),(-22,15,-17,15),(-22,21,-14,21),
+     (-11,21,-5,21),(-77,45,-77,52),(-71,45,-71,52),(4,-18,4,-21),(10,-18,10,-21)],
+    [(67,11,74,11),(67,17,74,17),(78,11,84,11),(78,17,84,17),
+     (106,11,113,11),(106,17,113,17),(111,6,117,6),(111,9,117,9)],
+    [(-29,-53,-29,-57),(-23,-53,-23,-57),(-27,-72,-20,-72),(-27,-68,-20,-68),
+     (-30,-83,-26,-83),(-30,-93,-26,-93),(-8,-105,-8,-112),(-4,-105,-4,-112)],
+)
+
+
+def contact(shop):
+    """Bake the shaded leaf litter at the ground contact, in grid coordinates."""
+    mulch = {}
+    for a, b, radius in shop.beds:
+        for x in range(ceil(a - radius), floor(a + radius) + 1):
+            for z in range(ceil(b - radius), floor(b + radius) + 1):
+                strength = smooth(1.32 * (1 - hypot(x - a, z - b) / radius))
+                mulch[x, -z] = max(mulch.get((x, -z), 0), strength)
+
+    key = GROUND[shop.region]
+    terrain = foundry.GEOMETRY[key][0]
+    for _, label, start, count in shop.spans[key, 0]:
+        if label == "coast":
+            for tri, _, _ in terrain[start : start + count]:
+                for i, (p, ink) in enumerate(tri):
+                    if amount := mulch.get(p[:2]):
+                        tri[i] = p, blend(ink, "393a2a", 0.93 * amount)
+
+
+def courts(shop):
+    contact(shop)
+    r = shop.region
+    planting = []
+    with batch(("Env_Archway", "Stone_Parapets", "Root_Arch")[r]):
+        for i, (x, z, u, v) in enumerate(EDGES[r]):
+            level = height(r, round(x), round(z))
+            count = round(hypot(x - u, z - v))
+            points = [(x + (u - x) * j / count, z + (v - z) * j / count) for j in range(count + 1)]
+            for j, (a, b) in enumerate(pairwise(points)):
+                if any(height(r, round(p), round(q)) != level or coast(r, p, q) < 0.52 for p, q in (a, b)):
+                    continue
+                terraces.ashlar(foundry, (a[0], -a[1]), (b[0], -b[1]), level, 0.24, 0.017)
+                if (i + j) % 3 == 2:
+                    planting.append((a[0] + 0.37 * (a[1] == b[1]) + 0.19, a[1] + 0.37 * (a[0] == b[0]) + 0.19))
+    with batch(LEAVES[r]), shop.mark("curb flowers", "grass"):
+        for i, (x, z) in enumerate(planting):
+            terraces.rosette(foundry, x, -z, sample(r, x, z), 0.19 + 0.04 * sin(i), i, i % 2 == 0)

@@ -5,7 +5,12 @@ fn world_hole(input: WorldPixel) -> bool {
 
 @fragment
 fn ground_depth(input: WorldPixel) {
+    let area = cross(dpdx(input.pos),dpdy(input.pos));
     if (world_hole(input)) { discard; }
+    if (surfaces[input.id].finish.z==10.0) {
+        let v = unit(frame.cam_pos.xyz-input.pos);
+        if (leaf_gap(tree_space(input.pos),unit(input.normal),v,area)) { discard; }
+    }
 }
 
 fn stone_normal(stone: Stone, geo: vec3<f32>, p: vec3<f32>, pixel: f32, rain: f32) -> vec3<f32> {
@@ -62,9 +67,10 @@ fn shade_world(input: WorldPixel, front: bool) -> ScenePixel {
     let p=input.pos;
     let dx=dpdx(p);
     let dy=dpdy(p);
-    let geo=unit(select(-input.normal,input.normal,front));
+    let pixel=length(fwidth(p));
     let s=surfaces[input.id];
     let mode=s.finish.z;
+    let geo=unit(select(-input.normal,input.normal,front || mode==10.0));
     let glow=s.emission_zone.xyz;
     let detailed=!on_board(p) || frame.combat_fx.z<1.5;
     let exterior=(mode==0.0 || mode==8.0 || mode==9.0 || mode==10.0) &&
@@ -72,11 +78,12 @@ fn shade_world(input: WorldPixel, front: bool) -> ScenePixel {
     let a=atmosphere();
     let v=unit(frame.cam_pos.xyz-p);
     var key=daylight(a);
+    if (mode==10.0 && leaf_gap(tree_space(p),geo,v,cross(dx,dy))) { discard; }
     let dye=input.pigment*s.color.rgb;
     var material=Stone(dye,vec3<f32>(0),1.0,s.finish.x,s.finish.y,0.0);
     let foliage=smoothstep(0.018,0.13,dye.g-max(dye.r,dye.b));
     if (detailed && (mode==23.0 || (mode==17.0 && s.finish.y<0.3))) {
-        let relief=pavement(p,geo,dx,dy,dye,s.finish,front);
+        let relief=pavement(p,geo,dx,dy,dye,s.finish,front,pixel);
         material=blend_stone(material,relief,stone_weight(dye,mode));
     }
     let axes=face_axes(geo);
@@ -96,12 +103,14 @@ fn shade_world(input: WorldPixel, front: bool) -> ScenePixel {
         let flecks=mix(vec3<f32>(0.77,0.83,0.92),vec3<f32>(1.09,1.06,1.01),canopy(p.xz));
         key*=mix(vec3<f32>(1),flecks,smoothstep(0.55,0.78,geo.y));
         if (mode==8.0 || mode==9.0) {
-            material=pavement(p,geo,dx,dy,dye,s.finish,front);
+            material=pavement(p,geo,dx,dy,dye,s.finish,front,pixel);
             let uv=p.xz*0.052+vec2<f32>(0.006,-0.003)*frame.u_time.z;
             key*=1.0-0.14*textureSampleGrad(cloud_mist,height_repeat,uv,dx.xz*0.052,dy.xz*0.052).a;
         } else if (s.finish.y>0.5 && camera.wind.z>0.5 && abs(p.y-8.0)<0.005 && geo.y>0.98) {
             material=bronze(material,p,dx,dy);
         }
+        if (mode==0.0 && s.finish.y<0.25) { material.pigment=chisel(p,material.pigment,pixel); }
+        if (mode==10.0) { material.pigment=leaf_wash(p,geo,cross(dx,dy),material.pigment,pixel); }
         if (mode!=9.0) {
             let wet=wetness(p,geo.y);
             material.pigment*=mix(vec3<f32>(1),vec3<f32>(0.49,0.58,0.53),wet);
@@ -117,10 +126,11 @@ fn shade_world(input: WorldPixel, front: bool) -> ScenePixel {
     let contact=select(0.0,(1.0-light)*(1.0-0.66*max(n.y,0.0)),exterior);
     let sky=hemisphere(n,a)*mix(vec3<f32>(1),vec3<f32>(0.56,0.72,0.92),contact);
     let leaves=mode==10.0;
-    let bounce=select(0.0,thin_light(n,v,0.24,0.43),leaves);
-    let key_energy=ndl*select(1.0,0.78,leaves)+bounce*vec3<f32>(1.0,0.78,0.42);
+    let bounce=select(0.0,crown_light(n,v,0.24,0.43),leaves);
+    let key_energy=select(ndl,saturate((dot(n,frame.sun_dir.xyz)+0.32)/1.46),leaves);
     var lit=base*(sky*shade.x+light*key_energy*key)*(1.0-material.metal*0.42);
-    lit+=highlights(base,n,v,material.rough,material.metal,key,light,rim);
+    lit+=sqrt(base)*key*(0.19+0.81*light)*bounce*vec3<f32>(1.0,0.78,0.42);
+    lit+=highlights(base,n,v,material.rough,material.metal,key,light,rim)*select(1.0,0.22,leaves);
     if (leaves) { lit+=key*light*dew(at,n,v,wet_film); }
     if (material.metal>0.3) {
         let env=hemisphere(reflect(-v,n),a);

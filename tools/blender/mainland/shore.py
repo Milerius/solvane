@@ -10,8 +10,8 @@ from .layout import POND, SEA, SPRING
 
 def ledge(x, z, bed, top, radius, pigment, seed, n=6):
     """Fracture the exposed lip and darken the foot of a tilted shore stack."""
-    layers = [(bed, 0.94, "1e4855"), (top - 0.39, 1, pigment),
-              (top - 0.17, 1.06, tone(pigment, 1.19)), (top, 0.73, "6c9e49")]
+    layers = [(bed, 0.94, "1e4855"), (top - 0.39, 1, tone(pigment,.69)),
+              (top - 0.17, 1.06, tone(pigment, 1.08)), (top, 0.73, "687740")]
     last = []
     for j, (h, width, color) in enumerate(layers):
         ring = []
@@ -26,20 +26,44 @@ def ledge(x, z, bed, top, radius, pigment, seed, n=6):
     face(last, tone(color, 1.13), smooth=True)
 
 
+def spillway_banks(shop):
+    """Wet, uneven chutes around both drops. The exposed face holds the fern roots."""
+    rng = Random(39104)
+    roots = []
+    with batch("Env_Island"):
+        for centre in (-48.2, -41.8):
+            for lip, level, half in [(-1.55, 11.57, 1.75), (1.64, 5.74, 2.38)]:
+                for side in (-1, 1):
+                    for j in range(4):
+                        x = centre + side * (half + rng.uniform(0.14, 0.35))
+                        z = lip - 0.29 - j * 0.97
+                        y = level + rng.uniform(0.18, 0.58)
+                        r = rng.uniform(0.67, 0.92)
+                        ledge(x, z, level - 2.37, y, r, "948573", rng.random() * tau, 5)
+                        if j == 0:
+                            roots.append((x, z + 0.59 * r, y - 0.12))
+    with batch(LEAVES[0]):
+        for x, z, y in roots:
+            for i in range(7):
+                angle = 0.62 + 0.32 * i
+                leaf(x, z, y, angle, rng.uniform(0.35, 0.76), 0.097, rng.uniform(-0.88, 0.53), "124c41", "85a949")
+
+
 def whitewater(shop):
     rng = Random(788)
+    spillway_banks(shop)
     ledges = []
     with batch("Env_Island"):
         for i, size in enumerate((0.71, 2.56, 1.36, 0.65, 1.44, 2.98, 1.34)):
             x, z = -52.8 + i * 2.52, -7.89 + 0.26 * cos(i)
             with shop.mark("karst"):
-                ledge(x, z, 5, 12.41 + size, 1.85, "9e7954", i * 4.82, 7)
+                ledge(x, z, 5, 12.41 + size, 1.85, "a08771", i * 4.82, 7)
         for side in (-1, 1):
             for i, h in enumerate((11, 9.7, 7.7, 5.34, 3.47, 1.51, 0.52)):
                 x = -45 + side * rng.uniform(5.83, 7.6)
                 z = i * 1.48 - 5.31
                 with shop.mark("gorge"):
-                    ledge(x, z, -2.54, h + 0.57 * side, rng.uniform(1.05, 2.07), "b47b50", i * 0.46)
+                    ledge(x, z, -2.54, h + 0.57 * side, rng.uniform(1.05, 2.07), "a88f73", i * 0.46)
                 if side == 1:
                     ledges.append((x, z, h + 0.32))
             for i in range(13):
@@ -59,12 +83,12 @@ def whitewater(shop):
             x, z = -52.5 + i * 1.5, -6.6 - 0.28 * cos(i)
             for k in range(8):
                 a = k * 2.4 + x
-                leaf(x, z, 12.09, a, rng.uniform(0.82, 1.93), 0.25,
-                     rng.uniform(1.17, 3.41), "1e623d", "b6df5c")
+                leaf(x, z, 12.09, a, rng.uniform(0.82, 1.93), 0.25, rng.uniform(1.17, 3.41), "1e623d", "9ab75c")
         for x, z, y in ledges:
             for k in range(9):
-                leaf(x, z, y, k * 2.4, rng.uniform(0.46, 1.45), 0.159,
-                     rng.uniform(0.73, 1.88), "1e623d", "b6df5c")
+                leaf(
+                    x, z, y, k * 2.4, rng.uniform(0.46, 1.45), 0.159, rng.uniform(0.73, 1.88), "1e623d", "9ab75c"
+                )
 
 
 def reed(rng, x, z, bottom):

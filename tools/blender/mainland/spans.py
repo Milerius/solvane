@@ -1,6 +1,7 @@
 """Ribbed masonry spans, rope-lashed decks, coral causeway and harbour stairs."""
 
 from dataclasses import dataclass
+from itertools import pairwise
 from math import cos, pi, sin
 from random import Random
 
@@ -51,36 +52,53 @@ def strip(at, a, b, width, heights, dye):
     face([at(a, -width, y), at(b, -width, h), at(b, width, h), at(a, width, y)], dye)
 
 
-def staircase(shop, span, at):
-    width = span.width / 2
-    levels = [span.level(0.5 * i + 0.25) for i in range(2 * span.length)]
-    with shop.mark("sea_arch", BRIDGE):
-        for i, y in enumerate(levels):
-            strip(at, i / 2, i / 2 + 0.5, width, (y, y), tone(LIME, 1 + 0.09 * (i % 2)))
-    with shop.mark("stair", "riser"):
-        for i, (a, b) in enumerate(zip(levels, levels[1:])):
-            u = (i + 1) / 2
-            face([at(u, -width, a), at(u, -width, b), at(u, width, b), at(u, width, a)], SAND)
+def deck_courses(span):
+    """Centre the level treads on the surveyed probes of the original bays."""
+    for i in range(span.length):
+        y, h = span.level(i), span.level(i + 1)
+        for a, b in ((0, 0.5), (0.5, 1)):
+            t = (a + b) * 0.5
+            level = span.level(i + t) if span == SEA_ARCH else y + (h - y) * t
+            yield i + a, i + b, level
+
+
+def inlay(shop, span, at, k, runs):
+    # The long strip is now interrupted by risers. Keep the full batter of
+    # each metre of the original border clear of the playable bridge lane.
+    for i in range(span.length):
+        a = at(i, k, span.level(i) + 0.016)
+        b = at(i + 1, k + 0.13, span.level(i + 1) + 0.016)
+        shop.setbacks["rail"].append((a, b, at(i, k + 0.13, a[2])))
+    for i, (a, b, level) in enumerate(runs):
+        if i % 3:
+            continue
+        h = level + 0.014
+        face(
+            [at(a, k, h), at(b, k, h), at(b, k + 0.13, h), at(a, k + 0.13, h)],
+            BRASS if i % 4 else JADE,
+            METAL if shop.region == 0 else EARTH,
+        )
+        if i % 12 == 0 and shop.region == 0:
+            gem(*at((a + b) / 2, k + 0.065, h + 0.01), (0.069, 0.118, 0.026), AZURE, LEY, 4)
 
 
 def bridge_floor(shop, span, at):
+    width = span.width / 2
+    runs = list(deck_courses(span))
     with batch(span.paving):
-        if span == SEA_ARCH:
-            staircase(shop, span, at)
-            return
         with shop.mark(span.key, BRIDGE):
-            for i in range(span.length):
-                a, b = span.level(i), span.level(i + 1)
-                strip(at, i, i + 1, span.width / 2, (a, b), tone(LIME, 0.92 + 0.08 * (i % 3)))
-        # Honey-coloured ribbons are inlaid just above the paving.
-        for s in SIGNS:
-            k = s * (span.width / 2 - 0.74)
-            for i in range(span.length):
-                a, b = span.level(i) + 0.016, span.level(i + 1) + 0.016
-                face([at(i, k, a), at(i + 1, k, b), at(i + 1, k + 0.13, b), at(i, k + 0.13, a)],
-                     BRASS if i % 4 else JADE, METAL if shop.region == 0 else EARTH)
-                if i % 4 == 2 and shop.region == 0:
-                    gem(*at(i, k + 0.05, a + 0.01), (0.16, 0.14, 0.03), AZURE, LEY, 4)
+            for i, (a, b, y) in enumerate(runs):
+                dye = tone("e2c6a1", 0.97 + 0.052 * cos(i * 2.7))
+                strip(at, a, b, width, (y, y), [tone(dye, 0.84), dye, dye, tone(dye, 0.84)])
+        with shop.mark("stair", "riser"):
+            for (_, u, a), (_, _, b) in pairwise(runs):
+                face(
+                    [at(u, -width, a), at(u, -width, b), at(u, width, b), at(u, width, a)],
+                    ["715743", "b29a7a", "b29a7a", "715743"],
+                )
+        if span != SEA_ARCH:
+            for s in SIGNS:
+                inlay(shop, span, at, s * (width - 0.74), runs)
 
 
 def rib(span, at, i, a, b, wet):
@@ -110,8 +128,8 @@ def parapet(shop, span, at, u, s):
     v = s * (span.width / 2 - 0.22)
     y = span.level(u)
     x, z, _ = at(u, v, y)
-    block(x, z, y - 0.148, 0.7, 0.69, 1.22, SAND, bevel=0.079, angle=span.angle)
-    block(x, z, y + 0.945, 0.86, 0.82, 0.29, CREAM, bevel=0.073, angle=span.angle, bottom=True)
+    block(x, z, y - 0.148, 0.7, 0.69, 1.22, "98836a", bevel=0.079, angle=span.angle)
+    block(x, z, y + 0.945, 0.86, 0.82, 0.29, "baa58a", bevel=0.073, angle=span.angle, bottom=True)
     globe(shop, x, z, y + 1.562, 1.08)
 
 
@@ -129,7 +147,7 @@ def bridge(shop, span):
                 for s in SIGNS:
                     x, z, _ = at(u, s * span.width / 2, 0)
                     lathe(x, z, [(-2.78, 1.18, "485656"), (0.26, 1, "78635b"), (0.62, 0.87, SAND),
-                                 (span.level(u) - 0.12, 0.58, LIME)], 7, span.angle)
+                                 (span.level(u) - 0.212, 0.58, LIME)], 7, span.angle)
                     parapet(shop, span, at, u, s)
         for j in range(span.arches):
             for i in range(13):

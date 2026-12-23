@@ -34,7 +34,11 @@ def build(folder):
         province.build(shop)
         flora.build(shop)
         shore.build(shop)
+        ground.courts(shop)
         atlas.add(shop)
+        for kind, faces in shop.setbacks.items():
+            for tri in faces:
+                atlas.obstruction(kind, tri, False)
         pack.export(shop, folder)
     atlas.finish()
     atlas.export(folder)
@@ -49,19 +53,24 @@ def publish(args):
         stage = Path(temp)
         build(stage)
         verify(stage)
+        if args.art_only:
+            for name in ("continent_meta.json", "dungeon_entrances.glb"):
+                assert (stage / name).read_bytes() == (OUT / name).read_bytes(), f"Contract drift in {name}"
         if args.render or args.draft:
             from mainland.studio import preview, TARGET
 
             preview(stage, args.draft)
             (args.out / "textures").mkdir(exist_ok=True)
             (stage / "textures" / TARGET).replace(args.out / "textures" / TARGET)
-        for filename in (*CHUNKS, "dungeon_entrances.glb", "continent_meta.json"):
+        publish_files = CHUNKS if args.art_only else (*CHUNKS, "dungeon_entrances.glb", "continent_meta.json")
+        for filename in publish_files:
             (stage / filename).replace(args.out / filename)
 
 
 def main(argv):
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--art-only", action="store_true", help="Verify both contracts and publish only terrain meshes")
     parser.add_argument("--render", action="store_true")
     parser.add_argument("--preview-only", action="store_true", help="Render already packed GLBs")
     parser.add_argument("--draft", action="store_true", help="Quick lighting proof")

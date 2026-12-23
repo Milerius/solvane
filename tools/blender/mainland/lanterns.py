@@ -1,6 +1,6 @@
 """Brass cage fixtures. Positions in the atlas point to glass, never to the foot."""
 
-from .kit import BRASS, BRONZE, GOLD, HONEY, LANTERNS, METAL, SUN, batch, beam, lathe
+from .kit import BARK, BRASS, BRONZE, GOLD, HONEY, LANTERNS, METAL, SUN, batch, beam, lathe
 from .relief import sample
 
 
@@ -20,17 +20,56 @@ def globe(shop, x, z, y, scale=1):
 def post(shop, x, z, y=None, height=2.28, hanging=0):
     if y is None:
         y = sample(shop.region, x, z)
+    shop.beds.append((x, z, 0.84))
+    top = y + height + (0.86 if hanging else -0.33)
+    # The plinth and wooden shaft stay in the static timber draw. The fittings
+    # and glass retain their original material slots and glass centroids.
+    with batch(BARK[shop.region]):
+        with shop.mark("lamp"):
+            profile = [
+                (-0.19, 0.21, "353328"),
+                (0.068, 0.198, "5d5849"),
+                (0.119, 0.195, "ac9e84"),
+                (0.134, 0.166, "62594c"),
+                (0.205, 0.19, "b6a78e"),
+                (0.286, 0.177, "948a79"),
+                (0.314, 0.19, "d1bfa2"),
+                (0.376, 0.147, "8b8475"),
+                (0.392, 0.101, "3d312a"),
+                (0.52, 0.089, "64412d"),
+                (top - y - 0.16, 0.075, "965b35"),
+                (top - y, 0.085, "6d402e"),
+            ]
+            lathe(x, z, [(y + h, r, c) for h, r, c in profile], 6)
     with batch(LANTERNS[shop.region]):
-        with shop.mark("lamp", mat=METAL):
-            top = y + height + (0.86 if hanging else -0.33)
-            lathe(x, z, [(y - 0.19, 0.21, BRONZE, METAL), (y + 0.21, 0.19, BRASS, METAL),
-                         (y + 0.31, 0.085, GOLD, METAL), (top - 0.14, 0.071, BRONZE, METAL),
-                         (top, 0.125, GOLD, METAL)], 6)
+        lathe(
+            x,
+            z,
+            [
+                (y + 0.371, 0.135, BRONZE, METAL),
+                (y + 0.415, 0.141, "99623b", METAL),
+                (y + 0.458, 0.114, BRASS, METAL),
+                (y + 0.526, 0.103, "624631", METAL),
+            ],
+            6,
+            cap=False,
+        )
+        lathe(
+            x,
+            z,
+            [
+                (top - 0.157, 0.088, "403633", METAL),
+                (top - 0.107, 0.128, BRASS, METAL),
+                (top, 0.112, "63402d", METAL),
+            ],
+            6,
+            cap=False,
+        )
         if hanging:
             tip = (x + hanging, z, top - 0.11)
-            beam((x, z, top - 0.11), tip, 0.057, BRASS, METAL)
-            beam(tip, (x + hanging, z, y + height + 0.39), 0.022, GOLD, METAL)
-            beam((x, z, top - 0.61), (x + hanging * 0.76, z, top - 0.11), 0.039, BRONZE, METAL)
+            beam((x, z, top - 0.11), tip, 0.057, "3d3833", METAL)
+            beam(tip, (x + hanging, z, y + height + 0.39), 0.022, "413630", METAL)
+            beam((x, z, top - 0.61), (x + hanging * 0.76, z, top - 0.11), 0.039, "483933", METAL)
     globe(shop, x + hanging, z, y + height)
 
 
